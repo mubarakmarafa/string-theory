@@ -339,3 +339,34 @@ test("board and inspector request Ultrafast by default and report the served tie
     "default",
   );
 });
+
+test("the tidy tool aligns the full selection in world coordinates as one action", async (t) => {
+  const input = scene(
+    "Put each selected voice card back under its picture.",
+    "line2",
+    "line3",
+  );
+  input.world = Object.fromEntries(
+    input.board.shots.flatMap((s, i) => [
+      [s.id, [i * 240, -100, 220, 190]],
+      [s.line, [i * 240, 140, 220, 140]],
+    ]),
+  );
+  input.world.line2 = [260, -340, 220, 140];
+  input.world.line3 = [1150, 200, 220, 140];
+  input.offsets = {
+    line2: { x: 20, y: -480, z: 1 },
+    line3: { x: 670, y: 60, z: 2 },
+  };
+  const requests = replies(t, [
+    { name: "tidy", args: { ids: ["line2", "line3"] } },
+  ]);
+  const output = await direct(input, "test");
+  assert.ok(requests[0].tools.some((tool) => tool.name === "tidy"));
+  assert.deepEqual(output.changed, ["line2", "line3"]);
+  assert.deepEqual(output.offsets, {
+    line2: { x: 0, y: 0, z: 3 },
+    line3: { x: 0, y: 0, z: 4 },
+  });
+  assert.deepEqual(output.board, initial);
+});
