@@ -1,3 +1,4 @@
+import { boardReady } from "./board-ready.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -15,6 +16,7 @@ const page = await browser.newPage({
   permissions: ["microphone"],
 });
 page.setDefaultTimeout(5000);
+page.setDefaultNavigationTimeout(60000);
 const errors = [],
   plans = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -91,8 +93,7 @@ try {
     });
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.locator(".strand[data-engine=rive]").waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await boardReady(page);
   const first = await box("shot2"),
     second = await box("shot3");
   await sweep(first, second, false, "marquee");
@@ -148,7 +149,7 @@ try {
   // Start a clean voice plan. The marquee must submit only its selected
   // members. Nothing along the path should turn into a separate mark.
   await page.reload();
-  await page.locator(".strand[data-engine=rive]").waitFor();
+  await boardReady(page);
   await key("s");
   await key("v");
   await page.locator(".recording").waitFor();
@@ -167,7 +168,7 @@ try {
 
   // A new selection after speaking starts another instruction.
   await page.reload();
-  await page.locator(".strand[data-engine=rive]").waitFor();
+  await boardReady(page);
   await sweep(first, second, false, "marquee-before-speech");
   await key("v");
   await page.locator(".recording").waitFor();

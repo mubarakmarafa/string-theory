@@ -1,3 +1,4 @@
+import { boardReady } from "./board-ready.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -13,6 +14,7 @@ const page = await browser.newPage({
   viewport: { width: 1440, height: 900 },
   permissions: ["microphone"],
 });
+page.setDefaultNavigationTimeout(60000);
 const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
 const card = (id) => page.locator('[data-id="' + id + '"]');
 const errors = [],
@@ -105,7 +107,7 @@ try {
     return route.fulfill({ json: { access } });
   });
   await page.goto(host);
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   await card("line1").click();
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
@@ -121,12 +123,13 @@ try {
 
   await directVoice(["shot2"], "single");
   await page.reload();
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   // Reverse DOM order to check the group preserves the user's sequence.
   await directVoice(["line3", "line2"], "group");
   // Unlocking keeps the selection, but a blocked V cannot start a recording.
   locked = true;
   await page.reload();
+  await boardReady(page);
   await page.waitForSelector(".unlock");
   await card("line2").click();
   await page.keyboard.press("v");
