@@ -6,7 +6,15 @@ In the [first pass](interaction.md), a bright knot sat at the bottom of the boar
 
 ![One loose curl on a white disc below the ad](pointing/shell.png)
 
-I kept the white disc still and let one open curve slowly draw itself inside it. Picking it up erases the curve from the tail. The last point left on the disc becomes the leading end at the pointer. A click, a drag and the keyboard shortcut all use that handoff.
+I tried darkening the strand while it rested in the toolbar. In motion, the dark curl seemed to disappear and a new purple line took its place. I want to be able to follow the same piece of string all the way out of the disc. It keeps its violet color now, with a little transparency at the back of the coil.
+
+| At rest | On hover |
+| --- | --- |
+| ![A loose violet coil with two open ends](pointing/coil.png) | ![The turns open slightly as the pointer approaches](pointing/hover.png) |
+
+The tilted coil and its six-second rhythm are working defaults. One end moves a little ahead of the other. Hovering opens the turns, leaving the end easy to pick out. With reduced motion the coil stays still.
+
+Pickup starts with the length of thread visible at that instant. A fixed length had clipped the first turn before it could unwind. Now the curve erases from the tail and the last point on the disc becomes the leading end at the pointer. A click, a drag and the keyboard shortcut all use that handoff.
 
 ![The short curl between the two rows after pickup](pointing/pulled.png)
 
