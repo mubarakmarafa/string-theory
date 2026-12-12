@@ -83,7 +83,6 @@ header,
 .row-label,
 .caption,
 .meta,
-.option,
 .pop-head,
 .tools,
 .zoom,
@@ -440,31 +439,6 @@ header {
   font-weight: 570;
   margin-bottom: 10px;
 }
-.object {
-  left: 0;
-  top: calc(100% + 5px);
-  min-width: 220px;
-  max-width: 320px;
-  z-index: 8;
-}
-.shots .object {
-  padding-bottom: 18px;
-}
-.tile:last-child .object {
-  left: auto;
-  right: 0;
-}
-.line-edit {
-  top: auto;
-  bottom: calc(100% + 10px);
-}
-.line-edit .pop-head {
-  gap: 8px;
-}
-.line-edit .dark {
-  height: auto;
-  align-self: stretch;
-}
 :where(main) input,
 :where(main) select,
 :where(main) textarea {
@@ -478,31 +452,6 @@ header {
   width: 100%;
   min-height: 100px;
   font-weight: 420;
-}
-.option {
-  gap: 8px;
-  justify-content: space-between;
-  margin: 5px 0 10px;
-  font-size: 13px;
-}
-.option label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-}
-.choices {
-  display: flex;
-  gap: 5px;
-  margin-top: 5px;
-}
-.choices button {
-  position: relative;
-  flex: 1;
-  height: auto;
-  aspect-ratio: 1.4;
-  overflow: hidden;
-  border-radius: 6px;
 }
 small {
   font-size: 12px;
@@ -853,8 +802,7 @@ small {
     display: none;
   }
 }
-.assigned,
-.restore {
+.assigned {
   height: 23px;
   padding: 0 7px;
   border-radius: 7px;
@@ -866,10 +814,6 @@ small {
 }
 .assigned svg {
   width: 14px;
-}
-.restore {
-  display: flex;
-  margin-bottom: 9px;
 }
 .wave small {
   font-size: 11px;

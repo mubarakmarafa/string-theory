@@ -113,6 +113,7 @@ try {
   await page.goto(host);
   await boardReady(page);
   await card("line1").click();
+  await page.keyboard.press("Meta+i");
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
   await editor.press("v");
@@ -124,6 +125,7 @@ try {
   assert.equal(await page.locator(".recording").count(), 0);
   assert.equal(await page.evaluate(() => window.micRequests), 0);
   await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "detached" });
 
   await directVoice(["shot2"], "single");
   await page.reload();

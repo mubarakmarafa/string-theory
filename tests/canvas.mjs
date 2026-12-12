@@ -69,8 +69,8 @@ try {
   await boardReady(page);
   const original = await rect("shot2");
   await card("shot2").click();
-  await page.waitForSelector(".object");
-  await key("Escape");
+  assert.equal(await card("shot2").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".board .popover, dialog[open]").count(), 0);
   await move("shot2", 0, -76, true);
   await page.waitForSelector(".canvas-overlay line", {
     state: "attached",
@@ -78,7 +78,7 @@ try {
   });
   await show("align");
   await page.mouse.up();
-  assert.equal(await page.locator(".object").count(), 0);
+  assert.equal(await page.locator(".board .popover, dialog[open]").count(), 0);
   close((await rect("shot2")).y, original.y - 76);
   await key("Meta+z");
   close((await rect("shot2")).y, original.y);
@@ -155,12 +155,24 @@ try {
   await key("Meta+z");
   await key("Meta+z");
   await card("line2").click();
+  await key("Meta+i");
+  const inspector = page.locator("dialog");
   await page.getByLabel("Script wording").fill("Try the other take.");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await card("line2").click();
+  const voice = inspector.getByLabel("Voice", { exact: true });
+  await voice.selectOption("1");
+  await inspector.getByRole("button", { name: "Done" }).click();
+  await inspector.waitFor({ state: "detached" });
+  assert.equal(await card("line2").getAttribute("aria-pressed"), "true");
+  assert.match(await card("line2").innerText(), /other take/);
+  // A single undo restores both edits from this visit to the inspector.
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.equal(await page.locator(".line-edit").count(), 0);
+  assert.equal(await inspector.count(), 0);
   assert.doesNotMatch(await card("line2").innerText(), /other take/);
+  await card("line2").click();
+  await key("Meta+i");
+  assert.equal(await voice.inputValue(), "0");
+  await key("Escape");
+  await inspector.waitFor({ state: "detached" });
   await page.locator(".title").click();
   await page.getByText("Reset board").click();
   assert.equal(await page.locator(".picked").count(), 0);

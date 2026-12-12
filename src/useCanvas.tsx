@@ -128,7 +128,6 @@ export function useCanvas({
   const [picked, setPicked] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [hand, setHand] = useState(false);
-  const [extending, setExtending] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const space = useRef<number | null>(null);
   const blockClick = useRef(false);
@@ -176,7 +175,6 @@ export function useCanvas({
       setPreview(null);
     }
     setHand(false);
-    setExtending(false);
     space.current = null;
   }
 
@@ -243,6 +241,8 @@ export function useCanvas({
       }
     }
     function down(e: KeyboardEvent) {
+      if (e.defaultPrevented || (e.target as Element)?.closest?.("dialog"))
+        return;
       if (e.key === "Escape") {
         const active = gesture.current;
         cancel();
@@ -258,8 +258,7 @@ export function useCanvas({
         target?.closest("textarea,input,select,[contenteditable],.popover")
       )
         return;
-      if (e.key === "Shift") setExtending(true);
-      else if (e.key === " ") {
+      if (e.key === " ") {
         if (keyboardButton && keyboardButton === target) return;
         e.preventDefault();
         space.current = performance.now();
@@ -268,7 +267,6 @@ export function useCanvas({
         fitFromKeyboard();
     }
     function up(e: KeyboardEvent) {
-      if (e.key === "Shift") setExtending(false);
       if (e.key !== " " || space.current === null) return;
       if (performance.now() - space.current < 300 && !gesture.current) tap();
       space.current = null;
@@ -427,7 +425,6 @@ export function useCanvas({
   const surfaceProps = {
     ref: surface,
     "data-gesture": preview?.kind ?? (hand ? "hand" : undefined),
-    "data-extending": extending ? "" : undefined,
     onPointerDownCapture: begin,
     onPointerMove: move,
     onPointerUp: finish,

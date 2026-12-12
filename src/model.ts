@@ -28,11 +28,35 @@ export const lines = [
 ];
 export const timings = [0, 8, 15, 22, 30];
 export const voices = ["Mara", "Leo"] as const;
+export const adjustments = [
+  "brightness",
+  "contrast",
+  "saturation",
+  "warmth",
+] as const;
+export type Adjustment = (typeof adjustments)[number];
+export type Look = Record<Adjustment, number> & {
+  name: string;
+  controls: Adjustment[];
+};
+export const neutral: Look = {
+  name: "Image",
+  controls: [...adjustments],
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  warmth: 0,
+};
+export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
+export type Control<T> = { name: string; amount: number; samples: T[] };
 export const initial = {
   shots: names.map((name, i) => ({
     id: "shot" + (i + 1),
     name,
     image: i,
+    look: undefined as Look | undefined,
+    dials: undefined as
+      Control<Partial<Record<Adjustment, number>>>[] | undefined,
     line: "line" + (i + 1),
   })),
   lines: lines.map((text, i) => ({
@@ -40,6 +64,8 @@ export const initial = {
     text,
     name: "Line " + (i + 1),
     voice: 0,
+    sound: undefined as Sound | undefined,
+    dials: undefined as Control<Sound>[] | undefined,
   })),
 };
 export type Board = typeof initial;
