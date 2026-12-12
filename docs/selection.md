@@ -1,5 +1,7 @@
 # One outline for several things
 
+This was the first pass at grouping. In the [next iteration](direct.md) I removed the extra button and let the string do the selecting.
+
 I clicked the can and Shift-clicked the line below it. The first click opened a menu over the very thing I wanted to select next. When I tried the same gesture with the string out, I got two little name tags. I already knew their names. I wanted to see what I had gathered.
 
 ![One strand around two shots and the line under the second one](selection/corner.png)

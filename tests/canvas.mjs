@@ -114,6 +114,7 @@ try {
   const from = await rect("shot2");
   await move("line3", 42, 46);
   const to = await rect("line3");
+  await key("Escape"); // Finish moving, then start a fresh link.
   await key("s");
   await drag(await center("shot2"), await center("line3"), true);
   await link.waitFor({ state: "visible" });
@@ -163,6 +164,7 @@ try {
   await page.reload();
   await page.waitForSelector(".strand[data-engine=rive]");
   await move("shot2", other.x - original.x, 0);
+  await key("Escape");
   await key("s");
   await page.mouse.click(...(await center("shot3")));
   await page.waitForSelector(".strand[data-orbit=shot2]");

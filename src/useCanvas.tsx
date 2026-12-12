@@ -23,25 +23,22 @@ type Options = {
   select: (id: string) => void;
   onSpaceTap?: () => void;
 };
-type Preview = {
-  kind: "pan" | "move" | "marquee";
-  layout?: Layout;
-  box?: Rect;
-  guides?: Guide[];
-};
+type Preview =
+  | { kind: "pan" }
+  | { kind: "move"; layout: Layout; guides: Guide[] }
+  | { kind: "marquee"; box: Rect };
 type Gesture = {
   pointer: number;
   start: Point;
   view: Camera;
   previous: string[];
   additive: boolean;
-  id?: string;
-  moving: Card[];
-  others: Card[];
-  bounds: Rect;
-  kind: Preview["kind"];
   active: boolean;
-};
+} & (
+  | { kind: "pan" }
+  | { kind: "marquee"; faces: Map<string, DOMRect> }
+  | { kind: "move"; id: string; moving: Card[]; others: Card[]; bounds: Rect }
+);
 
 const home: Camera = { x: 0, y: 0, zoom: 1 };
 const here = (e: ReactPointer) => ({ x: e.clientX, y: e.clientY });
@@ -72,6 +69,31 @@ function touches(a: Rect, b: Rect) {
     a.y <= b.y + b.height &&
     b.y <= a.y + a.height
   );
+}
+
+// Both the free board and a spoken plan measure the box in viewport pixels.
+export function marqueeBox(start: Point, end: Point): Rect {
+  return {
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.abs(end.x - start.x),
+    height: Math.abs(end.y - start.y),
+  };
+}
+
+export function marqueeSelection(
+  box: Rect,
+  faces: ReadonlyMap<string, Rect>,
+  previous: readonly string[] = [],
+) {
+  const hits = Array.from(faces)
+    .filter(([, face]) => touches(box, face))
+    .sort(
+      ([a, one], [b, two]) =>
+        one.y - two.y || one.x - two.x || a.localeCompare(b),
+    )
+    .map(([id]) => id);
+  return [...new Set([...previous, ...hits])];
 }
 
 // Read layout at the start of a gesture only. Captions travel with their shot.
@@ -279,24 +301,39 @@ export function useCanvas({
       e.preventDefault();
       if (space.current !== null) space.current = -Infinity;
     }
-    const { cards, board } = measure(e.currentTarget, camera);
-    const ids = id && picked.includes(id) ? picked : [id];
-    const moving = cards
-      .filter((c) => ids.includes(c.id))
-      .sort((a, b) => (layout[a.id]?.z ?? 0) - (layout[b.id]?.z ?? 0));
-    gesture.current = {
-      kind: pan ? "pan" : id ? "move" : "marquee",
+    const start = {
       pointer: e.pointerId,
       start: here(e),
       view,
       previous: picked,
       additive: e.shiftKey,
-      id,
-      moving,
-      others: cards.filter((c) => !ids.includes(c.id)),
-      bounds: moving.length ? bounds(moving) : board,
       active: false,
     };
+    if (pan) {
+      gesture.current = { ...start, kind: "pan" };
+    } else if (!id) {
+      // Cache only the faces. A box grazing a caption doesn't select its shot.
+      const faces = new Map<string, DOMRect>();
+      for (const el of e.currentTarget.querySelectorAll<HTMLElement>(
+        "[data-id]",
+      ))
+        faces.set(el.dataset.id!, el.getBoundingClientRect());
+      gesture.current = { ...start, kind: "marquee", faces };
+    } else {
+      const { cards } = measure(e.currentTarget, camera);
+      const ids = picked.includes(id) ? picked : [id];
+      const moving = cards
+        .filter((c) => ids.includes(c.id))
+        .sort((a, b) => (layout[a.id]?.z ?? 0) - (layout[b.id]?.z ?? 0));
+      gesture.current = {
+        ...start,
+        kind: "move",
+        id,
+        moving,
+        others: cards.filter((c) => !ids.includes(c.id)),
+        bounds: bounds(moving),
+      };
+    }
     target.setPointerCapture(e.pointerId);
   }
   function move(e: ReactPointer<HTMLElement>) {
@@ -309,8 +346,7 @@ export function useCanvas({
       g.active = true;
       select("");
       // Keep the order of selection, even though moving cards stack by depth.
-      if (g.id && g.kind === "move" && !g.previous.includes(g.id))
-        setPicked([g.id]);
+      if (g.kind === "move" && !g.previous.includes(g.id)) setPicked([g.id]);
     }
     if (g.kind === "pan") {
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy });
@@ -318,21 +354,14 @@ export function useCanvas({
       return;
     }
     if (g.kind === "marquee") {
-      const pane = e.currentTarget.getBoundingClientRect();
-      const box = {
-        x: Math.min(g.start.x, e.clientX) - pane.left,
-        y: Math.min(g.start.y, e.clientY) - pane.top,
-        width: Math.abs(dx),
-        height: Math.abs(dy),
-      };
-      const world = {
-        x: (box.x - camera.x) / camera.zoom,
-        y: (box.y - camera.y) / camera.zoom,
-        width: box.width / camera.zoom,
-        height: box.height / camera.zoom,
-      };
-      const hits = g.others.filter((c) => touches(world, c)).map((c) => c.id);
-      setPicked(e.shiftKey ? [...new Set([...g.previous, ...hits])] : hits);
+      const box = marqueeBox(g.start, here(e));
+      setPicked(
+        marqueeSelection(
+          box,
+          g.faces,
+          g.additive || e.shiftKey ? g.previous : [],
+        ),
+      );
       setPreview({ kind: "marquee", box });
       return;
     }
@@ -375,7 +404,7 @@ export function useCanvas({
     blockClick.current = g.active || g.kind === "pan" || g.additive;
     if (next) commit(next);
     if (!g.active && g.kind !== "pan") {
-      const id = g.id;
+      const id = g.kind === "move" ? g.id : undefined;
       if (g.additive && id) {
         select("");
         setPicked(
@@ -405,24 +434,19 @@ export function useCanvas({
       }
     },
   };
-  const overlay = preview && (
+  const overlay = preview?.kind === "move" && preview.guides.length > 0 && (
     <svg aria-hidden className="canvas-overlay">
-      {preview.box && <rect {...preview.box} rx="3" />}
-      {preview.guides && (
-        <g
-          transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
-        >
-          {preview.guides.map((line, i) => (
-            <line key={i} {...line} vectorEffect="non-scaling-stroke" />
-          ))}
-        </g>
-      )}
+      <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
+        {preview.guides.map((line, i) => (
+          <line key={i} {...line} vectorEffect="non-scaling-stroke" />
+        ))}
+      </g>
     </svg>
   );
   const boardProps = {
     canvas: {
       view,
-      layout: preview?.layout ?? layout,
+      layout: preview?.kind === "move" ? preview.layout : layout,
       picked: enabled ? picked : [],
       pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
@@ -435,6 +459,7 @@ export function useCanvas({
     fit,
     boardProps,
     picked: boardProps.canvas.picked,
+    marquee: preview?.kind === "marquee" ? preview.box : undefined,
     overlay,
     busy: !!preview || hand,
     clearSelection: () => setPicked([]),

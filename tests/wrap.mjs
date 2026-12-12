@@ -86,7 +86,8 @@ try {
   await check(["shot2", "shot3"], "pair");
   await extend("line3");
   await check(["shot2", "shot3", "line3"], "corner");
-  await page.getByText("Use selection").click();
+  assert.equal(await page.getByText("Use selection").count(), 0);
+  await key("s");
   await check(["shot2", "shot3", "line3"], "carry");
   await extend("shot3");
   await check(["shot2", "line3"], "diagonal");

@@ -76,11 +76,12 @@ export function track(
   gap = 5,
   radius = 19,
   key = "",
+  wrap = rest.length > 0,
 ) {
-  const group = rest.length > 0;
-  const points = group
-    ? contour([a, ...rest], gap, avoid, radius)
-    : rim(a, gap, radius);
+  const points =
+    rest.length > 0
+      ? contour([a, ...rest], gap, avoid, radius)
+      : rim(a, gap, radius);
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
@@ -133,7 +134,7 @@ export function track(
     path.push(at(tip));
     return path;
   }
-  return { length, at, closest, section, group, key };
+  return { length, at, closest, section, wrap, key };
 }
 
 function pathLength(path: Point[]) {
@@ -197,11 +198,23 @@ export class Traveller {
   private landing = 0;
   private origin?: Point;
   private trip?: ReturnType<typeof tripHome>;
+  private box?: ReturnType<typeof track>;
+  private settling?: ReturnType<typeof track>;
+
+  // A marquee is already paid out. Keep the whole loop on release and
+  // bring each part of its perimeter in to the matching part of the rim.
+  enclose(box: ReturnType<typeof track>) {
+    this.follow(box.at(0));
+    this.box = box;
+    this.path = box.section(0, box.length);
+    return this.path;
+  }
   get returning() {
     return !!this.trip;
   }
 
   home(t: number, points: Point[]) {
+    this.box = undefined;
     if (this.lead && this.path.length) {
       this.trip ??= tripHome(this.path, points, t);
       this.path = this.trip(t, points);
@@ -217,6 +230,8 @@ export class Traveller {
     this.route = undefined;
   }
   follow(point: Point) {
+    this.box = undefined;
+    this.settling = undefined;
     this.trip = undefined;
     this.path = [point];
     this.lead = point;
@@ -264,7 +279,9 @@ export class Traveller {
       this.offset *= route.length / this.route.length;
       this.route = route;
     }
-    if (this.route !== route) {
+    if (this.route !== route || this.box) {
+      this.settling = route?.wrap ? this.box : undefined;
+      this.box = undefined;
       this.route = route;
       this.origin = this.path.at(-1) ?? p;
       this.offset = route?.closest(this.origin) ?? 0;
@@ -276,7 +293,32 @@ export class Traveller {
     let tip: Point;
     if (route) {
       const progress = Math.min(1, (t - this.landing) / 180);
-      if (route.group && progress === 1) {
+      if (this.settling) {
+        const box = this.settling;
+        const u = Math.min(1, (t - this.landing) / 240);
+        const ease = u * u * (3 - 2 * u);
+        const opening = Math.min(36, route.length * 0.06) * ease;
+        const count = Math.min(
+          640,
+          Math.max(64, Math.ceil(Math.max(route.length, box.length) / 6)),
+        );
+        this.path = Array.from({ length: count + 1 }, (_, i) => {
+          const k = i / count;
+          return mix(
+            box.at(k * box.length),
+            route.at(this.offset + opening + k * (route.length - opening)),
+            ease,
+          );
+        });
+        this.lead = this.path.at(-1);
+        if (u === 1) {
+          this.settling = undefined;
+          this.offset += opening;
+          this.landing = t - 650;
+        }
+        return this.path;
+      }
+      if (route.wrap && progress === 1) {
         const u = Math.min(1, (t - this.landing - 180) / 470);
         const wrap = 1 - (1 - u) ** 3;
         const span = route.length - Math.min(36, route.length * 0.06);

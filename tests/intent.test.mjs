@@ -27,6 +27,15 @@ const boxes = new Map([
 ]);
 const mark = (...points) => classify({ at: 100, points }, boxes);
 const plan = (...marks) => ({ board, marks, speech: [] });
+test("an explicit annotation across cards never becomes a tentative link", () => {
+  const stroke = classify(
+    { at: 100, points: [first, { x: 98, y: 168 }] },
+    boxes,
+    true,
+  );
+  assert.equal(stroke.kind, "stroke");
+  assert.equal(stroke.uncertain, false);
+});
 test("direction, names, timing, and ordered speech focus survive sampling", () => {
   const line = mark(first, end);
   assert.equal(line.kind, "link");

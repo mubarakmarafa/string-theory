@@ -9,6 +9,7 @@ import {
   Mic,
   Minus,
   Pause,
+  Pencil,
   Play,
   Plus,
   Redo2,
@@ -17,7 +18,12 @@ import {
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import { useCanvas, type Layout } from "./useCanvas";
+import {
+  marqueeBox,
+  marqueeSelection,
+  useCanvas,
+  type Layout,
+} from "./useCanvas";
 import { TuningRoot, tuningStyle, useTuning } from "./Tuning";
 import { Board } from "./Board";
 import { Field } from "./Field";
@@ -75,6 +81,9 @@ function Studio() {
   const [board, setBoard] = useState(initial),
     [past, history] = useState<Snapshot[]>([]),
     [future, redoStack] = useState<Snapshot[]>([]);
+  const [annotating, setAnnotating] = useState(false);
+  const [marquee, setMarquee] = useState<ReturnType<typeof marqueeBox>>();
+  const voiceSelection = useRef<number | undefined>(undefined);
   const [phase, setPhase] = useState<Phase>("idle"),
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
@@ -131,13 +140,13 @@ function Studio() {
     onSpaceTap: () => player.play("board"),
   });
   const { zoom } = canvas.camera;
-  const selectedGroup = canvas.picked.length > 1 ? canvas.picked : [];
+  const hasSelection = canvas.picked.length > 0;
   const extending = useRef(false);
   const markList = useRef(marks);
   markList.current = marks;
   function remeasure() {
     if (
-      !selectedGroup.length &&
+      !hasSelection &&
       !saved.current &&
       !markList.current.length &&
       !live.current &&
@@ -179,14 +188,18 @@ function Studio() {
   useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, [planning, selectedGroup.length]);
+  }, [planning, hasSelection]);
   const mic = useSpeech(
     (s) => {
       speech.current = [...speech.current, s];
       setSaid(speech.current);
       setMarks((old) =>
         old.map((m) =>
-          m.at <= s.end && m.end >= s.start ? { ...m, voice: s.start } : m,
+          m.at === voiceSelection.current && m.kind === "group"
+            ? { ...m, voice: s.start, end: Math.max(m.end, s.end) }
+            : m.at <= s.end && m.end >= s.start
+              ? { ...m, voice: s.start }
+              : m,
         ),
       );
     },
@@ -198,7 +211,7 @@ function Studio() {
   );
   const recordFocus = mic.focus;
   useEffect(() => {
-    if (!mic.recording || !focus || !planning) return;
+    if (!mic.recording || !focus || !planning || annotating) return;
     const at = Date.now();
     // Ignore cards crossed on the way to the one being discussed.
     const timer = window.setTimeout(() => {
@@ -236,7 +249,7 @@ function Studio() {
       setMarks([...others, visit]);
     }, 300);
     return () => clearTimeout(timer);
-  }, [mic.recording, focus, planning]);
+  }, [mic.recording, focus, planning, annotating]);
   function replace(next: Scene, nextLayout = layout) {
     setLayout(nextLayout);
     player.stop();
@@ -270,6 +283,9 @@ function Studio() {
   function reset() {
     active.current++;
     mic.cancel();
+    voiceSelection.current = undefined;
+    setAnnotating(false);
+    setMarquee(undefined);
     setMarks([]);
     setSaid([]);
     speech.current = [];
@@ -287,9 +303,12 @@ function Studio() {
     player.stop();
     setPhase("plan");
     areas.current = boxes();
-    if (carry && (selectedGroup.length || canvas.picked.includes(selected)))
-      setMarks([group(canvas.picked, areas.current)]);
-    pointer.current = p ?? { x: innerWidth / 2, y: innerHeight - 175 };
+    const selection =
+      carry && hasSelection ? group(canvas.picked, areas.current) : undefined;
+    if (selection) setMarks([selection]);
+    pointer.current = p ??
+      selection?.points.at(-1) ?? { x: innerWidth / 2, y: innerHeight - 175 };
+    return selection;
   }
   function pullBack(keep = true) {
     const last = saved.current;
@@ -307,39 +326,75 @@ function Studio() {
     extending.current = shift;
     if (
       marks.length >= slots - 1 &&
-      !(shift && ["group", "point"].includes(marks.at(-1)!.kind))
+      !(shift && !annotating && ["group", "point"].includes(marks.at(-1)!.kind))
     )
       return notice("Send this plan or undo a mark first.");
     areas.current = boxes();
     pointer.current = p;
     const at = Date.now();
+    const from = hit(p, areas.current);
     live.current = {
-      from: hit(p, areas.current),
+      from,
       at,
       end: at,
       points: [p],
       through: [],
-      kind: "stroke",
+      kind: !annotating && !from ? "marquee" : "stroke",
       voice: mic.recording ? at : undefined,
     };
   }
   function move(p: Point) {
     if (!planning) return;
     pointer.current = p;
+    if (live.current?.kind === "marquee") {
+      const first = live.current.points[0];
+      if (distance(first, p) >= 4) setMarquee(marqueeBox(first, p));
+      else setMarquee(undefined);
+      setFocus("");
+      return;
+    }
     const id = hit(p, areas.current);
     setFocus(id ?? "");
     const path = live.current?.points;
     if (path && distance(path.at(-1)!, p) > 1.5) path.push(p);
   }
-  function finish(p: Point) {
+  function finish(p: Point, shift = false) {
     if (!live.current) return;
+    const gesture = live.current;
+    if (gesture.kind === "marquee") {
+      live.current = null;
+      setMarquee(undefined);
+      const first = gesture.points[0];
+      if (distance(first, p) < 4) return;
+      const last = marks.at(-1);
+      const replaceSelection =
+        last &&
+        last.voice === undefined &&
+        ["group", "point"].includes(last.kind);
+      const add = replaceSelection && (extending.current || shift);
+      const ids = marqueeSelection(
+        marqueeBox(first, p),
+        areas.current,
+        add ? last.through : [],
+      );
+      if (!ids.length) return;
+      const rest = replaceSelection ? marks.slice(0, -1) : marks;
+      setMarks([
+        ...rest,
+        group(ids, areas.current, add ? last.at : gesture.at),
+      ]);
+      return;
+    }
     move(p);
-    const m = classify(live.current, areas.current);
+    const m = classify(gesture, areas.current, annotating);
+    live.current = null;
+    // Ink requires an explicit tool. A missed link must not leave a scribble.
+    if (!annotating && m.kind !== "point" && m.kind !== "link") return;
+    if (m.kind === "point" && !m.from) return;
     if (m.kind === "link") {
       // Keep the gesture's direction, even when only a few pointer events arrive.
       m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
     }
-    live.current = null;
     if (marks.length >= slots - 1 && (m.kind !== "point" || !m.to))
       return notice("Send this plan or undo a mark first.");
     if (extending.current && m.kind === "point" && m.to) {
@@ -373,10 +428,24 @@ function Studio() {
     ]);
   }
   function toggleVoice() {
-    if (planning && access === "locked") return select("access");
-    if (!planning || mic.busy) return;
-    player.stop();
+    if ((!planning && !hasSelection) || mic.busy || canvas.busy || live.current)
+      return;
+    if (access === "locked") return select("access");
+    if (!access) return notice("Waiting for the studio connection.");
+    if (idle) {
+      // Carry the selected IDs, never whatever happens to be under the pointer.
+      voiceSelection.current = start()?.at;
+    } else if (!mic.recording) {
+      const last = marks.at(-1);
+      voiceSelection.current = last?.kind === "group" ? last.at : undefined;
+      player.stop();
+    }
     void mic.toggle();
+  }
+  function toggleInk() {
+    if ((!idle && !planning) || live.current || canvas.busy) return;
+    if (idle) start(cursor.current ?? undefined);
+    setAnnotating(!annotating);
   }
   async function send() {
     if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
@@ -416,6 +485,7 @@ function Studio() {
         .map((s) => wordsAt(m, s)),
     }));
     previous.current = board;
+    setAnnotating(false);
     setPhase("working");
     setFocus("");
     setLabel("Reading your marks…");
@@ -484,13 +554,20 @@ function Studio() {
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") {
         if (selected) select("");
-        else if (review || done) pullBack();
+        else if (annotating) {
+          live.current = null;
+          setAnnotating(false);
+          if (!marks.length && !mic.recording && !mic.busy && !said.length)
+            reset();
+        } else if (review || done) pullBack();
         else if (!idle) reset();
         else player.stop();
         return;
       }
       if (
-        (e.target as HTMLElement).matches("input,textarea,select") ||
+        (e.target as HTMLElement).closest(
+          "input,textarea,select,[contenteditable],.dialkit-root",
+        ) ||
         canvas.busy ||
         e.repeat
       )
@@ -505,8 +582,10 @@ function Studio() {
       if (e.metaKey || e.altKey || e.ctrlKey) return;
       if (k === keys.pull && idle) {
         start(cursor.current ?? undefined);
-        if (cursor.current) setFocus(hit(cursor.current, areas.current) ?? "");
-      } else if (k === keys.voice && review) {
+        if (cursor.current && !hasSelection)
+          setFocus(hit(cursor.current, areas.current) ?? "");
+      } else if (k === keys.annotate) toggleInk();
+      else if (k === keys.voice && review) {
         pullBack();
         void mic.toggle();
       } else if (k === keys.voice) toggleVoice();
@@ -566,7 +645,7 @@ function Studio() {
         m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
       );
   const source = live.current?.from;
-  if (planning && source && focus && focus !== source)
+  if (planning && !annotating && source && focus && focus !== source)
     pairs.push({ from: source, to: focus });
   // Repeated instructions can refer to the same gap. Only the most recent
   // direction drives its pulse. The agent still gets every gesture in order.
@@ -763,7 +842,9 @@ function Studio() {
       <Strand
         phase={phase}
         tune={tune}
-        picked={selectedGroup}
+        picked={canvas.picked}
+        marquee={canvas.marquee ?? marquee}
+        annotating={annotating}
         marks={marks}
         live={live}
         pointer={pointer}
@@ -775,7 +856,7 @@ function Studio() {
       />
       {!idle && (
         <div
-          className={"paper " + phase}
+          className={"paper " + phase + (annotating ? " annotating" : "")}
           onPointerDown={(e) => {
             if (done) {
               reset();
@@ -811,10 +892,11 @@ function Studio() {
             if (retarget.current) {
               correct(point(e));
               retarget.current = null;
-            } else finish(point(e));
+            } else finish(point(e), e.shiftKey);
           }}
           onPointerCancel={() => {
             retarget.current = null;
+            setMarquee(undefined);
             live.current = null;
             setFocus("");
           }}
@@ -846,8 +928,8 @@ function Studio() {
       >
         <CircleHelp />
       </button>
-      <div className={"dock " + phase}>
-        {idle ? (
+      <div className={"dock " + phase} hidden={!!canvas.marquee}>
+        {idle && !hasSelection ? (
           <button
             className="pull"
             onPointerDown={(e) => {
@@ -869,61 +951,65 @@ function Studio() {
               if (!e.detail) start();
             }}
           >
-            {selectedGroup.length ? (
-              <span className="use-selection floating">
-                Use selection <kbd>{keys.pull}</kbd>
-              </span>
-            ) : (
-              <>
-                <span className="ball" aria-hidden />
-                <span>
-                  Pull string <kbd>{keys.pull}</kbd>
-                </span>
-              </>
-            )}
+            <span className="ball" aria-hidden />
+            <span>
+              Pull string <kbd>{keys.pull}</kbd>
+            </span>
           </button>
         ) : (
           <>
-            {planning && <span className="ball departing" aria-hidden />}
-            <div
-              className="hint"
-              aria-live="polite"
-              data-marks={marks.length}
-              data-targets={targets.join(" ")}
-            >
-              {label ||
-                (mic.busy
-                  ? "Transcribing…"
-                  : recording
-                    ? "Listening…"
-                    : transcript ||
-                      said.at(-1)?.text ||
-                      (targets.length
-                        ? pick?.kind === "group"
-                          ? targets.length + " selected · Shift-click to adjust"
-                          : pick?.kind === "point"
-                            ? "Shift-click to add another object"
-                            : "Point to another object or press Enter to send"
-                        : "Point and speak, click a card or drag between two"))}
-              {review && match?.to && (
-                <span className="repair">
-                  Drag from {describe(board, match.to)} to correct
-                </span>
-              )}
-            </div>
+            {planning && !marks.length && !recording && !annotating && (
+              <span className="ball departing" aria-hidden />
+            )}
+            {!idle && !marquee && (
+              <div
+                className="hint"
+                aria-live="polite"
+                data-marks={marks.length}
+                data-targets={targets.join(" ")}
+              >
+                {label ||
+                  (mic.busy
+                    ? "Transcribing…"
+                    : recording
+                      ? "Listening…"
+                      : annotating
+                        ? `Draw on the board · ${keys.annotate.toUpperCase()} to finish`
+                        : transcript ||
+                          said.at(-1)?.text ||
+                          (targets.length
+                            ? pick?.kind === "group"
+                              ? "Shift-click to adjust the selection"
+                              : pick?.kind === "point"
+                                ? "Shift-click to add another object"
+                                : "Point to another object or press Enter to send"
+                            : "Point and speak, click a card or drag between two"))}
+                {review && match?.to && (
+                  <span className="repair">
+                    Drag from {describe(board, match.to)} to correct
+                  </span>
+                )}
+              </div>
+            )}
             <div className="tools floating">
               <button
                 className="reel"
                 title="Put string away"
                 disabled={working}
-                onClick={() => (review || done ? pullBack() : reset())}
+                onClick={() => {
+                  if (idle) {
+                    canvas.clearSelection();
+                    select("");
+                  } else if (review || done) pullBack();
+                  else reset();
+                }}
               >
                 <X />
               </button>
-              {planning && (
+              {(planning || idle) && (
                 <>
                   <button
-                    className={recording ? "recording" : ""}
+                    className={recording ? "voice recording" : "voice"}
                     onClick={toggleVoice}
                     disabled={mic.busy}
                   >
@@ -931,21 +1017,38 @@ function Studio() {
                     {recording ? "Stop" : "Voice"}
                     <kbd>{keys.voice}</kbd>
                   </button>
-                  <i className="divider" />
                   <button
-                    className="icon"
-                    aria-label="Remove last mark"
-                    disabled={!marks.length}
-                    onClick={undoMark}
+                    className="ink"
+                    aria-label="Annotate"
+                    aria-pressed={annotating}
+                    title={`Annotate (${keys.annotate.toUpperCase()})`}
+                    onClick={toggleInk}
                   >
-                    <Undo2 />
+                    <Pencil />
+                    <kbd>{keys.annotate}</kbd>
                   </button>
-                  <span className="send" title="Press Enter to send your plan">
-                    <kbd>
-                      Enter <CornerDownLeft />
-                    </kbd>{" "}
-                    to send
-                  </span>
+                  {planning && (
+                    <>
+                      <i className="divider" />
+                      <button
+                        className="icon"
+                        aria-label="Remove last mark"
+                        disabled={!marks.length}
+                        onClick={undoMark}
+                      >
+                        <Undo2 />
+                      </button>
+                      <span
+                        className="send"
+                        title="Press Enter to send your plan"
+                      >
+                        <kbd>
+                          Enter <CornerDownLeft />
+                        </kbd>{" "}
+                        to send
+                      </span>
+                    </>
+                  )}
                 </>
               )}
               {working && <button onClick={reset}>Cancel</button>}
@@ -992,11 +1095,13 @@ function Studio() {
         <div className="popover guide">
           <div className="pop-head">Using the string{close}</div>
           <p>
-            Try connecting <b>First look</b> to <b>Line 3</b>. Press Enter, then
-            play the shot to hear the change.
+            Select a card and press <b>{keys.voice.toUpperCase()}</b> to speak.
+            Shift-click or drag a box around several cards to address them
+            together. Press Enter to send.
           </p>
           {[
             [keys.pull, "Pull the string"],
+            [keys.annotate, "Toggle annotation"],
             [keys.voice, "Toggle voice"],
             ["Enter", "Send your plan"],
             ["⌘ Z", "Undo a mark or edit"],
@@ -1010,9 +1115,9 @@ function Studio() {
             </div>
           ))}
           <p>
-            Drag cards to arrange them. Shift-click to select several. With the
-            string out, start in open space to draw freely. Rest on a card while
-            talking to attach words to it.
+            Drag cards to arrange them. Press {keys.pull.toUpperCase()} and drag
+            between two cards to link them. Press {keys.annotate.toUpperCase()}{" "}
+            to draw freely and again to select.
           </p>
           <p>
             Got the wrong line? Drag from the wrong line to the right one or say

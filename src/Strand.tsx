@@ -6,6 +6,7 @@ import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
+import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
 import { coil, track, Traveller, tail } from "./thread";
 
@@ -14,6 +15,8 @@ type Props = {
   phase: Phase;
   tune: Tuning;
   picked: string[];
+  marquee?: Rect;
+  annotating: boolean;
   strandTip: { current: (Point & { energy: number }) | null };
   marks: Mark[];
   live: { current: Mark | null };
@@ -71,6 +74,8 @@ export function Strand(props: Props) {
         let disc: DOMRect | undefined;
         let lift = 0;
         let route: ReturnType<typeof track> | undefined;
+        let box: ReturnType<typeof track> | undefined,
+          lastBox: Rect | undefined;
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
@@ -82,6 +87,28 @@ export function Strand(props: Props) {
           const state = latest.current;
           const { phase, marks, pointer, live, areas } = state;
           const boxes = areas.current;
+          if (state.marquee !== lastBox) {
+            dirty = true;
+            lastBox = state.marquee;
+            const r = lastBox;
+            box = r
+              ? track(
+                  new DOMRect(
+                    r.x,
+                    r.y,
+                    Math.max(1, r.width),
+                    Math.max(1, r.height),
+                  ),
+                  [],
+                  [],
+                  0,
+                  9,
+                  "marquee",
+                  true,
+                )
+              : undefined;
+            el.toggleAttribute("data-marquee", !!box);
+          }
           const { orb, string } = state.tune;
           const picked = state.picked.join(" ");
           const controls = [
@@ -159,10 +186,9 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const p = pointer.current;
-          const from = drawing ? hit(stroke.points[0], boxes) : undefined;
-          // A drag starting on a card lets the field show the relationship.
-          // A stroke starting in open space leaves freehand ink.
-          const preview = drawing && !from ? stroke : null;
+
+          // Only the annotation tool leaves freehand ink.
+          const preview = drawing && state.annotating ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
             if (["point", "hover", "link", "group"].includes(mark.kind))
@@ -209,15 +235,22 @@ export function Strand(props: Props) {
               ? target.from
               : target.to);
           const ids =
-            phase === "idle"
-              ? state.picked
-              : !drawing && target?.kind === "group"
-                ? target.through
-                : id
-                  ? [id]
-                  : [];
+            box || state.annotating
+              ? []
+              : phase === "idle"
+                ? state.picked
+                : !drawing && target?.kind === "group"
+                  ? target.through
+                  : id
+                    ? [id]
+                    : [];
           const key = ids.join(" ");
-          const geometry = key + ":" + string.gap + ":" + string.rounding;
+          const wrap =
+            phase === "idle" ||
+            target?.kind === "group" ||
+            target?.kind === "point";
+          const geometry =
+            key + ":" + string.gap + ":" + string.rounding + ":" + wrap;
           if (routeKey !== geometry || boxes !== routeBoxes) {
             routeKey = geometry;
             routeBoxes = boxes;
@@ -235,13 +268,16 @@ export function Strand(props: Props) {
                   string.gap,
                   string.rounding,
                   key,
+                  wrap,
                 )
               : undefined;
             if (route) el.dataset.orbit = key;
             else delete el.dataset.orbit;
           }
           let path: Point[] = [];
-          if (phase === "idle" && disc && !route) {
+          if (box) {
+            path = strand.enclose(box);
+          } else if (phase === "idle" && disc && !route) {
             const center = {
               x: disc.x + disc.width / 2,
               y: disc.y + disc.height / 2,
@@ -255,11 +291,11 @@ export function Strand(props: Props) {
                 : variant(orb.shape, center, radius, seconds, lift);
             if (reduced) strand.rest(path);
             else path = strand.home(t, path);
-          } else if (drawing && !from) {
+          } else if (drawing && state.annotating) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
             if (reduced) {
-              path = route?.group
+              path = route?.wrap
                 ? route.section(0, route.length)
                 : route
                   ? Array.from({ length: knots }, (_, i) =>
@@ -282,10 +318,11 @@ export function Strand(props: Props) {
             el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
           if (path.length) {
-            const atRest = phase === "idle" && !strand.returning && !route;
+            const atRest =
+              phase === "idle" && !strand.returning && !route && !box;
             // Long wraps share a few adjacent Rive slots to keep tight turns
             // intact. Each slot ends exactly where the next one begins.
-            const extent = route?.group ? route.length : 0;
+            const extent = box?.length ?? (route?.wrap ? route.length : 0);
             const pieces = Math.min(
               tip - used + 1,
               Math.max(1, Math.ceil(extent / 720)),
@@ -319,7 +356,7 @@ export function Strand(props: Props) {
               ? 2.25 + lift * 0.4
               : busy
                 ? 3.3
-                : route?.group
+                : box || route?.wrap
                   ? 2.15
                   : 2.65;
             for (let i = 0; i < pieces; i++) {

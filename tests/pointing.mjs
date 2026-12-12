@@ -98,7 +98,7 @@ try {
   );
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.keyboard.press("s");
+  await page.keyboard.press("a");
   const [x, y] = picture;
   await page.mouse.move(x, y - 114);
   await page.mouse.down();
