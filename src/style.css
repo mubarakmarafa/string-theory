@@ -6,6 +6,7 @@
     500 14px/20px "Inter Variable",
     sans-serif;
   color: #202020;
+  --muted: #6a6870;
   --purple: #6646ef;
   --dock-bottom: clamp(18px, 4.1vh, 48px);
   --disc-size: 62px;
@@ -70,11 +71,6 @@ body {
   padding: 0;
   width: 32px;
   color: #5d5d5d;
-}
-.tiny {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
 }
 .dark {
   color: #fff;
@@ -155,6 +151,18 @@ header {
   width: min(82vw, 1220px, calc(133vh + 62px));
   position: relative;
 }
+.board small {
+  color: var(--muted);
+}
+.board .tiny,
+.mini-play {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.board .tiny {
+  border-radius: 7px;
+}
 .row-label {
   gap: 8px;
   font-size: 15px;
@@ -174,13 +182,13 @@ header {
   font-weight: 550;
   line-height: 1;
   background: #ededee;
-  color: #777;
+  color: var(--muted);
   width: 19px;
   height: 19px;
   border-radius: 6px;
 }
 .duration {
-  color: #797979;
+  color: var(--muted);
   display: flex;
   gap: 6px;
   align-items: center;
@@ -247,13 +255,13 @@ header {
   font-size: 13px;
 }
 .caption > span:first-child {
-  color: #939393;
+  color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .caption .icon {
-  color: #8d8d8d;
-  margin-right: -4px;
+  color: var(--muted);
+  margin: -1px -5px -1px 0;
 }
 .row-label.script {
   margin-top: clamp(24px, 5.2vh, 62px);
@@ -293,13 +301,14 @@ header {
   font-size: 12px;
 }
 .assignment {
-  color: #888;
+  color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.meta .mini-play {
+  margin: -1.5px;
+}
 .mini-play {
-  width: 25px;
-  height: 25px;
   padding: 0;
   border-radius: 50%;
   background: #f2f2f2;
@@ -434,8 +443,12 @@ header {
 .object {
   left: 0;
   top: calc(100% + 5px);
-  width: max(100%, 228px);
+  min-width: 220px;
+  max-width: 320px;
   z-index: 8;
+}
+.shots .object {
+  padding-bottom: 18px;
 }
 .tile:last-child .object {
   left: auto;
@@ -444,6 +457,13 @@ header {
 .line-edit {
   top: auto;
   bottom: calc(100% + 10px);
+}
+.line-edit .pop-head {
+  gap: 8px;
+}
+.line-edit .dark {
+  height: auto;
+  align-self: stretch;
 }
 :where(main) input,
 :where(main) select,
@@ -615,6 +635,9 @@ small {
   flex-direction: column;
   gap: 10px;
 }
+.dock:has(.with-voice) {
+  z-index: 8;
+}
 .pull {
   height: auto;
   flex-direction: column;
@@ -698,9 +721,16 @@ small {
   width: 40px;
   padding: 0;
 }
+.tools .voice {
+  min-width: 107px;
+  justify-content: space-between;
+}
 .recording {
   color: #c03525;
   background: #fff1ea;
+}
+.recording:not(:disabled):hover {
+  background: #ffe7dd;
 }
 .hint,
 .toast {
@@ -854,5 +884,90 @@ small {
   }
   .assigned svg {
     display: none;
+  }
+}
+
+.tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.tools.with-voice {
+  flex-direction: column;
+  width: min(440px, calc(100vw - 32px));
+  height: auto;
+  padding: 6px 10px 9px;
+  gap: 8px;
+}
+.hint.conversation {
+  width: 100%;
+  padding: 8px 6px 12px;
+  border-radius: 0;
+  border-bottom: 1px solid #ececef;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  text-align: left;
+  line-height: 20px;
+}
+.utterance {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.utterance > span:last-child {
+  overflow: auto;
+  max-height: 40px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  user-select: text;
+}
+.utterance [data-above] {
+  --top-ink: transparent;
+}
+.utterance [data-below] {
+  --bottom-ink: transparent;
+}
+.utterance :is([data-above], [data-below]) {
+  mask-image: linear-gradient(
+    var(--top-ink, #000),
+    #000 14px,
+    #000 calc(100% - 14px),
+    var(--bottom-ink, #000)
+  );
+}
+.speaker,
+.waiting,
+.voice-fallback {
+  color: var(--muted);
+}
+.speaker,
+.voice-fallback {
+  font-size: 12px;
+}
+.live-reply,
+.voice-fallback {
+  margin-top: 6px;
+}
+.live-reply {
+  color: #5636d6;
+}
+.live-reply svg {
+  margin: 1px 0 0 2px;
+}
+@media (max-height: 780px) {
+  .tools.with-voice {
+    padding-top: 0;
+    gap: 5px;
+  }
+  .hint.conversation {
+    padding: 6px;
+  }
+  .live-reply,
+  .voice-fallback {
+    margin-top: 4px;
   }
 }

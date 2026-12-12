@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 if (!process.env.TEST_WAV)
@@ -10,10 +11,39 @@ const browser = await chromium.launch({
     "--use-file-for-fake-audio-capture=" + process.env.TEST_WAV,
   ],
 });
-const page = await browser.newPage({ permissions: ["microphone"] });
+const page = await browser.newPage({
+  permissions: ["microphone"],
+  viewport: { width: 1440, height: 900 },
+});
+const shoot = async (name) => {
+  if (!process.env.SCREENSHOTS) return;
+  mkdirSync(process.env.SCREENSHOTS, { recursive: true });
+  await page.screenshot({
+    path: process.env.SCREENSHOTS + "/" + name + ".png",
+  });
+};
+let uploads = 0,
+  audioFrames = 0;
+page.on("websocket", (socket) => {
+  socket.on("framereceived", ({ payload }) => {
+    try {
+      const event = JSON.parse(payload);
+      if (event.type === "response.output_audio.delta") audioFrames++;
+      if (event.message_type && !event.message_type.includes("partial"))
+        console.log(event.message_type);
+      if (event.type === "error")
+        console.log("Voice session error", event.error?.code);
+    } catch {}
+  });
+});
 let directs = 0;
 page.on("pageerror", (e) => console.error(e.message));
 page.on("request", (req) => {
+  if (
+    req.url().endsWith("/api/studio") &&
+    req.postDataJSON()?.action === "listen"
+  )
+    uploads++;
   if (
     req.url().endsWith("/api/studio") &&
     req.postDataJSON()?.action === "direct"
@@ -25,19 +55,31 @@ page.on("request", (req) => {
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await page.waitForSelector(".strand[data-engine=rive]");
+  if (process.env.DEMO_CODE) {
+    await page.locator(".unlock").click();
+    await page.locator(".access input").fill(process.env.DEMO_CODE);
+    await page.locator(".access input").press("Enter");
+    await page.waitForSelector(".unlock", { state: "hidden" });
+  }
   await page.locator('[data-id="line2"]').click();
   await page.keyboard.press("v");
   await page.waitForSelector(".recording");
-  await page.waitForTimeout(3720);
-  const transcript = page.waitForResponse(
-    (r) =>
-      r.url().endsWith("/api/studio") &&
-      r.request().postDataJSON()?.action === "listen",
-  );
+  await page
+    .locator(".tools .user-words")
+    .filter({ hasText: /deeper/i })
+    .waitFor({ timeout: 10000 });
+  await shoot("listening");
+  await page.locator(".tools .live-reply").waitFor({ timeout: 12000 });
+  await page.waitForTimeout(1600);
+  console.log("Live reply", await page.locator(".live-reply").innerText());
+  assert.ok(audioFrames > 0);
+  await shoot("reply");
+  assert.equal(directs, 0);
   await page.keyboard.press("v");
-  console.log("Speech:", await (await transcript).text());
-  await page.waitForTimeout(300);
-  console.log("Plan:", await page.locator(".hint").innerText());
+  await page.locator(".tools .voice:enabled:not(.recording)").waitFor();
+  console.log("Plan", await page.locator(".hint").innerText());
+  await shoot("ready");
+  assert.equal(uploads, 0);
   assert.equal(directs, 0);
   const reply = page.waitForResponse(
     (r) =>

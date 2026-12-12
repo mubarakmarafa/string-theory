@@ -62,6 +62,60 @@ export default async function studio(req, res) {
       return json(res, 200, await direct(body, env.AGENT_KEY));
     }
     const headers = { "xi-api-key": env.SPEECH_KEY };
+    if (action === "captionSession" || action === "voiceSession") {
+      const caption = action === "captionSession";
+      const result = await fetch(
+        env.SPEECH_URL +
+          (caption
+            ? "/single-use-token/realtime_scribe"
+            : "/convai/realtime/client_secrets"),
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(6000),
+          body: JSON.stringify(
+            caption
+              ? { max_session_duration_seconds: 60 }
+              : {
+                  session: {
+                    type: "realtime",
+                    model: env.LIVE_VOICE_MODEL,
+                    max_duration_seconds: 60,
+                    audio: {
+                      input: {
+                        turn_detection: {
+                          type: "semantic_vad",
+                          eagerness: "medium",
+                        },
+                      },
+                      output: { voice: ids[0] },
+                    },
+                  },
+                },
+          ),
+        },
+      );
+      if (!result.ok) throw Error("Session unavailable");
+      const { token, value } = await result.json();
+      const url = new URL(
+        env.SPEECH_URL +
+          (caption ? "/speech-to-text/realtime" : "/convai/realtime"),
+      );
+      url.protocol = "wss:";
+      if (caption && token) {
+        url.search = new URLSearchParams({
+          model_id: "scribe_v2_realtime",
+          audio_format: "pcm_24000",
+          include_timestamps: "true",
+          commit_strategy: "manual",
+          token,
+        }).toString();
+        return json(res, 200, { url: url.href });
+      }
+      if (!caption && value)
+        return json(res, 200, { url: url.href, secret: value });
+      throw Error("Session unavailable");
+    }
     const call = (path, payload) =>
       fetch(env.SPEECH_URL + path, {
         method: "POST",
@@ -137,6 +191,8 @@ export default async function studio(req, res) {
         {
           direct: "The agent couldn’t apply that plan.",
           listen: "Transcription failed.",
+          captionSession: "Live captions unavailable.",
+          voiceSession: "Live replies unavailable.",
           speak: "Audio unavailable.",
         }[action] + " Try again.",
     });

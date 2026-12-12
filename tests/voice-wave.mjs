@@ -134,7 +134,7 @@ try {
   await page.waitForSelector(".recording");
   await page.keyboard.press("Escape");
   await page.waitForFunction(
-    () => window.meters.length === 2 && !window.input.stream.active,
+    () => window.meters.length === 4 && !window.input.stream.active,
   );
   assert.ok(await closed());
   await page.evaluate(() => window.input.ctx.close());
@@ -143,12 +143,21 @@ try {
   await page.mouse.click(card.x + 32, card.y + 32);
   await page.keyboard.press("Enter");
   await page.waitForFunction(
-    () => window.reply?.active && window.meters.length === 3,
+    () => window.reply?.active && window.meters.length === 5,
   );
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !window.reply.active);
   assert.ok(await closed());
-  assert.deepEqual(calls, ["status", "listen", "direct", "speak"]);
+  assert.deepEqual(calls, [
+    "status",
+    "captionSession",
+    "voiceSession",
+    "listen",
+    "captionSession",
+    "voiceSession",
+    "direct",
+    "speak",
+  ]);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

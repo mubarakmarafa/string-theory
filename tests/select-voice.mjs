@@ -47,6 +47,7 @@ async function directVoice(ids, name) {
   await page.locator(".recording").waitFor({ timeout: 5000 });
   await page.waitForTimeout(700);
   assert.equal(await page.locator(".strand" + orbit).count(), 1);
+  assert.match(await page.locator(".user-words").innerText(), /when you stop/);
   await save(name + "-listening");
   await page.keyboard.press("v");
   await page.getByText(transcript, { exact: true }).waitFor({ timeout: 5000 });
@@ -82,6 +83,9 @@ try {
   });
   await page.route("**/api/studio", (route) => {
     const body = route.request().postDataJSON();
+    // If live access is interrupted, the local recording still submits once.
+    if (["voiceSession", "captionSession"].includes(body.action))
+      return route.fulfill({ status: 502, json: { error: "Service offline" } });
     if (body.action === "listen") {
       recordings++;
       return route.fulfill({ json: { text: transcript } });
