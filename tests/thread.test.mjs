@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { coil, tail, track, Traveller } from "../src/thread.ts";
+import { coil, redraw, tail, track, Traveller } from "../src/thread.ts";
 import { distance, sample } from "../src/model.ts";
 
 const length = (p) =>
@@ -38,13 +38,55 @@ test("a hovered arc tightens on click and a stretch carries through a group chan
     x: p.x,
     y: p.y + Math.max(0, p.y - 244),
   }));
-  motion.reshape(stretched);
   const pair = track(a, [b], [], 5, 19, "a b", true);
+  motion.reshape(
+    stretched,
+    pair,
+    b,
+    { draw: 185, retract: 100, ease: 2.2 },
+    1200,
+  );
   const start = motion.step(1200, 16, a, pair, 0);
   assert.deepEqual(start[0], stretched[0]);
   assert.ok(Math.max(...start.map((p) => p.y)) > 320);
   for (let t = 1216; t < 1600; t += 16) motion.step(t, 16, a, pair, 0);
   assert.ok(Math.abs(length(motion.path) - pair.length + pair.opening) < 1);
+});
+
+test("the tips depart from the facing edge, travel up opposite sides and return along the rims", () => {
+  const below = { ...a, y: 400, bottom: 580 };
+  const aim = { x: a.x + a.width / 2, y: a.y + a.height / 2 };
+  const single = track(below, [], [], 5, 19, "below", true, 0.92);
+  const pair = track(below, [a], [], 5, 19, "below top", true, 0.92);
+  const timing = { draw: 185, retract: 100, ease: 2.2 };
+  for (const [before, after] of [
+    [single, pair],
+    [pair, single],
+  ]) {
+    const path = sample(
+      before.section(130, before.length - before.opening),
+      123,
+    );
+    const trip = redraw(path, after, aim, timing);
+    const departure = trip.duration - timing.retract - timing.draw;
+    const facing = trip.frame(departure);
+    assert.ok(facing[0].x > aim.x && facing.at(-1).x < aim.x);
+    const along = trip.frame(departure + (before === single ? 141 : 35));
+    assert.ok(along[0].x > a.x + a.width && along.at(-1).x < a.x);
+    for (let ms = 0; ms < trip.duration; ms += 8) {
+      const pts = trip.frame(ms);
+      assert.ok(Math.max(...pts.map((p) => p.y)) >= below.bottom + 4);
+      for (const p of pts) {
+        assert.ok(
+          Math.min(
+            ...[before, after].map((r) => distance(p, r.at(r.closest(p)))),
+          ) < 5,
+        );
+      }
+    }
+    const finish = trip.frame(trip.duration);
+    assert.ok(Math.abs(length(finish) - after.length + after.opening) < 1);
+  }
 });
 
 test("the box stays paid out as it settles around a single card or a group", () => {

@@ -110,6 +110,16 @@ export function track(
       : rim(a, gap, radius),
     tautness,
   );
+  const rimPath = perimeter(points);
+  return {
+    ...rimPath,
+    wrap,
+    key,
+    opening: Math.min(opening, rimPath.length * 0.28),
+  };
+}
+
+function perimeter(points: Point[]) {
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
@@ -167,9 +177,6 @@ export function track(
     at,
     closest,
     section,
-    wrap,
-    key,
-    opening: Math.min(opening, length * 0.28),
   };
 }
 
@@ -223,6 +230,70 @@ function tripHome(path: Point[], destination: Point[], start: number) {
   };
 }
 
+type Rim = ReturnType<typeof track>;
+
+// Start at the edge facing the card that changed. Find the longest run
+// that belongs to both outlines. It can stay on the board throughout.
+export function redraw(
+  path: Point[],
+  next: Rim,
+  aim: Point,
+  timing: { draw: number; retract: number; ease: number },
+) {
+  const old = perimeter([...path, path[0]]);
+  const gap = distance(path[0], path.at(-1)!);
+  const departure = old.closest(aim);
+  const steps = Math.min(512, Math.ceil(old.length / 5));
+  let first = 0,
+    last = 0,
+    run = 0;
+  for (let i = 0; i <= steps; i++) {
+    const s = (i / steps) * old.length;
+    const p = old.at(departure + s);
+    const d = next.closest(p);
+    if (distance(p, next.at(d)) > 3) {
+      run = ((i + 1) / steps) * old.length;
+    } else if (s - run > last - first) {
+      first = run;
+      last = s;
+    }
+  }
+  const begin = next.closest(old.at(departure + first));
+  const end = next.closest(old.at(departure + last));
+  const span = Math.min(
+    next.length - next.opening,
+    (end - begin + next.length) % next.length,
+  );
+  const extend = (next.length - next.opening - span) / 2;
+  // The opening takes the shorter way around before the tips peel back.
+  const from = old.length - gap / 2;
+  const travel =
+    ((departure - from + 1.5 * old.length) % old.length) - old.length / 2;
+  const seek = Math.min(85, Math.abs(travel) / 4);
+  const duration = seek + timing.retract + timing.draw;
+  const ease = (u: number) => 1 - (1 - Math.min(1, u)) ** timing.ease;
+  return {
+    duration,
+    offset: begin - extend,
+    frame(ms: number) {
+      if (ms <= 0) return path;
+      if (ms < seek)
+        return old.section(
+          from + travel * ease(ms / seek) - gap / 2,
+          old.length - gap,
+        );
+      if (ms < seek + timing.retract) {
+        const k = ease((ms - seek) / timing.retract);
+        const a = gap / 2 + (first - gap / 2) * k,
+          b = old.length - gap / 2 + (last - old.length + gap / 2) * k;
+        return old.section(departure + b, b - a);
+      }
+      const d = extend * ease((ms - seek - timing.retract) / timing.draw);
+      return next.section(begin + span + d, span + 2 * d);
+    },
+  };
+}
+
 export class Traveller {
   path: Point[] = [];
   private lead?: Point;
@@ -246,19 +317,22 @@ export class Traveller {
     this.path = box.section(0, box.length);
     return this.path;
   }
-  // A Shift-click pays out the strand from the *visible* elastic bend.
-  // Reuse the box release, preserving the existing opening and winding.
-  reshape(path: Point[]) {
-    const last = path.length - 1;
-    this.follow(path[last]);
-    this.path = path;
-    this.box = {
-      length: last,
-      at: (d) => {
-        const j = Math.min(Math.floor(d), last - 1);
-        return mix(path[j], path[j + 1], d - j);
-      },
-    };
+  private redraw?: ReturnType<typeof redraw>;
+  reshape(
+    path: Point[],
+    route: Rim,
+    aim: Point,
+    timing: Parameters<typeof redraw>[3],
+    t: number,
+  ) {
+    this.follow(path.at(-1)!);
+    this.route = route;
+    this.landing = t;
+    this.coverage = 1;
+    this.redraw = redraw(path, route, aim, timing);
+  }
+  get drawingEnds() {
+    return !!this.redraw;
   }
   get onRim() {
     return this.wrapped;
@@ -269,6 +343,7 @@ export class Traveller {
   }
 
   home(t: number, points: Point[]) {
+    this.redraw = undefined;
     this.box = undefined;
     if (this.lead && this.path.length) {
       this.trip ??= tripHome(this.path, points, t);
@@ -279,12 +354,14 @@ export class Traveller {
     return this.path;
   }
   rest(points: Point[]) {
+    this.redraw = undefined;
     this.trip = undefined;
     this.path = points;
     this.lead = undefined;
     this.route = undefined;
   }
   follow(point: Point) {
+    this.redraw = undefined;
     this.box = undefined;
     this.settling = undefined;
     this.trip = undefined;
@@ -324,6 +401,17 @@ export class Traveller {
         Math.max(8, this.restLength * Math.pow(1 - age / 145, 1.5)),
       );
       return this.path;
+    }
+    if (this.redraw) {
+      const change = this.redraw;
+      if (route === this.route && t - this.landing < change.duration) {
+        this.path = change.frame(t - this.landing);
+        this.lead = this.path.at(-1);
+        return this.path;
+      }
+      this.offset = change.offset;
+      this.landing = t - 650;
+      this.redraw = undefined;
     }
     // During a move or zoom, keep the same phase along the changing rim.
     if (

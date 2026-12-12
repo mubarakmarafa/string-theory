@@ -11,6 +11,10 @@ type Tuning = {
   stretch: number;
 };
 
+export function rubberWidth(strain: number, thinning: number) {
+  return 1 - strain * thinning;
+}
+
 function springs(route: Route) {
   const count = Math.min(640, Math.max(32, Math.ceil(route.length / 9)));
   return Array.from({ length: count }, (_, i) => {
@@ -36,11 +40,19 @@ export class Magnet {
   private route?: Route;
   private nodes: ReturnType<typeof springs> = [];
   private moving = false;
+  private travel = 0;
+
+  get strain() {
+    // Use the furthest spring, so the stroke also relaxes on the return trip.
+    const t = Math.min(1, this.travel / 140);
+    return t + 0.7 * t * (1 - t);
+  }
 
   reset() {
     if (!this.route) return;
     this.route = undefined;
     this.moving = false;
+    this.travel = 0;
     this.nodes = [];
   }
 
@@ -113,6 +125,7 @@ export class Magnet {
     const steps = Math.max(1, Math.ceil(seconds * 240));
     const h = seconds / steps;
     this.moving = false;
+    this.travel = 0;
     for (let i = 0; i < n; i++) {
       const node = this.nodes[i];
       const arc = Math.abs((i * length) / n - anchor);
@@ -148,6 +161,7 @@ export class Magnet {
         node.y *= cap / extent;
         node.vx = node.vy = 0;
       }
+      this.travel = Math.max(this.travel, Math.min(extent, cap));
       if (
         Math.abs(node.x) +
           Math.abs(node.y) +
@@ -157,7 +171,10 @@ export class Magnet {
       )
         this.moving = true;
     }
-    if (!this.moving) return points;
+    if (!this.moving) {
+      this.travel = 0;
+      return points;
+    }
     const start = route.closest(points[0]);
     const end = route.closest(points.at(-1)!);
     const span = end - start > 1e-6 ? end - start : end + length - start;

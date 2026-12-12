@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Magnet } from "../src/magnet.ts";
+import { Magnet, rubberWidth } from "../src/magnet.ts";
 import { track } from "../src/thread.ts";
 import { distance, sample } from "../src/model.ts";
 
@@ -90,4 +90,36 @@ test("slow frames and lively springs cannot pull the string back across the card
       assert.ok(p.y <= points[j].y + 0.001);
     });
   }
+});
+
+test("the stroke thins with actual spring travel and fills back out on release", () => {
+  const m = new Magnet();
+  assert.equal(rubberWidth(m.strain, 0.56), 1);
+  settle(m, aim, other);
+  const hover = m.strain;
+  assert.ok(hover > 0 && hover < 0.08);
+  m.bend(points, rim, aim, other, true, 16, tuning);
+  const starting = m.strain;
+  settle(m, aim, other, true);
+  const stretched = m.strain;
+  assert.ok(hover < starting && starting < stretched);
+  assert.ok(stretched > 0.53 && stretched < 0.57);
+  assert.ok(rubberWidth(stretched, 0.56) < rubberWidth(hover, 0.56));
+  assert.equal(rubberWidth(stretched, 0), 1);
+  m.bend(points, rim, null, undefined, false, 16, tuning);
+  assert.ok(m.strain < stretched && m.strain > hover);
+  settle(m, null);
+  assert.equal(m.strain, 0);
+});
+
+test("strain saturates on a long pull and clears on reset", () => {
+  const m = new Magnet();
+  const far = { ...other, y: -200 };
+  const cursor = { ...aim, y: -80 };
+  for (let i = 0; i < 60; i++)
+    m.bend(points, rim, cursor, far, true, 16, { ...tuning, stretch: 160 });
+  assert.equal(m.strain, 1);
+  assert.equal(rubberWidth(m.strain, 0.56), 1 - 0.56);
+  m.reset();
+  assert.equal(m.strain, 0);
 });
