@@ -1,3 +1,11 @@
+import {
+  boardTools,
+  capabilities,
+  controlSummary,
+  runPlan,
+  withoutOverlap,
+} from "./runtime.mjs";
+import { respond } from "./respond.mjs";
 const pick = (...values) => ({ type: "string", enum: values });
 const text = { type: "string" };
 const shot = pick("shot1", "shot2", "shot3", "shot4");
@@ -68,6 +76,7 @@ const tools = [
 ];
 const spokenTools = [
   ...tools,
+  ...boardTools,
   tool(
     "grade",
     "Create or refine a color treatment on the existing shot. Give it a short name and choose the relevant inspector sliders. Only for a spoken request to adjust the picture or its controls. Never for a voice or script change.",
@@ -107,7 +116,8 @@ function toolsFor({ marks, speech }) {
 
 export function readBoard(board, layout = {}) {
   return {
-    shots: board.shots.map(({ id, name, line, look }, i) => ({
+    shots: board.shots.map(({ id, name, line, look, dials }, i) => ({
+      controls: controlSummary({ dials }),
       id,
       name,
       line,
@@ -116,7 +126,14 @@ export function readBoard(board, layout = {}) {
       type: "shot",
       bounds: layout[id],
     })),
-    lines: board.lines.map(({ id, name, text, voice }) => ({
+    cuts: (board.cuts ?? []).map(({ dials, ...cut }) => ({
+      ...cut,
+      controls: controlSummary({ dials }),
+      bounds: layout[cut.id],
+    })),
+    lines: board.lines.map(({ id, name, text, voice, dials, sound }) => ({
+      controls: controlSummary({ dials }),
+      sound,
       id,
       name,
       text,
@@ -128,7 +145,9 @@ export function readBoard(board, layout = {}) {
 }
 export function readString({ board, marks, speech }) {
   const named = (id) =>
-    [...board.shots, ...board.lines].find((x) => x.id === id)?.name;
+    [...board.shots, ...board.lines, ...(board.cuts ?? [])].find(
+      (x) => x.id === id,
+    )?.name;
   const target = (id) => id && { id, name: named(id) };
   return {
     marks: marks.map((m) => ({
@@ -241,6 +260,7 @@ export function perform(input, calls) {
       [a.name, b.name] = [b.name, a.name];
       [a.image, b.image] = [b.image, a.image];
       [a.look, b.look] = [b.look, a.look];
+      [a.dials, b.dials] = [b.dials, a.dials];
     }
     if (name === "grade") {
       const s = get(args.shot);
@@ -263,6 +283,7 @@ export function perform(input, calls) {
         unchanged.push(title + " on " + s.name);
         continue;
       }
+      if (s.dials) s.dials = withoutOverlap(s.dials, look.controls);
       s.look = look;
       changes.add(s.id);
       reports.push(title + " on " + s.name);
@@ -293,9 +314,12 @@ export function perform(input, calls) {
   }
   const report = reports.join(". ") + ".";
   if (JSON.stringify(board) === JSON.stringify(next))
-    return review(
-      "Already set. " + (unchanged.length ? unchanged[0] + "." : report),
-    );
+    return {
+      ...review(
+        "Already set. " + (unchanged.length ? unchanged[0] + "." : report),
+      ),
+      unchanged: true,
+    };
   // When two gestures compete for one shot, keep the choice visible for review.
   const assignments = calls
     .filter((c) => c.name === "assign")
@@ -320,37 +344,55 @@ export async function direct(input, key) {
     string: readString(input),
     canUndo: input.canUndo,
   };
-  const available = toolsFor(input);
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + key,
-      "Content-Type": "application/json",
-    },
-    signal: AbortSignal.timeout(25000),
-    body: JSON.stringify({
-      model: "gpt-4.1-mini",
-      temperature: 0,
-      max_completion_tokens: 800,
+  const choices = toolsFor(input);
+  const available = input.inspector
+    ? choices.filter((t) =>
+        ["control", "grade", "report"].includes(t.function.name),
+      )
+    : choices;
+  const tier = process.env.AGENT_TIER || "default";
+  const model =
+    process.env.AGENT_MODEL ||
+    (tier === "ultrafast" ? "gpt-6.1-sol" : "gpt-4.1-mini");
+  const signal = AbortSignal.timeout(32000);
+  const guide = [
+    instructions,
+    choices === spokenTools ? gradeInstructions + " " + capabilities : "",
+    input.inspector
+      ? `The user is inside the inspector for ${input.inspector}. Only add or adjust controls for this asset. Leave the rest of the ad untouched. Prefer a single custom slider for a combined effect. Use the crossfade preset for a cut audio fade. Use report for unsupported requests.`
+      : "",
+  ].join(" ");
+  let feedback;
+  for (let round = 0; round < 2; round++) {
+    const { calls } = await respond({
+      key,
+      model,
+      tier,
+      instructions: guide,
       tools: available,
-      parallel_tool_calls: allowsBatch(available),
-      tool_choice: "required",
-      messages: [
-        {
-          role: "system",
-          content:
-            available === spokenTools
-              ? instructions + " " + gradeInstructions
-              : instructions,
-        },
-        { role: "user", content: JSON.stringify(context) },
-      ],
-    }),
-  });
-  if (!r.ok) throw Error("Agent returned " + r.status);
-  const result = await r.json();
-  const calls = result.choices[0].message.tool_calls?.map(
-    ({ function: fn }) => ({ name: fn.name, args: JSON.parse(fn.arguments) }),
-  );
-  return perform(input, calls);
+      parallel: allowsBatch(choices),
+      input: JSON.stringify({ ...context, feedback }),
+      signal,
+    });
+    if (
+      input.inspector &&
+      calls.some(
+        ({ name, args }) =>
+          name !== "report" && (args.target ?? args.shot) !== input.inspector,
+      )
+    )
+      return {
+        review: true,
+        report: "Which adjustment should I put on this card?",
+        board: input.board,
+        changed: [],
+      };
+    const result = await runPlan(input, calls, perform);
+    if (!result.repair || round === 1) return result;
+    feedback = {
+      failed: calls,
+      reason:
+        "A control failed validation. Use the crossfade preset for audio transitions. Valid cut outputs are fade, volume, offset. Valid shot outputs are warmth, contrast, brightness, saturation. Valid script outputs are volume, rate, start. Rewrite the complete plan. Keep each numeric result inside its permitted range at all 101 steps, with the same keys on every step.",
+    };
+  }
 }

@@ -1,6 +1,11 @@
 {
   "framework": "vite",
-  "functions": { "api/studio.mjs": { "maxDuration": 45 } },
+  "functions": {
+    "api/studio.mjs": {
+      "maxDuration": 45,
+      "includeFiles": "node_modules/@jitl/quickjs-wasmfile-release-sync/dist/*.wasm"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

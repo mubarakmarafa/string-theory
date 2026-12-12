@@ -24,12 +24,14 @@ test("the agent chooses the inspector controls and sets a look on one picture", 
   t.mock.method(globalThis, "fetch", async (_, options) => {
     request = JSON.parse(options.body);
     const call = {
-      function: { name: warm.name, arguments: JSON.stringify(warm.args) },
+      type: "function_call",
+      name: warm.name,
+      arguments: JSON.stringify(warm.args),
     };
-    return Response.json({ choices: [{ message: { tool_calls: [call] } }] });
+    return Response.json({ status: "completed", output: [call] });
   });
   const result = await direct(plan(), "test");
-  const tool = request.tools.find((t) => t.function.name === "grade").function;
+  const tool = request.tools.find((t) => t.name === "grade");
   assert.equal(tool.strict, true);
   assert.equal(
     tool.parameters.properties.controls.items.additionalProperties,

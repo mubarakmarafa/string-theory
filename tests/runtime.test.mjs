@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { direct } from "../server/agent.mjs";
+import { initial } from "../src/model.ts";
+
+// Only the model response is simulated. The live tool schemas, sandbox,
+// selection checks, geometry and complete-turn rollback all run here.
+function replies(t, ...plans) {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(new URL(url).pathname, "/v1/responses");
+    const body = JSON.parse(options.body);
+    requests.push({ ...body, input: JSON.parse(body.input) });
+    const plan = plans.shift();
+    assert.ok(plan, "Unexpected model request");
+    return Response.json({
+      status: "completed",
+      output: plan.map(({ name, args }) => ({
+        type: "function_call",
+        name,
+        arguments: JSON.stringify(args),
+      })),
+    });
+  });
+  return requests;
+}
+function scene(text, ...ids) {
+  return {
+    board: structuredClone(initial),
+    marks: ids.length ? [{ kind: "group", through: ids }] : [],
+    speech: [{ text, focus: [] }],
+    layout: {
+      shot1: [-140, -40, 200, 160],
+      shot2: [100, -40, 200, 160],
+      line2: [110, 350, 180, 90],
+    },
+    offsets: { shot2: { x: 10, y: 5, z: 1 } },
+  };
+}
+
+const custom = (
+  code = "return {warmth: amount*0.6, contrast: -(amount**2)/200};",
+) => ({
+  name: "control",
+  args: {
+    target: "shot2",
+    name: "Late sun",
+    amount: 60,
+    preset: "custom",
+    code,
+  },
+});
+const nudge = {
+  name: "move",
+  args: {
+    ids: ["shot2"],
+    relation: "nudge",
+    anchor: null,
+    gap: 0,
+    dx: 24,
+    dy: -20,
+  },
+};
+const below = {
+  name: "move",
+  args: {
+    ids: ["line2"],
+    relation: "below",
+    anchor: "shot2",
+    gap: 20,
+    dx: 0,
+    dy: 0,
+  },
+};
+const cast = { name: "cast", args: { line: "line2", voice: "Leo" } };
+const join = {
+  name: "join",
+  args: { first: "shot1", second: "shot2", target: null, offset: -0.35 },
+};
+const crossfade = {
+  name: "control",
+  args: {
+    target: "cut1",
+    name: "Crossfade",
+    amount: 35,
+    preset: "crossfade",
+    code: "",
+  },
+};
+
+test("one plan casts a line, moves it relative to a moved shot and installs a generated curve", async (t) => {
+  replies(t, [cast, nudge, below, custom()]);
+  const input = scene(
+    "Use Leo, move the shot and put the line under it. Add a late sun slider.",
+    "shot2",
+    "line2",
+  );
+  // The camera is zoomed in. Relative placement uses world-space edges.
+  input.world = input.layout;
+  input.layout = Object.fromEntries(
+    Object.entries(input.world).map(([id, box]) => [id, box.map((v) => v * 2)]),
+  );
+  const before = structuredClone(input);
+  const result = await direct(input, "test");
+  assert.equal(result.review, false);
+  assert.deepEqual(input, before);
+  assert.deepEqual(result.changed.toSorted(), ["line2", "shot2"]);
+  assert.deepEqual(result.offsets, {
+    shot2: { x: 34, y: -15, z: 2 },
+    line2: { x: 24, y: -230, z: 3 },
+  });
+  assert.equal(result.board.lines[1].voice, 1);
+  const shot = result.board.shots[1];
+  assert.equal(shot.look.warmth, 36);
+  assert.equal(shot.look.contrast, -18);
+  const [dial] = shot.dials;
+  assert.equal(dial.samples.length, 101);
+  assert.deepEqual(dial.samples[25], { warmth: 15, contrast: -3.125 });
+  assert.ok(!("code" in dial));
+});
+
+test("a freshly joined pair can receive a crossfade in the same turn", async (t) => {
+  // Parallel tool calls can arrive in reverse dependency order.
+  replies(t, [crossfade, join]);
+  const result = await direct(
+    scene("Join these shots and give the cut a crossfade.", "shot1", "shot2"),
+    "test",
+  );
+  assert.equal(result.review, false);
+  assert.equal(result.created, "cut1");
+  assert.deepEqual(result.changed, ["cut1"]);
+  const [cut] = result.board.cuts;
+  assert.equal(cut.offset, -0.35);
+  assert.equal(cut.fade, 0.35);
+  assert.deepEqual(cut.dials[0].samples[100], { fade: 1 });
+  assert.ok(result.offsets.cut1.y < -200);
+});
+
+test("the model sees dial endpoints for shots, script and cuts without the full sample tables", async (t) => {
+  const volume = {
+    name: "control",
+    args: {
+      preset: "volume",
+      code: "",
+      target: "line2",
+      name: "Level",
+      amount: 75,
+    },
+  };
+  const requests = replies(
+    t,
+    [custom(), volume, crossfade],
+    [{ name: "report", args: { question: "Which slider?" } }],
+  );
+  const input = scene("Add controls for the image, line and clip.");
+  input.board.cuts = [
+    { id: "cut1", name: "Cut 1", first: "shot1", second: "shot2", offset: 0 },
+  ];
+  const result = await direct(input, "test");
+  assert.equal(result.review, false);
+  await direct(
+    { ...scene("Which controls are here?"), board: result.board },
+    "test",
+  );
+  const { board } = requests[1].input;
+  assert.doesNotMatch(JSON.stringify(board), /"samples"|"dials"|"code"/);
+  assert.deepEqual(board.shots[1].controls, [
+    {
+      name: "Late sun",
+      amount: 60,
+      from: { warmth: 0, contrast: 0 },
+      to: { warmth: 60, contrast: -50 },
+    },
+  ]);
+  assert.deepEqual(board.lines[1].controls, [
+    { name: "Level", amount: 75, from: { volume: 0 }, to: { volume: 1 } },
+  ]);
+  assert.deepEqual(board.cuts[0].controls, [
+    { name: "Crossfade", amount: 35, from: { fade: 0 }, to: { fade: 1 } },
+  ]);
+});
+
+test("a rejected final step rolls back earlier edits, movement and controls", async (t) => {
+  replies(t, [
+    cast,
+    nudge,
+    custom(),
+    { name: "control", args: { ...custom().args, target: "shot1" } },
+  ]);
+  const input = scene(
+    "Change the voice, move these and add a slider.",
+    "line2",
+    "shot2",
+  );
+  const before = structuredClone(input);
+  const result = await direct(input, "test");
+  assert.equal(result.review, true);
+  assert.deepEqual(result.changed, []);
+  assert.equal(result.offsets, undefined);
+  assert.deepEqual(result.board, before.board);
+  assert.deepEqual(input, before);
+});
+
+test("inspector calls cannot apply standard or custom controls to another card", async (t) => {
+  const foreignDial = {
+    name: "control",
+    args: { ...custom().args, target: "shot1" },
+  };
+  const foreignGrade = {
+    name: "grade",
+    args: {
+      shot: "shot1",
+      name: "Noon",
+      controls: [{ key: "warmth", value: 12 }],
+    },
+  };
+  const requests = replies(t, [foreignDial], [custom(), foreignGrade]);
+  const input = { ...scene("Warm this shot."), inspector: "shot2" };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await direct(input, "test");
+    assert.equal(result.review, true);
+    assert.deepEqual(result.changed, []);
+    assert.deepEqual(result.board, initial);
+    assert.deepEqual(requests[attempt].tools.map((t) => t.name).sort(), [
+      "control",
+      "grade",
+      "report",
+    ]);
+  }
+});
+
+test("an already assigned line does not block a requested control", async (t) => {
+  replies(t, [
+    { name: "assign", args: { shot: "shot2", line: "line2" } },
+    custom(),
+  ]);
+  const result = await direct(
+    scene("Keep Line 2 and add a late sun dial.", "shot2"),
+    "test",
+  );
+  assert.equal(result.review, false);
+  assert.deepEqual(result.changed, ["shot2"]);
+  assert.equal(result.board.shots[1].dials[0].name, "Late sun");
+});
+
+test("an invalid step triggers one repair against the original board", async (t) => {
+  const bad = custom("return {warmth: amount === 73 ? 105 : amount};");
+  const requests = replies(t, [cast, nudge, bad], [cast, nudge, custom()]);
+  const result = await direct(
+    scene("Cast, move and add a slider.", "shot2", "line2"),
+    "test",
+  );
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].input.board, requests[0].input.board);
+  assert.deepEqual(requests[1].input.feedback.failed, [cast, nudge, bad]);
+  assert.equal(result.review, false);
+  assert.equal(result.offsets.shot2.x, 34);
+  assert.equal(result.board.lines[1].voice, 1);
+  assert.equal(result.board.shots[1].dials[0].samples[73].warmth, 43.8);
+});
+
+test("constant settings in different key orders fail after one retry", async (t) => {
+  const flat = custom(
+    "return amount % 2 ? {warmth: 1, brightness: 0} : {brightness: 0, warmth: 1};",
+  );
+  const requests = replies(t, [flat], [flat]);
+  const result = await direct(scene("Give me a sun control.", "shot2"), "test");
+  assert.equal(requests.length, 2);
+  assert.equal(result.review, true);
+  assert.deepEqual(result.changed, []);
+  assert.deepEqual(result.board, initial);
+});
