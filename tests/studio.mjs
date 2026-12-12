@@ -1,0 +1,186 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+
+const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
+const save = process.env.SCREENSHOTS;
+const shots = save || "/tmp/string-checks";
+mkdirSync(shots, { recursive: true });
+const browser = await chromium.launch({ channel: "chromium" });
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 1,
+});
+const errors = [];
+const submitted = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "warning" || m.type() === "error")
+    console.log(m.text().slice(0, 120));
+});
+page.on("request", (req) => {
+  if (
+    req.url().endsWith("/api/studio") &&
+    req.postDataJSON()?.action === "direct"
+  )
+    submitted.push(req.postDataJSON());
+});
+const wait = (ms) => page.waitForTimeout(ms);
+const show = async (name) => {
+  await page.screenshot({ path: shots + "/" + name + ".png" });
+  console.log(name, await page.locator(".hint,.toast,.tag").allTextContents());
+};
+const center = async (sel) => {
+  const r = await page.locator(sel).first().boundingBox();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+};
+const at = (id) => center('[data-id="' + id + '"]');
+const drag = async (a, b, bend = 0) => {
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24;
+    await page.mouse.move(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t + bend * Math.sin(t * 2 * Math.PI),
+    );
+  }
+  await page.mouse.up();
+};
+try {
+  await page.goto(host);
+  await page.waitForSelector(".strand[data-engine=rive]");
+  // The idle drawing layer must leave the board visible from the first frame.
+  const alpha = await page.locator(".strand").evaluate(async (canvas) => {
+    const context = canvas.getContext("2d");
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return context.getImageData(1, 1, 1, 1).data[3];
+  });
+  assert.equal(alpha, 0, "An opaque startup layer covered the board");
+  console.log(
+    "GPU adapter available:",
+    await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter())),
+  );
+  if (process.env.DEMO_CODE) {
+    await page.locator(".unlock").click();
+    await page.locator(".access input").fill(process.env.DEMO_CODE);
+    await page.locator(".access input").press("Enter");
+    await page.waitForSelector(".unlock", { state: "hidden" });
+  }
+  // Wait for the actual stills, which can arrive after the drawing surface.
+  await page.evaluate(async () => {
+    const stills = new Image();
+    stills.src = "/sola.png";
+    await Promise.all([stills.decode(), document.fonts.ready]);
+  });
+  const strandFilter = () =>
+    page.locator(".strand").evaluate((el) => getComputedStyle(el).filter);
+  const restingInk = await strandFilter();
+  await show("shell");
+  const first = await at("shot1"),
+    second = await at("shot2"),
+    third = await at("line3"),
+    line2 = await at("line2");
+  await drag(await center(".ball"), second);
+  assert.equal((await page.locator(".tag").innerText()).trim(), "First look");
+  await wait(650);
+  await show("orbit");
+  await page.keyboard.press("Escape");
+  await page.locator(".pull").click();
+  await page.mouse.move(760, 465, { steps: 12 });
+  await wait(850);
+  assert.equal(
+    await strandFilter(),
+    restingInk,
+    "Pickup changed the color of the strand",
+  );
+  await show("pulled");
+  // The whole visible strand should be at the pointer after pickup.
+  const bounds = await page.locator(".strand").evaluate((canvas) => {
+    const { width, height } = canvas;
+    const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    let ink = 0,
+      far = 0;
+    for (let i = 3; i < rgba.length; i += 4) {
+      if (rgba[i] < 32) continue;
+      ink++;
+      const px = (i - 3) / 4;
+      far = Math.max(
+        far,
+        Math.hypot((px % width) - 760, Math.floor(px / width) - 465),
+      );
+    }
+    return { ink, far };
+  });
+  assert.ok(bounds.ink > 55 && bounds.far < 24, JSON.stringify(bounds));
+  await page.mouse.click(first.x, first.y);
+  assert.equal(await page.locator(".tag").innerText(), "The grove");
+  await page.keyboard.press("Backspace");
+  await drag(second, third, 32);
+  await wait(860);
+  await show("connection");
+  assert.equal(submitted.length, 0);
+  await drag(first, line2);
+  assert.equal(await page.locator(".tag").count(), 2);
+  await page.keyboard.press("Backspace");
+  assert.equal(await page.locator(".tag").count(), 1);
+  assert.equal(submitted.length, 0);
+  if (!process.env.LIVE) {
+    console.log("Pass LIVE=1 with configured keys to exercise paid calls.");
+    process.exitCode = 0;
+  } else {
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".paper.working");
+    await wait(400);
+    await show("working");
+    await page.waitForSelector(".paper.done", { timeout: 27000 });
+    await page.locator(".tag").hover();
+    await wait(180);
+    await show("label");
+    await page.waitForSelector(".pull");
+    await page.waitForSelector(".strand[data-returning]");
+    await wait(240);
+    await show("return");
+    await page.waitForSelector(".strand[data-returning]", {
+      state: "detached",
+    });
+    await show("result");
+    assert.equal(submitted.length, 1);
+    await page.locator('[data-id="shot2"]').click();
+    assert.equal(await page.locator(".object select").inputValue(), "line3");
+    await wait(240);
+    await show("object-menu");
+    await page.keyboard.press("Escape");
+    await page.locator(".recall").click();
+    await page.locator(".tag").click();
+    await drag(first, { x: (line2.x + third.x) / 2 - 3, y: line2.y }, -31);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".paper.review", { timeout: 27000 });
+    await wait(530);
+    await show("wrong-result");
+    assert.equal(submitted.at(-1).marks[0].to, "line2");
+    await drag(await center(".tag"), third);
+    await wait(250);
+    await show("recovery");
+    assert.match(await page.locator(".tag").innerText(), /Line 3/);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".paper.done", { timeout: 27000 });
+    await wait(300);
+    await show("corrected");
+    await page.waitForSelector(".pull");
+    await page.locator('[data-id="shot1"]').click();
+    assert.equal(await page.locator(".object select").inputValue(), "line3");
+    await page.keyboard.press("Escape");
+    await page.locator('[aria-label="Undo"]').click();
+    await page.locator('[data-id="shot1"]').click();
+    assert.equal(await page.locator(".object select").inputValue(), "line1");
+  }
+  assert.deepEqual(errors, []);
+} catch (e) {
+  await show("failure");
+  console.log(errors);
+  throw e;
+} finally {
+  await browser.close();
+}

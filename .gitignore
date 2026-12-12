@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vercel/
+.env*
+*.log
+.DS_Store
+motion/build/
+
+*-reference.png
+*-design-doc.md
+*-tech-stack.md
+motion/scene.rml

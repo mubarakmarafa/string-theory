@@ -1,0 +1,9 @@
+.env*
+motion/
+tests/
+docs/
+README.md
+*.log
+*-reference.png
+*-design-doc.md
+*-tech-stack.md

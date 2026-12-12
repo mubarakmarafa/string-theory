@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ channel: "chromium" });
+const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
+const shots = process.env.SCREENSHOTS || "/tmp/string-checks";
+mkdirSync(shots, { recursive: true });
+const errors = [],
+  plans = [];
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.on("pageerror", (error) => errors.push(error.message));
+const card = (id) => page.locator('[data-id="' + id + '"]');
+const rect = (id) => card(id).boundingBox();
+const center = async (id) => {
+  const r = await rect(id);
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
+const wait = (ms) => page.waitForTimeout(ms);
+const show = (name) => page.screenshot({ path: shots + "/" + name + ".png" });
+const key = (k) => page.keyboard.press(k);
+const close = (x, y) =>
+  assert.ok(Math.abs(x - y) < 1.2, x + " should be close to " + y);
+const drag = async (start, end, hold = false) => {
+  await page.mouse.move(...start);
+  await page.mouse.down();
+  await page.mouse.move(...end, { steps: 12 });
+  if (!hold) await page.mouse.up();
+};
+const move = async (id, dx, dy, hold) => {
+  const [x, y] = await center(id);
+  await drag([x, y], [x + dx, y + dy], hold);
+};
+const link = page.locator(".field-link");
+const dotCount = () =>
+  link.evaluate((canvas) => {
+    const data = canvas
+      .getContext("2d")
+      .getImageData(0, 0, canvas.width, canvas.height).data;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 2] - data[i] > 55 && data[i + 3] > 115) count++;
+    return count;
+  });
+try {
+  await page.route("**/api/studio", async (route) => {
+    const data = route.request().postDataJSON();
+    if (data.action === "status")
+      return route.fulfill({ json: { access: "open" } });
+    if (data.action === "speak")
+      return route.fulfill({
+        path: "public/take-0-1.mp3",
+        contentType: "audio/mpeg",
+      });
+    assert.equal(data.action, "direct");
+    plans.push(data);
+    const board = structuredClone(data.board);
+    board.shots[1].line = "line3";
+    await route.fulfill({
+      json: {
+        board,
+        changed: ["shot2"],
+        report: "Line 3 now plays with First look.",
+      },
+    });
+  });
+  await page.goto(host);
+  await page.waitForSelector(".strand[data-engine=rive]");
+  await page.evaluate(() => document.fonts.ready);
+  const original = await rect("shot2");
+  await card("shot2").click();
+  await page.waitForSelector(".object");
+  await key("Escape");
+  await move("shot2", 0, -76, true);
+  await page.waitForSelector(".canvas-overlay line", {
+    state: "attached",
+    timeout: 2000,
+  });
+  await show("align");
+  await page.mouse.up();
+  assert.equal(await page.locator(".object").count(), 0);
+  close((await rect("shot2")).y, original.y - 76);
+  await key("Meta+z");
+  close((await rect("shot2")).y, original.y);
+  await key("Meta+Shift+z");
+  close((await rect("shot2")).y, original.y - 76);
+  await key("Meta+z");
+  await drag(
+    [original.x - 10, original.y - 12],
+    [original.x + original.width + 100, original.y + 95],
+  );
+  assert.equal(await page.locator(".picked").count(), 2);
+  const other = await rect("shot3");
+  await move("shot2", 0, -88);
+  close((await rect("shot3")).y, other.y - 88);
+  await key("Meta+z");
+  close((await rect("shot3")).y, other.y);
+  await page.getByLabel("Zoom in").click();
+  const scaled = await rect("shot2");
+  close(scaled.width, original.width * 1.15);
+  await page.keyboard.down("Space");
+  await move("shot2", 60, 30);
+  await page.keyboard.up("Space");
+  close((await rect("shot2")).x, scaled.x + 60);
+  assert.equal(await page.locator(".progress").count(), 0);
+  await key("f");
+  close((await rect("shot2")).x, original.x);
+  await page.mouse.click(36, 155);
+  // Bring a shot above its neighbours and separate the two endpoints.
+  await page.getByLabel("Zoom out").click();
+  await move("shot1", -76, 0);
+  await move("line4", 76, 0);
+  await move("shot2", -42, -86);
+  const from = await rect("shot2");
+  await move("line3", 42, 46);
+  const to = await rect("line3");
+  await key("s");
+  await drag(await center("shot2"), await center("line3"), true);
+  await link.waitFor({ state: "visible" });
+  await page.mouse.up();
+  await wait(720);
+  assert.ok((await dotCount()) > 65);
+  await show("gather");
+  assert.equal(plans.length, 0);
+  await key("Enter");
+  await page.waitForSelector(".paper.done");
+  assert.equal(plans.length, 1);
+  const [mark] = plans[0].marks;
+  assert.deepEqual([mark.from, mark.to], ["shot2", "line3"]);
+  close(plans[0].layout.shot2[0], from.x);
+  close(plans[0].layout.line3[1], to.y);
+  await page.waitForSelector(".strand[data-returning]");
+  await page.waitForSelector(".strand[data-returning]", { state: "detached" });
+  await link.waitFor();
+  const previous = await link.boundingBox();
+  await move("line3", -51, -35);
+  await wait(160);
+  assert.ok((await link.boundingBox()).width < previous.width - 38);
+  assert.ok((await dotCount()) > 35);
+  await show("arranged");
+  await key("Meta+z");
+  close((await link.boundingBox()).width, previous.width);
+  await key("Meta+z");
+  await link.waitFor({ state: "detached" });
+  close((await rect("line3")).x, to.x);
+  await key("Meta+z");
+  await key("Meta+z");
+  await card("line2").click();
+  await page.getByLabel("Script wording").fill("Try the other take.");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await card("line2").click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  assert.equal(await page.locator(".line-edit").count(), 0);
+  assert.doesNotMatch(await card("line2").innerText(), /other take/);
+  await page.locator(".title").click();
+  await page.getByText("Reset board").click();
+  assert.equal(await page.locator(".picked").count(), 0);
+  // The frontmost face wins a hit after an overlap, with or without a GPU.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "gpu", { value: undefined }),
+  );
+  await page.reload();
+  await page.waitForSelector(".strand[data-engine=rive]");
+  await move("shot2", other.x - original.x, 0);
+  await key("s");
+  await page.mouse.click(...(await center("shot3")));
+  assert.equal(await page.locator(".tag").innerText(), "First look");
+  await key("Backspace");
+  await drag(await center("shot3"), await center("line3"));
+  await link.waitFor();
+  assert.ok((await dotCount()) > 35);
+  assert.equal(await page.locator(".shimmer").isVisible(), false);
+  await key("Escape");
+  await page.waitForSelector(".pull");
+  assert.equal(await page.locator(".strand[data-returning]").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Drag, guides, group, camera, undo, named moved targets, visible links and reduced motion passed.",
+  );
+} catch (error) {
+  await show("canvas-failure");
+  console.error(errors);
+  throw error;
+} finally {
+  await browser.close();
+}
