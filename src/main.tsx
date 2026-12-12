@@ -1,0 +1,740 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  CornerDownLeft,
+  LockKeyhole,
+  Mic,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Undo2,
+  X,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import { Board } from "./Board";
+import { Orb } from "./Orb";
+import { Strand } from "./Strand";
+import { usePlayer, useSpeech, request } from "./audio";
+import {
+  type Board as Scene,
+  type Mark,
+  type Speech,
+  type Point,
+  type Phase,
+  initial,
+  keys,
+  classify,
+  hit,
+  distance,
+  describe,
+  time,
+  sample,
+} from "./model";
+import { slots } from "./budget.mjs";
+import "./style.css";
+
+const point = (e: { clientX: number; clientY: number }) => ({
+  x: e.clientX,
+  y: e.clientY,
+});
+function boxes() {
+  return new Map(
+    Array.from(document.querySelectorAll<HTMLElement>("[data-id]")).map(
+      (el) => [el.dataset.id!, el.getBoundingClientRect()],
+    ),
+  );
+}
+function Studio() {
+  const [board, setBoard] = useState(initial),
+    [past, history] = useState<Scene[]>([]),
+    [future, redoStack] = useState<Scene[]>([]);
+  const [phase, setPhase] = useState<Phase>("idle"),
+    [marks, setMarks] = useState<Mark[]>([]),
+    [said, setSaid] = useState<Speech[]>([]);
+  const [selected, select] = useState(""),
+    [zoom, setZoom] = useState(1),
+    [focus, setFocus] = useState("");
+  const [label, setLabel] = useState(""),
+    [changed, setChanged] = useState<string[]>([]),
+    [error, setError] = useState("");
+  const [access, setAccess] = useState(""),
+    [code, setCode] = useState(""),
+    [name, setName] = useState("Sola — Summer spot");
+  const live = useRef<Mark | null>(null),
+    pointer = useRef<Point | null>(null),
+    areas = useRef(boxes()),
+    speech = useRef<Speech[]>([]);
+  const previous = useRef<Scene | null>(null),
+    active = useRef(0),
+    noticeTimer = useRef(0);
+  const saved = useRef<{
+    marks: Mark[];
+    said: Speech[];
+    label: string;
+    before: Scene;
+  } | null>(null);
+  const planning = phase === "plan",
+    working = phase === "working",
+    review = phase === "review",
+    done = phase === "done",
+    idle = phase === "idle";
+  function notice(message: string) {
+    setError(message);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setError(""), 4700);
+    if (message.includes("demo code")) select("access");
+  }
+  const player = usePlayer(board, notice);
+  const mic = useSpeech((s) => {
+    speech.current = [...speech.current, s];
+    setSaid(speech.current);
+    setMarks((old) =>
+      old.map((m) =>
+        m.at <= s.end && m.end >= s.start ? { ...m, voice: s.start } : m,
+      ),
+    );
+  }, notice);
+  function replace(next: Scene) {
+    player.stop();
+    history([...past, board]);
+    redoStack([]);
+    setBoard(next);
+    saved.current = null;
+    setChanged([]);
+  }
+  function undo() {
+    if (!past.length) return;
+    player.stop();
+    setBoard(past.at(-1)!);
+    history(past.slice(0, -1));
+    redoStack([board, ...future]);
+    setChanged([]);
+    saved.current = null;
+  }
+  function redo() {
+    if (!future.length) return;
+    player.stop();
+    history([...past, board]);
+    setBoard(future[0]);
+    redoStack(future.slice(1));
+    saved.current = null;
+  }
+  function reset() {
+    active.current++;
+    mic.cancel();
+    setMarks([]);
+    setSaid([]);
+    speech.current = [];
+    setFocus("");
+    setLabel("");
+    setPhase("idle");
+    setChanged([]);
+    live.current = null;
+    pointer.current = null;
+    previous.current = null;
+    select("");
+  }
+  function start(p?: Point) {
+    reset();
+    player.stop();
+    setPhase("plan");
+    areas.current = boxes();
+    pointer.current = p ?? { x: innerWidth / 2, y: innerHeight - 95 };
+  }
+  function pullBack(keep = true) {
+    const last = saved.current;
+    if (!last) return;
+    if (last.before !== board) undo();
+    start();
+    if (keep) {
+      setMarks(last.marks);
+      setSaid(last.said);
+      speech.current = last.said;
+    }
+    saved.current = null;
+  }
+  function begin(p: Point) {
+    if (marks.length >= slots - 1)
+      return notice("Send this plan or undo a mark first.");
+    areas.current = boxes();
+    pointer.current = p;
+    const at = Date.now();
+    live.current = {
+      at,
+      end: at,
+      points: [p],
+      through: [],
+      kind: "stroke",
+      voice: mic.recording ? at : undefined,
+    };
+  }
+  function move(p: Point) {
+    if (!planning) return;
+    pointer.current = p;
+    const id = hit(p, areas.current, 10);
+    setFocus(id ?? "");
+    mic.focus(id);
+    const path = live.current?.points;
+    if (path && distance(path.at(-1)!, p) > 1.5) path.push(p);
+  }
+  function finish(p: Point) {
+    if (!live.current) return;
+    move(p);
+    const m = classify(live.current, areas.current);
+    if (m.kind === "link") {
+      // Keep the gesture's direction, even when only a few pointer events arrive.
+      m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
+    }
+    live.current = null;
+    setMarks((old) => [...old, m]);
+  }
+  function toggleVoice() {
+    if (!planning || mic.busy) return;
+    player.stop();
+    void mic.toggle(focus);
+  }
+  async function send() {
+    if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
+    const token = ++active.current;
+    if (mic.recording) await mic.toggle();
+    else if (mic.busy) await mic.pending.current;
+    if (active.current !== token) return;
+    if (!marks.length && !speech.current.length)
+      return notice("Mark a shot or speak before pressing Enter.");
+    const segments = speech.current;
+    const plan = marks.map((m) => ({
+      ...m,
+      points: sample(m.points, 32).map((p) => [
+        Math.round(p.x),
+        Math.round(p.y),
+      ]),
+      speech: segments
+        .filter((s) => m.at <= s.end && m.end >= s.start)
+        .map((s) => s.text),
+    }));
+    previous.current = board;
+    setPhase("working");
+    setFocus("");
+    pointer.current = null;
+    setLabel("Reading your marks…");
+    try {
+      const res = await request("direct", {
+        board,
+        marks: plan,
+        speech: segments,
+        canUndo: !!past.length,
+      });
+      const result = await res.json();
+      if (token !== active.current) return;
+      const reply = result.report as string;
+      if (result.undo) {
+        undo();
+        reset();
+        notice(reply);
+        return;
+      }
+      if (result.changed.length) replace(result.board);
+      setChanged(result.changed);
+      setLabel(reply);
+      saved.current = { marks, said: segments, label: reply, before: board };
+      setPhase(result.review ? "review" : "done");
+      player.playText(reply.slice(0, 160)).catch((e) => {
+        if (e.name !== "AbortError") notice(e.message);
+      });
+    } catch (e) {
+      if (token === active.current) {
+        setPhase("plan");
+        setLabel("");
+        notice((e as Error).message);
+      }
+    }
+  }
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => {
+      setPhase("idle");
+      setMarks([]);
+      setChanged([]);
+      setSaid([]);
+      speech.current = [];
+      setLabel("");
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [done]);
+  useEffect(() => {
+    request("status", {})
+      .then((r) => r.json())
+      .then((r) => setAccess(r.access))
+      .catch(() => notice("Studio connection unavailable."));
+  }, []);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (selected) select("");
+        else if (review || done) pullBack();
+        else if (!idle) reset();
+        else player.stop();
+        return;
+      }
+      if (
+        (e.target as HTMLElement).matches("input,textarea,select") ||
+        e.repeat
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && k === "z") {
+        e.preventDefault();
+        if (planning) setMarks(marks.slice(0, -1));
+        else if (idle) e.shiftKey ? redo() : undo();
+        return;
+      }
+      if (e.metaKey || e.altKey || e.ctrlKey) return;
+      if (k === keys.pull && idle) start();
+      else if (k === keys.voice && review) {
+        pullBack();
+        void mic.toggle();
+      } else if (k === keys.voice) toggleVoice();
+      else if (k === "enter" && planning) {
+        e.preventDefault();
+        void send();
+      } else if (k === "backspace" && planning) setMarks(marks.slice(0, -1));
+      else if (k === " " && idle && e.target === document.body) {
+        e.preventDefault();
+        player.play("board");
+      } else if (k === "?" && idle) select("help");
+    }
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
+  const drag = useRef<Point | null>(null);
+  useEffect(() => {
+    function follow(e: PointerEvent) {
+      if (!drag.current || !planning) return;
+      const p = point(e);
+      if (!live.current && hit(p, areas.current)) begin(p);
+      move(p);
+    }
+    function drop(e: PointerEvent) {
+      if (!drag.current) return;
+      drag.current = null;
+      if (planning) finish(point(e));
+    }
+    window.addEventListener("pointermove", follow);
+    window.addEventListener("pointerup", drop);
+    window.addEventListener("pointercancel", drop);
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      window.removeEventListener("pointerup", drop);
+      window.removeEventListener("pointercancel", drop);
+    };
+  });
+  const pick = marks.at(-1);
+  const targets =
+    pick?.kind === "link" ? [pick.from!, pick.to!] : (pick?.through ?? []);
+  const recording = mic.recording;
+  const boardPlaying = player.playing === "board";
+  const close = (
+    <button
+      type="button"
+      className="icon"
+      aria-label="Close"
+      onClick={() => select("")}
+    >
+      <X />
+    </button>
+  );
+  const undoMark = () => setMarks(marks.slice(0, -1));
+  return (
+    <main
+      onPointerDown={(e) => {
+        if (!(e.target as HTMLElement).closest("button,.popover,.script-card"))
+          select("");
+      }}
+    >
+      <header>
+        <img className="brand" src="/loop.svg" alt="String Theory" />
+        <i className="divider" />
+        <button
+          className="title"
+          onClick={() => select(selected === "project" ? "" : "project")}
+        >
+          {name}
+          <ChevronDown />
+        </button>
+        {selected === "project" && (
+          <div className="popover project">
+            <label>
+              Project name
+              <input
+                aria-label="Project name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") select("");
+                }}
+                maxLength={42}
+              />
+            </label>
+            <button
+              onClick={() => {
+                reset();
+                replace(initial);
+              }}
+            >
+              <RotateCcw />
+              Reset board
+            </button>
+          </div>
+        )}
+        <span className="spacer" />
+        <button
+          className="icon"
+          aria-label="Undo"
+          title="Undo"
+          disabled={planning ? !marks.length : !idle || !past.length}
+          onClick={planning ? undoMark : undo}
+        >
+          <Undo2 />
+        </button>
+        <button
+          className="icon"
+          aria-label="Redo"
+          title="Redo"
+          disabled={!idle || !future.length}
+          onClick={redo}
+        >
+          <Redo2 />
+        </button>
+        <i className="divider" />
+        {access === "locked" && (
+          <button className="unlock" onClick={() => select("access")}>
+            <LockKeyhole />
+            Unlock live tools
+          </button>
+        )}
+        <button
+          className="dark preview"
+          disabled={!idle}
+          onClick={() => player.play("board")}
+        >
+          {boardPlaying ? (
+            <>
+              <Pause fill="currentColor" />
+              Stop {time(player.elapsed)}
+            </>
+          ) : (
+            <>
+              <Play fill="currentColor" />
+              Play ad
+            </>
+          )}
+        </button>
+      </header>
+      <section className="surface">
+        <Board
+          board={board}
+          change={replace}
+          selected={selected}
+          select={select}
+          player={player}
+          focus={focus}
+          zoom={zoom}
+          changed={changed}
+        />
+        {boardPlaying && (
+          <div
+            className="progress"
+            style={{ width: (100 * player.elapsed) / 30 + "%" }}
+          />
+        )}
+      </section>
+      <Strand
+        phase={phase}
+        marks={marks}
+        live={live}
+        pointer={pointer}
+        listening={recording}
+      />
+      {!idle && (
+        <div
+          className={"paper " + phase}
+          onPointerDown={(e) => {
+            if (review || done) {
+              pullBack(false);
+              begin(point(e));
+              e.currentTarget.setPointerCapture(e.pointerId);
+              return;
+            }
+            if (!planning || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            begin(point(e));
+          }}
+          onPointerMove={(e) => move(point(e))}
+          onPointerUp={(e) => finish(point(e))}
+          onPointerCancel={() => {
+            live.current = null;
+          }}
+        />
+      )}
+      {marks.map((m, i) => {
+        const [a, b] = [m.points[0], m.points.at(-1)!],
+          mid = sample(m.points, 3)[1];
+        const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
+        return (
+          <div key={i}>
+            {m.kind === "link" && (
+              <span
+                className="arrow"
+                style={{
+                  left: b.x,
+                  top: b.y,
+                  transform:
+                    "translate(-50%,-50%) rotate(" +
+                    Math.atan2(b.y - a.y, b.x - a.x) +
+                    "rad)",
+                }}
+              />
+            )}
+            <button
+              className={"tag " + phase}
+              style={{
+                left: Math.min(innerWidth - 135, Math.max(135, mid.x)),
+                top: Math.max(90, mid.y - 23),
+              }}
+              onClick={() => {
+                if (review || done) pullBack();
+                else if (planning) setMarks(marks.filter((x) => x !== m));
+              }}
+              title={
+                label ||
+                said.find((s) => s.end >= m.at && s.start <= m.end)?.text ||
+                "Remove mark"
+              }
+            >
+              {ids.map((id, j) => (
+                <span key={id}>
+                  {j > 0 && <ArrowRight />}
+                  {describe(previous.current ?? board, id)}
+                </span>
+              ))}
+              {!ids.length && m.kind}
+              {planning && <X />}
+            </button>
+          </div>
+        );
+      })}
+      <div className="zoom floating">
+        <button
+          aria-label="Zoom out"
+          disabled={!idle || zoom <= 0.71}
+          onClick={() => setZoom(zoom - 0.1)}
+        >
+          <Minus />
+        </button>
+        <button disabled={!idle} onClick={() => setZoom(1)}>
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          aria-label="Zoom in"
+          disabled={!idle || zoom >= 1.19}
+          onClick={() => setZoom(zoom + 0.1)}
+        >
+          <Plus />
+        </button>
+      </div>
+      <button
+        className="help icon floating"
+        aria-label="How to use the string"
+        onClick={() => select(selected === "help" ? "" : "help")}
+      >
+        <CircleHelp />
+      </button>
+      <div className={"dock " + phase}>
+        {idle ? (
+          <button
+            className="pull"
+            onPointerDown={(e) => {
+              if (e.button === 0) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = point(e);
+              }
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current) return;
+              const p = point(e);
+              if (idle && distance(drag.current, p) > 6) start(p);
+              else if (planning) {
+                if (!live.current && hit(p, boxes())) begin(p);
+                move(p);
+              }
+            }}
+            onPointerUp={(e) => {
+              drag.current = null;
+              if (idle) start(point(e));
+              else finish(point(e));
+            }}
+            onClick={(e) => {
+              if (!e.detail) start();
+            }}
+          >
+            <Orb phase={phase} listening={false} />
+            <span>
+              Pull string <kbd>{keys.pull}</kbd>
+            </span>
+          </button>
+        ) : (
+          <>
+            <div className="hint" aria-live="polite">
+              {label ||
+                (mic.busy
+                  ? "Transcribing…"
+                  : recording
+                    ? "Listening…"
+                    : said.at(-1)?.text ||
+                      (targets.length
+                        ? "Keep marking or press Enter to send"
+                        : "Draw a link, circle a shot, or point and speak"))}
+            </div>
+            <div className="tools floating">
+              <button
+                className="reel"
+                title="Put string away"
+                disabled={working}
+                onClick={() => (review || done ? pullBack() : reset())}
+              >
+                <Orb phase={phase} listening={recording} />
+              </button>
+              {planning && (
+                <>
+                  <button
+                    className={recording ? "recording" : ""}
+                    onClick={toggleVoice}
+                    disabled={mic.busy}
+                  >
+                    <Mic />
+                    {recording ? "Stop" : "Voice"}
+                    <kbd>{keys.voice}</kbd>
+                  </button>
+                  <i className="divider" />
+                  <button
+                    className="icon"
+                    aria-label="Remove last mark"
+                    disabled={!marks.length}
+                    onClick={undoMark}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    className="dark"
+                    onClick={() => void send()}
+                    disabled={!marks.length && !said.length && !recording}
+                  >
+                    Send
+                    <CornerDownLeft />
+                  </button>
+                </>
+              )}
+              {working && <button onClick={reset}>Cancel</button>}
+              {(review || done) && (
+                <>
+                  <button onClick={() => pullBack()}>
+                    <Undo2 />
+                    Pull back
+                  </button>
+                  <button onClick={() => pullBack(false)}>Redraw</button>
+                  <button
+                    onClick={() => {
+                      pullBack();
+                      void mic.toggle();
+                    }}
+                  >
+                    <Mic />
+                    Correct
+                  </button>
+                  {!!changed.length && (
+                    <button className="dark" onClick={reset}>
+                      <Check />
+                      Keep
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      {idle && saved.current && (
+        <button className="recall floating" onClick={() => pullBack()}>
+          <Undo2 />
+          Pull back last string
+        </button>
+      )}
+      {error && (
+        <div className="toast" role="status">
+          {error}
+        </div>
+      )}
+      {selected === "help" && (
+        <div className="popover guide">
+          <div className="pop-head">Using the string{close}</div>
+          <p>
+            Try connecting <b>First look</b> to <b>Line 3</b>. Press Enter, then
+            play the shot to hear the change.
+          </p>
+          {[
+            [keys.pull, "Pull the string"],
+            [keys.voice, "Toggle voice"],
+            ["Enter", "Send your plan"],
+            ["⌘ Z", "Undo a mark or edit"],
+            ["Esc", "Put string away"],
+          ].map(([k, t]) => (
+            <div className="key" key={k}>
+              {t}
+              <kbd>{k}</kbd>
+            </div>
+          ))}
+          <p>
+            Got the wrong line? Pull back the last string and redraw the link or
+            say which line you meant.
+          </p>
+        </div>
+      )}
+      {selected === "access" && (
+        <form
+          className="popover access"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            sessionStorage.setItem("demo", code);
+            const data = await (await request("status", {})).json();
+            if (data.access === "locked") {
+              sessionStorage.removeItem("demo");
+              notice("Check the demo code.");
+              return;
+            }
+            setAccess("open");
+            setCode("");
+            select("");
+          }}
+        >
+          <div className="pop-head">Live agent & voice{close}</div>
+          <input
+            type="password"
+            placeholder="Private demo code"
+            aria-label="Private demo code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <button className="dark">Unlock</button>
+        </form>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<Studio />);

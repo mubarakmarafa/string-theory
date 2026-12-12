@@ -1,1 +1,2 @@
-export const slots = 10, knots = 64;
+export const slots = 10,
+  knots = 64;

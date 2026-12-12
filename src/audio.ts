@@ -1,107 +1,178 @@
-import {useRef,useState} from 'react'
-import {type Board,type Speech,lines,timings} from './model'
+import { useRef, useState } from "react";
+import { type Board, type Speech, lines, timings } from "./model";
 
-export async function request(action:string,body:object){
- const response=await fetch('/api/studio',{method:'POST',headers:{'Content-Type':'application/json','X-Demo':sessionStorage.getItem('demo')??''},body:JSON.stringify({action,...body})})
- if(!response.ok)throw Error((await response.json().catch(()=>null))?.error||'Could not reach the studio. Try again.')
- return response
+export async function request(action: string, body: object) {
+  const response = await fetch("/api/studio", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Demo": sessionStorage.getItem("demo") ?? "",
+    },
+    body: JSON.stringify({ action, ...body }),
+  });
+  if (!response.ok)
+    throw Error(
+      (await response.json().catch(() => null))?.error ||
+        "Could not reach the studio. Try again.",
+    );
+  return response;
 }
-const cache=new Map<string,string>()
-export function usePlayer(board:Board,notice:(s:string)=>void){
- const media=useRef(new Audio()),run=useRef(0),timer=useRef(0)
- const [playing,setPlaying]=useState(''),[elapsed,setElapsed]=useState(0)
- function stop(){
-  clearInterval(timer.current);run.current++;media.current.pause()
-  setPlaying('');setElapsed(0)
- }
- async function playText(text:string,voice=0,preview='reply'){
-  const id=run.current
-  const i=lines.indexOf(text),key=voice+text
-  let url=i>=0?'/take-'+voice+'-'+i+'.mp3':cache.get(key)
-  if(!url){
-   const r=await request('speak',{text,voice})
-   url=URL.createObjectURL(await r.blob())
-   cache.set(key,url)
+const cache = new Map<string, string>();
+export function usePlayer(board: Board, notice: (s: string) => void) {
+  const media = useRef(new Audio()),
+    run = useRef(0),
+    timer = useRef(0);
+  const [playing, setPlaying] = useState(""),
+    [elapsed, setElapsed] = useState(0);
+  function stop() {
+    clearInterval(timer.current);
+    run.current++;
+    media.current.pause();
+    setPlaying("");
+    setElapsed(0);
   }
-  if(run.current!==id)return
-  const a=media.current
-  a.src=url
-  a.onended=()=>{if(preview!=='board'&&id===run.current)stop()}
-  await a.play()
- }
- function play(id:string){
-  stop()
-  if(playing===id)return
-  setPlaying(id)
-  const token=run.current
-  const shot=board.shots.find(s=>s.id===id)
-  function cue(line:string){
-    const obj=board.lines.find(l=>l.id===line)!
-    playText(obj.text,obj.voice,id).catch(err=>{if(token===run.current){stop();notice(err.message)}})
-  }
-  if(id!=='board'){cue(shot?.line??id);return}
-  const origin=performance.now()
-  let index=-1
-  timer.current=window.setInterval(()=>{
-    const t=(performance.now()-origin)/1000
-    if(t>=30)return stop()
-    setElapsed(t)
-    const next=timings.findLastIndex(v=>v<=t)
-    if(next!==index){index=next;cue(board.shots[next].line)}
-  },60)
- }
- return {playing,elapsed,play,stop,playText}
-}
-
-export function useSpeech(onSegment:(s:Speech)=>void,notice:(s:string)=>void){
- const [recording,setRecording]=useState(false),[busy,setBusy]=useState(false)
- const rec=useRef<MediaRecorder|null>(null),segment=useRef<Speech|null>(null)
- const pending=useRef<Promise<void>|null>(null),generation=useRef(0)
- function focus(id?:string){
-   const list=segment.current?.focus
-   if(id&&list&&list.at(-1)?.id!==id)list.push({id,at:Date.now()})
- }
- async function toggle(id?:string){
-  if(rec.current){rec.current.stop();return pending.current}
-  if(busy)return
-  const epoch=++generation.current
-  setBusy(true)
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true})
-   if(epoch!==generation.current){stream.getTracks().forEach(t=>t.stop());return}
-   const recorder=new MediaRecorder(stream)
-   rec.current=recorder
-   const s:Speech={start:Date.now(),end:0,text:'',focus:[]}
-   segment.current=s;focus(id)
-   const parts:Blob[]=[]
-   recorder.ondataavailable=e=>parts.push(e.data)
-   setRecording(true);setBusy(false)
-   pending.current=new Promise<void>(resolve=>{
-    const timeout=setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop()},45000)
-    recorder.onstop=async()=>{
-     clearTimeout(timeout);stream.getTracks().forEach(t=>t.stop())
-     if(epoch!==generation.current)return resolve()
-     rec.current=null;segment.current=null;setRecording(false);setBusy(true);s.end=Date.now()
-     try{
-      const blob=new Blob(parts,{type:recorder.mimeType})
-      const reader=new FileReader()
-      const data=await new Promise<string>((ok,fail)=>{reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=fail;reader.readAsDataURL(blob)})
-      const result=await (await request('listen',{data,type:blob.type})).json()
-      if(epoch===generation.current){
-        s.text=result.text
-        if(s.text)onSegment(s);else notice('No speech detected. Try V again.')
-      }
-     }catch(e){if(epoch===generation.current)notice((e as Error).message)}
-     finally{if(epoch===generation.current)setBusy(false);resolve()}
+  async function playText(text: string, voice = 0, preview = "reply") {
+    const id = run.current;
+    const i = lines.indexOf(text),
+      key = voice + text;
+    let url = i >= 0 ? "/take-" + voice + "-" + i + ".mp3" : cache.get(key);
+    if (!url) {
+      const r = await request("speak", { text, voice });
+      url = URL.createObjectURL(await r.blob());
+      cache.set(key, url);
     }
-   })
-   recorder.start()
-  }catch{setBusy(false);setRecording(false);notice('Microphone unavailable. Check browser permissions.')}
- }
- function cancel(){
-  generation.current++
-  if(rec.current?.state==='recording')rec.current.stop()
-  rec.current=null;segment.current=null;pending.current=null;setBusy(false);setRecording(false)
- }
- return {recording,busy,toggle,focus,cancel,pending}
+    if (run.current !== id) return;
+    const a = media.current;
+    a.src = url;
+    a.onended = () => {
+      if (preview !== "board" && id === run.current) stop();
+    };
+    await a.play();
+  }
+  function play(id: string) {
+    stop();
+    if (playing === id) return;
+    setPlaying(id);
+    const token = run.current;
+    const shot = board.shots.find((s) => s.id === id);
+    function cue(line: string) {
+      const obj = board.lines.find((l) => l.id === line)!;
+      playText(obj.text, obj.voice, id).catch((err) => {
+        if (token === run.current) {
+          stop();
+          notice(err.message);
+        }
+      });
+    }
+    if (id !== "board") {
+      cue(shot?.line ?? id);
+      return;
+    }
+    const origin = performance.now();
+    let index = -1;
+    timer.current = window.setInterval(() => {
+      const t = (performance.now() - origin) / 1000;
+      if (t >= 30) return stop();
+      setElapsed(t);
+      const next = timings.findLastIndex((v) => v <= t);
+      if (next !== index) {
+        index = next;
+        cue(board.shots[next].line);
+      }
+    }, 60);
+  }
+  return { playing, elapsed, play, stop, playText };
+}
+
+export function useSpeech(
+  onSegment: (s: Speech) => void,
+  notice: (s: string) => void,
+) {
+  const [recording, setRecording] = useState(false),
+    [busy, setBusy] = useState(false);
+  const rec = useRef<MediaRecorder | null>(null),
+    segment = useRef<Speech | null>(null);
+  const pending = useRef<Promise<void> | null>(null),
+    generation = useRef(0);
+  function focus(id?: string) {
+    const list = segment.current?.focus;
+    if (id && list && list.at(-1)?.id !== id) list.push({ id, at: Date.now() });
+  }
+  async function toggle(id?: string) {
+    if (rec.current) {
+      rec.current.stop();
+      return pending.current;
+    }
+    if (busy) return;
+    const epoch = ++generation.current;
+    setBusy(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (epoch !== generation.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const recorder = new MediaRecorder(stream);
+      rec.current = recorder;
+      const s: Speech = { start: Date.now(), end: 0, text: "", focus: [] };
+      segment.current = s;
+      focus(id);
+      const parts: Blob[] = [];
+      recorder.ondataavailable = (e) => parts.push(e.data);
+      setRecording(true);
+      setBusy(false);
+      pending.current = new Promise<void>((resolve) => {
+        const timeout = setTimeout(() => {
+          if (recorder.state !== "inactive") recorder.stop();
+        }, 45000);
+        recorder.onstop = async () => {
+          clearTimeout(timeout);
+          stream.getTracks().forEach((t) => t.stop());
+          if (epoch !== generation.current) return resolve();
+          rec.current = null;
+          segment.current = null;
+          setRecording(false);
+          setBusy(true);
+          s.end = Date.now();
+          try {
+            const blob = new Blob(parts, { type: recorder.mimeType });
+            const reader = new FileReader();
+            const data = await new Promise<string>((ok, fail) => {
+              reader.onload = () => ok(String(reader.result).split(",")[1]);
+              reader.onerror = fail;
+              reader.readAsDataURL(blob);
+            });
+            const result = await (
+              await request("listen", { data, type: blob.type })
+            ).json();
+            if (epoch === generation.current) {
+              s.text = result.text;
+              if (s.text) onSegment(s);
+              else notice("No speech detected. Try V again.");
+            }
+          } catch (e) {
+            if (epoch === generation.current) notice((e as Error).message);
+          } finally {
+            if (epoch === generation.current) setBusy(false);
+            resolve();
+          }
+        };
+      });
+      recorder.start();
+    } catch {
+      setBusy(false);
+      setRecording(false);
+      notice("Microphone unavailable. Check browser permissions.");
+    }
+  }
+  function cancel() {
+    generation.current++;
+    if (rec.current?.state === "recording") rec.current.stop();
+    rec.current = null;
+    segment.current = null;
+    pending.current = null;
+    setBusy(false);
+    setRecording(false);
+  }
+  return { recording, busy, toggle, focus, cancel, pending };
 }
