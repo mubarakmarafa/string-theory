@@ -1,5 +1,7 @@
 # Where the prompt happens
 
+This is the first pass. [The next one](pointing.md) follows a single strand from its resting place to a pair of cards.
+
 I keep coming back to a coach drawing a play. There's a moment when the whole plan is visible, and everyone can still change their mind. That's the moment I want on a creative board.
 
 For a YouTube creator, an artist or someone making something for fun, “this one, over there, a little warmer” is a perfectly reasonable direction. Which thing came first, what sits nearby, the shape of a group and when a word was spoken all help explain it. The broader experiment is whether I can keep the work in front of me and be flexible about how I give that direction. A string is one way to try it.
