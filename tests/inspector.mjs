@@ -57,6 +57,29 @@ async function ask(text, label) {
   );
   return control;
 }
+// A legal contrast curve can erase every detail. Measure the rendered picture
+// away from the rounded corners, ignoring the brightest and darkest 5%.
+async function pictureRange(photo) {
+  const png = await photo.screenshot();
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + data;
+    await image.decode();
+    const ctx = new OffscreenCanvas(100, 100).getContext("2d");
+    ctx.drawImage(image, 0, 0, 100, 100);
+    const pixels = ctx.getImageData(10, 10, 80, 80).data;
+    const luma = [];
+    for (let i = 0; i < pixels.length; i += 4)
+      luma.push(
+        0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2],
+      );
+    luma.sort((a, b) => a - b);
+    return (
+      luma[Math.floor(luma.length * 0.95)] -
+      luma[Math.floor(luma.length * 0.05)]
+    );
+  }, png.toString("base64"));
+}
 let calls = 0;
 try {
   if (process.env.DEMO_CODE)
@@ -109,7 +132,7 @@ try {
                     name: "Golden hour",
                     preset: "custom",
                     amount: 0,
-                    code: "return {warmth:amount*.68,contrast:-amount*.2}",
+                    code: "return {warmth:amount*.68,contrast:-amount}",
                   },
           };
       return route.fulfill({ json: await runPlan(input, [call]) });
@@ -128,9 +151,15 @@ try {
     /golden hour/i,
   );
   await warmth.press("End");
+  const photo = dialog.locator(".asset .photo");
   assert.match(
-    await dialog.locator(".asset .photo").getAttribute("style"),
+    await photo.getAttribute("style"),
     /contrast\([0-9]{1,2}(\.\d+)?%\)/,
+  );
+  const range = await pictureRange(photo);
+  assert.ok(
+    range > 12,
+    `Golden Hour at maximum lost picture detail (luma range ${range})`,
   );
   await warmth.blur();
   await snap("custom");

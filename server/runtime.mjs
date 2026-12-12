@@ -99,6 +99,25 @@ function anchorControl(samples, values) {
   return at;
 }
 
+// A legal CSS value can still turn every pixel the same color. Keep detail
+// at the far end of a generated look by scaling the whole excursion, so
+// the final third of the dial remains useful. Leave a hand-set grade alone.
+function protectDetail(samples, anchor) {
+  for (const key of ["contrast", "brightness"]) {
+    if (!(key in samples[0])) continue;
+    const minimum = Math.min(...samples.map((row) => row[key]));
+    const origin = anchor == null ? 0 : samples[anchor][key];
+    const floor = Math.min(-60, origin);
+    if (minimum >= floor) continue;
+    const scale = (origin - floor) / (origin - minimum);
+    for (const row of samples) {
+      if (row[key] < origin)
+        row[key] =
+          Math.round((origin + (row[key] - origin) * scale) * 10000) / 10000;
+    }
+  }
+}
+
 async function addControl(input, args, created) {
   const { target, name, code } = args;
   let { amount } = args;
@@ -136,6 +155,7 @@ async function addControl(input, args, created) {
       const current = shot ? shot.look : line ? line.sound : asset;
       amount = anchorControl(samples, current ?? {});
     }
+    if (shot) protectDetail(samples, args.amount === null ? amount : null);
     if (
       samples.every((row) =>
         Object.keys(row).every((key) => row[key] === samples[0][key]),
