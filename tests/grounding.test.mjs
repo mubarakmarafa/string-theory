@@ -133,6 +133,8 @@ test("a swap carries visual evidence, and edits keep the slot's assigned voice",
   assert.deepEqual(snapshot.shots[0].cue, [0, 8]);
   assert.deepEqual(snapshot.lines[0].usedBy, ["shot1"]);
   assert.equal(snapshot.cuts[0].timing.split, 2);
+  assert.deepEqual(snapshot.cuts[0].voiceoverLines, []);
+  assert.match(snapshot.cuts[0].audio, /Source sound only/);
   assert.deepEqual(snapshot.lines[1].near, { above: "shot2" });
   const rewrite = (line) => ({
     name: "rewrite",

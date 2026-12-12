@@ -125,3 +125,32 @@ test("reject stale references, invented words, extra targets and overlong edits"
   assert.deepEqual(unchanged.changed, []);
   assert.equal(unchanged.board, same.board);
 });
+
+test("an echo can start a compound without turning a substring into a match", () => {
+  const input = scene("Carry chill into the next line, in both places.");
+  const [, left, right] = input.board.lines;
+  left.text = "Sun on ice.";
+  for (const hyphen of ["-", "‐", "‑"]) {
+    right.text = "Ice" + hyphen + "cold bubbles.";
+    const result = editHandoff(input, {
+      side: "next",
+      from: "ice",
+      to: "chill",
+    });
+    assert.deepEqual(result.changed, ["line2", "line3"]);
+    assert.equal(result.board.lines[2].text, "Chill bubbles.");
+    assert.equal(result.board.lines[1].text, "Sun on chill.");
+  }
+  right.text = "Spice and bubbles.";
+  assert.equal(
+    editHandoff(input, { side: "next", from: "ice", to: "chill" }).review,
+    true,
+  );
+  left.text = "Sun on blood-orange.";
+  right.text = "Blood-orange bubbles.";
+  assert.deepEqual(
+    editHandoff(input, { side: "next", from: "blood-orange", to: "chill" })
+      .changed,
+    ["line2", "line3"],
+  );
+});

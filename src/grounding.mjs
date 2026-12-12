@@ -114,6 +114,10 @@ export function readBoard(board, layout = {}, world = layout) {
       ...cut,
       ...card({ ...cut, dials }, "cut"),
       timing: cutTiming(board, cut),
+      // The editor references the footage and its sound bed. Script
+      // revisions only change the voice track of the full ad.
+      audio: "Source sound only. No script or narration.",
+      voiceoverLines: [],
     })),
     lines: board.lines.map((line) => ({
       ...card(line, "line"),

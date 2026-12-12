@@ -36,11 +36,15 @@ export const handoffTool = {
 // Keep the original offsets. Quotation marks and punctuation around the
 // repeated phrase belong to each line, even if the two readings differ.
 const tokens = (text) => [
-  ...text.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu),
+  ...text.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’‐‑-][\p{L}\p{M}\p{N}]+)*/gu),
 ];
 const phraseOf = (words) => words.map(([w]) => w).join(" ");
 const key = (words) =>
-  phraseOf(words).normalize().toLowerCase().replaceAll("’", "'");
+  phraseOf(words)
+    .normalize()
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replace(/[‐‑]/g, "-");
 
 function boundary(left, right, side) {
   if (!left || !right) return;
@@ -59,6 +63,23 @@ function boundary(left, right, side) {
         ],
       };
   }
+  // A word can return as part of a compound ("ice" into "Ice-cold").
+  // Replace the whole compound to avoid attaching an unrelated suffix to
+  // the new word. Never match a substring inside a word such as "spice".
+  if (!end.length || !start.length) return;
+  const a = end.slice(-1),
+    b = start.slice(0, 1);
+  const last = key(a),
+    first = key(b);
+  if (first.startsWith(last + "-") || last.endsWith("-" + first))
+    return {
+      side,
+      phrase: first.length < last.length ? first : last,
+      parts: [
+        [left, a],
+        [right, b],
+      ],
+    };
 }
 
 // A matching ending alone grants no authority. Only user speech can refer
