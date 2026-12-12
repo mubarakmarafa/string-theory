@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { joinClips } from "../server/join.mjs";
+import { boardReady } from "./board-ready.mjs";
 
 const shots = process.env.SCREENSHOTS || "/tmp/string-checks";
 mkdirSync(shots, { recursive: true });
@@ -28,7 +30,19 @@ try {
   // Deterministic transcription timing. No audio or plan leaves this browser.
   await page.route("**/api/studio", async (route) => {
     const body = route.request().postDataJSON();
-    if (body.action === "direct") plans.push(body);
+    if (["voiceSession", "captionSession"].includes(body.action))
+      return route.fulfill({ status: 502, json: { error: "Offline" } });
+    if (body.action === "direct") {
+      plans.push(body);
+      if (!body.speech.length && body.marks[0]?.kind === "group") {
+        const cut = joinClips(
+          { ...body, layout: body.world },
+          { first: "shot2", second: "shot3", target: null, offset: 0 },
+        );
+        Object.assign(cut.board.cuts[0], { before: 1, after: 5 });
+        return route.fulfill({ json: cut });
+      }
+    }
     const json = {
       status: { access: "open" },
       listen: {
@@ -53,7 +67,7 @@ try {
       });
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   const picture = await center("shot2"),
     line = await center("line3"),
     other = await center("shot3");
@@ -71,10 +85,14 @@ try {
   assert.equal(await page.locator(".tag").count(), 0);
   await snap("listening");
   await page.keyboard.press("v");
-  await page.getByText("here.", { exact: true }).waitFor();
+  // Hover highlights the relevant phrase without hiding the rest of the plan.
+  const words = page.locator(".tools .user-words");
+  await words.locator("mark", { hasText: /^here\.$/ }).waitFor();
+  assert.equal(await words.textContent(), "Use this one here.");
   assert.equal(plans.length, 0);
   await page.mouse.move(...picture);
-  await page.getByText("Use this one", { exact: true }).waitFor();
+  await words.locator("mark", { hasText: /^Use this one$/ }).waitFor();
+  assert.equal(await words.textContent(), "Use this one here.");
   await wait(920);
   await snap("speech");
   await page.keyboard.press("Enter");
@@ -111,8 +129,67 @@ try {
   await wait(600);
   assert.equal(await page.locator(".tag").count(), 0);
   await snap("freehand");
+
+  // Use the actual clip clock. The second shot begins one second into the
+  // trimmed cut, so the card, source and decoder each have different times.
+  await page.reload();
+  await boardReady(page);
+  const key = (k) => page.keyboard.press(k);
+  const card = (id) => page.locator(`[data-id="${id}"]`);
+  const play = (id) => page.locator(`[data-card="${id}"] .clip-toggle`).click();
+  async function finishVoice() {
+    const count = plans.length;
+    await wait(300);
+    await key("v");
+    await words.filter({ hasText: "Use this one here." }).waitFor();
+    assert.equal(plans.length, count);
+    await key("Enter");
+    await page.locator(".paper.review").waitFor();
+    assert.equal(plans.length, count + 1);
+    return plans.at(-1);
+  }
+  await card("shot2").click();
+  await card("shot3").click({ modifiers: ["Shift"] });
+  await key("s");
+  await key("Enter");
+  await card("cut1").waitFor();
+  await page.locator(".paper").waitFor({ state: "hidden" });
+  await key("Escape");
+  await play("cut1");
+  await page.waitForFunction(() => {
+    const video = document.querySelector(
+      '[data-id="cut1"] video[data-clip="/clip-2.webm"]',
+    );
+    return video && !video.paused && video.currentTime > 2;
+  });
+  assert.equal(await page.locator('[data-id][aria-pressed="true"]').count(), 0);
+  await key("v");
+  await page.locator(".recording").waitFor({ timeout: 5000 });
+  const frame = card("cut1").locator(".cut-frames");
+  const frozen = Number(await frame.getAttribute("data-seconds"));
+  const second = frame.locator("video").last();
+  assert.ok(await second.evaluate((v) => v.paused));
+  // The second recording has a 1.5 second handle, the visible edit is at 1.
+  const decoded = await second.evaluate((v) => v.currentTime);
+  assert.ok(Math.abs(decoded - 1.5 + 1 - frozen) < 0.16);
+  const clip = await finishVoice();
+  assert.deepEqual(clip.playhead, { id: "cut1", seconds: frozen });
+  assert.deepEqual(clip.marks[0].through, ["cut1"]);
+
+  await key("Escape");
+  await key("Escape");
+  await play("shot2");
+  await page.waitForFunction(
+    () => document.querySelector('[data-id="shot2"] video')?.currentTime > 1.9,
+  );
+  await card("shot4").click();
+  await key("v");
+  await page.locator(".recording").waitFor({ timeout: 5000 });
+  const explicit = await finishVoice();
+  assert.deepEqual(explicit.marks[0].through, ["shot4"]);
+  assert.equal(explicit.playhead, undefined);
   assert.deepEqual(errors, []);
-  console.log("Dwell, ordered voice focus, Enter, undo and freehand passed.");
+  console.log("Dwell, captions, Enter, undo, freehand and clip focus passed.");
 } finally {
   await browser.close();
 }

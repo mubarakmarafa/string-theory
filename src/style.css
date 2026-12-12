@@ -847,6 +847,11 @@ small {
   padding: 6px 10px 9px;
   gap: 8px;
 }
+.user-words mark {
+  background: #eeebff;
+  color: #4b32ba;
+  border-radius: 3px;
+}
 .hint.conversation {
   width: 100%;
   padding: 8px 6px 12px;
