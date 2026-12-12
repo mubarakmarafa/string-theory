@@ -26,10 +26,34 @@ const settings = {
     stroke: [1, 0.5, 2, 0.05],
     tail: [92, 40, 200, 1],
     pace: [1, 0.2, 2.5, 0.05],
-    gap: [5, 2, 18, 1],
-    rounding: [19, 3, 50, 1],
+    gap: [5, 0, 32, 0.5],
+    rounding: [19, 1, 80, 1],
+    tautness: [0.92, 0, 1, 0.01],
+    opening: [36, 0, 120, 1],
     wave: [1, 0, 2, 0.05],
     light: [1, 0, 2, 0.05],
+  },
+  magnet: {
+    _collapsed: true,
+    strength: [1, 0, 3, 0.05],
+    radius: [320, 20, 1000, 5],
+    displacement: [6, 0, 30, 0.5],
+    elasticity: [190, 30, 600, 5],
+    damping: [23, 3, 60, 1],
+    stretch: [54, 0, 160, 1],
+    thinning: [0.56, 0, 0.8, 0.01],
+  },
+  wrapping: {
+    _collapsed: true,
+    draw: [185, 50, 600, 5],
+    retract: [100, 30, 400, 5],
+    ease: [2.2, 1, 5, 0.1],
+  },
+  hover: {
+    _collapsed: true,
+    delay: [100, 0, 500, 10],
+    coverage: [0.64, 0.2, 0.9, 0.01],
+    release: [70, 0, 300, 10],
   },
   surface: {
     _collapsed: true,
@@ -42,17 +66,24 @@ const settings = {
 } satisfies DialConfig;
 
 export function useTuning() {
-  const { orb, string, surface } = useDialKit("Tune", settings, {
-    id: panelId,
-    persist: true,
-    defaultCollapsed: true,
-    onAction: (name) => {
-      if (name === "reset") DialStore.resetValues(panelId);
+  const { orb, string, magnet, wrapping, hover, surface } = useDialKit(
+    "Tune",
+    settings,
+    {
+      id: panelId,
+      persist: true,
+      defaultCollapsed: true,
+      onAction: (name) => {
+        if (name === "reset") DialStore.resetValues(panelId);
+      },
     },
-  });
+  );
   return {
     orb: { ...orb, shape: orb.shape as "coil" | "loop" | "orbit" },
     string,
+    magnet,
+    wrapping,
+    hover,
     surface,
   };
 }
