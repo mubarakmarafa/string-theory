@@ -14,6 +14,7 @@
     "dialkit": "^2.3.0",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
+    "quickjs-emscripten": "^0.32.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "surface-field": "github:angelolibero/surface-field#1674954a249b2e76aac1a83c8bfa1c3a4e5d543f",
