@@ -8,17 +8,17 @@
   transform: none;
 }
 .surface .picked > :is(.shot, .script-card) {
-  box-shadow:
-    0 0 0 2px white,
-    0 0 0 4px var(--purple),
-    0 3px 10px #5635e222;
+  box-shadow: var(--lift);
 }
 .surface .dragged > :is(.shot, .script-card) {
   box-shadow:
-    0 0 0 2px white,
-    0 0 0 4px var(--purple),
+    0 0 0 0.5px #0002,
     0 5px 12px #26185814,
     0 14px 36px #22194125;
+}
+/* Let Shift reach a card under a menu without discarding the open edit. */
+.surface[data-extending] .object {
+  visibility: hidden;
 }
 .surface .row-label:has(.cast) {
   z-index: 1000000;

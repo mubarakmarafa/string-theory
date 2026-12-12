@@ -11,6 +11,7 @@ import type { Link } from "./fieldLinks";
 import "./field.css";
 
 type Props = {
+  theme: string;
   links?: readonly Link[];
   strand?: StrandTip;
   camera: View;
@@ -19,7 +20,14 @@ type Props = {
 };
 const worker = () => new FieldWorker();
 
-export function Field({ camera, working, changed, strand, links }: Props) {
+export function Field({
+  theme,
+  camera,
+  working,
+  changed,
+  strand,
+  links,
+}: Props) {
   const dots = useRef<HTMLCanvasElement>(null);
   const [motion] = useState(() =>
     matchMedia("(prefers-reduced-motion: reduce)"),
@@ -62,7 +70,7 @@ export function Field({ camera, working, changed, strand, links }: Props) {
       )}
       {links?.map((link) => (
         <FieldLink
-          key={link.from + ":" + link.to}
+          key={link.from + ":" + link.to + ":" + theme}
           link={link}
           camera={camera}
           reduced={reduced}

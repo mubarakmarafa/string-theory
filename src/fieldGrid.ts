@@ -160,7 +160,9 @@ export function drawGrid(
   const phase = new MutationObserver(wake);
   if (!reduced) {
     if (thread) {
-      phase.observe(thread, { attributeFilter: ["class", "data-returning"] });
+      phase.observe(thread, {
+        attributeFilter: ["class", "data-returning", "data-orbit"],
+      });
       wake();
     }
     pane.addEventListener("pointermove", move, { passive: true });

@@ -131,6 +131,8 @@ export function Board({
       ? timings.findLastIndex((t) => t <= player.elapsed)
       : -1;
   function edit(id: string) {
+    // Enter and the caption's menu button can open a card without a face click.
+    if (id !== "cast" && selected !== id) canvas.pick(id);
     setDraft(board.lines.find((l) => l.id === id)?.text ?? "");
     select(selected === id ? "" : id);
   }
@@ -207,6 +209,7 @@ export function Board({
             <button
               className="shot"
               data-id={shot.id}
+              aria-pressed={picked.includes(shot.id)}
               onClick={() => edit(shot.id)}
               aria-label={"Shot " + (i + 1) + " · " + shot.name}
             >
@@ -354,6 +357,7 @@ export function Board({
             <div
               className="script-card"
               data-id={line.id}
+              aria-pressed={picked.includes(line.id)}
               tabIndex={0}
               role="button"
               onKeyDown={(e) => {

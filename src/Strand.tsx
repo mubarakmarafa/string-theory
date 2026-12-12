@@ -5,11 +5,15 @@ import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
 import { voiceWave } from "./voiceWave";
-import { coil, track, Traveller } from "./thread";
+import { variant } from "./orb";
+import type { Tuning } from "./Tuning";
+import { coil, track, Traveller, tail } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  tune: Tuning;
+  picked: string[];
   strandTip: { current: (Point & { energy: number }) | null };
   marks: Mark[];
   live: { current: Mark | null };
@@ -67,13 +71,36 @@ export function Strand(props: Props) {
         let disc: DOMRect | undefined;
         let lift = 0;
         let route: ReturnType<typeof track> | undefined;
-        let start: DOMRect | undefined;
+        let routeKey = "",
+          routeBoxes: Map<string, DOMRect> | undefined;
+        let lastControls = "",
+          lastPicked = "",
+          seconds = 0;
 
         function tick(t: number) {
           raf = requestAnimationFrame(tick);
           const state = latest.current;
           const { phase, marks, pointer, live, areas } = state;
           const boxes = areas.current;
+          const { orb, string } = state.tune;
+          const picked = state.picked.join(" ");
+          const controls = [
+            orb.diameter,
+            orb.shape,
+            orb.speed,
+            string.stroke,
+            string.rounding,
+            string.gap,
+          ].join(":");
+          if (
+            controls !== lastControls ||
+            picked !== lastPicked ||
+            (picked && boxes !== routeBoxes)
+          ) {
+            dirty = true;
+            lastPicked = picked;
+            lastControls = controls;
+          }
           if (prev !== phase) {
             since = t;
             prev = phase;
@@ -85,10 +112,11 @@ export function Strand(props: Props) {
             !dirty &&
             phase === "idle" &&
             !strand.returning &&
-            (reduced || t - last < 33)
+            (reduced || (!picked && t - last < 33))
           )
             return;
           last = t;
+          if (!reduced) seconds += (dt * orb.speed) / 1000;
           if (dirty) {
             frozen.length = 0;
             if (phase === "idle") {
@@ -109,7 +137,7 @@ export function Strand(props: Props) {
           ) => {
             const path = paths[i];
             path.alpha.value = alpha;
-            path.width.value = width * Math.sqrt(sx * sy);
+            path.width.value = width * string.stroke * Math.sqrt(sx * sy);
             pts.forEach((p, j) => {
               const [x, y] = path.points[j];
               x.value = p.x * sx;
@@ -137,7 +165,8 @@ export function Strand(props: Props) {
           const preview = drawing && !from ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
-            if (["point", "hover", "link"].includes(mark.kind)) continue;
+            if (["point", "hover", "link", "group"].includes(mark.kind))
+              continue;
             const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
               used++;
@@ -154,7 +183,9 @@ export function Strand(props: Props) {
             });
             paint(
               used++,
-              mark === stroke ? voiceWave(points, t, energy) : points,
+              mark === stroke
+                ? voiceWave(points, t, energy * string.wave)
+                : points,
               (1 - fade) * 0.92,
               2.35,
             );
@@ -163,7 +194,8 @@ export function Strand(props: Props) {
           // Keep the same path slot for the disc, pickup, cursor and card rims.
           const lastMark = marks.at(-1);
           const target =
-            lastMark && ["point", "hover", "link"].includes(lastMark.kind)
+            lastMark &&
+            ["point", "hover", "link", "group"].includes(lastMark.kind)
               ? lastMark
               : undefined;
           const over = p && hit(p, boxes, 18);
@@ -176,43 +208,73 @@ export function Strand(props: Props) {
             (phase === "plan" && over === target.from
               ? target.from
               : target.to);
-          const a = id ? boxes.get(id) : undefined;
-          if (start !== a) {
-            start = a;
-            route = a ? track(a) : undefined;
+          const ids =
+            phase === "idle"
+              ? state.picked
+              : !drawing && target?.kind === "group"
+                ? target.through
+                : id
+                  ? [id]
+                  : [];
+          const key = ids.join(" ");
+          const geometry = key + ":" + string.gap + ":" + string.rounding;
+          if (routeKey !== geometry || boxes !== routeBoxes) {
+            routeKey = geometry;
+            routeBoxes = boxes;
+            const faces = ids
+              .map((k) => boxes.get(k))
+              .filter((r): r is DOMRect => !!r);
+            const avoid = Array.from(boxes)
+              .filter(([id]) => !ids.includes(id))
+              .map(([, r]) => r);
+            route = faces.length
+              ? track(
+                  faces[0],
+                  faces.slice(1),
+                  avoid,
+                  string.gap,
+                  string.rounding,
+                  key,
+                )
+              : undefined;
+            if (route) el.dataset.orbit = key;
+            else delete el.dataset.orbit;
           }
           let path: Point[] = [];
-          if (phase === "idle" && disc) {
+          if (phase === "idle" && disc && !route) {
             const center = {
               x: disc.x + disc.width / 2,
               y: disc.y + disc.height / 2,
             };
             const raised = button?.matches(":hover, :focus-visible") ? 1 : 0;
             if (!reduced) lift += (raised - lift) * (1 - Math.exp(-dt / 100));
-            path = coil(
-              center,
-              disc.width * 0.335,
-              reduced ? 0 : t / 1000,
-              lift,
-            );
+            const radius = disc.width * 0.335;
+            path =
+              orb.shape === "coil"
+                ? coil(center, radius, seconds, lift)
+                : variant(orb.shape, center, radius, seconds, lift);
             if (reduced) strand.rest(path);
             else path = strand.home(t, path);
           } else if (drawing && !from) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
             if (reduced) {
-              path = route
-                ? Array.from({ length: knots }, (_, i) =>
-                    route!.at((route!.length * i) / (knots - 1)),
-                  )
-                : coil(p!, 9, 0);
+              path = route?.group
+                ? route.section(0, route.length)
+                : route
+                  ? Array.from({ length: knots }, (_, i) =>
+                      route!.at((route!.length * i) / (knots - 1)),
+                    )
+                  : coil(p!, 9, 0);
             } else {
               path = strand.step(
                 t,
                 dt,
                 p ?? strand.path.at(-1) ?? route!.at(0),
                 route,
-                energy,
+                energy * string.wave,
+                string.pace,
+                string.tail,
               );
             }
           }
@@ -220,10 +282,22 @@ export function Strand(props: Props) {
             el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
           if (path.length) {
-            const atRest = phase === "idle" && !strand.returning;
-            const pts = atRest
-              ? voiceWave(path, t, energy * 0.15)
-              : voiceWave(sample(path, knots), t, energy);
+            const atRest = phase === "idle" && !strand.returning && !route;
+            // Long wraps share a few adjacent Rive slots to keep tight turns
+            // intact. Each slot ends exactly where the next one begins.
+            const extent = route?.group ? route.length : 0;
+            const pieces = Math.min(
+              tip - used + 1,
+              Math.max(1, Math.ceil(extent / 720)),
+            );
+            // Duplicate the ends of each open section so Rive's vertex
+            // rounding can't turn toward the opposite end at a seam.
+            const stride = pieces > 1 ? knots - 3 : knots - 1;
+            const pts = voiceWave(
+              atRest ? path : sample(path, pieces * stride + 1),
+              t,
+              energy * string.wave * (atRest ? 0.15 : 1),
+            );
             if (!reduced && busy) {
               pts.forEach((p, i) => {
                 p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
@@ -232,8 +306,35 @@ export function Strand(props: Props) {
             state.strandTip.current = atRest
               ? null
               : { ...pts.at(-1)!, energy };
-            light.draw(atRest && !energy ? [] : pts, t, energy);
-            paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);
+            light.draw(
+              atRest && !energy
+                ? []
+                : pieces > 1
+                  ? sample(tail(pts, 280), knots)
+                  : pts,
+              t,
+              energy,
+            );
+            const width = atRest
+              ? 2.25 + lift * 0.4
+              : busy
+                ? 3.3
+                : route?.group
+                  ? 2.15
+                  : 2.65;
+            for (let i = 0; i < pieces; i++) {
+              const slot = i === pieces - 1 ? tip : used++;
+              frozen[slot] = undefined;
+              const part =
+                pieces === 1
+                  ? pts
+                  : [
+                      pts[i * stride],
+                      ...pts.slice(i * stride, (i + 1) * stride + 1),
+                      pts[(i + 1) * stride],
+                    ];
+              paint(slot, part, 1, width);
+            }
           } else {
             state.strandTip.current = null;
             light.draw([], t, 0);

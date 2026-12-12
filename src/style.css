@@ -20,15 +20,15 @@ body {
   overflow: hidden;
   user-select: none;
 }
-button,
-input,
-textarea,
-select {
+:where(main) button,
+:where(main) input,
+:where(main) textarea,
+:where(main) select {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
 }
-button {
+:where(main) button {
   cursor: pointer;
   background: transparent;
   border: none;
@@ -45,22 +45,22 @@ button {
     box-shadow 0.14s,
     transform 0.16s;
 }
-button:not(:disabled):hover {
+:where(main) button:not(:disabled):hover {
   background: #f0f0f0;
 }
-button:not(:disabled):active {
+:where(main) button:not(:disabled):active {
   transform: scale(0.98);
 }
-button:disabled {
+:where(main) button:disabled {
   opacity: 0.36;
   cursor: default;
 }
-button:focus-visible,
-[tabindex]:focus-visible {
+:where(main) button:focus-visible,
+:where(main) [tabindex]:focus-visible {
   outline: 2px solid var(--purple);
   outline-offset: 3px;
 }
-svg {
+:where(main) svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.75;
@@ -355,7 +355,7 @@ header {
 .changed > :is(.shot, .script-card) {
   box-shadow: var(--lift);
 }
-:is(.selected, .current) > :is(.shot, .script-card) {
+.current > :is(.shot, .script-card) {
   box-shadow:
     0 0 0 2px white,
     0 0 0 4px var(--purple),
@@ -415,15 +415,15 @@ header {
   top: auto;
   bottom: calc(100% + 10px);
 }
-input,
-select,
-textarea {
+:where(main) input,
+:where(main) select,
+:where(main) textarea {
   background: white;
   border: 0.5px solid #d5d5d5;
   border-radius: 8px;
   padding: 7px 9px;
 }
-textarea {
+:where(main) textarea {
   resize: vertical;
   width: 100%;
   min-height: 100px;
@@ -505,7 +505,7 @@ small {
   right: 22px;
   z-index: 30;
 }
-input {
+:where(main) input {
   width: 100%;
   margin: 6px 0 12px;
 }
@@ -590,7 +590,7 @@ input {
   touch-action: none;
   cursor: grab;
 }
-button.pull:not(:disabled):hover,
+:where(main) button.pull:not(:disabled):hover,
 .reel:not(:disabled):hover {
   background: transparent;
 }
@@ -601,7 +601,7 @@ button.pull:not(:disabled):hover,
   color: #56545d;
   font-size: 13px;
 }
-kbd {
+:where(main) kbd {
   display: inline-grid;
   place-items: center;
   padding: 0 5px;
@@ -670,7 +670,6 @@ kbd {
   background: #fff1ea;
 }
 .hint,
-.tag,
 .toast {
   border-radius: 10px;
   padding: 5px 10px;
@@ -680,32 +679,16 @@ kbd {
   text-align: center;
   max-width: 520px;
 }
-.tag {
-  position: fixed;
-  z-index: 8;
-  pointer-events: none;
-}
-.tag,
-.tag:not(:disabled):hover {
-  transform: translateX(-50%);
-  color: #433984;
-  background: white;
-  height: 26px;
+.repair {
+  display: block;
+  color: #a94026;
   font-size: 12px;
-  gap: 5px;
-  pointer-events: auto;
 }
-.tag span {
+.use-selection {
   display: flex;
-  gap: 5px;
   align-items: center;
-}
-.tag svg {
-  width: 13px;
-}
-.tag.review {
-  color: white;
-  background: #c64927;
+  padding: 10px 16px;
+  gap: 10px;
 }
 .toast {
   position: fixed;
@@ -770,44 +753,6 @@ kbd {
 }
 .send svg {
   width: 13px;
-}
-.tag em {
-  font-size: 11px;
-  border-right: 1px solid #8885;
-  padding-right: 7px;
-  margin-right: 2px;
-  font-style: normal;
-  opacity: 0.78;
-}
-.tag.link {
-  cursor: grab;
-  touch-action: none;
-}
-.tag:not(:disabled):active {
-  transform: translateX(-50%);
-  cursor: grabbing;
-}
-.tag .explanation {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  width: max-content;
-  max-width: 270px;
-  white-space: normal;
-  display: none;
-  padding: 7px 10px;
-  background: white;
-  color: #202020;
-  border-radius: 9px;
-  box-shadow: var(--lift);
-}
-.tag:hover .explanation {
-  display: block;
-}
-.tag.review:not(:disabled):hover {
-  background: #bc3f22;
-}
-.tag.done {
-  animation: vanish 0.55s 1.35s both;
 }
 @keyframes vanish {
   to {
@@ -875,17 +820,4 @@ kbd {
   .assigned svg {
     display: none;
   }
-}
-
-/* A listening pin shows where speech landed. Reveal its words on demand. */
-.tag.plan.hover:not(:hover, :focus-visible) {
-  border-radius: 50%;
-  width: 26px;
-  padding: 0;
-}
-.tag.plan.hover:not(:hover, :focus-visible) :is(span, svg:last-child) {
-  display: none;
-}
-.tag:focus-visible .explanation {
-  display: block;
 }

@@ -1,3 +1,4 @@
+import { contour } from "./contour.ts";
 import { knots } from "./budget.mjs";
 import { distance, mix, type Point } from "./model.ts";
 
@@ -42,9 +43,8 @@ export function tail(path: Point[], length: number) {
   return path;
 }
 
-function rim(box: DOMRect) {
-  const inset = 5,
-    r = Math.min(19, box.width / 2 + inset, box.height / 2 + inset);
+function rim(box: DOMRect, inset: number, radius: number) {
+  const r = Math.min(radius, box.width / 2 + inset, box.height / 2 + inset);
   const x = box.x - inset,
     y = box.y - inset,
     w = box.width + 2 * inset,
@@ -68,9 +68,19 @@ function rim(box: DOMRect) {
   return path;
 }
 
-// The strand can orbit one face. The field carries links between faces.
-export function track(a: DOMRect) {
-  const points = rim(a);
+// Membership comes from the gesture. The outline is purely visual.
+export function track(
+  a: DOMRect,
+  rest: DOMRect[] = [],
+  avoid: DOMRect[] = [],
+  gap = 5,
+  radius = 19,
+  key = "",
+) {
+  const group = rest.length > 0;
+  const points = group
+    ? contour([a, ...rest], gap, avoid, radius)
+    : rim(a, gap, radius);
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
@@ -110,7 +120,20 @@ export function track(a: DOMRect) {
     }
     return offset;
   }
-  return { length, at, closest };
+  // Retain the real corners as the gap in the loop travels past them.
+  function section(tip: number, span: number) {
+    const begin = (((tip - span) % length) + length) % length;
+    const path = [at(begin)];
+    for (let lap = 0; lap <= 1; lap++) {
+      for (let i = 1; i < points.length; i++) {
+        const d = lengths[i] + lap * length;
+        if (d > begin && d < begin + span) path.push(points[i]);
+      }
+    }
+    path.push(at(tip));
+    return path;
+  }
+  return { length, at, closest, section, group, key };
 }
 
 function pathLength(path: Point[]) {
@@ -206,6 +229,8 @@ export class Traveller {
     p: Point,
     route: ReturnType<typeof track> | undefined,
     energy: number,
+    pace = 1,
+    tailLength = 92,
   ) {
     // A new pickup can intercept a return anywhere along its route.
     if (this.trip) {
@@ -228,6 +253,17 @@ export class Traveller {
       );
       return this.path;
     }
+    // During a move or zoom, keep the same phase along the changing rim.
+    if (
+      route &&
+      this.route &&
+      route.key &&
+      route.key === this.route.key &&
+      this.route !== route
+    ) {
+      this.offset *= route.length / this.route.length;
+      this.route = route;
+    }
     if (this.route !== route) {
       this.route = route;
       this.origin = this.path.at(-1) ?? p;
@@ -240,7 +276,19 @@ export class Traveller {
     let tip: Point;
     if (route) {
       const progress = Math.min(1, (t - this.landing) / 180);
-      this.offset += dt * Math.min(0.84, route.length / 1550) * progress;
+      if (route.group && progress === 1) {
+        const u = Math.min(1, (t - this.landing - 180) / 470);
+        const wrap = 1 - (1 - u) ** 3;
+        const span = route.length - Math.min(36, route.length * 0.06);
+        this.offset += dt * pace * Math.min(0.46, route.length / 2600) * wrap;
+        this.path = route.section(
+          this.offset + span * wrap,
+          Math.min(span, 48 + span * wrap),
+        );
+        this.lead = this.path.at(-1);
+        return this.path;
+      }
+      this.offset += dt * pace * Math.min(0.84, route.length / 1550) * progress;
       tip = mix(
         this.origin!,
         route.at(this.offset),
@@ -253,7 +301,7 @@ export class Traveller {
         p,
         Math.min(k, maxStep / Math.max(1, distance(this.lead, p))),
       );
-      this.angle += dt * (0.0046 + 0.0024 * energy);
+      this.angle += dt * pace * (0.0046 + 0.0024 * energy);
       const r = 11.5 + 3.5 * energy + 1.6 * Math.sin(t * 0.0032);
       tip = {
         x: this.lead.x + r * Math.cos(this.angle),
@@ -268,7 +316,10 @@ export class Traveller {
           route.length * 0.32,
           48 + Math.max(0, t - this.landing - 160) * 0.45,
         )
-      : Math.min(92, 47 + distance(this.lead, p) * 0.75);
+      : Math.min(
+          tailLength,
+          tailLength * (47 / 92) + distance(this.lead, p) * 0.75,
+        );
     const keep = this.restLength * Math.max(0, 1 - (t - this.landing) / 180);
     this.path = tail(this.path, Math.max(keep, length));
     return this.path;

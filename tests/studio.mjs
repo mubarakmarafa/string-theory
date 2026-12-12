@@ -28,7 +28,7 @@ page.on("request", (req) => {
 const wait = (ms) => page.waitForTimeout(ms);
 const show = async (name) => {
   await page.screenshot({ path: shots + "/" + name + ".png" });
-  console.log(name, await page.locator(".hint,.toast,.tag").allTextContents());
+  console.log(name, await page.locator(".hint,.toast").allTextContents());
 };
 const center = async (sel) => {
   const r = await page.locator(sel).first().boundingBox();
@@ -83,7 +83,7 @@ try {
     third = await at("line3"),
     line2 = await at("line2");
   await drag(await center(".ball"), second);
-  assert.equal((await page.locator(".tag").innerText()).trim(), "First look");
+  await page.waitForSelector(".strand[data-orbit=shot2]");
   await wait(650);
   await show("orbit");
   await page.keyboard.press("Escape");
@@ -115,16 +115,17 @@ try {
   });
   assert.ok(bounds.ink > 55 && bounds.far < 24, JSON.stringify(bounds));
   await page.mouse.click(first.x, first.y);
-  assert.equal(await page.locator(".tag").innerText(), "The grove");
+  await page.waitForSelector(".strand[data-orbit=shot1]");
+  assert.equal(await page.locator(".tag").count(), 0);
   await page.keyboard.press("Backspace");
   await drag(second, third, 32);
   await wait(860);
   await show("connection");
   assert.equal(submitted.length, 0);
   await drag(first, line2);
-  assert.equal(await page.locator(".tag").count(), 2);
+  assert.equal(await page.locator(".field-link").count(), 2);
   await page.keyboard.press("Backspace");
-  assert.equal(await page.locator(".tag").count(), 1);
+  assert.equal(await page.locator(".field-link").count(), 1);
   assert.equal(submitted.length, 0);
   if (!process.env.LIVE) {
     console.log("Pass LIVE=1 with configured keys to exercise paid calls.");
@@ -135,9 +136,9 @@ try {
     await wait(400);
     await show("working");
     await page.waitForSelector(".paper.done", { timeout: 27000 });
-    await page.locator(".tag").hover();
+    assert.equal(await page.locator(".tag").count(), 0);
     await wait(180);
-    await show("label");
+    await show("readback");
     await page.waitForSelector(".pull");
     await page.waitForSelector(".strand[data-returning]");
     await wait(240);
@@ -153,17 +154,20 @@ try {
     await show("object-menu");
     await page.keyboard.press("Escape");
     await page.locator(".recall").click();
-    await page.locator(".tag").click();
+    await page.keyboard.press("Backspace");
     await drag(first, { x: (line2.x + third.x) / 2 - 3, y: line2.y }, -31);
     await page.keyboard.press("Enter");
     await page.waitForSelector(".paper.review", { timeout: 27000 });
     await wait(530);
     await show("wrong-result");
     assert.equal(submitted.at(-1).marks[0].to, "line2");
-    await drag(await center(".tag"), third);
+    await drag(line2, third);
     await wait(250);
     await show("recovery");
-    assert.match(await page.locator(".tag").innerText(), /Line 3/);
+    assert.equal(
+      await page.locator(".hint").getAttribute("data-targets"),
+      "shot1 line3",
+    );
     await page.keyboard.press("Enter");
     await page.waitForSelector(".paper.done", { timeout: 27000 });
     await wait(300);

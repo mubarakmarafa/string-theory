@@ -165,7 +165,7 @@ try {
   await move("shot2", other.x - original.x, 0);
   await key("s");
   await page.mouse.click(...(await center("shot3")));
-  assert.equal(await page.locator(".tag").innerText(), "First look");
+  await page.waitForSelector(".strand[data-orbit=shot2]");
   await key("Backspace");
   await drag(await center("shot3"), await center("line3"));
   await link.waitFor();
