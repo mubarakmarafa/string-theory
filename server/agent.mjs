@@ -381,7 +381,7 @@ export async function direct(input, key) {
       { offset: t.function.parameters.properties.offset },
     );
   });
-  const tier = process.env.AGENT_TIER || "default";
+  const tier = process.env.AGENT_TIER || "ultrafast";
   const model =
     process.env.AGENT_MODEL ||
     (tier === "ultrafast" ? "gpt-6.1-sol" : "gpt-4.1-mini");
@@ -400,7 +400,7 @@ export async function direct(input, key) {
   ].join(" ");
   let feedback;
   for (let round = 0; round < 2; round++) {
-    const { calls } = await respond({
+    const { calls, tier: serviceTier } = await respond({
       key,
       model,
       tier,
@@ -464,7 +464,8 @@ export async function direct(input, key) {
         : call,
     );
     const result = await runPlan(input, plan, perform);
-    if (!result.repair || round === 1) return result;
+    // Report the tier that actually served the final decision, including retries.
+    if (!result.repair || round === 1) return { ...result, serviceTier };
     feedback = {
       failed: calls,
       reason:

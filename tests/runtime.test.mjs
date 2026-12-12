@@ -308,3 +308,34 @@ test("one custom dial cannot become two independent grade sliders", async (t) =>
     "report",
   ]);
 });
+
+test("board and inspector request Ultrafast by default and report the served tier", async (t) => {
+  const env = { ...process.env };
+  delete env.AGENT_MODEL;
+  delete env.AGENT_TIER;
+  t.mock.property(process, "env", env);
+  const tiers = ["ultrafast", "default"];
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    const request = JSON.parse(body);
+    assert.equal(request.model, "gpt-6.1-sol");
+    assert.equal(request.service_tier, "ultrafast");
+    assert.deepEqual(request.reasoning, { effort: "low" });
+    return Response.json({
+      status: "completed",
+      service_tier: tiers.shift(),
+      output: [
+        {
+          type: "function_call",
+          name: "report",
+          arguments: JSON.stringify({ question: "Which effect?" }),
+        },
+      ],
+    });
+  });
+  const input = scene("Which effect?", "shot2");
+  assert.equal((await direct(input, "test")).serviceTier, "ultrafast");
+  assert.equal(
+    (await direct({ ...input, inspector: "shot2" }, "test")).serviceTier,
+    "default",
+  );
+});
