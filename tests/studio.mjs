@@ -68,6 +68,12 @@ try {
     await page.locator(".access input").press("Enter");
     await page.waitForSelector(".unlock", { state: "hidden" });
   }
+  // Wait for the actual stills, which can arrive after the drawing surface.
+  await page.evaluate(async () => {
+    const stills = new Image();
+    stills.src = "/sola.png";
+    await Promise.all([stills.decode(), document.fonts.ready]);
+  });
   await show("shell");
   const first = await at("shot1"),
     second = await at("shot2"),
