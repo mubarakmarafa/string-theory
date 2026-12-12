@@ -673,25 +673,27 @@ function Studio() {
       marks.flatMap((m) => (m.kind === "link" ? [m.from!, m.to!] : m.through)),
     ),
   ];
-  // During a plan only show proposed links. Back at rest, the changed
-  // assignments are part of the scene and can follow subsequent moves.
-  const pairs = idle
-    ? board.shots.flatMap((s, i) =>
-        s.line === board.lines[i].id ? [] : [{ from: s.id, to: s.line }],
-      )
-    : marks.flatMap((m) =>
-        m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
-      );
-  const source = live.current?.from;
-  if (planning && !annotating && source && focus && focus !== source)
-    pairs.push({ from: source, to: focus });
-  // Repeated instructions can refer to the same gap. Only the most recent
-  // direction drives its pulse. The agent still gets every gesture in order.
-  const links = Array.from(
-    new Map(
-      pairs.map((pair) => [[pair.from, pair.to].sort().join(":"), pair]),
-    ).values(),
-  );
+  function dotLinks() {
+    // During a plan only show proposed links. Back at rest, the changed
+    // assignments are part of the scene and can follow subsequent moves.
+    const pairs = idle
+      ? board.shots.flatMap((s, i) =>
+          s.line === board.lines[i].id ? [] : [{ from: s.id, to: s.line }],
+        )
+      : marks.flatMap((m) =>
+          m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
+        );
+    const source = live.current?.from;
+    if (planning && !annotating && source && focus && focus !== source)
+      pairs.push({ from: source, to: focus });
+    // Repeated instructions can refer to the same gap. Only the most recent
+    // direction drives its pulse. The agent still gets every gesture in order.
+    return Array.from(
+      new Map(
+        pairs.map((pair) => [[pair.from, pair.to].sort().join(":"), pair]),
+      ).values(),
+    );
+  }
   const hovered = marks.findLast((m) => m.kind === "hover" && m.to === focus);
   const segment =
     hovered &&
@@ -857,7 +859,7 @@ function Studio() {
           working={working ? activeIds : []}
           changed={changed}
           strand={strandTip}
-          links={links}
+          links={tune.surface.dotLinks ? dotLinks() : undefined}
         />
         <Board
           board={board}

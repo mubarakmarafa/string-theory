@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { boardReady } from "./board-ready.mjs";
 
 const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
 const save = process.env.SCREENSHOTS;
@@ -68,12 +69,7 @@ try {
     await page.locator(".access input").press("Enter");
     await page.waitForSelector(".unlock", { state: "hidden" });
   }
-  // Wait for the actual stills, which can arrive after the drawing surface.
-  await page.evaluate(async () => {
-    const stills = new Image();
-    stills.src = "/sola.png";
-    await Promise.all([stills.decode(), document.fonts.ready]);
-  });
+  await boardReady(page);
   const strandFilter = () =>
     page.locator(".strand").evaluate((el) => getComputedStyle(el).filter);
   const restingInk = await strandFilter();
@@ -120,12 +116,32 @@ try {
   await page.keyboard.press("Backspace");
   await drag(second, third, 32);
   await wait(860);
+  const links = page.locator(".field-link");
+  const targets = () => page.locator(".hint").getAttribute("data-targets");
+  assert.equal(await targets(), "shot2 line3");
+  assert.equal(await links.count(), 0);
+  assert.ok(await page.locator(".field-dots").isVisible());
   await show("connection");
   assert.equal(submitted.length, 0);
+  const showLinks = async (name) => {
+    const tune = page.getByRole("button", { name: "Tune", exact: true });
+    await tune.click();
+    await page.getByRole("button", { name: "Surface", exact: true }).click();
+    await page
+      .getByRole("radiogroup", { name: "Dot Links" })
+      .getByRole("radio", { name })
+      .click();
+    await tune.click();
+  };
+  await showLinks("On");
+  await links.waitFor();
   await drag(first, line2);
-  assert.equal(await page.locator(".field-link").count(), 2);
+  assert.equal(await links.count(), 2);
   await page.keyboard.press("Backspace");
-  assert.equal(await page.locator(".field-link").count(), 1);
+  assert.equal(await links.count(), 1);
+  await showLinks("Off");
+  assert.equal(await links.count(), 0);
+  assert.equal(await targets(), "shot2 line3");
   assert.equal(submitted.length, 0);
   if (!process.env.LIVE) {
     console.log("Pass LIVE=1 with configured keys to exercise paid calls.");

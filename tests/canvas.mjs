@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { boardReady } from "./board-ready.mjs";
 
 const browser = await chromium.launch({ channel: "chromium" });
 const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
@@ -65,8 +66,7 @@ try {
     });
   });
   await page.goto(host);
-  await page.waitForSelector(".strand[data-engine=rive]");
-  await page.evaluate(() => document.fonts.ready);
+  await boardReady(page);
   const original = await rect("shot2");
   await card("shot2").click();
   await page.waitForSelector(".object");
@@ -115,6 +115,14 @@ try {
   await move("line3", 42, 46);
   const to = await rect("line3");
   await key("Escape"); // Finish moving, then start a fresh link.
+  const tune = page.getByRole("button", { name: "Tune", exact: true });
+  await tune.click();
+  await page.getByRole("button", { name: "Surface", exact: true }).click();
+  await page
+    .getByRole("radiogroup", { name: "Dot Links" })
+    .getByRole("radio", { name: "On" })
+    .click();
+  await tune.click();
   await key("s");
   await drag(await center("shot2"), await center("line3"), true);
   await link.waitFor({ state: "visible" });
@@ -162,7 +170,7 @@ try {
     Object.defineProperty(navigator, "gpu", { value: undefined }),
   );
   await page.reload();
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   await move("shot2", other.x - original.x, 0);
   await key("Escape");
   await key("s");
