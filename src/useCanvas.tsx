@@ -203,10 +203,15 @@ export function useCanvas({
       return;
     }
     const pane = surface.current!;
-    // Test focus-visible when focus arrives. Pressing Space changes it even
-    // for a button that was clicked with the mouse moments earlier.
+    // Shift and Space can turn on :focus-visible long after a pointer click.
+    // Remember how focus arrived until it actually moves to another control.
     let keyboardButton: Element | null = null;
     function focus(e: FocusEvent) {
+      if (e.target instanceof HTMLElement && e.target.matches("[data-id]"))
+        e.target.toggleAttribute(
+          "data-pointer-focus",
+          !e.target.matches(":focus-visible"),
+        );
       keyboardButton =
         e.target instanceof Element
           ? e.target.closest("button:not(.shot):focus-visible")
@@ -290,6 +295,10 @@ export function useCanvas({
     const target = e.target as Element;
     if (target.closest(".popover")) return;
     const pan = e.button === 1 || space.current !== null;
+    // Clicking a card already reached with Tab won't fire another focusin.
+    const face = target.closest("[data-id]");
+    if (!pan && face && face === document.activeElement)
+      face.setAttribute("data-pointer-focus", "");
     const id = target.closest<HTMLElement>("[data-card]")?.dataset.card;
     if (
       !pan &&

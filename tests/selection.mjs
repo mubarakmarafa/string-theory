@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { boardReady } from "./board-ready.mjs";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch({ channel: "chromium" });
@@ -12,6 +13,8 @@ await page.route("**/api/studio", (route) => {
   return route.fulfill({ json: { access: "open" } });
 });
 const card = (id) => page.locator('[data-id="' + id + '"]');
+const outline = (id) =>
+  card(id).evaluate((el) => getComputedStyle(el).outlineStyle);
 const menu = page.locator(".object");
 const save = async (name) => {
   if (!process.env.SCREENSHOTS) return;
@@ -38,8 +41,7 @@ const shiftClick = async (target) => {
 
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
-  await page.evaluate(() => document.fonts.ready);
+  await boardReady(page);
   // Park the pointer over a card obscured by the first card's menu,
   // then hold Shift without moving the pointer again.
   for (const [first, second] of [
@@ -53,8 +55,15 @@ try {
     await menu.waitFor();
     await page.keyboard.down("Shift");
     await menu.waitFor({ state: "hidden" });
+    assert.equal(
+      await outline(first),
+      "none",
+      "Shift painted a second rim on " + first,
+    );
+    await page.locator('.strand[data-preview="' + second + '"]').waitFor();
     await page.keyboard.up("Shift");
     await menu.waitFor();
+    assert.equal(await outline(first), "none");
     await page.keyboard.down("Shift");
     await page.mouse.down();
     await page.keyboard.up("Shift");
@@ -65,7 +74,17 @@ try {
     await picked(second);
     await page.keyboard.press("Escape");
     await picked();
+    assert.equal(await outline(first), "none");
   }
+  // Tabbing back to the card should still show where the keyboard is.
+  await card("line2").click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(
+    await card("line2").evaluate((el) => el === document.activeElement),
+  );
+  assert.equal(await outline("line2"), "solid");
+  await page.keyboard.press("Escape");
   // Shift over a nested control addresses its card and never starts playback.
   await page.getByLabel("Edit First look").click();
   await shiftClick(card("line2").locator(".mini-play"));
