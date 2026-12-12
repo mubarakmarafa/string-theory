@@ -1,5 +1,7 @@
 # What stays when the string goes home?
 
+This is the first pass at dotted links. The [next experiment](selection.md) takes the labels off the cards and adds group selection.
+
 I kept losing track of which thing I was looking at. The thread I was holding would travel across the board to describe a relationship, just as I was about to point somewhere else. I tried giving the board that job.
 
 ![The can and the third line linked by dots across an open gap](movement/gather.png)
