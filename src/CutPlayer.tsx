@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, Scissors } from "lucide-react";
-import { time, timings, type Board, type Cut } from "./model";
-import { lookStyle, Photo } from "./Photo";
+import { time, timings, type Board, type Cut, type CutMix } from "./model";
+import { lookStyle } from "./Photo";
 import "./cut-player.css";
 
 type Playback = "paused" | "playing" | "loading" | "error";
@@ -17,6 +17,7 @@ function transport(
   end: number,
   paint: (time: number) => void,
   status: (state: Playback) => void,
+  finish: (error?: string) => void,
 ) {
   const offsets = [handle, handle - split];
   const controller = new AbortController();
@@ -28,7 +29,7 @@ function transport(
     at = 0,
     frame = 0,
     version = 0;
-  let settings: Cut;
+  let settings: CutMix;
 
   // One download per take feeds both decoders. A local URL supports instant
   // seeks even if the host doesn't provide partial responses.
@@ -47,16 +48,20 @@ function transport(
     if (!controller.signal.aborted) fail();
   });
 
-  function mix(cut: Cut) {
+  function mix(cut: CutMix) {
     settings = cut;
     if (!ctx || !gains.length) return;
+    const volume = clamp(cut.volume ?? 1, 0, 1);
+    if (gains.length === 1) {
+      gains[0].gain.value = volume;
+      return;
+    }
     const now = ctx.currentTime;
     const point = origin + split;
     const center = point + clamp(cut.offset, -handle, handle);
     const half = clamp(cut.fade ?? 0, 0, 1) / 2;
     const from = Math.max(point - handle, center - half);
     const to = Math.min(point + handle, center + half);
-    const volume = clamp(cut.volume ?? 1, 0, 1);
     // Recalculate the level inside the fade too, including after a seek.
     const progress =
       now >= to ? 1 : now <= from ? 0 : (now - from) / (to - from);
@@ -109,6 +114,7 @@ function transport(
   function fail() {
     pause();
     status("error");
+    finish("Preview unavailable");
   }
 
   async function play(start = at >= end ? 0 : at) {
@@ -147,6 +153,7 @@ function transport(
         if (at >= end) pause();
         picture(at < end);
         if (at < end) frame = requestAnimationFrame(tick);
+        else finish();
       }
       tick();
     } catch {
@@ -183,70 +190,115 @@ function transport(
   };
 }
 
-export function CutPlayer({
-  cut,
-  board,
-  autoPlay = false,
-}: {
-  cut: Cut;
-  board: Board;
-  autoPlay?: boolean;
-}) {
-  const root = useRef<HTMLDivElement>(null);
+type Shot = Board["shots"][number];
+const straight: CutMix = { offset: 0 };
+
+// Only the inspector or the active canvas card owns a transport. Idle cards
+// use the opening picture without fetching video or creating an audio clock.
+export function useClip(
+  board: Board,
+  asset: Shot | Cut,
+  inline?: { preview: string; finishClip(error?: string): void },
+) {
+  const root = useRef<HTMLSpanElement>(null);
   const player = useRef<ReturnType<typeof transport> | null>(null);
-  const [at, paint] = useState(0);
+  const [position, paint] = useState(0);
   const [state, status] = useState<Playback>("paused");
   const playing = state === "playing" || state === "loading";
-  const clips = [cut.first, cut.second].map((id) => {
+  const cut = "first" in asset ? asset : undefined;
+  const clips = (cut ? [cut.first, cut.second] : [asset.id]).map((id) => {
     const i = board.shots.findIndex((s) => s.id === id);
     return { shot: board.shots[i], duration: timings[i + 1] - timings[i] };
   });
-  const split = clips[0].duration,
-    end = split + clips[1].duration;
-  const sound = split + cut.offset;
-  const resume = useRef(false);
+  const [first, second] = clips;
+  const split = first.duration,
+    end = split + (second?.duration ?? 0);
+  const settings = cut ?? straight;
+  const enabled = !inline || inline.preview === asset.id;
+  const at = enabled ? position : 0;
+  const autoPlay = !!inline;
+  const finish = useEffectEvent((message?: string) => {
+    if (enabled) inline?.finishClip(message);
+  });
+  const initialMix = useEffectEvent(() => settings);
   useEffect(() => {
+    if (!enabled) return;
     const videos = Array.from(root.current!.querySelectorAll("video"));
-    const p = transport(videos, split, end, paint, status);
+    const p = transport(videos, split, end, paint, status, finish);
     player.current = p;
-    p.mix(cut);
+    p.mix(initialMix());
     if (autoPlay) void p.play();
-    return () => p.dispose();
-  }, [split, end, clips[0].shot.image, clips[1].shot.image, cut.id, autoPlay]);
-  useEffect(() => player.current?.mix(cut), [cut]);
+    return () => {
+      player.current = null;
+      p.dispose();
+      paint(0);
+    };
+  }, [
+    enabled,
+    split,
+    end,
+    first.shot.image,
+    second?.shot.image,
+    asset.id,
+    autoPlay,
+  ]);
+  useEffect(() => player.current?.mix(settings), [settings]);
 
-  return (
-    <div className="cut-player" ref={root}>
-      {clips.map(({ shot }, i) => {
+  const picture = (
+    <span ref={root} className="cut-frames">
+      {(enabled ? clips : [first]).map(({ shot }, i) => {
         const look = shot.look,
           warm = look?.warmth ?? 0;
         return (
-          <div
+          <span
             key={i}
             className="cut-picture"
             style={{
-              opacity: i === (at < split ? 0 : 1) ? 1 : 0,
+              opacity: i === (!second || at < split ? 0 : 1) ? 1 : 0,
               ...lookStyle(look),
             }}
           >
-            <Photo image={shot.image} />
-            <video
-              data-clip={`/clip-${shot.image}.webm`}
-              muted
-              playsInline
-              preload="auto"
-              aria-hidden="true"
+            <img
+              className="clip-poster"
+              src={`/clip-${shot.image}.webp`}
+              alt=""
+              draggable={false}
             />
+            {enabled && (
+              <video
+                data-clip={`/clip-${shot.image}.webm`}
+                muted
+                playsInline
+                preload="auto"
+                aria-hidden="true"
+              />
+            )}
             {!!warm && (
               <span
+                className="clip-tint"
                 style={{
                   backgroundColor: `rgb(${warm > 0 ? "255 154 51" : "64 141 255"} / ${Math.abs(warm)}%)`,
                 }}
               />
             )}
-          </div>
+          </span>
         );
       })}
+    </span>
+  );
+  return { picture, enabled, playing, state, at, split, end, player };
+}
+
+export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
+  const { picture, playing, state, at, split, end, player } = useClip(
+    board,
+    cut,
+  );
+  const sound = split + cut.offset;
+  const resume = useRef(false);
+  return (
+    <div className="cut-player">
+      {picture}
       {state === "error" && <span role="status">Preview unavailable</span>}
       <div className="cut-transport">
         <button
