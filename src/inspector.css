@@ -139,6 +139,9 @@ main:has(.inspector[open]) .strand {
 .adjust span {
   max-width: 112px;
 }
+.adjust.measured {
+  grid-template-columns: minmax(84px, auto) minmax(65px, 1fr) 50px;
+}
 .adjust output {
   font-variant-numeric: tabular-nums;
   font-size: 12px;

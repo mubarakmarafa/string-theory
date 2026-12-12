@@ -26,7 +26,7 @@ export const lines = [
   "Real blood orange. A rush of bubbles. Just the right amount of bite.",
   "Wherever you are, take a sip of summer. Sola sparkling orange.",
 ];
-export const timings = [0, 8, 15, 22, 30];
+export { timings } from "./timing.mjs";
 export const voices = ["Mara", "Leo"] as const;
 export const adjustments = [
   "brightness",
@@ -49,7 +49,15 @@ export const neutral: Look = {
 };
 export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
 export type Control<T> = { name: string; amount: number; samples: T[] };
-export type CutMix = { offset: number; fade?: number; volume?: number };
+export type CutMix = {
+  offset: number;
+  fade?: number;
+  volume?: number;
+  before?: number;
+  after?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+};
 export type Cut = CutMix & {
   id: string;
   name: string;

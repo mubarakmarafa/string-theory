@@ -19,6 +19,7 @@ import { type Board, lines, voices, neutral, timings, describe } from "./model";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
 import { CutPlayer } from "./CutPlayer";
+import { cutTiming } from "./timing.mjs";
 import { request, usePlayer } from "./audio";
 import "./inspector.css";
 
@@ -31,7 +32,7 @@ function replacePicture(
 }
 
 function track(value: number, min: number, max: number) {
-  const at = (n: number) => (100 * (n - min)) / (max - min);
+  const at = (n: number) => (100 * (n - min)) / (max - min || 1);
   const zero = Math.max(min, Math.min(max, 0));
   return {
     backgroundImage: `linear-gradient(to right,#e7e7e8 ${at(Math.min(zero, value))}%,#323232 0,#323232 ${at(Math.max(zero, value))}%,#e7e7e8 0)`,
@@ -43,31 +44,37 @@ export function Dial({
   change,
   min = -100,
   max = 100,
+  step = 1,
+  display,
+  reset,
 }: {
   label: string;
   value: number;
   change: (v: number) => void;
   min?: number;
   max?: number;
+  step?: number;
+  display?: string;
+  reset?: number;
 }) {
   const zero = Math.max(min, Math.min(max, 0));
   return (
-    <label className="adjust">
+    <label className={display ? "adjust measured" : "adjust"}>
       <span>{label}</span>
       <input
         type="range"
         min={min}
         max={max}
+        step={step}
+        disabled={min === max}
         value={value}
         aria-label={label}
+        aria-valuetext={display}
         style={track(value, min, max)}
-        onDoubleClick={() => change(zero)}
+        onDoubleClick={() => change(reset ?? zero)}
         onChange={(e) => change(+e.target.value)}
       />
-      <output>
-        {value > 0 && min < 0 ? "+" : ""}
-        {value}
-      </output>
+      <output>{display ?? (value > 0 && min < 0 ? "+" : "") + value}</output>
     </label>
   );
 }
@@ -103,6 +110,7 @@ export function Inspector({
   const shot = draft.shots[i],
     line = draft.lines.find((l) => l.id === id);
   const cut = draft.cuts.find((c) => c.id === id);
+  const length = cut && cutTiming(draft, cut);
   const look = shot?.look ?? neutral;
   const source = () =>
     document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
@@ -197,6 +205,15 @@ export function Inspector({
         {
           board: draft,
           inspector: id,
+          playhead: cut
+            ? {
+                id,
+                seconds: Number(
+                  preview.current?.querySelector<HTMLElement>(".cut-frames")
+                    ?.dataset.seconds,
+                ),
+              }
+            : undefined,
           marks: [{ kind: "group", through: [id], at: now, end: now }],
           speech: [{ text: direction, start: now, end: now, focus: [] }],
         },
@@ -225,6 +242,19 @@ export function Inspector({
       offset,
       dials: cut?.dials?.filter((d) => !("offset" in d.samples[0])),
     });
+  }
+  function trim(side: "before" | "after", value: number) {
+    if (!cut) return;
+    const fields = { [side]: value };
+    const { end } = cutTiming(draft, { ...cut, ...fields });
+    const fades = (cut.fadeIn ?? 0) + (cut.fadeOut ?? 0);
+    // A shorter clip can run out of room for the original ramps.
+    // Reduce them together, preserving their relative lengths.
+    if (fades > end) {
+      fields.fadeIn = Math.round(((cut.fadeIn ?? 0) * end * 100) / fades) / 100;
+      fields.fadeOut = Math.round((end - fields.fadeIn) * 100) / 100;
+    }
+    editCut(fields);
   }
   function swap(other: typeof shot) {
     change({
@@ -337,12 +367,16 @@ export function Inspector({
                   <span className="spacer" />
                   <button
                     className="icon"
-                    aria-label="Reset transition"
-                    title="Reset transition"
+                    aria-label="Reset clip adjustments"
+                    title="Reset clip adjustments"
                     onClick={() =>
                       editCut({
                         offset: 0,
                         fade: undefined,
+                        fadeIn: undefined,
+                        fadeOut: undefined,
+                        before: undefined,
+                        after: undefined,
                         volume: undefined,
                         dials: undefined,
                       })
@@ -416,6 +450,56 @@ export function Inspector({
                       ? "The next clip’s sound starts before the picture changes."
                       : "The first clip’s sound continues into the next picture."}
                 </p>
+                {length && (cut.before != null || cut.after != null) && (
+                  <div className="extra-dials">
+                    <Dial
+                      label="Before cut"
+                      min={0.25}
+                      max={length.firstDuration}
+                      step={0.01}
+                      value={length.split}
+                      reset={length.firstDuration}
+                      display={length.split.toFixed(2) + " s"}
+                      change={(value) => trim("before", value)}
+                    />
+                    <Dial
+                      label="After cut"
+                      min={0.25}
+                      max={length.secondDuration}
+                      step={0.01}
+                      value={cut.after ?? length.secondDuration}
+                      reset={length.secondDuration}
+                      display={
+                        (cut.after ?? length.secondDuration).toFixed(2) + " s"
+                      }
+                      change={(value) => trim("after", value)}
+                    />
+                  </div>
+                )}
+                {length && (cut.fadeIn != null || cut.fadeOut != null) && (
+                  <div className="extra-dials">
+                    {(["fadeIn", "fadeOut"] as const).map((key) => (
+                      <Dial
+                        key={key}
+                        label={key === "fadeIn" ? "Fade in" : "Fade out"}
+                        value={cut[key] ?? 0}
+                        min={0}
+                        step={0.01}
+                        max={Math.max(
+                          0,
+                          Math.min(
+                            5,
+                            length.end -
+                              (cut[key === "fadeIn" ? "fadeOut" : "fadeIn"] ??
+                                0),
+                          ),
+                        )}
+                        display={(cut[key] ?? 0).toFixed(2) + " s"}
+                        change={(value) => editCut({ [key]: value })}
+                      />
+                    ))}
+                  </div>
+                )}
                 {!!cut.dials?.length && (
                   <div className="extra-dials">
                     {cut.dials.map((d) => (

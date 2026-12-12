@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, Scissors } from "lucide-react";
-import { time, timings, type Board, type Cut, type CutMix } from "./model";
+import { time, type Board, type Cut, type CutMix } from "./model";
 import { lookStyle } from "./Photo";
+import { cutTiming, shotDuration } from "./timing.mjs";
 import "./cut-player.css";
 
 type Playback = "paused" | "playing" | "loading" | "error";
+type Timing = { start: number; split: number; end: number };
 const handle = 1.5;
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(n, max));
@@ -13,23 +15,23 @@ const clamp = (n: number, min: number, max: number) =>
 // Schedule sound on a single audio clock, independent of the frame rate.
 function transport(
   videos: HTMLVideoElement[],
-  split: number,
-  end: number,
+  { start, split, end }: Timing,
+  settings: CutMix,
   paint: (time: number) => void,
   status: (state: Playback) => void,
   finish: (error?: string) => void,
 ) {
-  const offsets = [handle, handle - split];
+  const offsets = [handle + start, handle - split];
   const controller = new AbortController();
   let ctx: AudioContext | undefined;
   let buffers: Promise<AudioBuffer[]> | undefined;
   let sources: AudioBufferSourceNode[] = [];
   let gains: GainNode[] = [];
+  let master: GainNode | undefined;
   let origin = 0,
     at = 0,
     frame = 0,
     version = 0;
-  let settings: CutMix;
 
   // One download per take feeds both decoders. A local URL supports instant
   // seeks even if the host doesn't provide partial responses.
@@ -48,15 +50,54 @@ function transport(
     if (!controller.signal.aborted) fail();
   });
 
-  function mix(cut: CutMix) {
+  function mix(cut: CutMix, timing: Timing) {
     settings = cut;
+    if (
+      start !== timing.start ||
+      split !== timing.split ||
+      end !== timing.end
+    ) {
+      // A trim moves the time origin. Keep the source frame under the
+      // playhead when possible, and keep an unopened preview at its start.
+      const next = at === 0 ? 0 : at + timing.split - split;
+      ({ start, split, end } = timing);
+      offsets[0] = handle + start;
+      offsets[1] = handle - split;
+      seek(clamp(next, 0, end));
+      return;
+    }
+    schedule();
+  }
+
+  function schedule() {
     if (!ctx || !gains.length) return;
+    const cut = settings;
     const volume = clamp(cut.volume ?? 1, 0, 1);
-    if (gains.length === 1) {
+    if (!master) {
       gains[0].gain.value = volume;
       return;
     }
     const now = ctx.currentTime;
+    // The whole clip fades independently of the two overlapping sources.
+    // Enter either ramp at the correct level after a seek or a live edit.
+    const attack = clamp(cut.fadeIn ?? 0, 0, Math.min(5, end));
+    const release = clamp(cut.fadeOut ?? 0, 0, Math.min(5, end - attack));
+    const elapsed = clamp(now - origin, 0, end);
+    const level = Math.min(
+      1,
+      attack ? elapsed / attack : 1,
+      release ? (end - elapsed) / release : 1,
+    );
+    const envelope = master.gain;
+    envelope.cancelScheduledValues(now);
+    envelope.setValueAtTime(level, now);
+    if (elapsed < attack) envelope.linearRampToValueAtTime(1, origin + attack);
+    if (release && elapsed < end) {
+      if (elapsed < end - release && attack < end - release)
+        envelope.setValueAtTime(1, origin + end - release);
+      envelope.linearRampToValueAtTime(0, origin + end);
+    }
+
     const point = origin + split;
     const center = point + clamp(cut.offset, -handle, handle);
     const half = clamp(cut.fade ?? 0, 0, 1) / 2;
@@ -83,7 +124,7 @@ function transport(
     videos.forEach((video, i) => {
       if (!video.src) return;
       const local = at + offsets[i];
-      if (local < 0 || (local >= split + handle * 2 && !i)) {
+      if (local < 0 || (!i && at >= split + handle)) {
         video.pause();
         if (local < 0 && video.currentTime) video.currentTime = 0;
         return;
@@ -107,6 +148,8 @@ function transport(
     videos.forEach((v) => v.pause());
     sources.forEach((s) => s.stop());
     gains.forEach((g) => g.disconnect());
+    master?.disconnect();
+    master = undefined;
     sources = [];
     gains = [];
     status("paused");
@@ -117,10 +160,10 @@ function transport(
     finish("Preview unavailable");
   }
 
-  async function play(start = at >= end ? 0 : at) {
+  async function play(position = at >= end ? 0 : at) {
     pause();
     if (document.hidden) return;
-    at = start;
+    at = clamp(position, 0, end);
     picture(false);
     const token = version;
     status("loading");
@@ -135,14 +178,18 @@ function transport(
       const [audio] = await Promise.all([buffers, resumed]);
       if (token !== version) return;
       origin = clock.currentTime - at;
+      if (audio.length > 1) {
+        master = clock.createGain();
+        master.connect(clock.destination);
+      }
       gains = audio.map(() => clock.createGain());
-      mix(settings);
+      schedule();
       sources = audio.flatMap((buffer, i) => {
         const local = at + offsets[i];
         if (local >= buffer.duration) return [];
         const node = clock.createBufferSource();
         node.buffer = buffer;
-        node.connect(gains[i]).connect(clock.destination);
+        node.connect(gains[i]).connect(master ?? clock.destination);
         node.start(origin + Math.max(at, -offsets[i]), Math.max(0, local));
         node.stop(origin + end);
         return [node];
@@ -198,7 +245,11 @@ const straight: CutMix = { offset: 0 };
 export function useClip(
   board: Board,
   asset: Shot | Cut,
-  inline?: { preview: string; finishClip(error?: string): void },
+  inline?: {
+    preview: string;
+    finishClip(error?: string): void;
+    transport?: { current: { pause(): void } | null };
+  },
 ) {
   const root = useRef<HTMLSpanElement>(null);
   const player = useRef<ReturnType<typeof transport> | null>(null);
@@ -206,47 +257,51 @@ export function useClip(
   const [state, status] = useState<Playback>("paused");
   const playing = state === "playing" || state === "loading";
   const cut = "first" in asset ? asset : undefined;
-  const clips = (cut ? [cut.first, cut.second] : [asset.id]).map((id) => {
-    const i = board.shots.findIndex((s) => s.id === id);
-    return { shot: board.shots[i], duration: timings[i + 1] - timings[i] };
-  });
+  const clips = (cut ? [cut.first, cut.second] : [asset.id]).map((id) =>
+    board.shots.find((s) => s.id === id)!,
+  );
   const [first, second] = clips;
-  const split = first.duration,
-    end = split + (second?.duration ?? 0);
+  const duration = shotDuration(board, first.id);
+  const { start, split, end }: Timing = cut
+    ? cutTiming(board, cut)
+    : { start: 0, split: duration, end: duration };
   const settings = cut ?? straight;
   const enabled = !inline || inline.preview === asset.id;
-  const at = enabled ? position : 0;
+  const at = enabled ? Math.min(position, end) : 0;
   const autoPlay = !!inline;
+  const active = inline?.transport;
   const finish = useEffectEvent((message?: string) => {
     if (enabled) inline?.finishClip(message);
   });
-  const initialMix = useEffectEvent(() => settings);
+  const create = useEffectEvent((videos: HTMLVideoElement[]) =>
+    transport(videos, { start, split, end }, settings, paint, status, finish),
+  );
   useEffect(() => {
     if (!enabled) return;
     const videos = Array.from(root.current!.querySelectorAll("video"));
-    const p = transport(videos, split, end, paint, status, finish);
+    const p = create(videos);
     player.current = p;
-    p.mix(initialMix());
+    if (active) active.current = p;
     if (autoPlay) void p.play();
     return () => {
+      if (active?.current === p) active.current = null;
       player.current = null;
       p.dispose();
       paint(0);
     };
-  }, [
-    enabled,
-    split,
-    end,
-    first.shot.image,
-    second?.shot.image,
-    asset.id,
-    autoPlay,
-  ]);
-  useEffect(() => player.current?.mix(settings), [settings]);
+  }, [enabled, first.image, second?.image, asset.id, autoPlay, active]);
+  useEffect(
+    () => player.current?.mix(settings, { start, split, end }),
+    [settings, start, split, end],
+  );
 
   const picture = (
-    <span ref={root} className="cut-frames">
-      {(enabled ? clips : [first]).map(({ shot }, i) => {
+    <span
+      ref={root}
+      className="cut-frames"
+      data-seconds={enabled ? at : undefined}
+    >
+      {(enabled ? clips : [first]).map((shot, i) => {
         const look = shot.look,
           warm = look?.warmth ?? 0;
         return (
@@ -294,7 +349,11 @@ export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
     board,
     cut,
   );
-  const sound = split + cut.offset;
+  const sound = clamp(split + clamp(cut.offset, -handle, handle), 0, end);
+  const stamp = (seconds: number) =>
+    end < 1 || !Number.isInteger(end)
+      ? "0:" + seconds.toFixed(2).padStart(5, "0")
+      : time(seconds);
   const resume = useRef(false);
   return (
     <div className="cut-player">
@@ -317,7 +376,7 @@ export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
           )}
         </button>
         <span className="cut-time">
-          {time(at)} / {time(end)}
+          {stamp(at)} / {stamp(end)}
         </span>
         <div className="cut-track">
           <div className="cut-rail">
@@ -337,7 +396,7 @@ export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
             step={0.01}
             value={at}
             aria-label="Cut position"
-            aria-valuetext={time(at) + " of " + time(end)}
+            aria-valuetext={stamp(at) + " of " + stamp(end)}
             onPointerDown={(e) => {
               resume.current = playing;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -354,7 +413,7 @@ export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
           type="button"
           title="Preview cut"
           aria-label="Preview cut"
-          onClick={() => player.current?.play(split - 2)}
+          onClick={() => player.current?.play(Math.max(0, split - 2))}
         >
           <Scissors />
           Preview cut
