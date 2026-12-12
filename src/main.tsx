@@ -101,13 +101,19 @@ function Studio() {
     if (message.includes("demo code")) select("access");
   }
   const player = usePlayer(board, notice);
+  const markList = useRef(marks);
+  markList.current = marks;
   const mic = useSpeech((s) => {
-    if (s.focus.length === 1 && marks.length === 0 && !live.current) {
+    if (
+      s.focus.length === 1 &&
+      markList.current.length === 0 &&
+      !live.current
+    ) {
       const target = s.focus[0].id;
       const box = areas.current.get(target);
       if (box) {
         const p = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        setMarks([
+        markList.current = [
           {
             points: [p],
             from: target,
@@ -118,7 +124,8 @@ function Studio() {
             end: s.end,
             voice: s.start,
           },
-        ]);
+        ];
+        setMarks(markList.current);
       }
     }
     speech.current = [...speech.current, s];
@@ -256,7 +263,8 @@ function Studio() {
       notice("Which object? Tap it, then press Enter again.");
       return;
     }
-    const plan = marks.map((m) => ({
+    const submitted = markList.current;
+    const plan = submitted.map((m) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
         Math.round(p.x),
@@ -274,6 +282,12 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
+        layout: Object.fromEntries(
+          [...boxes()].map(([id, r]) => [
+            id,
+            [r.x, r.y, r.width, r.height].map(Math.round),
+          ]),
+        ),
         marks: plan,
         speech: segments,
         canUndo: !!past.length,
@@ -290,7 +304,12 @@ function Studio() {
       if (result.changed.length) replace(result.board);
       setChanged(result.changed);
       setLabel(reply);
-      saved.current = { marks, said: segments, label: reply, before: board };
+      saved.current = {
+        marks: submitted,
+        said: segments,
+        label: reply,
+        before: board,
+      };
       setPhase(result.review ? "review" : "done");
       player.playText(reply.slice(0, 160)).catch((e) => {
         if (e.name !== "AbortError") notice(e.message);
@@ -515,7 +534,7 @@ function Studio() {
           )}
         </button>
       </header>
-      <section className="surface">
+      <section className="surface" inert={!idle}>
         <Board
           board={board}
           change={replace}
@@ -544,7 +563,11 @@ function Studio() {
         <div
           className={"paper " + phase}
           onPointerDown={(e) => {
-            if (review || done) {
+            if (done) {
+              reset();
+              return;
+            }
+            if (review) {
               pullBack(false);
               begin(point(e));
               e.currentTarget.setPointerCapture(e.pointerId);

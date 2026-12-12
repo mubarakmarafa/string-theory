@@ -44,7 +44,7 @@ const tools = [
     { question: text },
   ),
 ];
-export function readBoard(board) {
+export function readBoard(board, layout = {}) {
   return {
     shots: board.shots.map(({ id, name, line }, i) => ({
       id,
@@ -52,6 +52,7 @@ export function readBoard(board) {
       line,
       position: i + 1,
       type: "shot",
+      bounds: layout[id],
     })),
     lines: board.lines.map(({ id, name, text, voice }) => ({
       id,
@@ -59,6 +60,7 @@ export function readBoard(board) {
       text,
       voice: ["Mara", "Leo"][voice],
       type: "line",
+      bounds: layout[id],
     })),
   };
 }
@@ -187,7 +189,7 @@ export function perform(input, calls) {
 }
 export async function direct(input, key) {
   const context = {
-    board: readBoard(input.board),
+    board: readBoard(input.board, input.layout),
     string: readString(input),
     canUndo: input.canUndo,
   };
