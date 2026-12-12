@@ -124,6 +124,7 @@ try {
   } else {
     await page.keyboard.press("Enter");
     await page.waitForSelector(".paper.working");
+    await wait(400);
     await show("working");
     await page.waitForSelector(".paper.done", { timeout: 27000 });
     await page.locator(".tag").hover();

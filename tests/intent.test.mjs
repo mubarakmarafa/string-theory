@@ -142,3 +142,24 @@ test("timed words follow successive visits and keep the full direction", () => {
     text,
   );
 });
+test("a silent shot to line link cannot turn into a swap or drift to another line", () => {
+  const swap = { name: "swap", args: { first: "shot1", second: "shot3" } };
+  const other = { name: "assign", args: { shot: "shot1", line: "line2" } };
+  for (const m of [mark(first, end), mark(end, first)]) {
+    const input = plan(m);
+    for (const calls of [[swap], [other], [assign, swap]]) {
+      const result = perform(input, calls);
+      assert.equal(result.review, true);
+      assert.deepEqual(result.board, initial);
+      assert.deepEqual(result.changed, []);
+    }
+    assert.equal(perform(input, [assign]).board.shots[0].line, "line3");
+    assert.equal(
+      perform(input, [{ name: "report", args: { question: "This line?" } }])
+        .report,
+      "This line?",
+    );
+    input.speech.push({ text: "Swap the first and third shots instead." });
+    assert.equal(perform(input, [swap]).board.shots[0].name, "Citrus burst");
+  }
+});
