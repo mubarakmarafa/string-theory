@@ -7,13 +7,15 @@ import {
   Ellipsis,
   Pause,
   Film,
+  LoaderCircle,
   Play,
   SlidersHorizontal,
 } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { BoardCanvas } from "./useCanvas";
 import { type Board as Scene, timings, voices, lines, time } from "./model";
-import { Photo, Motion } from "./Photo";
+import { Motion } from "./Photo";
+import { useClip } from "./CutPlayer";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
 
@@ -80,6 +82,82 @@ function VoiceMenu({
     >
       {children}
     </div>
+  );
+}
+
+function ClipFace({
+  board,
+  asset,
+  player,
+  active = false,
+  picked,
+  click,
+  inspect,
+}: {
+  board: Scene;
+  asset: Scene["shots"][number] | Scene["cuts"][number];
+  player: ReturnType<typeof usePlayer>;
+  active?: boolean;
+  picked: boolean;
+  click: (id: string, detail: number) => void;
+  inspect: (id: string) => void;
+}) {
+  const { id, name } = asset;
+  const {
+    picture,
+    enabled,
+    playing,
+    state,
+    at,
+    end,
+    player: transport,
+  } = useClip(board, asset, player);
+  const action = playing ? "Pause" : enabled ? "Resume" : "Play";
+  return (
+    <>
+      <button
+        className="shot"
+        data-id={id}
+        aria-pressed={picked}
+        aria-label={
+          "image" in asset
+            ? "Shot " + (board.shots.indexOf(asset) + 1) + " · " + name
+            : name
+        }
+        onClick={(e) => click(id, e.detail)}
+        onDoubleClick={(e) => {
+          if (!e.shiftKey) inspect(id);
+        }}
+      >
+        {picture}
+        {active && "image" in asset && (
+          <Motion image={asset.image} look={asset.look} />
+        )}
+        {enabled && (
+          <span className="clip-progress">
+            <span style={{ transform: "scaleX(" + at / end + ")" }} />
+          </span>
+        )}
+      </button>
+      <button
+        className="stamp clip-toggle"
+        aria-label={action + " " + name}
+        onClick={() => {
+          if (!enabled) player.previewClip(id);
+          else if (playing) transport.current?.pause();
+          else void transport.current?.play();
+        }}
+      >
+        {state === "loading" ? (
+          <LoaderCircle className="cut-loading" />
+        ) : playing ? (
+          <Pause fill="currentColor" />
+        ) : (
+          <Play fill="currentColor" />
+        )}
+        {Math.ceil(end - at)}s
+      </button>
+    </>
   );
 }
 
@@ -159,33 +237,17 @@ export function Board({
       }}
     >
       {board.cuts.map((cut) => {
-        const clips = [cut.first, cut.second].map((id) =>
-          board.shots.find((s) => s.id === id)!,
-        );
-        const length = clips.reduce((n, shot) => {
-          const i = board.shots.indexOf(shot);
-          return n + timings[i + 1] - timings[i];
-        }, 0);
         const props = tile(cut.id, -1);
         return (
           <div key={cut.id} {...props} className={props.className + " joined"}>
-            <button
-              className="shot"
-              data-id={cut.id}
-              aria-pressed={picked.includes(cut.id)}
-              aria-label={cut.name}
-              onClick={(e) => click(cut.id, e.detail)}
-              onDoubleClick={(e) => {
-                if (!e.shiftKey) inspect(cut.id);
-              }}
-            >
-              {clips.map((s, i) => (
-                <span className={"pair-frame frame-" + i} key={s.id}>
-                  <Photo image={s.image} look={s.look} />
-                </span>
-              ))}
-              <span className="stamp">{length}s</span>
-            </button>
+            <ClipFace
+              board={board}
+              asset={cut}
+              player={player}
+              picked={picked.includes(cut.id)}
+              click={click}
+              inspect={inspect}
+            />
             <div className="caption">
               <Film />
               {cut.name}
@@ -214,20 +276,15 @@ export function Board({
       <div className="grid shots">
         {board.shots.map((shot, i) => (
           <div {...tile(shot.id, i)} key={shot.id}>
-            <button
-              className="shot"
-              data-id={shot.id}
-              aria-pressed={picked.includes(shot.id)}
-              onClick={(e) => click(shot.id, e.detail)}
-              onDoubleClick={(e) => {
-                if (!e.shiftKey) inspect(shot.id);
-              }}
-              aria-label={"Shot " + (i + 1) + " · " + shot.name}
-            >
-              <Photo image={shot.image} look={shot.look} />
-              {active === i && <Motion image={shot.image} look={shot.look} />}
-              <span className="stamp">{timings[i + 1] - timings[i]}s</span>
-            </button>
+            <ClipFace
+              board={board}
+              asset={shot}
+              player={player}
+              active={active === i}
+              picked={picked.includes(shot.id)}
+              click={click}
+              inspect={inspect}
+            />
             <div className="caption">
               <span>0{i + 1}</span>
               {shot.name}

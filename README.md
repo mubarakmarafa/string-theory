@@ -24,11 +24,15 @@ Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
 
+## Watch a clip on the canvas
+
+Click the small **▶** beside the duration to play a shot or a joined clip with its sound. Click again to pause or resume. Your selection stays put, and you can move the card during playback. The cut uses the timing and crossfade you saved. [See the picture change on the board](docs/canvas-playback.md).
+
 ## Flip a card over
 
 Selecting a shot leaves the next one in reach. Double-click or press **⌘ I** to turn it over. A shot has a picture and a voiceover assignment. A line has words and a speaker. Try asking the agent for “one Golden Hour slider that adds warmth and softens contrast.” Drag the new slider and hold the result up against the original. **Done** saves that visit as one edit. **Esc** discards it.
 
-With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands above the shots. Flip it over and choose **Preview cut**. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
+With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands above the shots. Play the whole clip on the board or flip it over and choose **Preview cut** to start near the transition. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
 
 ![A cut with an audio transition and a follow-up control](docs/inspector/crossfade.png)
 
@@ -90,6 +94,7 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/live-voice.mjs` checks captions, interruption and Enter with mocked services at two desktop sizes. `node tests/live-audio.mjs` tests the worklet and playback against the dev server.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
 - `node tests/pointing.mjs` checks voice timing, passing over a card, undo and freehand drawing with a controlled transcript.
+- `node tests/canvas-video.mjs` checks inline playback, pause, resume, moving a playing card, switching sound sources, replay and inspection.
 - `node tests/inspector.mjs` checks a custom dial, a two-shot circle, a follow-up and undo. `LIVE=1` uses paid edit calls with a fixed transcript. `node tests/cut-player.mjs` checks both sides of the sound cut, crossfade, replay and seeking in Chromium.
 - `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 

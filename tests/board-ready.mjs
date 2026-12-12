@@ -4,6 +4,12 @@ export async function boardReady(page) {
   await page.evaluate(async () => {
     const stills = new Image();
     stills.src = "/sola.png";
-    await Promise.all([stills.decode(), document.fonts.ready]);
+    await Promise.all([
+      stills.decode(),
+      document.fonts.ready,
+      ...Array.from(document.querySelectorAll(".clip-poster"), (image) =>
+        image.decode(),
+      ),
+    ]);
   });
 }

@@ -386,7 +386,8 @@ function Studio() {
   }, [mic.recording, focus, planning, annotating, anchored]);
   function replace(next: Scene, nextLayout = layout) {
     setLayout(nextLayout);
-    player.stop();
+    // Rearranging the board leaves a running clip alone.
+    if (next !== board || !player.preview) player.stop();
     history([...past, { board, layout }]);
     redoStack([]);
     setBoard(next);

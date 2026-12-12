@@ -38,6 +38,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
   const speaking = useRef(false);
   const run = useRef(0),
     timer = useRef(0);
+  const [preview, setPreview] = useState("");
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0);
   const release = useCallback(() => {
@@ -52,7 +53,16 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
   function stop() {
     release();
     setPlaying("");
+    setPreview("");
     setElapsed(0);
+  }
+  function previewClip(id: string) {
+    stop();
+    setPreview(id);
+  }
+  function finishClip(error?: string) {
+    setPreview("");
+    if (error) notice(error);
   }
   async function playText(
     text: string,
@@ -128,7 +138,18 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       }
     }, 60);
   }
-  return { playing, elapsed, play, stop, playText, replyLevel, speaking };
+  return {
+    playing,
+    elapsed,
+    play,
+    stop,
+    playText,
+    replyLevel,
+    speaking,
+    preview,
+    previewClip,
+    finishClip,
+  };
 }
 
 async function transcribe(

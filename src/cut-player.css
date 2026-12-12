@@ -7,6 +7,7 @@
   container-type: inline-size;
 }
 .cut-picture,
+.cut-picture .clip-poster,
 .cut-picture video,
 .cut-picture span {
   position: absolute;
@@ -16,7 +17,7 @@
   object-fit: cover;
   pointer-events: none;
 }
-.cut-picture video + span {
+.cut-picture .clip-tint {
   mix-blend-mode: soft-light;
 }
 .cut-player [role="status"] {

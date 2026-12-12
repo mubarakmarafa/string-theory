@@ -24,7 +24,9 @@ I drew around the middle shots and asked for a half-second J-cut. The **Enter** 
 
 The cut gets its own place. The string lands on it, ready for the next instruction. I can move the result out of the way or flip it over immediately. The original spot still plays in its original order. The cut refers back to the two shot slots, so a later change to either picture shows up here too.
 
-![The new 14-second cut above the four source shots](inspector/joined.png)
+![The first version used a split thumbnail for the new 14-second cut](inspector/joined.png)
+
+I later replaced this split thumbnail with the opening frame and [a play button on the canvas](canvas-playback.md). I can hear the whole edit before deciding whether it needs work.
 
 **Preview cut** starts near the join. Listen for the bubbles to arrive just before the orange fills the frame. Try **L-cut** to hear the first shot carry over instead. The two marks on the scrubber separate the picture change from the sound change.
 
