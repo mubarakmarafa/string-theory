@@ -60,6 +60,7 @@ const settings = {
     radius: [15, 0, 36, 1],
     paper: "#fbfbfb",
     dots: [0.6, 0, 1, 0.05],
+    dotLinks: false,
     links: [1, 0, 1.6, 0.05],
   },
   reset: { type: "action", label: "Reset tuning" },
@@ -92,7 +93,7 @@ export type Tuning = ReturnType<typeof useTuning>;
 export function tuningStyle({ orb, string, surface }: Tuning) {
   // The field composites dots and links together. Keep that single opacity
   // pass at the defaults and attenuate a layer only when it needs to differ.
-  const links = 0.6 * surface.links;
+  const links = surface.dotLinks ? 0.6 * surface.links : 0;
   const alpha = Math.max(surface.dots, links, 0.001);
   return {
     "--orb-diameter": orb.diameter + "px",

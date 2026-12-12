@@ -10,6 +10,10 @@
 .surface .picked > :is(.shot, .script-card) {
   box-shadow: var(--lift);
 }
+/* The strand is the only rim on a pointer-selected card. */
+.surface [data-pointer-focus]:focus-visible {
+  outline: none;
+}
 .surface .dragged > :is(.shot, .script-card) {
   box-shadow:
     0 0 0 0.5px #0002,

@@ -52,3 +52,17 @@ I chose the relationship between hover, selection and speech. The amounts and ti
 ![Tautness at zero makes the slack between corners easy to see](attention/slack.png)
 
 The [spring motion](../src/magnet.ts) only affects the rendered path. The agent reads the selected IDs. With reduced motion, the board skips the magnetic stretch and shows the new outline immediately.
+
+## One strand on the board
+
+I clicked Line 2, held Shift and reached diagonally towards Citrus burst. One purple line followed my hand and another stayed behind. Pressing Shift had made the browser show its keyboard focus outline around a card I had clicked. It was almost exactly the same colour and size as the strand.
+
+The board now remembers how focus reached the card. Only the string moves when I hold Shift after a click. Tabbing back to the card still gives me a visible keyboard focus indicator.
+
+![One strand stretching from Line 2 towards Citrus burst](attention/diagonal.png)
+
+I also put the [dotted connection experiment](movement.md) aside. I want to revisit how the dots line up between cards. The grid stays visible. A drag from a shot to a line still records both names and their order, and I can still correct the destination.
+
+**Tune → Surface → Dot Links** brings the paths back, even halfway through a plan. I left the intensity slider there for another pass. The switch starts off, remembers the setting in this browser and returns to off with **Reset tuning**.
+
+![The Surface folder with Dot Links turned off](attention/surface.png)

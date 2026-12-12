@@ -14,13 +14,13 @@ The board holds a 30-second spot for Sola, a fictional orange soda. Play it once
 2. Press **V** and say “use the deeper voice for this line.” Press **V** again to stop. The words stay with your selection. You can make another selection and keep going.
 3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Select the line to check its new speaker or play it back.
 
-To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Dots gather between them. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
+To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
 While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving a shot keeps its place in the ad.
 
 Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The strand stretches towards the picture and thins. Release Shift to let it spring back or Shift-click to draw around both cards. [See the tips in motion, frame by frame](docs/attention.md).
 
-Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site.
+Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site. **Surface → Dot Links** brings back the experimental dotted paths between paired cards. They start off.
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
 
@@ -79,6 +79,6 @@ The speech adapter sends multipart audio to `/speech-to-text` and text to `/text
 
 I made four stills and two sets of spoken takes ahead of time. The timing is fixed. Play ad walks the board with audio. There is no video render or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
 
-The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the disc, follows the pointer and traces the sides of the cards. The dot field shows links. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
+The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the disc, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
 
 I used AI tools to help write and test the software, explore the interaction and prepare the product imagery and synthetic voices.

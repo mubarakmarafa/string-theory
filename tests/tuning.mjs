@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { boardReady } from "./board-ready.mjs";
 
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -9,6 +10,8 @@ const calls = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
 const slider = (name) => page.getByRole("slider", { name, exact: true });
+const dotLinks = page.getByRole("radiogroup", { name: "Dot Links" });
+const enabled = () => dotLinks.getByRole("radio", { name: "On" }).isChecked();
 const folded = async (name) => {
   await button(name).waitFor();
   assert.equal(
@@ -45,7 +48,7 @@ try {
     return route.fulfill({ json: { access: "open" } });
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   const home = await disc();
   await open();
   await save("tuning");
@@ -57,6 +60,9 @@ try {
   await save("orb");
   await button("Orb").click();
   await button("Surface").click();
+  assert.equal(await enabled(), false);
+  await dotLinks.getByRole("radio", { name: "On" }).click();
+  assert.equal(await enabled(), true);
   await slider("Radius").press("ArrowRight");
   assert.equal(
     await page
@@ -67,14 +73,21 @@ try {
   );
   // Reload with a folder expanded. Values persist locally, the panel state does not.
   await page.reload();
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   await open();
+  await button("Surface").click();
+  assert.equal(await enabled(), true);
+  await button("Surface").click();
   await button("Orb").click();
   await button("Shape Orbit").waitFor();
   assert.equal((await disc()).width, home.width + 1);
   await button("Reset tuning").click();
   await button("Shape Coil").waitFor();
   assert.equal((await disc()).width, home.width);
+  await button("Orb").click();
+  await button("Surface").click();
+  assert.equal(await enabled(), false);
+  await button("Surface").click();
   await button("Tune").click();
   await page.keyboard.press("s");
   await page.locator(".paper.plan").waitFor();
