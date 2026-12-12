@@ -1,0 +1,135 @@
+.cut-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: white;
+  background: #171717;
+  container-type: inline-size;
+}
+.cut-picture,
+.cut-picture video,
+.cut-picture span {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.cut-picture video + span {
+  mix-blend-mode: soft-light;
+}
+.cut-player [role="status"] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0007;
+}
+.cut-transport {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 12px 10px;
+  background: linear-gradient(transparent, #0009 66%, #000a);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cut-transport button {
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+}
+.cut-transport button:not(:disabled):hover {
+  background: #fff3;
+}
+.cut-transport button:last-child {
+  background: #ffffff20;
+}
+.cut-transport svg {
+  width: 15px;
+  height: 15px;
+}
+.cut-track {
+  position: relative;
+  flex: 1;
+  height: 32px;
+  min-width: 30px;
+  margin: 0 4px;
+}
+.cut-rail {
+  position: absolute;
+  inset: 15px 5px auto;
+  height: 3px;
+  background: #fff5;
+  border-radius: 2px;
+}
+.cut-rail div {
+  height: 100%;
+  background: white;
+  border-radius: inherit;
+}
+.cut-rail i {
+  position: absolute;
+  height: 11px;
+  top: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: white;
+  border-radius: 2px;
+}
+.cut-rail .sound-cut {
+  background: #c0b1ff;
+  top: 4px;
+  height: 6px;
+}
+.cut-track input[type="range"] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.cut-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+}
+.cut-track input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 0;
+  background: white;
+}
+@container (max-width: 380px) {
+  .cut-transport {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .cut-transport button:last-child {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cut-loading {
+    animation: cut-spin 900ms linear infinite;
+  }
+  @keyframes cut-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

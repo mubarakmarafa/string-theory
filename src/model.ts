@@ -49,7 +49,16 @@ export const neutral: Look = {
 };
 export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
 export type Control<T> = { name: string; amount: number; samples: T[] };
+export type CutMix = { offset: number; fade?: number; volume?: number };
+export type Cut = CutMix & {
+  id: string;
+  name: string;
+  first: string;
+  second: string;
+  dials?: Control<Partial<CutMix>>[];
+};
 export const initial = {
+  cuts: [] as Cut[],
   shots: names.map((name, i) => ({
     id: "shot" + (i + 1),
     name,
@@ -70,7 +79,11 @@ export const initial = {
 };
 export type Board = typeof initial;
 export function describe(board: Board, id: string) {
-  return [...board.shots, ...board.lines].find((o) => o.id === id)?.name ?? "";
+  return (
+    [...board.shots, ...board.lines, ...(board.cuts ?? [])].find(
+      (o) => o.id === id,
+    )?.name ?? ""
+  );
 }
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
@@ -150,10 +163,8 @@ export function classify(
     for (const [id, r] of boxes)
       if (encloses(ps, { x: r.x + r.width / 2, y: r.y + r.height / 2 }))
         inside.push(id);
-    if (inside.length) {
-      through.clear();
-      for (const id of inside) through.add(id);
-    }
+    through.clear();
+    for (const id of inside) through.add(id);
   }
   const kind = closed
     ? "circle"
