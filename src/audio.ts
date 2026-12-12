@@ -136,6 +136,7 @@ export function useSpeech(
   const live = useRef<ReturnType<typeof liveTake> | null>(null);
   const [partial, setPartial] = useState(""),
     [answer, setAnswer] = useState(""),
+    [delayed, setDelayed] = useState(false),
     [offline, setOffline] = useState(false);
   const [replyLevel] = useState(() => ({
     get current() {
@@ -175,6 +176,7 @@ export function useSpeech(
     setPartial("");
     setAnswer("");
     setOffline(false);
+    setDelayed(false);
     setBusy(true);
     let stream: MediaStream | undefined;
     try {
@@ -208,6 +210,7 @@ export function useSpeech(
         setPartial,
         setAnswer,
         () => setOffline(true),
+        () => setDelayed(true),
       );
       live.current = take;
       setRecording(true);
@@ -291,6 +294,7 @@ export function useSpeech(
     partial,
     answer,
     offline,
+    delayed,
     replyLevel,
     speaking,
   };

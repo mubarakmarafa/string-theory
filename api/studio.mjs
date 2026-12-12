@@ -79,7 +79,7 @@ export default async function studio(req, res) {
               : {
                   session: {
                     type: "realtime",
-                    model: "eleven_realtime_v1_mini",
+                    model: env.LIVE_VOICE_MODEL,
                     max_duration_seconds: 60,
                     audio: {
                       input: {

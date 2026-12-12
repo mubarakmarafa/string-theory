@@ -3,7 +3,11 @@ type Transcript = { text: string; words: Word[] };
 
 // One socket per microphone take. The recorder can still provide the full
 // take if the live connection fails before the user stops speaking.
-export function captions(url: string, onText: (text: string) => void) {
+export function captions(
+  url: string,
+  onText: (text: string) => void,
+  onDisconnect?: () => void,
+) {
   let socket: WebSocket;
   let ready = false,
     closed = false,
@@ -27,6 +31,7 @@ export function captions(url: string, onText: (text: string) => void) {
     queue.length = 0;
     socket?.close();
     settle();
+    if (!finishing) onDisconnect?.();
   }
 
   function send(audio: string, commit = false) {

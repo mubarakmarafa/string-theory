@@ -1102,7 +1102,9 @@ function Studio() {
                     >
                       {words ||
                         (recording
-                          ? "Listening…"
+                          ? mic.delayed
+                            ? "Recording… Words will appear when you stop."
+                            : "Listening…"
                           : mic.pending.current
                             ? "Finishing…"
                             : "Connecting…")}

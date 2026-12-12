@@ -13,6 +13,7 @@ export function liveTake(
   onText: (text: string) => void,
   onReply: (text: string) => void,
   onUnavailable: () => void,
+  onCaptionLoss: () => void,
 ) {
   let closed = false,
     stopping = false,
@@ -58,20 +59,34 @@ export function liveTake(
     }
     onReply(clean);
   }
+  function captionLoss() {
+    if (!closed && !stopping) onCaptionLoss();
+  }
   const listening = Promise.all([
     audio.ready,
     session("captionSession", signal),
   ])
     .then(([, { url }]) => {
-      if (closed || !url) return;
-      reader = captions(url, (text) => {
-        transcript = text;
-        onText(text);
-      });
+      if (closed) return;
+      if (!url) {
+        captionLoss();
+        return;
+      }
+      reader = captions(
+        url,
+        (text) => {
+          transcript = text;
+          onText(text);
+        },
+        captionLoss,
+      );
       earlyText.splice(0).forEach(reader.push);
       return reader;
     })
-    .catch(() => undefined);
+    .catch(() => {
+      captionLoss();
+      return undefined;
+    });
   void Promise.all([audio.ready, session("voiceSession", signal)])
     .then(([, { url, secret }]) => {
       if (closed || stopping) return;
