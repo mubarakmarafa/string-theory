@@ -224,9 +224,21 @@ export function perform(input, calls) {
   const review = (report) => ({ board, review: true, report, changed: [] });
   if (!calls?.length) return review("Which shot or line should I change?");
   const available = toolsFor(input);
-  const ids = selectedIds(input.marks);
+  const ids = selectedIds(input.marks, { includeLinks: false });
   const pickedShots = ids?.filter((id) => shot.enum.includes(id)) ?? [];
   const pickedLines = ids?.filter((id) => line.enum.includes(id)) ?? [];
+  // A link supplies its own pair. Speech can correct either end while
+  // keeping the other, independently of any earlier selection.
+  const linked = (a, b) =>
+    input.marks.some(({ kind, from, to }) => {
+      if (kind !== "link") return false;
+      const first = from === a || to === a;
+      const second = from === b || to === b;
+      return available === spokenTools ? first || second : first && second;
+    });
+  // Validate against the original selection once. A swap carries that
+  // picture to another slot even if the grade arrives later in the batch.
+  let frame = activeFrame(input)?.picture;
   if (!allowsBatch(available) && calls.length !== 1)
     return review("Which pair should I change?");
   for (const { name, args } of calls) {
@@ -265,9 +277,10 @@ export function perform(input, calls) {
             ". Which line do you mean?",
         );
       if (
-        (ids && !ids.includes(s.id) && !ids.includes(id)) ||
-        (pickedShots.length && !pickedShots.includes(s.id)) ||
-        (pickedLines.length && !pickedLines.includes(id))
+        !linked(s.id, id) &&
+        ((ids && !ids.includes(s.id) && !ids.includes(id)) ||
+          (pickedShots.length && !pickedShots.includes(s.id)) ||
+          (pickedLines.length && !pickedLines.includes(id)))
       )
         return review("Which selected picture and line should I pair?");
       const l = get(id);
@@ -282,9 +295,12 @@ export function perform(input, calls) {
     if (name === "swap") {
       if (
         args.first === args.second ||
-        (ids && !ids.includes(args.first) && !ids.includes(args.second)) ||
-        (pickedShots.length > 1 &&
-          ![args.first, args.second].every((id) => pickedShots.includes(id)))
+        (!linked(args.first, args.second) &&
+          ((ids && !ids.includes(args.first) && !ids.includes(args.second)) ||
+            (pickedShots.length > 1 &&
+              ![args.first, args.second].every((id) =>
+                pickedShots.includes(id),
+              ))))
       )
         return review("Which two pictures should trade places?");
       const a = get(args.first),
@@ -295,21 +311,22 @@ export function perform(input, calls) {
       [a.image, b.image] = [b.image, a.image];
       [a.look, b.look] = [b.look, a.look];
       [a.dials, b.dials] = [b.dials, a.dials];
+      if (frame === a.id) frame = b.id;
+      else if (frame === b.id) frame = a.id;
     }
     if (name === "grade") {
       let id = args.shot;
       if (id === "frame") {
-        const frame = activeFrame(input);
         if (!frame)
           return review("Pause on the picture you mean, then try again.");
-        id = frame.picture;
+        id = frame;
       } else if (sides.includes(id)) {
         const anchor = ids?.length === 1 ? ids[0] : undefined;
         id =
           anchor && neighbors(input.world ?? input.layout ?? {}, anchor)?.[id];
         if (!shot.enum.includes(id))
           return review("Which nearby picture do you mean?");
-      } else if (ids && !ids.includes(id)) {
+      } else if (!editable(input, id)) {
         return review("Which selected picture should I adjust?");
       }
       const s = get(id);
@@ -325,7 +342,12 @@ export function perform(input, calls) {
         unchanged.push(title + " on " + s.name);
         continue;
       }
-      if (s.dials) s.dials = withoutOverlap(s.dials, look.controls);
+      if (s.dials) {
+        const adjusted = look.controls.filter(
+          (key) => look[key] !== (s.look?.[key] ?? 0),
+        );
+        s.dials = withoutOverlap(s.dials, adjusted);
+      }
       s.look = look;
       changes.add(s.id);
       reports.push(title + " on " + s.name);

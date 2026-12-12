@@ -1,13 +1,21 @@
 import { frameAt } from "../src/grounding.mjs";
 
-// Multi-step plans can contain a link as well as an earlier selection.
-// A link has its own endpoints. Don't reinterpret it as a group.
-export function selectedIds(marks) {
+// A link can accompany an earlier selection without clearing its limits.
+// Only its endpoints count. Pairing and playback need the selection alone.
+export function selectedIds(marks, { includeLinks = true } = {}) {
   const picks = marks.filter((m) =>
     ["group", "circle", "point"].includes(m.kind),
   );
-  if (!picks.length || marks.some((m) => m.kind === "link")) return;
-  return [...new Set(picks.flatMap((m) => m.through))];
+  // When voice is the only way a card was indicated, preserve its scope
+  // alongside any links. A standalone link can still be corrected by name.
+  if (!picks.length && includeLinks && marks.some((m) => m.kind === "link"))
+    picks.push(...marks.filter((m) => m.kind === "hover"));
+  if (!picks.length) return;
+  const ids = new Set(picks.flatMap((m) => m.through));
+  if (includeLinks)
+    for (const mark of marks)
+      if (mark.kind === "link") ids.add(mark.from).add(mark.to);
+  return [...ids];
 }
 
 // A card created earlier in this turn can receive controls immediately.
@@ -26,7 +34,9 @@ export function activeFrame(input) {
   const frame = frameAt(input.board, input.playhead);
   if (!frame) return;
   const target = frame.card === "board" ? frame.picture : frame.card;
-  return selectedIds(input.marks)?.includes(target) ? frame : undefined;
+  return selectedIds(input.marks, { includeLinks: false })?.includes(target)
+    ? frame
+    : undefined;
 }
 
 // A line belongs to all its uses. Selecting the line itself addresses all
