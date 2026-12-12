@@ -1,12 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { coil, tail, track, Traveller } from "../src/thread.ts";
-import { distance } from "../src/model.ts";
+import { distance, sample } from "../src/model.ts";
 
 const length = (p) =>
   p.slice(1).reduce((sum, b, i) => sum + distance(p[i], b), 0);
 const a = { x: 120, y: 100, width: 260, height: 180, bottom: 280 };
 const b = { ...a, x: 420, y: 400, bottom: 580 };
+
+test("slack bows the middle of a run while the corners keep their clearance", () => {
+  const x = a.x + a.width / 2;
+  for (const others of [[], [b]]) {
+    const rim = (tension) =>
+      track(a, others, [], 8, 20, "a", true, tension, 24);
+    const high = rim(1),
+      mid = rim(0.5),
+      low = rim(0);
+    const top = (path, x) => path.at(path.closest({ x, y: 0 })).y;
+    assert.equal(top(high, x), 92);
+    assert.ok(top(low, x) < top(mid, x) && top(mid, x) < top(high, x));
+    const corner = { x: a.x + 12, y: 92 };
+    assert.ok(distance(low.at(low.closest(corner)), corner) < 1e-6);
+    assert.equal(low.opening, 24);
+  }
+});
+
+test("a hovered arc tightens on click and a stretch carries through a group change", () => {
+  const motion = new Traveller();
+  const route = track(a, [], [], 5, 19, "a", true);
+  motion.follow(a);
+  for (let t = 0; t < 800; t += 16) motion.step(t, 16, a, route, 0, 1, 92, 0.6);
+  const loose = length(motion.path);
+  assert.ok(loose > route.length * 0.5 && loose < route.length * 0.61);
+  assert.ok(length(motion.step(800, 16, a, route, 0)) > loose);
+  for (let t = 816; t < 1200; t += 16) motion.step(t, 16, a, route, 0);
+  const stretched = sample(motion.path, 123).map((p) => ({
+    x: p.x,
+    y: p.y + Math.max(0, p.y - 244),
+  }));
+  motion.reshape(stretched);
+  const pair = track(a, [b], [], 5, 19, "a b", true);
+  const start = motion.step(1200, 16, a, pair, 0);
+  assert.deepEqual(start[0], stretched[0]);
+  assert.ok(Math.max(...start.map((p) => p.y)) > 320);
+  for (let t = 1216; t < 1600; t += 16) motion.step(t, 16, a, pair, 0);
+  assert.ok(Math.abs(length(motion.path) - pair.length + pair.opening) < 1);
+});
 
 test("the box stays paid out as it settles around a single card or a group", () => {
   for (const others of [[], [b]]) {

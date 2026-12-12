@@ -55,8 +55,7 @@ function rim(box: DOMRect, inset: number, radius: number) {
     [x + r, y + h - r],
     [x + r, y + r],
   ];
-  const seam = { x: x + w / 2, y };
-  const path = [seam];
+  const path: Point[] = [];
   for (let k = 0; k < 4; k++) {
     const [cx, cy] = corners[k];
     for (let j = 0; j <= 10; j++) {
@@ -64,8 +63,33 @@ function rim(box: DOMRect, inset: number, radius: number) {
       path.push({ x: cx + r * Math.cos(theta), y: cy + r * Math.sin(theta) });
     }
   }
-  path.push(seam);
+  path.push(path[0]);
   return path;
+}
+
+// Both outlines run clockwise. Keep contact at the corners and let the
+// longer straight runs bow out. The zero slope at either end avoids kinks.
+function loosen(path: Point[], tautness: number) {
+  if (tautness >= 1) return path;
+  const relaxed: Point[] = [path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1],
+      b = path[i];
+    const length = distance(a, b);
+    if (
+      length > 32 &&
+      (Math.abs(a.x - b.x) < 0.01 || Math.abs(a.y - b.y) < 0.01)
+    ) {
+      const depth = (1 - tautness) * Math.min(18, (length - 32) * 0.075);
+      for (let j = 1; j < 16; j++) {
+        const p = mix(a, b, j / 16);
+        const k = (depth * Math.sin((Math.PI * j) / 16) ** 2) / length;
+        relaxed.push({ x: p.x + (b.y - a.y) * k, y: p.y - (b.x - a.x) * k });
+      }
+    }
+    relaxed.push(b);
+  }
+  return relaxed;
 }
 
 // Membership comes from the gesture. The outline is purely visual.
@@ -77,11 +101,15 @@ export function track(
   radius = 19,
   key = "",
   wrap = rest.length > 0,
+  tautness = 1,
+  opening = 36,
 ) {
-  const points =
+  const points = loosen(
     rest.length > 0
       ? contour([a, ...rest], gap, avoid, radius)
-      : rim(a, gap, radius);
+      : rim(a, gap, radius),
+    tautness,
+  );
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
@@ -134,7 +162,15 @@ export function track(
     path.push(at(tip));
     return path;
   }
-  return { length, at, closest, section, wrap, key };
+  return {
+    length,
+    at,
+    closest,
+    section,
+    wrap,
+    key,
+    opening: Math.min(opening, length * 0.28),
+  };
 }
 
 function pathLength(path: Point[]) {
@@ -198,8 +234,9 @@ export class Traveller {
   private landing = 0;
   private origin?: Point;
   private trip?: ReturnType<typeof tripHome>;
-  private box?: ReturnType<typeof track>;
-  private settling?: ReturnType<typeof track>;
+  private box?: Pick<ReturnType<typeof track>, "at" | "length">;
+  private settling?: typeof this.box;
+  private coverage = 1;
 
   // A marquee is already paid out. Keep the whole loop on release and
   // bring each part of its perimeter in to the matching part of the rim.
@@ -209,6 +246,24 @@ export class Traveller {
     this.path = box.section(0, box.length);
     return this.path;
   }
+  // A Shift-click pays out the strand from the *visible* elastic bend.
+  // Reuse the box release, preserving the existing opening and winding.
+  reshape(path: Point[]) {
+    const last = path.length - 1;
+    this.follow(path[last]);
+    this.path = path;
+    this.box = {
+      length: last,
+      at: (d) => {
+        const j = Math.min(Math.floor(d), last - 1);
+        return mix(path[j], path[j + 1], d - j);
+      },
+    };
+  }
+  get onRim() {
+    return this.wrapped;
+  }
+  private wrapped = false;
   get returning() {
     return !!this.trip;
   }
@@ -246,7 +301,9 @@ export class Traveller {
     energy: number,
     pace = 1,
     tailLength = 92,
+    coverage = 1,
   ) {
+    this.wrapped = false;
     // A new pickup can intercept a return anywhere along its route.
     if (this.trip) {
       this.trip = undefined;
@@ -280,6 +337,7 @@ export class Traveller {
       this.route = route;
     }
     if (this.route !== route || this.box) {
+      this.coverage = coverage;
       this.settling = route?.wrap ? this.box : undefined;
       this.box = undefined;
       this.route = route;
@@ -297,7 +355,7 @@ export class Traveller {
         const box = this.settling;
         const u = Math.min(1, (t - this.landing) / 240);
         const ease = u * u * (3 - 2 * u);
-        const opening = Math.min(36, route.length * 0.06) * ease;
+        const opening = route.opening * ease;
         const count = Math.min(
           640,
           Math.max(64, Math.ceil(Math.max(route.length, box.length) / 6)),
@@ -319,9 +377,12 @@ export class Traveller {
         return this.path;
       }
       if (route.wrap && progress === 1) {
+        this.wrapped = true;
         const u = Math.min(1, (t - this.landing - 180) / 470);
         const wrap = 1 - (1 - u) ** 3;
-        const span = route.length - Math.min(36, route.length * 0.06);
+        // Tighten the existing arc on click without restarting the pickup.
+        this.coverage += (coverage - this.coverage) * (1 - Math.exp(-dt / 64));
+        const span = (route.length - route.opening) * this.coverage;
         this.offset += dt * pace * Math.min(0.46, route.length / 2600) * wrap;
         this.path = route.section(
           this.offset + span * wrap,
