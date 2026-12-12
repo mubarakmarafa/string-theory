@@ -53,6 +53,8 @@ export function Strand(props: Props) {
         }));
         el.dataset.engine = "rive";
         let old: Props | undefined;
+        const frozen: (Mark | undefined)[] = [];
+        let reel: DOMRect | undefined;
         function tick(t: number) {
           raf = requestAnimationFrame(tick);
           const state = latest.current;
@@ -67,6 +69,10 @@ export function Strand(props: Props) {
           const dt = Math.min(48, t - last);
           last = t;
           if (!dirty && old === state && phase === "idle") return;
+          if (dirty || old?.listening !== listening) {
+            frozen.length = 0;
+            reel = document.querySelector(".reel")?.getBoundingClientRect();
+          }
           old = state;
           dirty = false;
           const sx = 1200 / innerWidth,
@@ -89,6 +95,15 @@ export function Strand(props: Props) {
           let used = 0;
           for (const mark of [...marks, live.current]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
+            const fixed =
+              phase === "plan" &&
+              mark !== live.current &&
+              mark.voice === undefined;
+            if (fixed && frozen[used] === mark) {
+              used++;
+              continue;
+            }
+            frozen[used] = fixed ? mark : undefined;
             const ps = mark.points,
               first = ps[0];
             let points = sample(ps, knots);
@@ -125,12 +140,12 @@ export function Strand(props: Props) {
           }
           if (phase === "plan" && pointer.current && !live.current) {
             const p = pointer.current;
-            const origin = {
-              x: innerWidth / 2 - 89,
-              y: innerHeight - Math.min(48, innerHeight * 0.041) - 25,
-            };
+            const origin = reel
+              ? { x: reel.left + reel.width / 2, y: reel.top + reel.height / 2 }
+              : { x: innerWidth / 2, y: innerHeight - 65 };
             lead = mix(lead ?? origin, p, reduced ? 1 : 1 - Math.exp(-dt / 54));
             const tether = marks.length === 0;
+            frozen[used] = undefined;
             const start = tether ? origin : lead;
             const curl = (listening ? 20 : 12) * (reduced ? 0 : 1);
             const pts = Array.from({ length: knots }, (_, j) => {
@@ -143,7 +158,7 @@ export function Strand(props: Props) {
                   (tether
                     ? Math.sin(k * pi) *
                       ((lead!.x - p.x) * 0.35 +
-                        24 * Math.sin(6 * k + t * 0.002))
+                        24 * Math.sin(6 * k + (reduced ? 0 : t * 0.002)))
                     : Math.cos(a) * curl * (1 - k)),
                 y:
                   u.y +
@@ -157,8 +172,10 @@ export function Strand(props: Props) {
             });
             paint(used++, pts, tether ? 0.77 : 1, tether ? 2.6 : 3);
           }
-          for (let i = used; i < slots; i++)
+          for (let i = used; i < slots; i++) {
+            frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
+          }
         }
         tick(performance.now());
         window.addEventListener("resize", resize);

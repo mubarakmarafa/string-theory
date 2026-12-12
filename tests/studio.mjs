@@ -66,6 +66,9 @@ try {
     second = await at("shot2"),
     third = await at("line3"),
     line2 = await at("line2");
+  await drag(await center(".ball"), second);
+  assert.equal((await page.locator(".tag").innerText()).trim(), "First look");
+  await page.keyboard.press("Escape");
   await page.locator(".pull").click();
   await page.mouse.move(760, 465, { steps: 12 });
   await wait(350);
@@ -73,6 +76,11 @@ try {
   await drag(second, third, 32);
   await wait(250);
   await show("connection");
+  assert.equal(submitted.length, 0);
+  await drag(first, line2);
+  assert.equal(await page.locator(".tag").count(), 2);
+  await page.keyboard.press("Backspace");
+  assert.equal(await page.locator(".tag").count(), 1);
   assert.equal(submitted.length, 0);
   if (!process.env.LIVE) {
     console.log("Pass LIVE=1 with configured keys to exercise paid calls.");

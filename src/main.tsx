@@ -103,6 +103,35 @@ function Studio() {
   const player = usePlayer(board, notice);
   const markList = useRef(marks);
   markList.current = marks;
+  useEffect(() => {
+    function remeasure() {
+      const before = areas.current;
+      const after = boxes();
+      areas.current = after;
+      const anchor = before.get("shot1"),
+        base = after.get("shot1");
+      if (!anchor || !base) return;
+      const adjust = (marks: Mark[]) =>
+        marks.map((m) => {
+          const points = m.points.map((p, i) => {
+            const id =
+              hit(p, before, 20) ??
+              (i === 0 ? m.from : i === m.points.length - 1 ? m.to : undefined);
+            const old = id ? before.get(id)! : anchor;
+            const box = id ? after.get(id)! : base;
+            return {
+              x: box.left + ((p.x - old.left) * box.width) / old.width,
+              y: box.top + ((p.y - old.top) * box.height) / old.height,
+            };
+          });
+          return { ...m, points };
+        });
+      setMarks(adjust);
+      if (saved.current) saved.current.marks = adjust(saved.current.marks);
+    }
+    window.addEventListener("resize", remeasure);
+    return () => window.removeEventListener("resize", remeasure);
+  }, []);
   const mic = useSpeech((s) => {
     if (
       s.focus.length === 1 &&
@@ -249,11 +278,11 @@ function Studio() {
       ((mic.recording || mic.busy) && speech.current.length === count)
     )
       return;
-    if (!marks.length && !speech.current.length)
+    if (!markList.current.length && !speech.current.length)
       return notice("Mark a shot or speak before pressing Enter.");
     const segments = speech.current;
     if (
-      !marks.length &&
+      !markList.current.length &&
       !segments.some((s) => s.focus.length) &&
       segments.some((s) => /\b(this|that|here|these|it)\b/i.test(s.text)) &&
       !segments.some((s) =>
@@ -384,16 +413,19 @@ function Studio() {
   });
   const drag = useRef<Point | null>(null);
   useEffect(() => {
+    // A pull passes over other cards on its way out. Only the landing
+    // counts. Once released, every subsequent stroke records the full path.
     function follow(e: PointerEvent) {
-      if (!drag.current || !planning) return;
-      const p = point(e);
-      if (!live.current && hit(p, areas.current)) begin(p);
-      move(p);
+      if (drag.current && planning) move(point(e));
     }
     function drop(e: PointerEvent) {
       if (!drag.current) return;
       drag.current = null;
-      if (planning) finish(point(e));
+      const p = point(e);
+      if (planning && e.type === "pointerup" && hit(p, areas.current)) {
+        begin(p);
+        finish(p);
+      }
     }
     window.addEventListener("pointermove", follow);
     window.addEventListener("pointerup", drop);
@@ -706,15 +738,10 @@ function Studio() {
               if (!drag.current) return;
               const p = point(e);
               if (idle && distance(drag.current, p) > 6) start(p);
-              else if (planning) {
-                if (!live.current && hit(p, boxes())) begin(p);
-                move(p);
-              }
             }}
             onPointerUp={(e) => {
               drag.current = null;
               if (idle) start({ x: innerWidth / 2, y: innerHeight - 170 });
-              else finish(point(e));
             }}
             onClick={(e) => {
               if (!e.detail) start();
@@ -768,7 +795,10 @@ function Studio() {
                     <Undo2 />
                   </button>
                   <span className="send" title="Press Enter to send your plan">
-                    Enter <CornerDownLeft />
+                    <kbd>
+                      Enter <CornerDownLeft />
+                    </kbd>{" "}
+                    to send
                   </span>
                 </>
               )}

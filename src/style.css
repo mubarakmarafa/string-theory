@@ -739,16 +739,24 @@ kbd {
 .send {
   display: inline-flex;
   align-items: center;
-  height: 34px;
-  padding: 0 11px;
-  gap: 7px;
+  gap: 6px;
+  padding: 0 7px;
+  color: #616161;
+  font-size: 12px;
+}
+.send kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-transform: none;
+  height: 23px;
   background: #202020;
-  border-radius: 11px;
   color: white;
-  font-size: 13px;
+  padding: 0 7px;
+  border-radius: 6px;
 }
 .send svg {
-  width: 14px;
+  width: 13px;
 }
 .tag em {
   font-size: 11px;
