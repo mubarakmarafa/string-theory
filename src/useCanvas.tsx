@@ -1,0 +1,429 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointer,
+  type MouseEvent as ReactMouse,
+} from "react";
+import { align, type Guide, type Rect } from "./align";
+import type { Point } from "./model";
+import "./canvas.css";
+
+// Each tile starts at a responsive grid slot. An edit stores only the
+// distance from that slot, so changes to the camera never change the ad.
+export type Layout = Record<string, Point & { z: number }>;
+type Camera = Point & { zoom: number };
+type Card = Rect & { id: string };
+type Options = {
+  layout: Layout;
+  commit: (next: Layout) => void;
+  enabled: boolean;
+  select: (id: string) => void;
+  onSpaceTap?: () => void;
+};
+type Preview = {
+  kind: "pan" | "move" | "marquee";
+  layout?: Layout;
+  box?: Rect;
+  guides?: Guide[];
+};
+type Gesture = {
+  pointer: number;
+  start: Point;
+  view: Camera;
+  previous: string[];
+  id?: string;
+  moving: Card[];
+  others: Card[];
+  bounds: Rect;
+  kind: Preview["kind"];
+  active: boolean;
+};
+
+const home: Camera = { x: 0, y: 0, zoom: 1 };
+const here = (e: ReactPointer) => ({ x: e.clientX, y: e.clientY });
+const scale = (n: number) => Math.min(4, Math.max(0.15, n));
+function zoomAround(view: Camera, anchor: Point, factor: number) {
+  const zoom = scale(view.zoom * factor);
+  const ratio = zoom / view.zoom;
+  return {
+    x: anchor.x + (view.x - anchor.x) * ratio,
+    y: anchor.y + (view.y - anchor.y) * ratio,
+    zoom,
+  };
+}
+function bounds(cards: Rect[]): Rect {
+  const x = Math.min(...cards.map((c) => c.x));
+  const y = Math.min(...cards.map((c) => c.y));
+  return {
+    x,
+    y,
+    width: Math.max(...cards.map((c) => c.x + c.width)) - x,
+    height: Math.max(...cards.map((c) => c.y + c.height)) - y,
+  };
+}
+function touches(a: Rect, b: Rect) {
+  return (
+    a.x <= b.x + b.width &&
+    b.x <= a.x + a.width &&
+    a.y <= b.y + b.height &&
+    b.y <= a.y + a.height
+  );
+}
+
+// Read layout at the start of a gesture only. Captions travel with their shot.
+function measure(pane: HTMLElement, camera: Camera) {
+  const screen = pane.getBoundingClientRect();
+  function world(el: Element) {
+    const b = el.getBoundingClientRect();
+    return {
+      x: (b.x - screen.x - camera.x) / camera.zoom,
+      y: (b.y - screen.y - camera.y) / camera.zoom,
+      width: b.width / camera.zoom,
+      height: b.height / camera.zoom,
+    };
+  }
+  const cards = Array.from(
+    pane.querySelectorAll<HTMLElement>("[data-card]"),
+    (el) => ({ id: el.dataset.card!, ...world(el) }),
+  );
+  return { cards, screen, board: world(pane.querySelector(".board")!) };
+}
+
+export function useCanvas({
+  layout,
+  commit,
+  enabled,
+  select,
+  onSpaceTap,
+}: Options) {
+  const surface = useRef<HTMLElement>(null);
+  const [center, setCenter] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState(home);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [hand, setHand] = useState(false);
+  const gesture = useRef<Gesture | null>(null);
+  const space = useRef<number | null>(null);
+  const blockClick = useRef(false);
+  const tap = useEffectEvent(() => onSpaceTap?.());
+
+  // World (0, 0) is the centre of the original board. Camera translation is
+  // measured from the surface corner for the field and from the centre for CSS.
+  const camera = {
+    x: center.x + view.x,
+    y: center.y + view.y,
+    zoom: view.zoom,
+  };
+  const zoomBy = (factor: number) =>
+    setView((v) => zoomAround(v, { x: 0, y: 0 }, factor));
+  function fit() {
+    const pane = surface.current;
+    if (!pane) return;
+    const { screen, cards, board } = measure(pane, camera);
+    const all = bounds([board, ...cards]);
+    const dockTop =
+      document.querySelector(".dock")?.getBoundingClientRect().top ??
+      screen.bottom;
+    const height =
+      2 * Math.min(center.y - 20, dockTop - screen.top - center.y - 16);
+    const zoom = Math.min(
+      1,
+      (screen.width - 64) / all.width,
+      height / all.height,
+    );
+    const z = scale(zoom);
+    setView({
+      x: -(all.x + all.width / 2) * z,
+      y: -(all.y + all.height / 2) * z,
+      zoom: z,
+    });
+  }
+  const fitFromKeyboard = useEffectEvent(fit);
+  function cancel() {
+    const g = gesture.current;
+    if (g) {
+      blockClick.current = true;
+      setPicked(g.previous);
+      if (g.kind === "pan") setView(g.view);
+      gesture.current = null;
+      setPreview(null);
+    }
+    setHand(false);
+    space.current = null;
+  }
+
+  useLayoutEffect(() => {
+    const pane = surface.current!;
+    function resize() {
+      const padding = parseFloat(getComputedStyle(pane).paddingBottom);
+      setCenter({
+        x: pane.clientWidth / 2,
+        y: (pane.clientHeight - padding) / 2,
+      });
+      if (gesture.current) cancel();
+    }
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      cancel();
+      setPicked([]);
+      return;
+    }
+    const pane = surface.current!;
+    // Test focus-visible when focus arrives. Pressing Space changes it even
+    // for a button that was clicked with the mouse moments earlier.
+    let keyboardButton: Element | null = null;
+    function focus(e: FocusEvent) {
+      keyboardButton =
+        e.target instanceof Element
+          ? e.target.closest("button:not(.shot):focus-visible")
+          : null;
+    }
+    function wheel(e: WheelEvent) {
+      if ((e.target as Element).closest(".popover")) return;
+      e.preventDefault();
+      if (gesture.current) return;
+      if (e.ctrlKey || e.metaKey) {
+        const { left, top } = pane.getBoundingClientRect();
+        const anchor = {
+          x: e.clientX - left - center.x,
+          y: e.clientY - top - center.y,
+        };
+        const notched = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50;
+        const gain = e.deltaMode === 1 ? 0.12 : notched ? 0.0015 : 0.015;
+        const factor = Math.exp(
+          Math.min(0.35, Math.max(-0.35, -e.deltaY * gain)),
+        );
+        setView((v) => zoomAround(v, anchor, factor));
+      } else {
+        const sideways = e.shiftKey && !e.deltaX;
+        const unit =
+          e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? pane.clientHeight : 1;
+        const x = (sideways ? e.deltaY : e.deltaX) * unit,
+          y = sideways ? 0 : e.deltaY * unit;
+        setView((v) => ({ ...v, x: v.x - x, y: v.y - y }));
+      }
+    }
+    function down(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        const active = gesture.current;
+        cancel();
+        if (!active) setPicked([]);
+        return;
+      }
+      const target = e.target instanceof Element ? e.target : null;
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.repeat ||
+        target?.closest("textarea,input,select,[contenteditable],.popover")
+      )
+        return;
+      if (e.key === " ") {
+        if (keyboardButton && keyboardButton === target) return;
+        e.preventDefault();
+        space.current = performance.now();
+        setHand(true);
+      } else if (e.key.toLowerCase() === "f" && !gesture.current)
+        fitFromKeyboard();
+    }
+    function up(e: KeyboardEvent) {
+      if (e.key !== " " || space.current === null) return;
+      if (performance.now() - space.current < 300 && !gesture.current) tap();
+      space.current = null;
+      setHand(false);
+    }
+    pane.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("focusin", focus);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", cancel);
+    return () => {
+      pane.removeEventListener("wheel", wheel);
+      window.removeEventListener("focusin", focus);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", cancel);
+    };
+  }, [enabled, center]);
+
+  function begin(e: ReactPointer<HTMLElement>) {
+    if (!enabled || gesture.current || (e.button !== 0 && e.button !== 1))
+      return;
+    blockClick.current = false;
+    const target = e.target as Element;
+    if (target.closest(".popover")) return;
+    const pan = e.button === 1 || space.current !== null;
+    if (!pan && target.closest("button:not(.shot),input,select,textarea,a"))
+      return;
+    if (pan) {
+      e.preventDefault();
+      if (space.current !== null) space.current = -Infinity;
+    }
+    const id = target.closest<HTMLElement>("[data-card]")?.dataset.card;
+    const { cards, board } = measure(e.currentTarget, camera);
+    const ids = id && picked.includes(id) ? picked : [id];
+    const moving = cards
+      .filter((c) => ids.includes(c.id))
+      .sort((a, b) => (layout[a.id]?.z ?? 0) - (layout[b.id]?.z ?? 0));
+    gesture.current = {
+      kind: pan ? "pan" : id ? "move" : "marquee",
+      pointer: e.pointerId,
+      start: here(e),
+      view,
+      previous: picked,
+      id,
+      moving,
+      others: cards.filter((c) => !ids.includes(c.id)),
+      bounds: moving.length ? bounds(moving) : board,
+      active: false,
+    };
+    target.setPointerCapture(e.pointerId);
+  }
+  function move(e: ReactPointer<HTMLElement>) {
+    const g = gesture.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    let dx = e.clientX - g.start.x,
+      dy = e.clientY - g.start.y;
+    if (!g.active) {
+      if (Math.hypot(dx, dy) < 4) return;
+      g.active = true;
+      select("");
+      if (g.kind === "move") setPicked(g.moving.map((c) => c.id));
+    }
+    if (g.kind === "pan") {
+      setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy });
+      setPreview({ kind: "pan" });
+      return;
+    }
+    if (g.kind === "marquee") {
+      const pane = e.currentTarget.getBoundingClientRect();
+      const box = {
+        x: Math.min(g.start.x, e.clientX) - pane.left,
+        y: Math.min(g.start.y, e.clientY) - pane.top,
+        width: Math.abs(dx),
+        height: Math.abs(dy),
+      };
+      const world = {
+        x: (box.x - camera.x) / camera.zoom,
+        y: (box.y - camera.y) / camera.zoom,
+        width: box.width / camera.zoom,
+        height: box.height / camera.zoom,
+      };
+      const hits = g.others.filter((c) => touches(world, c)).map((c) => c.id);
+      setPicked(e.shiftKey ? [...new Set([...g.previous, ...hits])] : hits);
+      setPreview({ kind: "marquee", box });
+      return;
+    }
+    dx /= view.zoom;
+    dy /= view.zoom;
+    const lock = e.shiftKey
+      ? Math.abs(dx) > Math.abs(dy)
+        ? "y"
+        : "x"
+      : undefined;
+    if (lock === "x") dx = 0;
+    if (lock === "y") dy = 0;
+    const snap =
+      e.metaKey || e.ctrlKey
+        ? { dx: 0, dy: 0, guides: [] }
+        : align(
+            { ...g.bounds, x: g.bounds.x + dx, y: g.bounds.y + dy },
+            g.others,
+            view.zoom,
+            lock,
+          );
+    const next = { ...layout };
+    let z = Math.max(0, ...Object.values(layout).map((item) => item.z));
+    for (const { id } of g.moving) {
+      next[id] = {
+        x: (layout[id]?.x ?? 0) + dx + snap.dx,
+        y: (layout[id]?.y ?? 0) + dy + snap.dy,
+        z: ++z,
+      };
+    }
+    setPreview({ kind: "move", layout: next, guides: snap.guides });
+    return next;
+  }
+  function finish(e: ReactPointer<HTMLElement>) {
+    const g = gesture.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    const next = move(e);
+    gesture.current = null;
+    setPreview(null);
+    blockClick.current = g.active || g.kind === "pan" || e.shiftKey;
+    if (next) commit(next);
+    if (!g.active && g.kind !== "pan") {
+      const id = g.id;
+      if (e.shiftKey && id) {
+        select("");
+        setPicked(
+          picked.includes(id)
+            ? picked.filter((item) => item !== id)
+            : [...picked, id],
+        );
+      } else setPicked(id ? [id] : []);
+    }
+  }
+  const surfaceProps = {
+    ref: surface,
+    "data-gesture": preview?.kind ?? (hand ? "hand" : undefined),
+    onPointerDownCapture: begin,
+    onPointerMove: move,
+    onPointerUp: finish,
+    onPointerCancel: cancel,
+    onLostPointerCapture: () => {
+      if (gesture.current) cancel();
+    },
+    onClickCapture: (e: ReactMouse) => {
+      if (blockClick.current && e.detail) {
+        blockClick.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+  };
+  const overlay = preview && (
+    <svg aria-hidden className="canvas-overlay">
+      {preview.box && <rect {...preview.box} rx="3" />}
+      {preview.guides && (
+        <g
+          transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
+        >
+          {preview.guides.map((line, i) => (
+            <line key={i} {...line} vectorEffect="non-scaling-stroke" />
+          ))}
+        </g>
+      )}
+    </svg>
+  );
+  const boardProps = {
+    canvas: {
+      view,
+      layout: preview?.layout ?? layout,
+      picked: enabled ? picked : [],
+      dragging: preview?.kind === "move",
+    },
+  };
+  return {
+    surfaceProps,
+    camera,
+    zoomBy,
+    fit,
+    boardProps,
+    overlay,
+    busy: !!preview || hand,
+    clearSelection: () => setPicked([]),
+  };
+}
+
+export type BoardCanvas = ReturnType<typeof useCanvas>["boardProps"]["canvas"];

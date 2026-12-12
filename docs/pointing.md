@@ -1,5 +1,7 @@
 # Picking up the string
 
+This entry follows the first experiments with a continuous strand. In the [next pass](movement.md), the board takes over connections and the string travels home.
+
 In the [first pass](interaction.md), a bright knot sat at the bottom of the board. Pulling it left a long line back to the toolbar. Even when I was talking about a shot, the strongest connection on screen was to a button.
 
 ## One strand

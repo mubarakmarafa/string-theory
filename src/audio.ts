@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
 import { VoiceMeter } from "./voiceWave";
 
@@ -23,23 +23,21 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
   const [media] = useState(() => new Audio());
   const [replyLevel] = useState(() => new VoiceMeter());
   const speaking = useRef(false);
-  useEffect(
-    () => () => {
-      replyLevel.stop();
-      media.pause();
-    },
-    [media, replyLevel],
-  );
   const run = useRef(0),
     timer = useRef(0);
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0);
-  function stop() {
+  const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
+    media.onended = null;
     media.pause();
     speaking.current = false;
     replyLevel.stop();
+  }, [media, replyLevel]);
+  useEffect(() => release, [release]);
+  function stop() {
+    release();
     setPlaying("");
     setElapsed(0);
   }
@@ -67,7 +65,8 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
         captureStream?: () => MediaStream;
       };
       try {
-        if (source.captureStream) replyLevel.start(source.captureStream());
+        if (source.captureStream)
+          replyLevel.start(source.captureStream(), "owned");
       } catch {
         // Some browsers can play a response but cannot expose its samples.
       }

@@ -3,12 +3,14 @@ import { Rive, RuntimeLoader, Fit, Layout } from "@rive-app/canvas";
 import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
+import { createShimmer } from "./shimmer";
 import { voiceWave } from "./voiceWave";
 import { coil, track, Traveller } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  strandTip: { current: (Point & { energy: number }) | null };
   marks: Mark[];
   live: { current: Mark | null };
   pointer: { current: Point | null };
@@ -21,6 +23,7 @@ const pi = Math.PI;
 // Input is sampled independently of the animated spine. A moving tip can never
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
+  const shine = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -32,6 +35,7 @@ export function Strand(props: Props) {
       since = 0;
     let dirty = true;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const light = createShimmer(shine.current!);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -63,7 +67,7 @@ export function Strand(props: Props) {
         let disc: DOMRect | undefined;
         let lift = 0;
         let route: ReturnType<typeof track> | undefined;
-        let start: DOMRect | undefined, end: DOMRect | undefined;
+        let start: DOMRect | undefined;
 
         function tick(t: number) {
           raf = requestAnimationFrame(tick);
@@ -128,8 +132,8 @@ export function Strand(props: Props) {
           const drawing = stroke && stroke.points.length > 1;
           const p = pointer.current;
           const from = drawing ? hit(stroke.points[0], boxes) : undefined;
-          // Only freehand ink can stay on the board. A link is a route for
-          // the travelling strand itself. Its label keeps the pair editable.
+          // A drag starting on a card lets the field show the relationship.
+          // A stroke starting in open space leaves freehand ink.
           const preview = drawing && !from ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
@@ -167,15 +171,15 @@ export function Strand(props: Props) {
             target &&
             !drawing &&
             (phase !== "plan" || over === target.to || over === target.from);
-          const a = orbit && target.to ? boxes.get(target.to) : undefined;
-          const b =
-            orbit && target.kind === "link"
-              ? boxes.get(target.from!)
-              : undefined;
-          if (start !== a || end !== b) {
+          const id =
+            orbit &&
+            (phase === "plan" && over === target.from
+              ? target.from
+              : target.to);
+          const a = id ? boxes.get(id) : undefined;
+          if (start !== a) {
             start = a;
-            end = b;
-            route = a ? track(a, b) : undefined;
+            route = a ? track(a) : undefined;
           }
           let path: Point[] = [];
           if (phase === "idle" && disc) {
@@ -218,15 +222,23 @@ export function Strand(props: Props) {
           if (path.length) {
             const atRest = phase === "idle" && !strand.returning;
             const pts = atRest
-              ? path
+              ? voiceWave(path, t, energy * 0.15)
               : voiceWave(sample(path, knots), t, energy);
             if (!reduced && busy) {
               pts.forEach((p, i) => {
                 p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
               });
             }
+            state.strandTip.current = atRest
+              ? null
+              : { ...pts.at(-1)!, energy };
+            light.draw(atRest && !energy ? [] : pts, t, energy);
             paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);
-          } else if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
+          } else {
+            state.strandTip.current = null;
+            light.draw([], t, 0);
+            if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
+          }
           for (let i = used; i < tip; i++) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
@@ -239,10 +251,14 @@ export function Strand(props: Props) {
     return () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(raf);
+      light.dispose();
       rive.cleanup();
     };
   }, []);
   return (
-    <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    <>
+      <canvas aria-hidden ref={shine} className="shimmer" hidden />
+      <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    </>
   );
 }

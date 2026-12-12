@@ -15,6 +15,11 @@ try {
   await page.addInitScript(() => {
     const Context = window.AudioContext;
     window.meters = [];
+    const capture = HTMLMediaElement.prototype.captureStream;
+    HTMLMediaElement.prototype.captureStream = function () {
+      window.reply = capture.call(this);
+      return window.reply;
+    };
     window.AudioContext = class extends Context {
       createAnalyser() {
         window.meters.push(this);
@@ -38,6 +43,15 @@ try {
   await page.route("**/api/studio", (route) => {
     const action = route.request().postDataJSON().action;
     calls.push(action);
+    if (action === "direct")
+      return route.fulfill({
+        json: { report: "All set.", review: true, changed: [] },
+      });
+    if (action === "speak")
+      return route.fulfill({
+        path: "public/take-0-1.mp3",
+        contentType: "audio/mpeg",
+      });
     return route.fulfill({
       json: action === "status" ? { access: "open" } : { text: "This one." },
     });
@@ -124,7 +138,17 @@ try {
   );
   assert.ok(await closed());
   await page.evaluate(() => window.input.ctx.close());
-  assert.deepEqual(calls, ["status", "listen"]);
+  // An interrupted spoken response must also release its captured copy.
+  await page.keyboard.press("s");
+  await page.mouse.click(card.x + 32, card.y + 32);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => window.reply?.active && window.meters.length === 3,
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !window.reply.active);
+  assert.ok(await closed());
+  assert.deepEqual(calls, ["status", "listen", "direct", "speak"]);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

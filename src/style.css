@@ -141,18 +141,19 @@ header {
   margin-right: 10px;
 }
 .surface {
+  position: relative;
+  overflow: clip;
+  touch-action: none;
   height: calc(100dvh - 62px);
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 0 0 7vh;
   background-color: #fbfbfb;
-  background-image: radial-gradient(#dedede 0.72px, transparent 0.95px);
-  background-size: 20px 20px;
 }
 .board {
   width: min(82vw, 1220px, calc(133vh + 62px));
-  transition: transform 0.25s ease;
+  position: relative;
 }
 .row-label {
   gap: 8px;
@@ -349,7 +350,6 @@ header {
 .shot:hover,
 .script-card:hover {
   box-shadow: var(--lift);
-  transform: translateY(-2px);
 }
 .focus > :is(.shot, .script-card),
 .changed > :is(.shot, .script-card) {
@@ -371,7 +371,7 @@ header {
 .progress {
   height: 2px;
   position: absolute;
-  top: 62px;
+  top: 0;
   left: 0;
   background: var(--purple);
 }
@@ -532,6 +532,13 @@ input {
   right: 22px;
   width: 36px;
   height: 36px;
+}
+.shimmer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 .strand,
 .paper {

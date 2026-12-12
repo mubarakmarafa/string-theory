@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -18,8 +18,10 @@ import {
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter";
+import { useCanvas, type Layout } from "./useCanvas";
 import { Board } from "./Board";
-import { bridge } from "./thread";
+import { Field } from "./Field";
+import { connection } from "./fieldLinks";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
 import {
@@ -45,22 +47,73 @@ const point = (e: { clientX: number; clientY: number }) => ({
   x: e.clientX,
   y: e.clientY,
 });
+type Snapshot = { board: Scene; layout: Layout };
 function boxes() {
+  const stack = (el: HTMLElement) =>
+    Number(el.closest<HTMLElement>(".tile")?.style.zIndex || 0);
   return new Map(
-    Array.from(document.querySelectorAll<HTMLElement>("[data-id]")).map(
-      (el) => [el.dataset.id!, el.getBoundingClientRect()],
-    ),
+    Array.from(document.querySelectorAll<HTMLElement>("[data-id]"))
+      .reverse()
+      .sort((a, b) => stack(b) - stack(a))
+      .map((el) => [el.dataset.id!, el.getBoundingClientRect()]),
   );
+}
+// Keep the handle clear of the moving dots, even for a short gap.
+function linkHandle(
+  a: DOMRect,
+  b: DOMRect,
+  faces: Map<string, DOMRect>,
+  zoom: number,
+  handles: Point[],
+) {
+  const line = connection(a, b);
+  if (!line || Math.abs(line.end.y - line.start.y) < 58)
+    return { x: b.x + b.width / 2, y: b.top - 20 };
+  const x = (line.start.x + line.end.x) / 2;
+  const y = (line.start.y + line.end.y) / 2;
+  const side =
+    x > innerWidth - 290 ? -1 : x < 290 ? 1 : Math.sign(b.x - a.x) || 1;
+  // Try the middle of the gap first. Allow for the caption below a shot.
+  for (const shift of [0, 30, -30, 60, -60]) {
+    for (const dir of [side, -side]) {
+      const p = { x: x + dir * 142, y: y + shift };
+      if (
+        p.x < 126 ||
+        p.x > innerWidth - 126 ||
+        p.y < 84 ||
+        p.y > innerHeight - 100
+      )
+        continue;
+      if (
+        handles.some(
+          (q) => Math.abs(p.x - q.x) < 240 && Math.abs(p.y - q.y) < 31,
+        )
+      )
+        continue;
+      if (
+        [...faces].some(
+          ([id, r]) =>
+            p.x > r.left - 120 &&
+            p.x < r.right + 120 &&
+            p.y > r.top - 22 &&
+            p.y < r.bottom + 22 + (id.startsWith("shot") ? 34 * zoom : 0),
+        )
+      )
+        continue;
+      return p;
+    }
+  }
+  return { x: x + side * 142, y };
 }
 function Studio() {
   const [board, setBoard] = useState(initial),
-    [past, history] = useState<Scene[]>([]),
-    [future, redoStack] = useState<Scene[]>([]);
+    [past, history] = useState<Snapshot[]>([]),
+    [future, redoStack] = useState<Snapshot[]>([]);
   const [phase, setPhase] = useState<Phase>("idle"),
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [selected, select] = useState(""),
-    [zoom, setZoom] = useState(1),
+    [layout, setLayout] = useState<Layout>({}),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
     [changed, setChanged] = useState<string[]>([]),
@@ -70,6 +123,7 @@ function Studio() {
     [name, setName] = useState("Sola — Summer spot");
   const live = useRef<Mark | null>(null),
     pointer = useRef<Point | null>(null),
+    strandTip = useRef<(Point & { energy: number }) | null>(null),
     areas = useRef(new Map<string, DOMRect>()),
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
@@ -102,37 +156,58 @@ function Studio() {
     if (message.includes("demo code")) select("access");
   }
   const player = usePlayer(board, notice);
+  const canvas = useCanvas({
+    layout,
+    commit: (next) => replace(board, next),
+    enabled: idle,
+    select,
+    onSpaceTap: () => player.play("board"),
+  });
+  const { zoom } = canvas.camera;
   const markList = useRef(marks);
   markList.current = marks;
-  useEffect(() => {
-    function remeasure() {
-      const before = areas.current;
-      const after = boxes();
-      areas.current = after;
-      const anchor = before.get("shot1"),
-        base = after.get("shot1");
-      if (!anchor || !base) return;
-      const adjust = (marks: Mark[]) =>
-        marks.map((m) => {
-          const points = m.points.map((p, i) => {
-            const id =
-              hit(p, before, 20) ??
-              (i === 0 ? m.from : i === m.points.length - 1 ? m.to : undefined);
-            const old = id ? before.get(id)! : anchor;
-            const box = id ? after.get(id)! : base;
-            return {
-              x: box.left + ((p.x - old.left) * box.width) / old.width,
-              y: box.top + ((p.y - old.top) * box.height) / old.height,
-            };
-          });
-          return { ...m, points };
+  function remeasure() {
+    if (
+      !saved.current &&
+      !markList.current.length &&
+      !live.current &&
+      !planning
+    )
+      return;
+    const before = areas.current;
+    const after = boxes();
+    areas.current = after;
+    const anchor = before.get("shot1"),
+      base = after.get("shot1");
+    if (!anchor || !base) return;
+    const adjust = (marks: Mark[]) =>
+      marks.map((m) => {
+        const points = m.points.map((p, i) => {
+          const id =
+            hit(p, before, 20) ??
+            (i === 0 ? m.from : i === m.points.length - 1 ? m.to : undefined);
+          const old = id ? before.get(id)! : anchor;
+          const box = id ? after.get(id)! : base;
+          return {
+            x: box.left + ((p.x - old.left) * box.width) / old.width,
+            y: box.top + ((p.y - old.top) * box.height) / old.height,
+          };
         });
-      setMarks(adjust);
-      if (saved.current) saved.current.marks = adjust(saved.current.marks);
-    }
+        return { ...m, points };
+      });
+    if (markList.current.length) setMarks(adjust);
+    if (saved.current) saved.current.marks = adjust(saved.current.marks);
+  }
+  useLayoutEffect(remeasure, [
+    canvas.camera.x,
+    canvas.camera.y,
+    zoom,
+    planning,
+  ]);
+  useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, []);
+  }, [planning]);
   const mic = useSpeech(
     (s) => {
       speech.current = [...speech.current, s];
@@ -183,9 +258,10 @@ function Studio() {
     }, 300);
     return () => clearTimeout(timer);
   }, [mic.recording, focus, planning]);
-  function replace(next: Scene) {
+  function replace(next: Scene, nextLayout = layout) {
+    setLayout(nextLayout);
     player.stop();
-    history([...past, board]);
+    history([...past, { board, layout }]);
     redoStack([]);
     setBoard(next);
     saved.current = null;
@@ -193,18 +269,22 @@ function Studio() {
   }
   function undo() {
     if (!past.length) return;
+    select("");
     player.stop();
-    setBoard(past.at(-1)!);
+    setBoard(past.at(-1)!.board);
+    setLayout(past.at(-1)!.layout);
     history(past.slice(0, -1));
-    redoStack([board, ...future]);
+    redoStack([{ board, layout }, ...future]);
     setChanged([]);
     saved.current = null;
   }
   function redo() {
     if (!future.length) return;
+    select("");
     player.stop();
-    history([...past, board]);
-    setBoard(future[0]);
+    history([...past, { board, layout }]);
+    setBoard(future[0].board);
+    setLayout(future[0].layout);
     redoStack(future.slice(1));
     saved.current = null;
   }
@@ -249,6 +329,7 @@ function Studio() {
     pointer.current = p;
     const at = Date.now();
     live.current = {
+      from: hit(p, areas.current),
       at,
       end: at,
       points: [p],
@@ -400,6 +481,7 @@ function Studio() {
       }
       if (
         (e.target as HTMLElement).matches("input,textarea,select") ||
+        canvas.busy ||
         e.repeat
       )
         return;
@@ -422,10 +504,7 @@ function Studio() {
         e.preventDefault();
         void send();
       } else if (k === "backspace" && planning) undoMark();
-      else if (k === " " && idle && e.target === document.body) {
-        e.preventDefault();
-        player.play("board");
-      } else if (k === "?" && idle) select("help");
+      else if (k === "?" && idle) select("help");
     }
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -459,6 +538,31 @@ function Studio() {
   const pick = marks.at(-1);
   const targets =
     pick?.kind === "link" ? [pick.from!, pick.to!] : (pick?.through ?? []);
+  const activeIds = [
+    ...new Set(
+      marks.flatMap((m) => (m.kind === "link" ? [m.from!, m.to!] : m.through)),
+    ),
+  ];
+  // During a plan only show proposed links. Back at rest, the changed
+  // assignments are part of the scene and can follow subsequent moves.
+  const pairs = idle
+    ? board.shots.flatMap((s, i) =>
+        s.line === board.lines[i].id ? [] : [{ from: s.id, to: s.line }],
+      )
+    : marks.flatMap((m) =>
+        m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
+      );
+  const source = live.current?.from;
+  if (planning && source && focus && focus !== source)
+    pairs.push({ from: source, to: focus });
+  // Repeated instructions can refer to the same gap. Only the most recent
+  // direction drives its pulse. The agent still gets every gesture in order.
+  const links = Array.from(
+    new Map(
+      pairs.map((pair) => [[pair.from, pair.to].sort().join(":"), pair]),
+    ).values(),
+  );
+  const handles: Point[] = [];
   const recording = mic.recording;
   const boardPlaying = player.playing === "board";
   const close = (
@@ -546,7 +650,9 @@ function Studio() {
             <button
               onClick={() => {
                 reset();
-                replace(initial);
+                canvas.clearSelection();
+                replace(initial, {});
+                requestAnimationFrame(canvas.fit);
               }}
             >
               <RotateCcw />
@@ -598,7 +704,14 @@ function Studio() {
           )}
         </button>
       </header>
-      <section className="surface" inert={!idle}>
+      <section className="surface" inert={!idle} {...canvas.surfaceProps}>
+        <Field
+          camera={canvas.camera}
+          working={working ? activeIds : []}
+          changed={changed}
+          strand={strandTip}
+          links={links}
+        />
         <Board
           board={board}
           change={replace}
@@ -606,9 +719,10 @@ function Studio() {
           select={select}
           player={player}
           focus={focus}
-          zoom={zoom}
+          {...canvas.boardProps}
           changed={changed}
         />
+        {canvas.overlay}
         {boardPlaying && (
           <div
             className="progress"
@@ -621,6 +735,7 @@ function Studio() {
         marks={marks}
         live={live}
         pointer={pointer}
+        strandTip={strandTip}
         areas={areas}
         level={mic.level}
         reply={player.replyLevel}
@@ -648,6 +763,7 @@ function Studio() {
           onPointerUp={(e) => finish(point(e))}
           onPointerCancel={() => {
             live.current = null;
+            setFocus("");
           }}
         />
       )}
@@ -655,7 +771,13 @@ function Studio() {
         const box = m.to && areas.current.get(m.to);
         const mid =
           m.kind === "link"
-            ? bridge(areas.current.get(m.from!)!, areas.current.get(m.to!)!)[16]
+            ? linkHandle(
+                areas.current.get(m.from!)!,
+                areas.current.get(m.to!)!,
+                areas.current,
+                zoom,
+                handles,
+              )
             : box && (m.kind === "point" || m.kind === "hover")
               ? { x: box.right - 56, y: box.y - 6 }
               : m.kind === "circle"
@@ -664,6 +786,7 @@ function Studio() {
                     y: Math.min(...m.points.map((p) => p.y)) - 10,
                   }
                 : sample(m.points, 3)[1];
+        handles.push(mid);
         const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
         const segment = said.findLast((s) => s.end >= m.at && s.start <= m.end);
         const transcript = segment && wordsAt(m, segment);
@@ -705,7 +828,7 @@ function Studio() {
               }}
               style={{
                 left: Math.min(innerWidth - 135, Math.max(135, mid.x)),
-                top: Math.max(74, mid.y - 13),
+                top: Math.max(74, Math.min(innerHeight - 40, mid.y - 13)),
               }}
               onClick={() => {
                 const wasDragged = retarget.current?.dragged;
@@ -736,18 +859,18 @@ function Studio() {
       <div className="zoom floating">
         <button
           aria-label="Zoom out"
-          disabled={!idle || zoom <= 0.71}
-          onClick={() => setZoom(zoom - 0.1)}
+          disabled={!idle || zoom <= 0.15}
+          onClick={() => canvas.zoomBy(1 / 1.15)}
         >
           <Minus />
         </button>
-        <button disabled={!idle} onClick={() => setZoom(1)}>
+        <button disabled={!idle} title="Fit board (F)" onClick={canvas.fit}>
           {Math.round(zoom * 100)}%
         </button>
         <button
           aria-label="Zoom in"
-          disabled={!idle || zoom >= 1.19}
-          onClick={() => setZoom(zoom + 0.1)}
+          disabled={!idle || zoom >= 4}
+          onClick={() => canvas.zoomBy(1.15)}
         >
           <Plus />
         </button>
@@ -891,6 +1014,8 @@ function Studio() {
             ["Enter", "Send your plan"],
             ["⌘ Z", "Undo a mark or edit"],
             ["Esc", "Put string away"],
+            ["F", "Fit the board"],
+            ["Space + drag", "Pan the board"],
           ].map(([k, t]) => (
             <div className="key" key={k}>
               {t}
@@ -898,8 +1023,9 @@ function Studio() {
             </div>
           ))}
           <p>
-            Start in open space to draw freely. Rest on a card while talking to
-            attach words to it.
+            Drag cards to arrange them. Shift-click to select several. With the
+            string out, start in open space to draw freely. Rest on a card while
+            talking to attach words to it.
           </p>
           <p>
             Got the wrong line? Drag its label to a different line or say which
