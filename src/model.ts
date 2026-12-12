@@ -1,0 +1,65 @@
+export type Point = {x:number; y:number}
+export type Mark = {points:Point[]; from?:string; to?:string; through:string[]; kind:string; at:number; end:number; voice?:number}
+export type Speech = {start:number; end:number; text:string; focus:{id:string; at:number}[]}
+export type Phase = 'idle'|'plan'|'working'|'done'|'review'
+export const keys = {pull:'s',voice:'v'}
+export const names = ['The grove','First look','Citrus burst','The coast']
+export const lines = [
+  'It starts with a little sunshine, tucked away in a grove by the sea.',
+  'Crack open a can of Sola and let the afternoon slow down.',
+  'Real blood orange. A rush of bubbles. Just the right amount of bite.',
+  'Wherever you are, take a sip of summer. Sola sparkling orange.'
+]
+export const timings = [0,8,15,22,30]
+export const voices = ['Mara','Leo'] as const
+export const initial = {
+ shots: names.map((name,i)=>({id:'shot'+(i+1),name, image:i,line:'line'+(i+1)})),
+ lines: lines.map((text,i)=>({id:'line'+(i+1),text,name:'Line '+(i+1),voice:0})),
+}
+export type Board = typeof initial
+export function describe(board:Board,id:string){
+ return [...board.shots,...board.lines].find(o=>o.id===id)?.name??''
+}
+export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
+export const time=(t:number)=>'0:'+String(Math.floor(t)).padStart(2,'0')
+export const mix=(a:Point,b:Point,k:number)=>({x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k})
+export function sample(points:Point[],count:number){
+ const lengths=[0]
+ for(let i=1;i<points.length;i++) lengths.push(lengths[i-1]+distance(points[i-1],points[i]))
+ const total=lengths.at(-1)!
+ if(!total)return Array<Point>(count).fill(points[0])
+ let i=1
+ return Array.from({length:count},(_,j)=>{
+   const d=total*j/(count-1)
+   while(i<lengths.length-1 && lengths[i]<d)i++
+   return mix(points[i-1],points[i],(d-lengths[i-1])/(lengths[i]-lengths[i-1]||1))
+ })
+}
+export function hit(p:Point,boxes:Map<string,DOMRect>,slop=0){
+ let best=Infinity,id:string|undefined
+ for(const [name,r] of boxes){
+  const d=Math.hypot(Math.max(r.x-p.x,0,p.x-r.right),Math.max(r.y-p.y,0,p.y-r.bottom))
+  if(d<=slop && d<best){best=d;id=name}
+ }
+ return id
+}
+function encloses(path:Point[],p:Point){
+ let inside=false
+ for(let i=0,j=path.length-1;i<path.length;j=i++){
+  const a=path[i],b=path[j]
+  if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside
+ }
+ return inside
+}
+export function classify(mark:Mark,boxes:Map<string,DOMRect>):Mark{
+ const ps=mark.points,a=ps[0],b=ps.at(-1)!
+ const from=hit(a,boxes,18),to=hit(b,boxes,18)
+ const dx=Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x))
+ const dy=Math.max(...ps.map(p=>p.y))-Math.min(...ps.map(p=>p.y))
+ const closed=Math.max(dx,dy)>30 && distance(a,b)<Math.max(dx,dy)*.35
+ const through=new Set<string>()
+ for(const p of ps){const id=hit(p,boxes,14); if(id)through.add(id)}
+ if(closed)for(const [id,r] of boxes)if(encloses(ps,{x:r.x+r.width/2,y:r.y+r.height/2}))through.add(id)
+ const kind=closed?'circle':from&&to&&from!==to?'link':dx+dy<9?'point':dx>dy*4?'underline':'stroke'
+ return {...mark,from,to,through:[...through],kind,end:Date.now()}
+}
