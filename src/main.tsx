@@ -36,6 +36,7 @@ import {
   describe,
   time,
   sample,
+  wordsAt,
 } from "./model";
 import { slots } from "./budget.mjs";
 import "./style.css";
@@ -132,39 +133,56 @@ function Studio() {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
   }, []);
-  const mic = useSpeech((s) => {
-    if (
-      s.focus.length === 1 &&
-      markList.current.length === 0 &&
-      !live.current
-    ) {
-      const target = s.focus[0].id;
-      const box = areas.current.get(target);
-      if (box) {
-        const p = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        markList.current = [
-          {
-            points: [p],
-            from: target,
-            to: target,
-            through: [target],
-            kind: "hover",
-            at: s.start,
-            end: s.end,
-            voice: s.start,
-          },
-        ];
-        setMarks(markList.current);
-      }
-    }
-    speech.current = [...speech.current, s];
-    setSaid(speech.current);
-    setMarks((old) =>
-      old.map((m) =>
-        m.at <= s.end && m.end >= s.start ? { ...m, voice: s.start } : m,
+  const mic = useSpeech(
+    (s) => {
+      speech.current = [...speech.current, s];
+      setSaid(speech.current);
+      setMarks((old) =>
+        old.map((m) =>
+          m.at <= s.end && m.end >= s.start ? { ...m, voice: s.start } : m,
+        ),
+      );
+    },
+    (start) =>
+      setMarks((old) =>
+        old.filter((m) => m.kind !== "hover" || m.voice !== start),
       ),
-    );
-  }, notice);
+    notice,
+  );
+  const recordFocus = mic.focus;
+  useEffect(() => {
+    if (!mic.recording || !focus || !planning) return;
+    const at = Date.now();
+    // Ignore cards crossed on the way to the one being discussed.
+    const timer = window.setTimeout(() => {
+      const p = pointer.current;
+      if (!p || live.current || hit(p, areas.current) !== focus) return;
+      const old = markList.current;
+      const last = old.at(-1);
+      if (old.length >= slots - 1) return;
+      const voice = recordFocus(focus, at);
+      if (
+        voice === undefined ||
+        (last?.kind === "link" && (last.to === focus || last.from === focus))
+      )
+        return;
+      const visit: Mark = {
+        kind: "hover",
+        through: [focus],
+        points: [p],
+        from: focus,
+        to: focus,
+        at,
+        end: at,
+        voice,
+      };
+      // A revisit updates the same small pin. The speech keeps every visit in order.
+      const others = old.filter((m) => !(m.to === focus && m.kind === "hover"));
+      if (old.some((m) => m.kind === "point" && m.to === focus)) return;
+      setMarks([...others, visit]);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [mic.recording, focus, planning]);
   function replace(next: Scene) {
     player.stop();
     history([...past, board]);
@@ -242,9 +260,8 @@ function Studio() {
   function move(p: Point) {
     if (!planning) return;
     pointer.current = p;
-    const id = hit(p, areas.current, 10);
+    const id = hit(p, areas.current);
     setFocus(id ?? "");
-    mic.focus(id);
     const path = live.current?.points;
     if (path && distance(path.at(-1)!, p) > 1.5) path.push(p);
   }
@@ -257,14 +274,18 @@ function Studio() {
       m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
     }
     live.current = null;
-    setMarks((old) => [...old, m]);
+    setMarks((old) => [
+      ...old.filter(
+        (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
+      ),
+      m,
+    ]);
   }
   function toggleVoice() {
     if (planning && access === "locked") return select("access");
     if (!planning || mic.busy) return;
     player.stop();
-    const target = cursor.current && hit(cursor.current, areas.current, 10);
-    void mic.toggle(target || focus);
+    void mic.toggle();
   }
   async function send() {
     if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
@@ -301,7 +322,7 @@ function Studio() {
       ]),
       speech: segments
         .filter((s) => m.at <= s.end && m.end >= s.start)
-        .map((s) => s.text),
+        .map((s) => wordsAt(m, s)),
     }));
     previous.current = board;
     setPhase("working");
@@ -386,15 +407,14 @@ function Studio() {
       const k = e.key.toLowerCase();
       if ((e.metaKey || e.ctrlKey) && k === "z") {
         e.preventDefault();
-        if (planning) setMarks(marks.slice(0, -1));
+        if (planning) undoMark();
         else if (idle) e.shiftKey ? redo() : undo();
         return;
       }
       if (e.metaKey || e.altKey || e.ctrlKey) return;
       if (k === keys.pull && idle) {
         start(cursor.current ?? undefined);
-        if (cursor.current)
-          setFocus(hit(cursor.current, areas.current, 10) ?? "");
+        if (cursor.current) setFocus(hit(cursor.current, areas.current) ?? "");
       } else if (k === keys.voice && review) {
         pullBack();
         void mic.toggle();
@@ -402,7 +422,7 @@ function Studio() {
       else if (k === "enter" && planning) {
         e.preventDefault();
         void send();
-      } else if (k === "backspace" && planning) setMarks(marks.slice(0, -1));
+      } else if (k === "backspace" && planning) undoMark();
       else if (k === " " && idle && e.target === document.body) {
         e.preventDefault();
         player.play("board");
@@ -479,7 +499,19 @@ function Studio() {
     setFocus(updated.to ?? "");
     setMarks((list) => list.map((m, j) => (j === edit.index ? updated : m)));
   }
-  const undoMark = () => setMarks(marks.slice(0, -1));
+  function removeMark(mark?: Mark) {
+    if (!mark) return;
+    if (mark.kind === "hover" && mark.to) {
+      mic.forget(mark.to);
+      speech.current = speech.current.map((s) => ({
+        ...s,
+        focus: s.focus.filter((f) => f.id !== mark.to),
+      }));
+      setSaid(speech.current);
+    }
+    setMarks(marks.filter((m) => m !== mark));
+  }
+  const undoMark = () => removeMark(marks.at(-1));
   return (
     <main
       onPointerDown={(e) => {
@@ -625,18 +657,27 @@ function Studio() {
             ? bridge(areas.current.get(m.from!)!, areas.current.get(m.to!)!)[16]
             : box && (m.kind === "point" || m.kind === "hover")
               ? { x: box.right - 56, y: box.y - 6 }
-              : sample(m.points, 3)[1];
+              : m.kind === "circle"
+                ? {
+                    ...m.points.reduce((top, p) => (p.y < top.y ? p : top)),
+                    y: Math.min(...m.points.map((p) => p.y)) - 10,
+                  }
+                : sample(m.points, 3)[1];
         const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
-        const transcript = said.find(
-          (s) => s.end >= m.at && s.start <= m.end,
-        )?.text;
+        const segment = said.findLast((s) => s.end >= m.at && s.start <= m.end);
+        const transcript = segment && wordsAt(m, segment);
         const explanation = label || transcript;
         const assignment =
           m.kind === "link" && m.from?.slice(0, 4) !== m.to?.slice(0, 4);
         return (
           <div key={i}>
             <button
-              className={"tag " + phase + (m.kind === "link" ? " link" : "")}
+              className={`tag ${phase} ${m.kind}`}
+              aria-label={
+                m.kind === "hover"
+                  ? "Voice focus on " + describe(board, m.to!)
+                  : undefined
+              }
               onPointerDown={(e) => {
                 if (working || m.kind !== "link") return;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -670,13 +711,9 @@ function Studio() {
                 retarget.current = null;
                 if (wasDragged) return;
                 if (review || done) pullBack();
-                else if (planning) setMarks(marks.filter((x) => x !== m));
+                else if (planning) removeMark(m);
               }}
-              title={
-                label ||
-                said.find((s) => s.end >= m.at && s.start <= m.end)?.text ||
-                "Remove mark"
-              }
+              title={explanation ? undefined : "Remove mark"}
             >
               {assignment && <em>{planning ? "Link" : "Voiceover"}</em>}
               {ids.map((id, j) => (
@@ -686,7 +723,7 @@ function Studio() {
                 </span>
               ))}
               {!ids.length && m.kind}
-              {transcript && <Mic />}
+              {(transcript || m.kind === "hover") && <Mic />}
               {explanation && (
                 <span className="explanation">{explanation}</span>
               )}
@@ -859,6 +896,10 @@ function Studio() {
               <kbd>{k}</kbd>
             </div>
           ))}
+          <p>
+            Start in open space to draw freely. Rest on a card while talking to
+            attach words to it.
+          </p>
           <p>
             Got the wrong line? Drag its label to a different line or say which
             line you meant.

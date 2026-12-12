@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { perform, readBoard, readString } from "../server/agent.mjs";
-import { initial, classify, sample } from "../src/model.ts";
+import {
+  initial,
+  classify,
+  sample,
+  alignSpeech,
+  wordsAt,
+} from "../src/model.ts";
 const board = structuredClone(initial);
 const assign = { name: "assign", args: { shot: "shot1", line: "line3" } };
 const first = { x: 30, y: 20 },
@@ -103,4 +109,36 @@ test("starting in the gutter keeps a freehand stroke even near a card", () => {
   const stroke = mark({ x: 96, y: 64 }, end);
   assert.equal(stroke.kind, "stroke");
   assert.equal(stroke.from, undefined);
+});
+test("timed words follow successive visits and keep the full direction", () => {
+  const text = "Use this one here instead.";
+  const segment = {
+    text,
+    start: 1000,
+    end: 4200,
+    focus: [
+      { id: "shot1", at: 1020 },
+      { id: "line2", at: 2300 },
+      { id: "shot1", at: 3800 },
+    ],
+  };
+  alignSpeech(segment, [
+    { start: 0.2, text: "Use this one " },
+    { start: 1.3, text: "here " },
+    { start: 2.81, text: "instead." },
+  ]);
+  assert.equal(wordsAt({ kind: "hover", to: "line2" }, segment), "here");
+  assert.equal(
+    wordsAt({ kind: "hover", to: "shot1" }, segment),
+    "Use this one … instead.",
+  );
+  assert.equal(wordsAt({ kind: "link" }, segment), text);
+  assert.equal(segment.text, text);
+  assert.equal(
+    wordsAt(
+      { kind: "hover", to: "line2" },
+      { ...segment, focus: [{ id: "line2", at: 2000 }] },
+    ),
+    text,
+  );
 });

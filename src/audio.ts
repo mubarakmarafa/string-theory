@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { type Board, type Speech, lines, timings } from "./model";
+import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
 
 export async function request(action: string, body: object) {
   const response = await fetch("/api/studio", {
@@ -86,6 +86,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
 
 export function useSpeech(
   onSegment: (s: Speech) => void,
+  onDiscard: (start: number) => void,
   notice: (s: string) => void,
 ) {
   const [recording, setRecording] = useState(false),
@@ -94,11 +95,17 @@ export function useSpeech(
     segment = useRef<Speech | null>(null);
   const pending = useRef<Promise<void> | null>(null),
     generation = useRef(0);
-  function focus(id?: string) {
-    const list = segment.current?.focus;
-    if (id && list && list.at(-1)?.id !== id) list.push({ id, at: Date.now() });
+  function focus(id: string, at: number) {
+    const s = segment.current;
+    if (!s || s.focus.at(-1)?.id === id) return;
+    s.focus.push({ id, at });
+    return s.start;
   }
-  async function toggle(id?: string) {
+  function forget(id: string) {
+    const s = segment.current;
+    if (s) s.focus = s.focus.filter((f) => f.id !== id);
+  }
+  async function toggle() {
     if (rec.current) {
       if (rec.current.state === "recording") rec.current.stop();
       return pending.current;
@@ -120,7 +127,6 @@ export function useSpeech(
       rec.current = recorder;
       const s: Speech = { start: Date.now(), end: 0, text: "", focus: [] };
       segment.current = s;
-      focus(id);
       const parts: Blob[] = [];
       recorder.ondataavailable = (e) => parts.push(e.data);
       setRecording(true);
@@ -134,7 +140,6 @@ export function useSpeech(
           acquired.getTracks().forEach((t) => t.stop());
           if (epoch !== generation.current) return resolve();
           rec.current = null;
-          segment.current = null;
           setRecording(false);
           setBusy(true);
           s.end = Date.now();
@@ -151,13 +156,18 @@ export function useSpeech(
             ).json();
             if (epoch === generation.current) {
               s.text = result.text;
+              alignSpeech(s, result.words ?? []);
               if (s.text) onSegment(s);
               else notice("No speech detected. Try V again.");
             }
           } catch (e) {
             if (epoch === generation.current) notice((e as Error).message);
           } finally {
-            if (epoch === generation.current) setBusy(false);
+            if (epoch === generation.current) {
+              if (!s.text) onDiscard(s.start);
+              segment.current = null;
+              setBusy(false);
+            }
             resolve();
           }
         };
@@ -181,5 +191,5 @@ export function useSpeech(
     setRecording(false);
   }
   useEffect(() => () => cancel(), []);
-  return { recording, busy, toggle, focus, cancel, pending };
+  return { recording, busy, toggle, focus, forget, cancel, pending };
 }

@@ -849,3 +849,16 @@ kbd {
     display: none;
   }
 }
+
+/* A listening pin shows where speech landed. Reveal its words on demand. */
+.tag.plan.hover:not(:hover, :focus-visible) {
+  border-radius: 50%;
+  width: 26px;
+  padding: 0;
+}
+.tag.plan.hover:not(:hover, :focus-visible) :is(span, svg:last-child) {
+  display: none;
+}
+.tag:focus-visible .explanation {
+  display: block;
+}

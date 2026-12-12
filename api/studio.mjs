@@ -101,8 +101,13 @@ export default async function studio(req, res) {
         });
       }
       if (!result.ok) throw Error("Transcription returned " + result.status);
-      const { text } = await result.json();
-      return json(res, 200, { text: text.trim() });
+      const { text, words = [] } = await result.json();
+      return json(res, 200, {
+        text: text.trim(),
+        words: words
+          .filter((w) => Number.isFinite(w.start) && typeof w.text === "string")
+          .map(({ start, text }) => ({ start, text })),
+      });
     }
     if (
       action === "speak" &&
