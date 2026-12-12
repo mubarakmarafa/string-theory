@@ -8,7 +8,7 @@ I kept the duration in the lower corner and made it the play button. The rest of
 
 ## Listen across the cut
 
-The cover is the first visible frame, taken after the extra material reserved for sound edits. Press play and the card runs from the beginning. Pause to hold a frame, or drag the card somewhere else while it keeps playing.
+The cover comes from the opening picture of the first source. Press play and the card starts at the saved in point. Pause to hold a frame, or drag the card somewhere else while it keeps playing.
 
 ![The opening shot playing in a joined card above its sources](inspector/inline-cut.png)
 
@@ -19,7 +19,7 @@ Here the bubbles come in half a second before the orange fills the frame. I can 
 ## Defaults I’m trying
 
 - One preview at a time. Playing a line, another clip or the ad stops the previous sound. Opening the inspector also stops canvas playback.
-- Each clip plays its own sound bed. **Play ad** keeps the voiceover sequence. A joined clip uses the timing, volume and fade saved in its inspector.
+- Each clip plays its own sound bed. **Play ad** keeps the voiceover sequence. A joined clip uses the trim, timing, volume and fades saved in its inspector. [See how I tested the two audio paths](creative-workflows.md).
 - The number counts down while a thin line tracks progress. At the end, the opening frame returns. Seeking stays behind the card.
 
 The [browser test](../tests/canvas-video.mjs) uses a fixed edit response to create the same cut every time. The pictures, playback and timing are real. Only the active preview needs to fetch video.

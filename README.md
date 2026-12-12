@@ -2,7 +2,7 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/inspector.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
 
 ![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
 
@@ -26,7 +26,7 @@ Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the
 
 ## Watch a clip on the canvas
 
-Click the small **▶** beside the duration to play a shot or a joined clip with its sound. Click again to pause or resume. Your selection stays put, and you can move the card during playback. The cut uses the timing and crossfade you saved. [See the picture change on the board](docs/canvas-playback.md).
+Click the small **▶** beside the duration to play a shot or a joined clip with its sound. Click again to pause or resume. Your selection stays put, and you can move the card during playback. The cut uses its own in and out points, sound timing and fades. With the card playing and no other selection, press **V** to hold the frame and ask to warm that picture. The player keeps that frame in view while the grade changes. [See the picture change on the board](docs/canvas-playback.md).
 
 ## Flip a card over
 
@@ -35,6 +35,10 @@ Selecting a shot leaves the next one in reach. Double-click or press **⌘ I** t
 With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands above the shots. Play the whole clip on the board or flip it over and choose **Preview cut** to start near the transition. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
 
 ![A cut with an audio transition and a follow-up control](docs/inspector/crossfade.png)
+
+Try “keep two seconds before the cut and three after.” The card becomes a five-second teaser. The full ad stays thirty seconds. Ask for a one-second fade at the start and a two-second fade at the end to get those controls behind the clip.
+
+I can use **V** in the inspector too. Stop to edit the transcript or press **Enter** while speaking. The agent works on the open draft. **Done** commits it to the board. Try “give me a switch called Deadpan that changes this line to ‘Orange.’ Keep the original when it’s off.” Both versions use the same speaker and mix. [See how the switch and the other edits held up](docs/creative-workflows.md).
 
 ## Try a miss
 
@@ -48,22 +52,25 @@ A confident edit can still be wrong. After the strand returns, **Pull back last 
 
 ## What the agent sees
 
-The board gives every object a stable ID and a human name. While you speak, a voice model can discuss the current selection and ask questions. It has no editing tools. The browser records gesture order, endpoints, the objects touched or enclosed, sampled points, hover timing and speech. When word timing is available the browser also groups the words by visit. The server makes two small reads before calling the model. No screenshot is sent.
+The board gives every object a stable ID and a human name. While you speak, a voice model can discuss the current selection and ask questions. It has no editing tools. The browser records gesture order, endpoints, the objects touched or enclosed, sampled points, hover timing and speech. When word timing is available the browser groups the words by visit. Hovering again highlights those words in the transcript. The server reads the scene, the plan and any active playhead before calling the model. No screenshot is sent.
 
 | Operation | What it contributes |
 | --- | --- |
-| Read board | Object types, names, bounds, shot positions, current assignments and words |
+| Read board | Names, measured bounds and neighbors, prepared shot descriptions, timings, assignments, takes and controls |
+| Read playhead | Derive the picture, source time and audible track from the playing card and elapsed seconds |
 | Read string | Ordered marks, named endpoints, speech segments, separate replies and timed focus |
 | Assign, swap, rewrite, cast | Change a pairing, exchange pictures, edit one line or switch a voice |
-| Move | Nudge selected cards or place them next to another object without changing timing |
-| Join | Make a two-shot cut or adjust the timing of its sound |
+| Move, tidy | Move selected cards or align lines beneath their assigned pictures without changing timing |
+| Mix voice | Set a line’s pace, level or starting point, keeping the words and speaker |
+| Alternate take, handoff | Compare two readings or replace the shared phrase between consecutive spoken cues |
+| Join, edit cut | Create a two-shot cut, adjust its sound timing, trim either side or fade its outer edges |
 | Grade, control | Choose relevant settings or write a slider that changes several together |
 | Report | Read back the actual change or ask a question when the request is unclear |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
 
 A real language model chooses tools. For a single link without speech, the server offers just the edit for those two endpoints and a way to ask a question. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
 
-The [tool runner](server/runtime.mjs) stages edits together. For custom controls, the agent writes a small function. A [separate runtime](server/control.mjs) samples it inside WebAssembly and checks the output at each step. The card receives the results as data. Its controls stay responsive without calling a model while I drag.
+The [scene read](src/grounding.mjs) distinguishes what sits above a line from what plays with it. A shot can also be visible while a different one is audible. The [tool runner](server/runtime.mjs) stages edits together. For custom controls, the agent writes a small function. A [separate runtime](server/control.mjs) samples it inside WebAssembly and checks the output at each step. The card receives the results as data. Its controls stay responsive without calling a model while I drag.
 
 ## Run locally
 
@@ -94,13 +101,14 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/live-voice.mjs` checks captions, interruption and Enter with mocked services at two desktop sizes. `node tests/live-audio.mjs` tests the worklet and playback against the dev server.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
 - `node tests/pointing.mjs` checks voice timing, passing over a card, undo and freehand drawing with a controlled transcript.
+- `node tests/voice-playback.mjs` checks take preparation, duration and live mix changes. `node tests/inspector-voice.mjs` checks speaking, transcript correction, cancellation and focus. `node tests/switch.mjs` follows both readings through preview, reassignment, undo and playback. These tests use local responses.
 - `node tests/canvas-video.mjs` checks inline playback, pause, resume, moving a playing card, switching sound sources, replay and inspection.
 - `node tests/inspector.mjs` checks a custom dial, a two-shot circle, a follow-up and undo. `LIVE=1` uses paid edit calls with a fixed transcript. `node tests/cut-player.mjs` checks both sides of the sound cut, crossfade, replay and seeking in Chromium.
 - `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 
 ## What I prepared
 
-I prepared four motion clips from the stills, sound beds and two sets of spoken takes ahead of time. Play ad walks through the four shots with voiceover on a fixed clock. Joined cards preview their own picture and sound edits, leaving that sequence intact. There is no file export or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
+I prepared four motion clips from the stills, sound beds and two sets of spoken takes ahead of time. Play ad prepares the assigned takes, checks that they fit and walks through the four shots with voiceover on a fixed clock. A long read prompts for shorter words or a faster pace. Joined cards preview their own picture and sound edits, leaving that sequence intact. There is no file export or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
 
 The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the disc, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
 

@@ -84,7 +84,9 @@ export function moveCards(
   )
     return ask("Which cards should I move?");
 
-  const groups = marks.filter((m) => m.kind === "group");
+  const groups = marks.filter((m) =>
+    ["group", "point", "circle"].includes(m.kind),
+  );
   const selected = new Set(groups.flatMap((m) => m.through));
   if (groups.length && !ids.every((id) => selected.has(id)))
     return ask("Which of the selected cards should I move?");

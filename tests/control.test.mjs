@@ -116,3 +116,40 @@ test("a cut control can move the audio transition and mix the sound", async () =
   ])
     await assert.rejects(compileControl(`return {${value}};`, "cut"));
 });
+
+test("a full-range custom grade retains image detail and a useful last step", async () => {
+  const { runPlan } = await import("../server/runtime.mjs");
+  const { initial } = await import("../src/model.ts");
+  const board = structuredClone(initial);
+  board.shots[3].look = {
+    name: "Afternoon",
+    warmth: 9,
+    contrast: -10,
+    brightness: 0,
+    saturation: 0,
+    controls: ["warmth", "contrast"],
+  };
+  const scene = {
+    board,
+    marks: [{ kind: "group", through: ["shot4"] }],
+    speech: [{ text: "Give me a sunset dial." }],
+  };
+  const result = await runPlan(scene, [
+    {
+      name: "control",
+      args: {
+        target: "shot4",
+        name: "Sunset",
+        amount: null,
+        preset: "custom",
+        code: "return {warmth:amount*.9,contrast:-amount};",
+      },
+    },
+  ]);
+  const shot = result.board.shots[3];
+  assert.deepEqual(shot.look, board.shots[3].look);
+  const [dial] = shot.dials;
+  assert.deepEqual(dial.samples[10], { warmth: 9, contrast: -10 });
+  assert.deepEqual(dial.samples[100], { warmth: 90, contrast: -60 });
+  assert.ok(dial.samples[99].contrast > dial.samples[100].contrast);
+});

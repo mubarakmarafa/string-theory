@@ -139,6 +139,9 @@ main:has(.inspector[open]) .strand {
 .adjust span {
   max-width: 112px;
 }
+.adjust.measured {
+  grid-template-columns: minmax(84px, auto) minmax(65px, 1fr) 50px;
+}
 .adjust output {
   font-variant-numeric: tabular-nums;
   font-size: 12px;
@@ -192,6 +195,47 @@ main:has(.inspector[open]) .strand {
 .inspect-audio label {
   flex: 1;
   justify-content: space-between;
+}
+.wording-switch {
+  width: calc(100% + 12px);
+  height: auto;
+  margin: 6px -6px 0;
+  padding: 7px 6px;
+  justify-content: space-between;
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wording-switch span {
+  flex: none;
+  width: 32px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #c5c5c9;
+}
+.wording-switch span::before {
+  content: "";
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--raised);
+}
+.wording-switch[aria-checked="true"] span {
+  background: var(--purple);
+}
+.wording-switch[aria-checked="true"] span::before {
+  transform: translateX(13px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wording-switch span,
+  .wording-switch span::before {
+    transition:
+      background 150ms,
+      transform 150ms;
+  }
 }
 .inspector-panel select {
   height: 34px;
@@ -288,18 +332,26 @@ main:has(.inspector[open]) .strand {
   color: var(--muted);
   width: 16px;
 }
-.ask-control input {
+.ask-control :is(input, textarea) {
   border: 0;
   flex: 1;
   min-width: 0;
   padding: 0;
-  height: 30px;
+  min-height: 30px;
+  margin: 0;
   outline: none;
+}
+.ask-control textarea {
+  field-sizing: content;
+  line-height: 20px;
+  padding: 5px 0;
+  max-height: 90px;
+  resize: none;
 }
 .ask-control:focus-within {
   box-shadow: 0 0 0 1.5px #6646ef99;
 }
-.ask-control input:focus-visible {
+.ask-control :is(input, textarea):focus-visible {
   outline: none;
 }
 .ask-control button {
@@ -311,6 +363,27 @@ main:has(.inspector[open]) .strand {
 }
 .ask-control button:not(:disabled):hover {
   background: #454545;
+}
+.ask-control:has(.ask-voice) {
+  padding-left: 5px;
+  gap: 6px;
+}
+.ask-control .ask-voice {
+  color: var(--muted);
+  background: transparent;
+}
+.ask-control .ask-voice:not(:disabled):hover {
+  background: #f1f1f3;
+}
+.ask-control .ask-voice[aria-pressed="true"] {
+  color: var(--purple);
+  background: #f1eeff;
+}
+.ask-voice[aria-pressed="true"] svg {
+  width: 12px;
+}
+.inspect-message.proposal {
+  color: var(--purple);
 }
 .spin {
   animation: spin 1s linear infinite;

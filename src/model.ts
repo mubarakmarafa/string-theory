@@ -26,7 +26,7 @@ export const lines = [
   "Real blood orange. A rush of bubbles. Just the right amount of bite.",
   "Wherever you are, take a sip of summer. Sola sparkling orange.",
 ];
-export const timings = [0, 8, 15, 22, 30];
+export { timings } from "./timing.mjs";
 export const voices = ["Mara", "Leo"] as const;
 export const adjustments = [
   "brightness",
@@ -49,7 +49,15 @@ export const neutral: Look = {
 };
 export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
 export type Control<T> = { name: string; amount: number; samples: T[] };
-export type CutMix = { offset: number; fade?: number; volume?: number };
+export type CutMix = {
+  offset: number;
+  fade?: number;
+  volume?: number;
+  before?: number;
+  after?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+};
 export type Cut = CutMix & {
   id: string;
   name: string;
@@ -74,6 +82,8 @@ export const initial = {
     name: "Line " + (i + 1),
     voice: 0,
     sound: undefined as Sound | undefined,
+    wording: undefined as
+      { name: string; on: boolean; other: string } | undefined,
     dials: undefined as Control<Sound>[] | undefined,
   })),
 };
@@ -186,6 +196,37 @@ export function classify(
     kind,
     uncertain,
     end: Date.now(),
+  };
+}
+
+// Speech can correct a snap without another drag. Only a single changed
+// assignment can disambiguate the endpoints of a single submitted link.
+export function resolvedLink(
+  mark: Mark,
+  before: Board,
+  after: Board,
+  boxes: Map<string, DOMRect>,
+): Mark {
+  const changed = after.shots.filter((s, i) => s.line !== before.shots[i].line);
+  if (changed.length !== 1) return mark;
+  const shot = changed[0];
+  const reversed = before.lines.some((l) => l.id === mark.from);
+  const [from, to] = reversed ? [shot.line, shot.id] : [shot.id, shot.line];
+  if (mark.from === from && mark.to === to) return mark;
+  const a = boxes.get(from),
+    b = boxes.get(to);
+  if (!a || !b) return mark;
+  const center = (box: DOMRect) => ({
+    x: box.left + box.width / 2,
+    y: box.top + box.height / 2,
+  });
+  return {
+    ...mark,
+    from,
+    to,
+    through: [from, to],
+    points: [center(a), center(b)],
+    uncertain: false,
   };
 }
 

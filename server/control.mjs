@@ -1,15 +1,6 @@
 import { getQuickJS } from "quickjs-emscripten";
 
-const limits = {
-  image: {
-    brightness: [-100, 100],
-    warmth: [-100, 100],
-    saturation: [-100, 100],
-    contrast: [-100, 100],
-  },
-  sound: { rate: [0.65, 1.5], volume: [0, 1], start: [0, 2] },
-  cut: { offset: [-1.5, 1.5], fade: [0, 1], volume: [0, 1] },
-};
+import { limits } from "./ranges.mjs";
 
 const invalid = () =>
   Error("The control must return the same supported settings at every step.");

@@ -31,21 +31,82 @@ export async function request(
     );
   return response;
 }
-const cache = new Map<string, string>();
+type Take = { source: string | Blob; duration: number };
+
+function prepared(text: string, voice: number) {
+  const i = lines.indexOf(text);
+  return i >= 0 ? "/take-" + voice + "-" + i + ".mp3" : undefined;
+}
+
+// Cache the in-flight work too. Two shots can share a line, and stopping a
+// preview then starting the ad should only pay for a single reading.
+const takes = new Map<string, Promise<Take>>();
+function take(text: string, voice: number) {
+  const key = voice + ":" + text;
+  const cached = takes.get(key);
+  if (cached) return cached;
+  const pending = loadTake(text, voice).catch((error) => {
+    if (takes.get(key) === pending) takes.delete(key);
+    throw error;
+  });
+  if (takes.size >= 32) takes.delete(takes.keys().next().value!);
+  takes.set(key, pending);
+  return pending;
+}
+
+async function loadTake(text: string, voice: number): Promise<Take> {
+  let source: Take["source"] | undefined = prepared(text, voice);
+  if (!source) {
+    const response = await request(
+      "speak",
+      { text, voice },
+      AbortSignal.timeout(30000),
+    );
+    source = await response.blob();
+  }
+  const probe = new Audio();
+  probe.preload = "metadata";
+  const url = typeof source === "string" ? source : URL.createObjectURL(source);
+  try {
+    const duration = await new Promise<number>((resolve, reject) => {
+      const fail = () => reject(Error("Couldn’t read this take. Try again."));
+      const timer = setTimeout(fail, 12000);
+      probe.onerror = () => {
+        clearTimeout(timer);
+        fail();
+      };
+      probe.onloadedmetadata = () => {
+        clearTimeout(timer);
+        if (Number.isFinite(probe.duration) && probe.duration > 0)
+          resolve(probe.duration);
+        else fail();
+      };
+      probe.src = url;
+    });
+    return { source, duration };
+  } finally {
+    if (source instanceof Blob) URL.revokeObjectURL(url);
+  }
+}
+
 export function usePlayer(board: Board, notice: (s: string) => void) {
   const [media] = useState(() => new Audio());
   const [replyLevel] = useState(() => new VoiceMeter());
   const speaking = useRef(false);
   const run = useRef(0),
     timer = useRef(0);
+  const mix = useRef<Sound | undefined>(undefined);
+  const transport = useRef<{ pause(): void } | null>(null);
   const [preview, setPreview] = useState("");
   const [playing, setPlaying] = useState(""),
-    [elapsed, setElapsed] = useState(0);
+    [elapsed, setElapsed] = useState(0),
+    [preparing, setPreparing] = useState(false);
   const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
     media.onended = null;
     media.pause();
+    if (media.src.startsWith("blob:")) URL.revokeObjectURL(media.src);
     speaking.current = false;
     replyLevel.stop();
   }, [media, replyLevel]);
@@ -54,6 +115,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     release();
     setPlaying("");
     setPreview("");
+    setPreparing(false);
     setElapsed(0);
   }
   function previewClip(id: string) {
@@ -64,31 +126,24 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     setPreview("");
     if (error) notice(error);
   }
-  async function playText(
-    text: string,
-    voice = 0,
-    preview = "reply",
-    sound?: Sound,
-  ) {
+  function updateSound(sound?: Sound) {
+    mix.current = sound;
+    media.defaultPlaybackRate = media.playbackRate = sound?.rate ?? 1;
+    media.volume = sound?.volume ?? 1;
+  }
+  async function start(source: Take["source"], preview: string, sound?: Sound) {
     const id = run.current;
-    const i = lines.indexOf(text),
-      key = voice + text;
-    let url = i >= 0 ? "/take-" + voice + "-" + i + ".mp3" : cache.get(key);
-    if (!url) {
-      const r = await request("speak", { text, voice });
-      url = URL.createObjectURL(await r.blob());
-      cache.set(key, url);
-    }
-    if (run.current !== id) return;
     const a = media;
-    a.src = url;
-    // Reuse the original take. A new source can reset the playback rate as
-    // it loads, so set both rates on each cue, including spoken replies.
-    a.defaultPlaybackRate = a.playbackRate = sound?.rate ?? 1;
-    a.volume = sound?.volume ?? 1;
+    if (a.src.startsWith("blob:")) URL.revokeObjectURL(a.src);
+    a.src = typeof source === "string" ? source : URL.createObjectURL(source);
+    // Changing the source can reset the playback rate. Apply it per cue.
+    updateSound(sound);
     a.currentTime = sound?.start ?? 0;
     a.onended = () => {
-      if (preview !== "board" && id === run.current) stop();
+      if (id !== run.current || preview === "board") return;
+      // A spoken confirmation can finish over a still-paused video.
+      if (preview === "reply") release();
+      else stop();
     };
     await a.play();
     if (preview === "reply" && id === run.current) {
@@ -105,47 +160,89 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       }
     }
   }
+  async function playText(
+    text: string,
+    voice = 0,
+    preview = "reply",
+    sound?: Sound,
+  ) {
+    const id = run.current;
+    mix.current = sound;
+    try {
+      const source = prepared(text, voice) ?? (await take(text, voice)).source;
+      if (id === run.current) await start(source, preview, mix.current);
+    } catch (error) {
+      if (id === run.current) throw error;
+    }
+  }
   function play(id: string) {
     stop();
     if (playing === id) return;
     setPlaying(id);
-    const shot = board.shots.find((s) => s.id === id);
-    function cue(line: string) {
-      // Late speech from an earlier cue must not replace the current line.
-      const token = ++run.current;
-      const obj = board.lines.find((l) => l.id === line)!;
-      playText(obj.text, obj.voice, id, obj.sound).catch((err) => {
-        if (token === run.current) {
-          stop();
-          notice(err.message);
-        }
-      });
+    const token = run.current;
+    function fail(error: Error) {
+      if (token !== run.current) return;
+      stop();
+      notice(error.message);
     }
+    const lineFor = (id: string) => board.lines.find((l) => l.id === id)!;
     if (id !== "board") {
-      cue(shot?.line ?? id);
+      const shot = board.shots.find((s) => s.id === id);
+      const line = lineFor(shot?.line ?? id);
+      playText(line.text, line.voice, id, line.sound).catch(fail);
       return;
     }
-    const origin = performance.now();
-    let index = -1;
-    timer.current = window.setInterval(() => {
-      const t = (performance.now() - origin) / 1000;
-      if (t >= 30) return stop();
-      setElapsed(t);
-      const next = timings.findLastIndex((v) => v <= t);
-      if (next !== index) {
-        index = next;
-        cue(board.shots[next].line);
+    // The ad clock starts only when every assigned take is ready and fits.
+    async function playAd() {
+      setPreparing(true);
+      const cues = await Promise.all(
+        board.shots.map(async (shot, i) => {
+          const line = lineFor(shot.line);
+          const { source, duration } = await take(line.text, line.voice);
+          const { start = 0, rate = 1 } = line.sound ?? {};
+          const slot = timings[i + 1] - timings[i];
+          if (start >= duration)
+            throw Error(line.name + " starts past the end. Reduce the trim.");
+          if ((duration - start) / rate > slot)
+            throw Error(
+              `${line.name} needs to fit ${slot}s. Shorten the words or raise the pace.`,
+            );
+          return { source, sound: line.sound };
+        }),
+      );
+      if (token !== run.current) return;
+      setPreparing(false);
+      const origin = performance.now();
+      let index = -1;
+      function tick() {
+        const t = (performance.now() - origin) / 1000;
+        if (t >= timings.at(-1)!) return stop();
+        setElapsed(t);
+        const next = timings.findLastIndex((v) => v <= t);
+        if (next !== index) {
+          index = next;
+          start(cues[next].source, id, cues[next].sound).catch((error) => {
+            if (next === index) fail(error);
+          });
+        }
       }
-    }, 60);
+      timer.current = window.setInterval(tick, 60);
+      tick();
+    }
+    playAd().catch(fail);
   }
   return {
     playing,
+    preparing,
     elapsed,
     play,
     stop,
     playText,
+    stopReply: release,
+    updateSound,
     replyLevel,
     speaking,
+    transport,
     preview,
     previewClip,
     finishClip,
