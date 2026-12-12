@@ -8,6 +8,7 @@ import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
 import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
+import { Magnet, rubberWidth } from "./magnet";
 import { coil, track, Traveller, tail } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
@@ -17,6 +18,9 @@ type Props = {
   picked: string[];
   marquee?: Rect;
   annotating: boolean;
+  cursor: { current: Point | null };
+  shift: { current: boolean };
+  arranging: boolean;
   strandTip: { current: (Point & { energy: number }) | null };
   marks: Mark[];
   live: { current: Mark | null };
@@ -70,6 +74,13 @@ export function Strand(props: Props) {
 
         const frozen: (Mark | undefined)[] = [];
         const strand = new Traveller();
+        const magnet = new Magnet();
+        let strain = 0;
+        let outline: Point[] | undefined;
+        let members: string[] = [];
+        let entered = "",
+          hovering = "",
+          changedAt = 0;
         let button: Element | null = null;
         let disc: DOMRect | undefined;
         let lift = 0;
@@ -118,6 +129,8 @@ export function Strand(props: Props) {
             string.stroke,
             string.rounding,
             string.gap,
+            string.tautness,
+            string.opening,
           ].join(":");
           if (
             controls !== lastControls ||
@@ -218,39 +231,69 @@ export function Strand(props: Props) {
           }
 
           // Keep the same path slot for the disc, pickup, cursor and card rims.
-          const lastMark = marks.at(-1);
-          const target =
-            lastMark &&
-            ["point", "hover", "link", "group"].includes(lastMark.kind)
-              ? lastMark
-              : undefined;
-          const over = p && hit(p, boxes, 18);
-          const orbit =
-            target &&
+          // A hover can guide a loose end, but can never add to a selection.
+          const target = marks.at(-1);
+          const chosen =
+            phase === "idle"
+              ? state.picked
+              : target?.kind === "group" || target?.kind === "point"
+                ? target.through
+                : [];
+          const cursor = state.arranging ? null : state.cursor.current;
+          const over = cursor ? (hit(cursor, boxes) ?? "") : "";
+          const free =
+            phase === "plan" &&
+            !box &&
+            !state.annotating &&
             !drawing &&
-            (phase !== "plan" || over === target.to || over === target.from);
-          const id =
-            orbit &&
-            (phase === "plan" && over === target.from
-              ? target.from
-              : target.to);
-          const ids =
-            box || state.annotating
-              ? []
-              : phase === "idle"
-                ? state.picked
-                : !drawing && target?.kind === "group"
-                  ? target.through
-                  : id
-                    ? [id]
-                    : [];
+            !chosen.length;
+          const { hover, magnet: pull } = state.tune;
+          if (!free) {
+            entered = hovering = "";
+          } else {
+            if (entered !== over) {
+              entered = over;
+              changedAt = t;
+            }
+            if (t - changedAt >= (over ? hover.delay : hover.release))
+              hovering = over;
+          }
+          const anchored =
+            chosen.length > 0 && !drawing && !box && !state.annotating;
+          const attract = anchored && (phase === "idle" || phase === "plan");
+          const candidate =
+            attract && over && !chosen.includes(over) ? over : "";
+          const previewId = state.shift.current && !reduced ? candidate : "";
+          if ((el.dataset.preview ?? "") !== previewId) {
+            if (previewId) el.dataset.preview = previewId;
+            else delete el.dataset.preview;
+          }
+          const destination =
+            phase !== "plan" &&
+            (target?.kind === "hover" || target?.kind === "link")
+              ? target.to
+              : undefined;
+          const ids = anchored
+            ? chosen
+            : hovering
+              ? [hovering]
+              : destination
+                ? [destination]
+                : [];
           const key = ids.join(" ");
-          const wrap =
-            phase === "idle" ||
-            target?.kind === "group" ||
-            target?.kind === "point";
-          const geometry =
-            key + ":" + string.gap + ":" + string.rounding + ":" + wrap;
+          const wrap = anchored || !!hovering;
+          const geometry = [
+            key,
+            string.gap,
+            string.rounding,
+            string.tautness,
+            string.opening,
+            wrap,
+          ].join(":");
+          if ((el.dataset.hover ?? "") !== hovering) {
+            if (hovering) el.dataset.hover = hovering;
+            else delete el.dataset.hover;
+          }
           if (routeKey !== geometry || boxes !== routeBoxes) {
             routeKey = geometry;
             routeBoxes = boxes;
@@ -269,11 +312,40 @@ export function Strand(props: Props) {
                   string.rounding,
                   key,
                   wrap,
+                  string.tautness,
+                  string.opening,
                 )
               : undefined;
-            if (route) el.dataset.orbit = key;
+          }
+          const orbit = route && !hovering ? key : "";
+          if (
+            outline &&
+            attract &&
+            route &&
+            route.key !== members.join(" ") &&
+            chosen.some((id) => members.includes(id))
+          ) {
+            const changed =
+              chosen.find((id) => !members.includes(id)) ??
+              members.find((id) => !chosen.includes(id));
+            const card = changed && boxes.get(changed);
+            if (card)
+              strand.reshape(
+                outline,
+                route,
+                { x: card.x + card.width / 2, y: card.y + card.height / 2 },
+                state.tune.wrapping,
+                t,
+              );
+          }
+          if (!attract && outline) magnet.reset();
+          members = attract ? chosen : [];
+          outline = undefined;
+          if ((el.dataset.orbit ?? "") !== orbit) {
+            if (orbit) el.dataset.orbit = orbit;
             else delete el.dataset.orbit;
           }
+          const coverage = hovering ? hover.coverage : 1;
           let path: Point[] = [];
           if (box) {
             path = strand.enclose(box);
@@ -296,7 +368,7 @@ export function Strand(props: Props) {
           } else if (route || p) {
             if (reduced) {
               path = route?.wrap
-                ? route.section(0, route.length)
+                ? route.section(0, (route.length - route.opening) * coverage)
                 : route
                   ? Array.from({ length: knots }, (_, i) =>
                       route!.at((route!.length * i) / (knots - 1)),
@@ -311,6 +383,7 @@ export function Strand(props: Props) {
                 energy * string.wave,
                 string.pace,
                 string.tail,
+                coverage,
               );
             }
           }
@@ -330,8 +403,29 @@ export function Strand(props: Props) {
             // Duplicate the ends of each open section so Rive's vertex
             // rounding can't turn toward the opposite end at a seam.
             const stride = pieces > 1 ? knots - 3 : knots - 1;
+            const spine = atRest ? path : sample(path, pieces * stride + 1);
+            const bent =
+              attract && !reduced && route && strand.onRim
+                ? magnet.bend(
+                    spine,
+                    route,
+                    cursor,
+                    boxes.get(candidate),
+                    !!previewId,
+                    dt,
+                    pull,
+                  )
+                : spine;
+            if (attract && !reduced && route && strand.onRim) {
+              outline = bent;
+            }
+            const tension =
+              attract && strand.onRim && !reduced ? magnet.strain : 0;
+            strain = strand.drawingEnds
+              ? strain * Math.exp(-dt / 105)
+              : tension;
             const pts = voiceWave(
-              atRest ? path : sample(path, pieces * stride + 1),
+              bent,
               t,
               energy * string.wave * (atRest ? 0.15 : 1),
             );
@@ -357,7 +451,7 @@ export function Strand(props: Props) {
               : busy
                 ? 3.3
                 : box || route?.wrap
-                  ? 2.15
+                  ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65;
             for (let i = 0; i < pieces; i++) {
               const slot = i === pieces - 1 ? tip : used++;

@@ -202,6 +202,7 @@ header {
 }
 .shot,
 .script-card {
+  position: relative;
   width: 100%;
   box-shadow: var(--raised);
   border-radius: 15px;
@@ -213,7 +214,6 @@ header {
   cursor: pointer;
 }
 .shot {
-  position: relative;
   padding: 0;
   display: block;
   aspect-ratio: 1.5;
@@ -347,13 +347,43 @@ header {
     transform: scaleY(0.34);
   }
 }
-.shot:hover,
-.script-card:hover {
-  box-shadow: var(--lift);
-}
-.focus > :is(.shot, .script-card),
 .changed > :is(.shot, .script-card) {
   box-shadow: var(--lift);
+}
+/* Light the face without moving the edge used for picking and snapping. */
+.surface:not([data-gesture])
+  .tile:not(.current)
+  > [data-id]:hover:not(:has(.mini-play:hover)),
+.tile.focus:not(.current) > [data-id] {
+  box-shadow:
+    0 0 0 0.5px #211b3729,
+    0 3px 7px #211b3712,
+    0 11px 26px #211b371c;
+  --edge-opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shot {
+    --edge-color: #fffc;
+  }
+  .tile:not(.current) > [data-id]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(
+      ellipse 60% 90% at var(--edge, 50% 50%),
+      var(--edge-color, #55488060),
+      transparent
+    );
+    mask:
+      linear-gradient(white 0 0) content-box,
+      linear-gradient(white 0 0);
+    mask-composite: exclude;
+    opacity: var(--edge-opacity, 0);
+    transition: opacity 140ms ease-out;
+  }
 }
 .current > :is(.shot, .script-card) {
   box-shadow:

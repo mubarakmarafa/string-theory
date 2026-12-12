@@ -103,13 +103,49 @@ function Studio() {
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
   const cursor = useRef<Point | null>(null);
+  const shift = useRef(false);
   useEffect(() => {
+    let last: Point | null = null,
+      frame = 0;
+    const locate = (el: Element | null) => {
+      cursor.current =
+        el?.closest(".surface,.paper") && !el.closest(".popover") ? last : null;
+    };
     const trace = (event: PointerEvent) => {
-      if (!(event.target as Element)?.closest?.(".dialkit-root"))
-        cursor.current = point(event);
+      last = point(event);
+      locate(event.target as Element);
+      if (event.type === "pointermove") shift.current = event.shiftKey;
+    };
+    const modifier = (e: KeyboardEvent) => {
+      shift.current = e.shiftKey;
+      // Shift can uncover a card under an open menu without moving the mouse.
+      if (e.key !== "Shift" || e.repeat) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (last) locate(document.elementFromPoint(last.x, last.y));
+      });
+    };
+    const leave = () => {
+      last = null;
+      cursor.current = null;
+      shift.current = false;
+      setFocus("");
     };
     window.addEventListener("pointermove", trace, true);
-    return () => window.removeEventListener("pointermove", trace, true);
+    window.addEventListener("pointerover", trace, true);
+    window.addEventListener("keydown", modifier, true);
+    window.addEventListener("keyup", modifier, true);
+    document.documentElement.addEventListener("pointerleave", leave);
+    window.addEventListener("blur", leave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", trace, true);
+      window.removeEventListener("pointerover", trace, true);
+      window.removeEventListener("keydown", modifier, true);
+      window.removeEventListener("keyup", modifier, true);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      window.removeEventListener("blur", leave);
+    };
   }, []);
   const previous = useRef<Scene | null>(null),
     active = useRef(0),
@@ -195,7 +231,8 @@ function Studio() {
       setSaid(speech.current);
       setMarks((old) =>
         old.map((m) =>
-          m.at === voiceSelection.current && m.kind === "group"
+          m.at === voiceSelection.current &&
+          (m.kind === "group" || m.kind === "point")
             ? { ...m, voice: s.start, end: Math.max(m.end, s.end) }
             : m.at <= s.end && m.end >= s.start
               ? { ...m, voice: s.start }
@@ -210,8 +247,9 @@ function Studio() {
     notice,
   );
   const recordFocus = mic.focus;
+  const anchored = ["group", "point"].includes(marks.at(-1)?.kind ?? "");
   useEffect(() => {
-    if (!mic.recording || !focus || !planning || annotating) return;
+    if (!mic.recording || !focus || !planning || annotating || anchored) return;
     const at = Date.now();
     // Ignore cards crossed on the way to the one being discussed.
     const timer = window.setTimeout(() => {
@@ -249,7 +287,7 @@ function Studio() {
       setMarks([...others, visit]);
     }, 300);
     return () => clearTimeout(timer);
-  }, [mic.recording, focus, planning, annotating]);
+  }, [mic.recording, focus, planning, annotating, anchored]);
   function replace(next: Scene, nextLayout = layout) {
     setLayout(nextLayout);
     player.stop();
@@ -437,7 +475,7 @@ function Studio() {
       voiceSelection.current = start()?.at;
     } else if (!mic.recording) {
       const last = marks.at(-1);
-      voiceSelection.current = last?.kind === "group" ? last.at : undefined;
+      voiceSelection.current = anchored ? last?.at : undefined;
       player.stop();
     }
     void mic.toggle();
@@ -845,6 +883,9 @@ function Studio() {
         picked={canvas.picked}
         marquee={canvas.marquee ?? marquee}
         annotating={annotating}
+        cursor={cursor}
+        shift={shift}
+        arranging={canvas.busy}
         marks={marks}
         live={live}
         pointer={pointer}

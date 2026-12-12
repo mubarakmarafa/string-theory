@@ -20,7 +20,15 @@ const folded = async (name) => {
 const open = async () => {
   await folded("Tune");
   await button("Tune").click();
-  for (const folder of ["Orb", "String", "Surface"]) await folded(folder);
+  for (const folder of [
+    "Orb",
+    "String",
+    "Magnet",
+    "Wrapping",
+    "Hover",
+    "Surface",
+  ])
+    await folded(folder);
 };
 const disc = () => page.locator(".ball").boundingBox();
 const save = async (name) => {
@@ -88,6 +96,48 @@ try {
   assert.equal(await slider("Gap").getAttribute("aria-valuenow"), "8");
   assert.equal(await page.locator(".paper.plan").count(), 1);
   await save("tuning-string");
+  const change = async (name, value) => {
+    await slider(name).press("Enter");
+    const field = page.getByLabel(name + " value", { exact: true });
+    await field.fill(String(value));
+    await field.press("Enter");
+    assert.equal(
+      Number(await slider(name).getAttribute("aria-valuenow")),
+      value,
+    );
+  };
+  await change("Tautness", 0);
+  await change("Opening", 12);
+  await change("Rounding", 28);
+  await save("slack");
+  await button("String").click();
+  await button("Magnet").click();
+  for (const name of [
+    "Strength",
+    "Radius",
+    "Displacement",
+    "Elasticity",
+    "Damping",
+    "Stretch",
+  ]) {
+    await slider(name).waitFor();
+  }
+  await change("Stretch", 80);
+  await change("Thinning", 0.65);
+  await save("tuning-magnet");
+  await button("Magnet").click();
+  await button("Wrapping").click();
+  await change("Retract", 180);
+  await change("Draw", 400);
+  await change("Ease", 3);
+  await save("wrapping");
+  await button("Wrapping").click();
+  await button("Hover").click();
+  await change("Delay", 120);
+  await change("Coverage", 0.7);
+  await change("Release", 100);
+  await button("Reset tuning").click();
+  assert.equal(await slider("Delay").getAttribute("aria-valuenow"), "100");
   assert.ok(calls.every((action) => action === "status"));
   assert.deepEqual(errors, []);
   console.log(
