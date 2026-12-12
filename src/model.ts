@@ -17,7 +17,7 @@ export type Speech = {
   focus: { id: string; at: number; words?: string }[];
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review";
-export const keys = { pull: "s", voice: "v" };
+export const keys = { pull: "s", voice: "v", annotate: "a" };
 export const names = ["The grove", "First look", "Citrus burst", "The coast"];
 export const lines = [
   "It starts with a little sunshine, tucked away in a grove by the sea.",
@@ -98,7 +98,11 @@ function encloses(path: Point[], p: Point) {
   }
   return inside;
 }
-export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
+export function classify(
+  mark: Mark,
+  boxes: Map<string, DOMRect>,
+  annotating = false,
+): Mark {
   const ps = mark.points,
     a = ps[0],
     b = ps.at(-1)!;
@@ -126,7 +130,7 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
   }
   const kind = closed
     ? "circle"
-    : from && to && from !== to
+    : !annotating && from && to && from !== to
       ? "link"
       : dx + dy < 9
         ? "point"
