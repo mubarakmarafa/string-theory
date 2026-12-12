@@ -14,6 +14,7 @@ export type Speech = {
   start: number;
   end: number;
   text: string;
+  replies?: { after: string; text: string }[];
   focus: { id: string; at: number; words?: string }[];
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review";

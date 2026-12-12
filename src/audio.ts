@@ -1,10 +1,16 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
+import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
 
-export async function request(action: string, body: object) {
+export async function request(
+  action: string,
+  body: object,
+  signal?: AbortSignal,
+) {
   const response = await fetch("/api/studio", {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": "application/json",
       "X-Demo": sessionStorage.getItem("demo") ?? "",
@@ -107,11 +113,40 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
   return { playing, elapsed, play, stop, playText, replyLevel, speaking };
 }
 
+async function transcribe(
+  blob: Blob,
+): Promise<{ text: string; words: { start: number; text: string }[] }> {
+  const reader = new FileReader();
+  const data = await new Promise<string>((ok, fail) => {
+    reader.onload = () => ok(String(reader.result).split(",")[1]);
+    reader.onerror = fail;
+    reader.readAsDataURL(blob);
+  });
+  return await (await request("listen", { data, type: blob.type })).json();
+}
+
 export function useSpeech(
   onSegment: (s: Speech) => void,
   onDiscard: (start: number) => void,
   notice: (s: string) => void,
+  context: () => string,
 ) {
+  const latest = useRef(context);
+  latest.current = context;
+  const live = useRef<ReturnType<typeof liveTake> | null>(null);
+  const [partial, setPartial] = useState(""),
+    [answer, setAnswer] = useState(""),
+    [offline, setOffline] = useState(false);
+  const [replyLevel] = useState(() => ({
+    get current() {
+      return live.current?.audio.level ?? 0;
+    },
+  }));
+  const [speaking] = useState(() => ({
+    get current() {
+      return live.current?.audio.speaking ?? false;
+    },
+  }));
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
   const [level] = useState(() => new VoiceMeter());
@@ -136,11 +171,15 @@ export function useSpeech(
     }
     if (busy) return;
     const epoch = ++generation.current;
+    pending.current = null;
+    setPartial("");
+    setAnswer("");
+    setOffline(false);
     setBusy(true);
     let stream: MediaStream | undefined;
     try {
       const acquired = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: { echoCancellation: true, noiseSuppression: true },
       });
       stream = acquired;
       if (epoch !== generation.current) {
@@ -155,6 +194,22 @@ export function useSpeech(
       recorder.ondataavailable = (e) => parts.push(e.data);
       recorder.start();
       level.start(stream);
+      const take = liveTake(
+        stream,
+        async (action, signal) => {
+          const response = await request(
+            action,
+            {},
+            AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+          );
+          return response.json();
+        },
+        () => latest.current(),
+        setPartial,
+        setAnswer,
+        () => setOffline(true),
+      );
+      live.current = take;
       setRecording(true);
       setBusy(false);
       pending.current = new Promise<void>((resolve) => {
@@ -169,18 +224,16 @@ export function useSpeech(
           rec.current = null;
           setRecording(false);
           setBusy(true);
+          setAnswer("");
           s.end = Date.now();
           try {
-            const blob = new Blob(parts, { type: recorder.mimeType });
-            const reader = new FileReader();
-            const data = await new Promise<string>((ok, fail) => {
-              reader.onload = () => ok(String(reader.result).split(",")[1]);
-              reader.onerror = fail;
-              reader.readAsDataURL(blob);
-            });
-            const result = await (
-              await request("listen", { data, type: blob.type })
-            ).json();
+            let result = await take.finish();
+            if (epoch !== generation.current) return;
+            if (!result)
+              result = await transcribe(
+                new Blob(parts, { type: recorder.mimeType }),
+              );
+            if (take.replies.length) s.replies = take.replies.slice(-6);
             if (epoch === generation.current) {
               s.text = result.text;
               alignSpeech(s, result.words ?? []);
@@ -191,6 +244,7 @@ export function useSpeech(
             if (epoch === generation.current) notice((e as Error).message);
           } finally {
             if (epoch === generation.current) {
+              live.current = null;
               if (!s.text) onDiscard(s.start);
               segment.current = null;
               setBusy(false);
@@ -212,6 +266,10 @@ export function useSpeech(
   }
   function cancel() {
     generation.current++;
+    live.current?.close();
+    live.current = null;
+    setAnswer("");
+    setPartial("");
     level.stop();
     if (rec.current?.state === "recording") rec.current.stop();
     rec.current = null;
@@ -221,5 +279,19 @@ export function useSpeech(
     setRecording(false);
   }
   useEffect(() => () => cancel(), []);
-  return { recording, busy, toggle, focus, forget, cancel, pending, level };
+  return {
+    recording,
+    busy,
+    toggle,
+    focus,
+    forget,
+    cancel,
+    pending,
+    level,
+    partial,
+    answer,
+    offline,
+    replyLevel,
+    speaking,
+  };
 }

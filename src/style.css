@@ -856,3 +856,61 @@ small {
     display: none;
   }
 }
+
+.tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.tools.with-voice {
+  flex-direction: column;
+  width: min(440px, calc(100vw - 32px));
+  height: auto;
+  padding: 6px 10px 9px;
+  gap: 8px;
+}
+.hint.conversation {
+  width: 100%;
+  padding: 8px 6px 12px;
+  border-radius: 0;
+  border-bottom: 1px solid #ececef;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+  text-align: left;
+  line-height: 20px;
+}
+.utterance {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.utterance > span:last-child {
+  overflow: auto;
+  max-height: 40px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  user-select: text;
+}
+.speaker,
+.waiting,
+.voice-fallback {
+  color: #6a6870;
+}
+.speaker,
+.voice-fallback {
+  font-size: 12px;
+}
+.live-reply,
+.voice-fallback {
+  margin-top: 6px;
+}
+.live-reply {
+  color: #5636d6;
+}
+.live-reply svg {
+  margin: 1px 0 0 2px;
+}
