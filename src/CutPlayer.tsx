@@ -344,7 +344,17 @@ export function useClip(
   return { picture, enabled, playing, state, at, split, end, player };
 }
 
-export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
+export function CutPlayer({
+  cut,
+  board,
+  listening,
+  stopReply,
+}: {
+  cut: Cut;
+  board: Board;
+  listening: boolean;
+  stopReply(): void;
+}) {
   const { picture, playing, state, at, split, end, player } = useClip(
     board,
     cut,
@@ -355,8 +365,14 @@ export function CutPlayer({ cut, board }: { cut: Cut; board: Board }) {
       ? "0:" + seconds.toFixed(2).padStart(5, "0")
       : time(seconds);
   const resume = useRef(false);
+  useEffect(() => {
+    if (listening) {
+      resume.current = false;
+      player.current?.pause();
+    }
+  }, [listening, player]);
   return (
-    <div className="cut-player">
+    <div className="cut-player" onClickCapture={stopReply}>
       {picture}
       {state === "error" && <span role="status">Preview unavailable</span>}
       <div className="cut-transport">

@@ -332,18 +332,26 @@ main:has(.inspector[open]) .strand {
   color: var(--muted);
   width: 16px;
 }
-.ask-control input {
+.ask-control :is(input, textarea) {
   border: 0;
   flex: 1;
   min-width: 0;
   padding: 0;
-  height: 30px;
+  min-height: 30px;
+  margin: 0;
   outline: none;
+}
+.ask-control textarea {
+  field-sizing: content;
+  line-height: 20px;
+  padding: 5px 0;
+  max-height: 90px;
+  resize: none;
 }
 .ask-control:focus-within {
   box-shadow: 0 0 0 1.5px #6646ef99;
 }
-.ask-control input:focus-visible {
+.ask-control :is(input, textarea):focus-visible {
   outline: none;
 }
 .ask-control button {
@@ -355,6 +363,27 @@ main:has(.inspector[open]) .strand {
 }
 .ask-control button:not(:disabled):hover {
   background: #454545;
+}
+.ask-control:has(.ask-voice) {
+  padding-left: 5px;
+  gap: 6px;
+}
+.ask-control .ask-voice {
+  color: var(--muted);
+  background: transparent;
+}
+.ask-control .ask-voice:not(:disabled):hover {
+  background: #f1f1f3;
+}
+.ask-control .ask-voice[aria-pressed="true"] {
+  color: var(--purple);
+  background: #f1eeff;
+}
+.ask-voice[aria-pressed="true"] svg {
+  width: 12px;
+}
+.inspect-message.proposal {
+  color: var(--purple);
 }
 .spin {
   animation: spin 1s linear infinite;
