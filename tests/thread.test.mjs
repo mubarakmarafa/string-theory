@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { coil, tail, track, Traveller } from "../src/thread.ts";
+import { distance } from "../src/model.ts";
+
+const length = (p) =>
+  p.slice(1).reduce((sum, b, i) => sum + distance(p[i], b), 0);
+const a = { x: 120, y: 100, width: 260, height: 180, bottom: 280 };
+const b = { ...a, x: 420, y: 400, bottom: 580 };
+
+test("the waiting coil unwinds to its own tip and leaves no tether", () => {
+  const path = coil({ x: 550, y: 720 }, 18, 2);
+  const flight = new Traveller();
+  flight.rest(path);
+  const cursor = { x: 950, y: 110 };
+  for (let t = 0; t < 135; t += 10) {
+    assert.deepEqual(
+      flight.step(t, 10, cursor, undefined, false).at(-1),
+      path.at(-1),
+    );
+  }
+  for (let t = 140; t <= 1400; t += 10) {
+    const pts = flight.step(t, 10, cursor, undefined, false);
+    assert.ok(length(pts) <= 92.001);
+  }
+  assert.ok(flight.path.every((p) => distance(p, cursor) < 16));
+  assert.deepEqual(
+    tail(
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+      ],
+      80,
+    ),
+    [
+      { x: 320, y: 0 },
+      { x: 400, y: 0 },
+    ],
+  );
+});
+test("one route wraps both cards, leaving both faces clear", () => {
+  const orbit = track(a, b);
+  let seenA = false,
+    seenB = false;
+  for (let d = 0; d < orbit.length; d += 3) {
+    const p = orbit.at(d);
+    for (const r of [a, b])
+      assert.ok(
+        p.x <= r.x + 3 ||
+          p.x >= r.x + r.width - 3 ||
+          p.y <= r.y ||
+          p.y >= r.bottom,
+      );
+    if (p.y < a.y) seenA = true;
+    if (p.y > b.bottom) seenB = true;
+  }
+  assert.ok(seenA && seenB);
+  assert.deepEqual(orbit.at(0), orbit.at(orbit.length));
+  assert.equal(orbit.at(orbit.closest({ x: 140, y: 110 })).y, 95);
+});
