@@ -402,6 +402,11 @@ export async function direct(input, key) {
         (t) =>
           t.function.name === "control" ||
           t.function.name === "report" ||
+          (t.function.name === "edit_cut" &&
+            input.board.cuts?.some((c) => c.id === input.inspector)) ||
+          (t.function.name === "mix_voice" &&
+            line.enum.includes(input.inspector) &&
+            !singleDial) ||
           (t.function.name === "grade" &&
             !singleDial &&
             shot.enum.includes(input.inspector)),
@@ -451,10 +456,10 @@ export async function direct(input, key) {
       ? (singleDial ? "" : gradeInstructions) + " " + capabilities
       : "",
     pair
-      ? "Joining creates one separate clip. Preserve both source shots and the entire original ad. For a join, use only join and optional controls for the new clip. Never assign a script line as part of joining."
+      ? "Joining creates one separate clip. Preserve both source shots and the entire original ad. For a join, use only join and optional edit_cut or control for the new clip. Never assign a script line as part of joining."
       : "",
     input.inspector
-      ? `The user is inside the inspector for ${input.inspector}. Only add or adjust controls for this asset. Leave the rest of the ad untouched. Prefer a single custom slider for a combined effect. Use the crossfade preset for a cut audio fade. Use report for unsupported requests.`
+      ? `The user is inside the inspector for ${input.inspector}. Only add or adjust controls for this asset. Leave the rest of the ad untouched. Prefer a single custom slider for a combined effect. Use edit_cut for opening or closing fades, control preset crossfade only for the sound transition at the join. Use amount null for a new slider alone. Use report for unsupported requests.`
       : "",
   ].join(" ");
   let feedback;
@@ -489,7 +494,10 @@ export async function direct(input, key) {
       const unrelated = calls.some(
         (c) =>
           c.name !== "join" &&
-          !(c.name === "control" && c.args.target === nextId),
+          !(
+            (c.name === "control" || c.name === "edit_cut") &&
+            c.args.target === nextId
+          ),
       );
       if (unrelated || calls.filter((c) => c.name === "join").length > 1) {
         if (round === 1)
@@ -500,7 +508,7 @@ export async function direct(input, key) {
             report: "Should I make one separate clip from these two shots?",
           };
         scopedTools = scopedTools.filter((t) =>
-          ["join", "report", "control"].includes(t.function.name),
+          ["join", "report", "control", "edit_cut"].includes(t.function.name),
         );
         feedback = {
           reason:
@@ -528,7 +536,7 @@ export async function direct(input, key) {
     feedback = {
       failed: calls,
       reason:
-        "A control failed validation. Use the crossfade preset for audio transitions. Valid cut outputs are fade, volume, offset. Valid shot outputs are warmth, contrast, brightness, saturation. Valid script outputs are volume, rate, start. Rewrite the complete plan. Keep each numeric result inside its permitted range at all 101 steps, with the same keys on every step.",
+        "A control failed validation. Use mix_voice for script playback, edit_cut for clip edges and crossfade for internal audio transitions. Valid cut outputs are fade, volume, offset. Valid shot outputs are warmth, contrast, brightness, saturation. Valid script outputs are volume, rate, start. Rewrite the complete plan. Keep each numeric result inside its permitted range at all 101 steps, with the same keys on every step.",
     };
   }
 }

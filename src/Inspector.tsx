@@ -38,6 +38,29 @@ function track(value: number, min: number, max: number) {
     backgroundImage: `linear-gradient(to right,#e7e7e8 ${at(Math.min(zero, value))}%,#323232 0,#323232 ${at(Math.max(zero, value))}%,#e7e7e8 0)`,
   };
 }
+function playbackUnit(sample: Record<string, number | undefined>) {
+  const keys = Object.keys(sample);
+  if (keys.length !== 1) return;
+  const key = keys[0];
+  const value = sample[key];
+  if (value == null) return;
+  if (key === "volume") return Math.round(value * 100) + "%";
+  if (key === "rate") return value.toFixed(2) + "×";
+  if (["start", "fade", "offset"].includes(key)) return value.toFixed(2) + " s";
+}
+
+function playbackSummary(line: Board["lines"][number]) {
+  const labels = { rate: "speed", volume: "volume", start: "skipped" };
+  return (Object.keys(labels) as (keyof typeof labels)[])
+    .filter(
+      (key) =>
+        line.sound?.[key] != null &&
+        !line.dials?.some((d) => key in d.samples[0]),
+    )
+    .map((key) => playbackUnit({ [key]: line.sound![key] }) + " " + labels[key])
+    .join(" · ");
+}
+
 export function Dial({
   label,
   value,
@@ -109,6 +132,7 @@ export function Inspector({
   const i = draft.shots.findIndex((s) => s.id === id);
   const shot = draft.shots[i],
     line = draft.lines.find((l) => l.id === id);
+  const mix = line && playbackSummary(line);
   const cut = draft.cuts.find((c) => c.id === id);
   const length = cut && cutTiming(draft, cut);
   const look = shot?.look ?? neutral;
@@ -508,6 +532,7 @@ export function Inspector({
                         label={d.name}
                         min={0}
                         value={d.amount}
+                        display={playbackUnit(d.samples[d.amount])}
                         change={(amount) =>
                           editCut({
                             dials: cut.dials?.map((x) =>
@@ -688,12 +713,14 @@ export function Inspector({
                     ))}
                   </select>
                 </div>
+                {mix && <p className="quote">{mix}</p>}
                 {line.dials?.map((d) => (
                   <Dial
                     key={d.name}
                     label={d.name}
                     min={0}
                     value={d.amount}
+                    display={playbackUnit(d.samples[d.amount])}
                     change={(amount) =>
                       editLine({
                         dials: line.dials?.map((x) =>
@@ -704,7 +731,7 @@ export function Inspector({
                     }
                   />
                 ))}
-                {!!line.dials?.length && (
+                {(!!line.dials?.length || !!mix) && (
                   <button
                     className="text-button"
                     onClick={() =>
