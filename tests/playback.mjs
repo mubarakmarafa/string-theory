@@ -22,7 +22,6 @@ try {
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await page.waitForSelector(".strand[data-engine=rive]");
-  await page.waitForTimeout(3600);
   await page.locator(".preview").click();
   await page.waitForSelector(".progress");
   await page.screenshot({ path: "/tmp/playback.png" });

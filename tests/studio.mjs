@@ -50,7 +50,14 @@ const drag = async (a, b, bend = 0) => {
 try {
   await page.goto(host);
   await page.waitForSelector(".strand[data-engine=rive]");
-  await wait(3600);
+  // The idle drawing layer must leave the board visible from the first frame.
+  const alpha = await page.locator(".strand").evaluate(async (canvas) => {
+    const context = canvas.getContext("2d");
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return context.getImageData(1, 1, 1, 1).data[3];
+  });
+  assert.equal(alpha, 0, "An opaque startup layer covered the board");
   console.log(
     "GPU adapter available:",
     await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter())),

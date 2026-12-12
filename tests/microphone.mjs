@@ -25,7 +25,6 @@ page.on("request", (req) => {
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await page.waitForSelector(".strand[data-engine=rive]");
-  await page.waitForTimeout(3300);
   await page.keyboard.press("s");
   const target = await page.locator('[data-id="line2"]').boundingBox();
   await page.mouse.move(target.x + 40, target.y + 35);
