@@ -2,17 +2,17 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/voice.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/inspector.md) · [Look inside the agent](server/agent.mjs)
 
 ![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
 
 ## Point, speak, send
 
-The board holds a 30-second spot for Sola, a fictional orange soda. Play it once to hear which lines go with which pictures. Select any shot or line to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
+The board holds a 30-second spot for Sola, a fictional orange soda. Play it once to hear which lines go with which pictures. Select a card and press **⌘ I** or **Ctrl I** to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
 1. Click **Line 2**. The string wraps it. Shift-click to add or remove a card, or drag from empty space to stretch the string into a box. Release and it settles around the cards the box touched.
 2. Press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Press **V** again to stop, or leave the microphone open until you send. [See the conversation in the toolbar](docs/voice.md).
-3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Select the line to check its new speaker or play it back.
+3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Inspect the line to check its new speaker or play it back.
 
 To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
@@ -23,6 +23,14 @@ Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The s
 Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site. **Surface → Dot Links** brings back the experimental dotted paths between paired cards. They start off.
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
+
+## Flip a card over
+
+Selecting a shot leaves the next one in reach. Double-click or press **⌘ I** to turn it over. A shot has a picture and a voiceover assignment. A line has words and a speaker. Try asking the agent for “one Golden Hour slider that adds warmth and softens contrast.” Drag the new slider and hold the result up against the original. **Done** saves that visit as one edit. **Esc** discards it.
+
+With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands above the shots. Flip it over and choose **Preview cut**. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
+
+![A cut with an audio transition and a follow-up control](docs/inspector/crossfade.png)
 
 ## Try a miss
 
@@ -43,10 +51,15 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Read board | Object types, names, bounds, shot positions, current assignments and words |
 | Read string | Ordered marks, named endpoints, speech segments, separate replies and timed focus |
 | Assign, swap, rewrite, cast | Change a pairing, exchange pictures, edit one line or switch a voice |
+| Move | Nudge selected cards or place them next to another object without changing timing |
+| Join | Make a two-shot cut or adjust the timing of its sound |
+| Grade, control | Choose relevant settings or write a slider that changes several together |
 | Report | Read back the actual change or ask a question when the request is unclear |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
 
-A real language model chooses tools. For a single link without speech, the server offers just the edit for those two endpoints and a way to ask a question. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for a menu edit or a spoken correction. I kept the shell spare to leave room for gestures. The small menus sit on the content and change with it.
+A real language model chooses tools. For a single link without speech, the server offers just the edit for those two endpoints and a way to ask a question. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
+
+The [tool runner](server/runtime.mjs) stages edits together. For custom controls, the agent writes a small function. A [separate runtime](server/control.mjs) samples it inside WebAssembly and checks the output at each step. The card receives the results as data. Its controls stay responsive without calling a model while I drag.
 
 ## Run locally
 
@@ -57,6 +70,8 @@ For live calls, supply environment variables to the **server process** before st
 | Variable | Purpose |
 | --- | --- |
 | `AGENT_KEY` | API key for the model and fallback transcription |
+| `AGENT_MODEL` | Optional edit model override, normally `gpt-4.1-mini` |
+| `AGENT_TIER` | Optional service tier. Defaults to `default`. Choosing `ultrafast` uses `gpt-6.1-sol` unless overridden and can increase cost. |
 | `SPEECH_URL` | Speech service base URL, including its version path and no trailing slash |
 | `SPEECH_KEY` | Server key with access to synthesis, transcription, realtime transcription tokens and realtime voice sessions |
 | `SPEECH_MODEL` | Optional synthesis model ID |
@@ -75,11 +90,12 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/live-voice.mjs` checks captions, interruption and Enter with mocked services at two desktop sizes. `node tests/live-audio.mjs` tests the worklet and playback against the dev server.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
 - `node tests/pointing.mjs` checks voice timing, passing over a card, undo and freehand drawing with a controlled transcript.
+- `node tests/inspector.mjs` checks a custom dial, a two-shot circle, a follow-up and undo. `LIVE=1` uses paid edit calls with a fixed transcript. `node tests/cut-player.mjs` checks both sides of the sound cut, crossfade, replay and seeking in Chromium.
 - `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 
 ## What I prepared
 
-I made four stills and two sets of spoken takes ahead of time. The timing is fixed. Play ad walks the board with audio. There is no video render or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
+I prepared four motion clips from the stills, sound beds and two sets of spoken takes ahead of time. Play ad walks through the four shots with voiceover on a fixed clock. Joined cards preview their own picture and sound edits, leaving that sequence intact. There is no file export or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
 
 The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the disc, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
 
