@@ -42,9 +42,9 @@ export function tail(path: Point[], length: number) {
   return path;
 }
 
-function rim(box: DOMRect, top: boolean) {
+function rim(box: DOMRect) {
   const inset = 5,
-    r = 19;
+    r = Math.min(19, box.width / 2 + inset, box.height / 2 + inset);
   const x = box.x - inset,
     y = box.y - inset,
     w = box.width + 2 * inset,
@@ -55,10 +55,9 @@ function rim(box: DOMRect, top: boolean) {
     [x + r, y + h - r],
     [x + r, y + r],
   ];
-  const seam = { x: x + w / 2, y: top ? y : y + h };
+  const seam = { x: x + w / 2, y };
   const path = [seam];
-  for (let i = 0; i < 4; i++) {
-    const k = (i + (top ? 0 : 2)) % 4;
+  for (let k = 0; k < 4; k++) {
     const [cx, cy] = corners[k];
     for (let j = 0; j <= 10; j++) {
       const theta = ((k - 1 + j / 10) * turn) / 4;
@@ -69,36 +68,9 @@ function rim(box: DOMRect, top: boolean) {
   return path;
 }
 
-export function bridge(a: DOMRect, b: DOMRect) {
-  const same = Math.abs(a.y - b.y) < 10;
-  const start = {
-    x: a.x + a.width / 2,
-    y: same || a.y > b.y ? a.y - 5 : a.bottom + 5,
-  };
-  const end = {
-    x: b.x + b.width / 2,
-    y: same || b.y > a.y ? b.y - 5 : b.bottom + 5,
-  };
-  const gutter = same ? start.y - 44 : (start.y + end.y) / 2 + 8;
-  const points = Array.from({ length: 33 }, (_, i) => {
-    const k = i / 32;
-    const y1 = start.y + (gutter - start.y) * k,
-      y2 = gutter + (end.y - gutter) * k;
-    return {
-      x: start.x + (end.x - start.x) * k * k * (3 - 2 * k),
-      y: (1 - k) ** 2 * y1 + 2 * k * (1 - k) * gutter + k * k * y2,
-    };
-  });
-  return points;
-}
-
-// One continuous route can visit two cards without drawing through their content.
-export function track(a: DOMRect, b?: DOMRect) {
-  const points = rim(a, !b || a.y >= b.y - 10);
-  if (b) {
-    const link = bridge(a, b);
-    points.push(...link, ...rim(b, b.y >= a.y - 10), ...link.reverse());
-  }
+// The strand can orbit one face. The field carries links between faces.
+export function track(a: DOMRect) {
+  const points = rim(a);
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));

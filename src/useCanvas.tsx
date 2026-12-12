@@ -422,6 +422,7 @@ export function useCanvas({
     boardProps,
     overlay,
     busy: !!preview || hand,
+    clearSelection: () => setPicked([]),
   };
 }
 

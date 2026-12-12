@@ -139,7 +139,12 @@ try {
     await wait(180);
     await show("label");
     await page.waitForSelector(".pull");
-    await wait(300);
+    await page.waitForSelector(".strand[data-returning]");
+    await wait(240);
+    await show("return");
+    await page.waitForSelector(".strand[data-returning]", {
+      state: "detached",
+    });
     await show("result");
     assert.equal(submitted.length, 1);
     await page.locator('[data-id="shot2"]').click();

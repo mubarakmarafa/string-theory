@@ -58,29 +58,22 @@ test("the waiting coil unwinds to its own tip and leaves no tether", () => {
     ],
   );
 });
-test("one route wraps both cards, leaving both faces clear", () => {
-  const orbit = track(a, b);
-  let seenA = false,
-    seenB = false;
-  for (let d = 0; d < orbit.length; d += 3) {
-    const p = orbit.at(d);
-    for (const r of [a, b])
-      assert.ok(
-        p.x <= r.x + 3 ||
-          p.x >= r.x + r.width - 3 ||
-          p.y <= r.y ||
-          p.y >= r.bottom,
-      );
-    if (p.y < a.y) seenA = true;
-    if (p.y > b.bottom) seenB = true;
+test("a link leaves the strand on one card, even at a small zoom", () => {
+  for (const box of [a, b, { ...a, width: 40, height: 18 }]) {
+    const orbit = track(box);
+    for (let d = 0; d < orbit.length; d += 2) {
+      const p = orbit.at(d);
+      assert.ok(p.x >= box.x - 5 && p.x <= box.x + box.width + 5);
+      assert.ok(p.y >= box.y - 5 && p.y <= box.y + box.height + 5);
+    }
+    assert.deepEqual(orbit.at(0), orbit.at(orbit.length));
   }
-  assert.ok(seenA && seenB);
-  assert.deepEqual(orbit.at(0), orbit.at(orbit.length));
+  const orbit = track(a);
   assert.equal(orbit.at(orbit.closest({ x: 140, y: 110 })).y, 95);
 });
 test("the moving end leaves the card, travels and winds into the live coil", () => {
   const flight = new Traveller();
-  const orbit = track(a, b);
+  const orbit = track(a);
   const center = { x: 460, y: 740 };
   const homeAt = (t) => coil(center, 20, t / 1000);
   const point = { x: 202, y: 120 };

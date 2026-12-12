@@ -1,0 +1,37 @@
+.field,
+.field-live {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.field {
+  color: #25232a;
+  opacity: 0.6;
+}
+.field-dots,
+.field-live {
+  transition: opacity 400ms ease-in-out;
+}
+.field-dots {
+  display: block;
+  will-change: transform;
+}
+.field-live,
+.field.lit .field-dots {
+  opacity: 0;
+}
+.field.lit .field-live {
+  opacity: 1;
+}
+.field.lit :is(.field-dots, .field-live) {
+  transition-delay: 180ms;
+}
+@starting-style {
+  .field.lit .field-live {
+    opacity: 0;
+  }
+}
+.field-link {
+  position: absolute;
+}
