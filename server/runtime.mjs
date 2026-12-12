@@ -1,8 +1,9 @@
 import { controlRange } from "./ranges.mjs";
+import { editable, voiceScope } from "./scope.mjs";
 import { moveTool, moveCards } from "./move.mjs";
 import { joinTool, joinClips } from "./join.mjs";
 import { tidyTool, tidyCards } from "./tidy.mjs";
-import { voiceTool, clipTool, mixVoice, editCut, editable } from "./media.mjs";
+import { voiceTool, clipTool, mixVoice, editCut } from "./media.mjs";
 
 const controlTool = {
   type: "function",
@@ -196,6 +197,7 @@ async function addControl(input, args, created) {
   return {
     board,
     changed: [asset.id],
+    fields,
     report: label + " control on " + asset.name + ".",
   };
 }
@@ -232,19 +234,54 @@ export async function runPlan(input, calls, perform) {
   const base = edits.length
     ? perform(input, edits)
     : { board: input.board, changed: [] };
-  if (base.review && !base.unchanged) return review(base.report);
+  // A tentative link has a real, reversible preview. A clarification has
+  // no edits. Only the latter should prevent the rest of a plan staging.
+  const tentative = base.review && !base.unchanged;
+  if (tentative && !base.changed.length) return review(base.report);
   const current = {
     ...input,
     board: base.board,
     layout: { ...(input.world ?? input.layout) },
   };
   const changed = new Set(base.changed),
-    reports = base.report && !base.unchanged ? [base.report] : [];
+    reports = base.report && !base.unchanged && !tentative ? [base.report] : [];
+  const settings = new Map(),
+    sliders = new Set();
   let created;
   for (const { name, args } of extras) {
+    if (name === "mix_voice" || name === "control") {
+      const conflict = voiceScope(current, args.target);
+      if (conflict) return review(conflict);
+    }
+    if (name === "mix_voice" || name === "edit_cut") {
+      for (const [key, value] of Object.entries(args)) {
+        if (key === "target" || value === null) continue;
+        const field = args.target + "." + key;
+        if (settings.has(field) && settings.get(field) !== value)
+          return review(
+            "I heard two settings for the same adjustment. Which one should I use?",
+          );
+        settings.set(field, value);
+      }
+    }
     const result = await apply.get(name)(current, args, created);
     if (result.review)
       return { ...review(result.report), repair: result.repair };
+    for (const key of result.fields ?? []) {
+      const field = args.target + "." + key;
+      if (sliders.has(field))
+        return review(
+          "Two controls would change the same setting. Which one should I keep?",
+        );
+      if (settings.has(field) && args.amount !== null) {
+        const line = result.board.lines.find((l) => l.id === args.target);
+        if (line?.sound?.[key] !== settings.get(field))
+          return review(
+            "The slider would change the requested mix. Which setting should I keep?",
+          );
+      }
+      sliders.add(field);
+    }
     if (result.offsets) {
       for (const id of result.changed) {
         const box = current.layout[id],
@@ -265,12 +302,13 @@ export async function runPlan(input, calls, perform) {
     result.changed.forEach((id) => changed.add(id));
     reports.push(result.report);
   }
+  if (tentative) reports.push(base.report);
   return {
     board: current.board,
     offsets: current.offsets,
     changed: [...changed],
     created,
     report: reports.join(" "),
-    review: false,
+    review: Boolean(tentative),
   };
 }

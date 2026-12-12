@@ -162,3 +162,42 @@ test("a loop's grazed ends don't compete with its actual members", () => {
   ]);
   assert.equal(clarification.report, question);
 });
+
+test("both ends of an explicit pair and every selected move must stay in scope", async () => {
+  const { runPlan } = await import("../server/runtime.mjs");
+  const swap = { name: "swap", args: { first: "shot2", second: "shot4" } };
+  const move = {
+    name: "move",
+    args: {
+      ids: ["line4"],
+      relation: "nudge",
+      anchor: null,
+      gap: 0,
+      dx: 10,
+      dy: 0,
+    },
+  };
+  for (const kind of ["circle", "group", "point"]) {
+    const scene = input("shot2", {
+      marks: [{ kind, through: ["shot2", "shot3"] }],
+    });
+    assert.equal(perform(scene, [swap]).review, true);
+    assert.equal((await runPlan(scene, [move], perform)).review, true);
+    scene.marks[0].through = ["shot2", "line2"];
+    const foreign = { name: "assign", args: { shot: "shot4", line: "line2" } };
+    for (const call of [foreign, assign("line4")])
+      assert.deepEqual(perform(scene, [call]).board, board);
+  }
+});
+
+test("erasing a paused clip mark invalidates its old frame", () => {
+  for (const marks of [[], [{ kind: "hover", through: ["shot4"] }]]) {
+    const scene = input("cut1", {
+      marks,
+      playhead: { id: "cut1", seconds: 2.3 },
+    });
+    const result = perform(scene, [grade("frame")]);
+    assert.equal(result.review, true);
+    assert.deepEqual(result.board, board);
+  }
+});

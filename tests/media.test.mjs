@@ -69,9 +69,115 @@ test("voice playback has real units, and requesting a slider leaves the audition
   assert.deepEqual(quieter.board.lines[2].dials, line.dials);
 });
 
+test("repeating a default or a precise dial value creates no voice edit", async () => {
+  const scene = plan(["line3"]);
+  const untouched = await run(scene, mix({ rate: 1, volume: 1, start: 0 }));
+  assert.deepEqual(untouched.changed, []);
+  assert.equal(untouched.board, scene.board);
+  assert.equal(untouched.board.lines[2].sound, undefined);
+  assert.match(untouched.report, /Line 3.*already.*100%/);
+
+  const withPace = await run(scene, slider({ amount: 36 }));
+  const { rate } = withPace.board.lines[2].sound;
+  assert.equal(rate, 0.902);
+  const repeated = await run(plan(["line3"], withPace.board), mix({ rate }));
+  assert.deepEqual(repeated.changed, []);
+  assert.equal(repeated.board, withPace.board);
+  assert.match(repeated.report, /already.*0.902/);
+});
+
+test("a spoken mix keeps independent dials on the exact new values", async () => {
+  const paced = await run(
+    plan(["line3"]),
+    mix({ rate: 0.9, volume: 0.75 }),
+    slider(),
+  );
+  const { board } = await run(
+    plan(["line3"], paced.board),
+    slider({ name: "Level", preset: "volume" }),
+  );
+  const original = structuredClone(board);
+  const result = await run(
+    plan(["line3"], board),
+    mix({ rate: 0.94, volume: 0.6, start: 0 }),
+  );
+  const line = result.board.lines[2];
+  assert.deepEqual(line.sound, { rate: 0.94, volume: 0.6 });
+  assert.deepEqual(
+    line.dials.map((d) => d.name),
+    ["Pace", "Level"],
+  );
+  const [pace, level] = line.dials;
+  const prior = board.lines[2].dials[0];
+  const errors = prior.samples.map((row) => Math.abs(row.rate - 0.94));
+  assert.equal(pace.amount, errors.indexOf(Math.min(...errors)));
+  assert.equal(pace.samples[pace.amount].rate, 0.94);
+  assert.equal(level.amount, 60);
+  assert.equal(level.samples[60].volume, 0.6);
+  assert.deepEqual(board, original);
+  const repeat = await run(
+    plan(["line3"], result.board),
+    mix({ rate: 0.94, volume: 0.6 }),
+  );
+  assert.deepEqual(repeat.changed, []);
+  assert.equal(repeat.board, result.board);
+});
+
+test("a coupled dial follows a matching mix and never moves a second field by accident", async () => {
+  const { board } = await run(
+    plan(["line3"]),
+    slider({
+      name: "Delivery",
+      preset: "custom",
+      amount: 50,
+      code: "return {rate:(70 + amount * 0.5) / 100, volume:amount / 100}",
+    }),
+  );
+  const match = await run(
+    plan(["line3"], board),
+    mix({ rate: 1.1, volume: 0.8 }),
+  );
+  assert.equal(match.board.lines[2].dials[0].amount, 80);
+  const unchanged = await run(
+    plan(["line3"], match.board),
+    mix({ volume: 0.8 }),
+  );
+  assert.equal(unchanged.board, match.board);
+  const different = await run(plan(["line3"], match.board), mix({ rate: 0.9 }));
+  assert.deepEqual(different.board.lines[2].sound, { rate: 0.9, volume: 0.8 });
+  assert.deepEqual(different.board.lines[2].dials, []);
+  assert.match(different.report, /Removed Delivery/);
+});
+
+test("full source lengths and zero fades stay implicit on a cut", async () => {
+  const scene = plan(["shot1", "shot3"]);
+  scene.world.shot1 = [-130, 0, 210, 176];
+  const { board } = await run(scene, {
+    name: "join",
+    args: { ...join.args, first: "shot1" },
+  });
+  const defaults = { before: 8, after: 7, fadeIn: 0, fadeOut: 0 };
+  const same = await run(plan(["cut1"], board), edit(defaults));
+  assert.equal(same.board, board);
+  assert.deepEqual(same.changed, []);
+  assert.match(same.report, /Cut 1.*already.*15s/);
+  const changes = { ...defaults, after: 2.5, fadeIn: 0.5 };
+  const trimmed = await run(plan(["cut1"], board), edit(changes));
+  assert.deepEqual(trimmed.board.cuts[0], {
+    ...board.cuts[0],
+    after: 2.5,
+    fadeIn: 0.5,
+  });
+  const repeated = await run(plan(["cut1"], trimmed.board), edit(changes));
+  assert.equal(repeated.board, trimmed.board);
+  assert.deepEqual(repeated.changed, []);
+  assert.match(repeated.report, /already.*10\.5s/);
+});
+
 test("shot playback edits follow the assigned voice and reject scope drift", async () => {
   const scene = plan(["shot2"]);
   scene.board.shots[1].line = "line3";
+  scene.board.shots[2].line = "line2";
   const result = await run(scene, mix({ start: 0.2 }));
   assert.deepEqual(result.changed, ["line3"]);
   for (const args of [
@@ -215,4 +321,68 @@ test("new tools expose strict schemas and every nullable field is intentional", 
       Object.keys(tool.parameters.properties),
     );
   }
+});
+
+test("a shared voice needs the line itself or all its uses selected", async () => {
+  const scene = plan(["shot2"]);
+  scene.board.shots[1].line = "line3";
+  for (const call of [
+    mix({ volume: 0.5 }),
+    slider(),
+    { name: "rewrite", args: { line: "line3", words: "A shorter take." } },
+    { name: "cast", args: { line: "line3", voice: "Leo" } },
+  ]) {
+    const result = await run(scene, call);
+    assert.equal(result.review, true);
+    assert.match(result.report, /Line 3 also plays over Citrus burst/);
+    assert.deepEqual(result.board, scene.board);
+    assert.deepEqual(result.changed, []);
+  }
+  for (const ids of [["line3"], ["shot2", "shot3"]]) {
+    const result = await run(plan(ids, scene.board), mix({ volume: 0.6 }));
+    assert.deepEqual(result.changed, ["line3"]);
+    assert.equal(result.board.lines[2].sound.volume, 0.6);
+  }
+});
+
+test("a near miss plus a voice adjustment stages one complete reversible preview", async () => {
+  const scene = plan();
+  scene.marks = [
+    {
+      kind: "link",
+      from: "shot1",
+      to: "line3",
+      through: ["shot1", "line3"],
+      uncertain: true,
+      at: 100,
+      end: 200,
+    },
+  ];
+  const result = await run(
+    scene,
+    { name: "assign", args: { shot: "shot1", line: "line3" } },
+    mix({ volume: 0.75 }),
+  );
+  assert.equal(result.review, true);
+  assert.equal(result.board.shots[0].line, "line3");
+  assert.equal(result.board.lines[2].sound.volume, 0.75);
+  assert.deepEqual(result.changed, ["shot1", "line3"]);
+  assert.match(result.report, /75%.*Line 3 over The grove.*right match/);
+  assert.deepEqual(scene.board, initial);
+});
+
+test("competing assignments to one value do not report incompatible successes", async () => {
+  for (const calls of [
+    [mix({ rate: 0.8 }), mix({ rate: 1.3 })],
+    [slider(), slider({ name: "Speed" })],
+    [mix({ rate: 0.8 }), slider({ amount: 90 })],
+  ]) {
+    const result = await run(plan(["line3"]), ...calls);
+    assert.equal(result.review, true);
+    assert.deepEqual(result.board, initial);
+    assert.deepEqual(result.changed, []);
+  }
+  const valid = await run(plan(["line3"]), slider(), mix({ rate: 0.85 }));
+  assert.equal(valid.board.lines[2].sound.rate, 0.85);
+  assert.equal(valid.board.lines[2].dials[0].name, "Pace");
 });
