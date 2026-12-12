@@ -6,13 +6,14 @@ import {
   Clock3,
   Ellipsis,
   Pause,
+  Film,
   Play,
   SlidersHorizontal,
 } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { BoardCanvas } from "./useCanvas";
 import { type Board as Scene, timings, voices, lines, time } from "./model";
-import { Photo } from "./Photo";
+import { Photo, Motion } from "./Photo";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
 
@@ -157,6 +158,50 @@ export function Board({
         transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`,
       }}
     >
+      {board.cuts.map((cut) => {
+        const clips = [cut.first, cut.second].map((id) =>
+          board.shots.find((s) => s.id === id)!,
+        );
+        const length = clips.reduce((n, shot) => {
+          const i = board.shots.indexOf(shot);
+          return n + timings[i + 1] - timings[i];
+        }, 0);
+        const props = tile(cut.id, -1);
+        return (
+          <div key={cut.id} {...props} className={props.className + " joined"}>
+            <button
+              className="shot"
+              data-id={cut.id}
+              aria-pressed={picked.includes(cut.id)}
+              aria-label={cut.name}
+              onClick={(e) => click(cut.id, e.detail)}
+              onDoubleClick={(e) => {
+                if (!e.shiftKey) inspect(cut.id);
+              }}
+            >
+              {clips.map((s, i) => (
+                <span className={"pair-frame frame-" + i} key={s.id}>
+                  <Photo image={s.image} look={s.look} />
+                </span>
+              ))}
+              <span className="stamp">{length}s</span>
+            </button>
+            <div className="caption">
+              <Film />
+              {cut.name}
+              <span className="spacer" />
+              <button
+                className="icon tiny"
+                title="Inspect (⌘I)"
+                aria-label={"Inspect " + cut.name}
+                onClick={() => inspect(cut.id)}
+              >
+                <SlidersHorizontal />
+              </button>
+            </div>
+          </div>
+        );
+      })}
       <div className="row-label">
         <Clapperboard />
         Shots<span className="count">4</span>
@@ -180,6 +225,7 @@ export function Board({
               aria-label={"Shot " + (i + 1) + " · " + shot.name}
             >
               <Photo image={shot.image} look={shot.look} />
+              {active === i && <Motion image={shot.image} look={shot.look} />}
               <span className="stamp">{timings[i + 1] - timings[i]}s</span>
             </button>
             <div className="caption">

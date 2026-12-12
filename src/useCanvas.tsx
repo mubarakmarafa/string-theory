@@ -241,8 +241,7 @@ export function useCanvas({
       }
     }
     function down(e: KeyboardEvent) {
-      if (e.defaultPrevented || (e.target as Element)?.closest?.("dialog"))
-        return;
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         const active = gesture.current;
         cancel();
@@ -463,6 +462,13 @@ export function useCanvas({
     camera,
     zoomBy,
     fit,
+    world: () =>
+      Object.fromEntries(
+        measure(surface.current!, camera).cards.map((c) => [
+          c.id,
+          [c.x, c.y, c.width, c.height],
+        ]),
+      ),
     boardProps,
     picked: boardProps.canvas.picked,
     marquee: preview?.kind === "marquee" ? preview.box : undefined,

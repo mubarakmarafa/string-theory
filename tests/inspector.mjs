@@ -1,0 +1,223 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { boardReady } from "./board-ready.mjs";
+import { runPlan } from "../server/runtime.mjs";
+
+const browser = await chromium.launch({
+  channel: "chromium",
+  args: [
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
+  ],
+});
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  permissions: ["microphone"],
+});
+const card = (id) => page.locator('[data-id="' + id + '"]');
+const press = (key) => page.keyboard.press(key);
+const dialog = page.locator("dialog");
+const errors = [];
+page.setDefaultTimeout(15000);
+const transcript = "Join these two clips with a half-second J-cut.";
+page.on("pageerror", (e) => errors.push(e.message));
+async function snap(name) {
+  if (!process.env.SCREENSHOTS) return;
+  mkdirSync(process.env.SCREENSHOTS, { recursive: true });
+  await page.waitForTimeout(700);
+  await page.screenshot({
+    path: process.env.SCREENSHOTS + "/" + name + ".png",
+  });
+}
+const show = async () => {
+  await press("Meta+i");
+  await dialog.waitFor();
+  await page.waitForTimeout(520);
+};
+const leave = async (save = false) => {
+  if (save)
+    await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  else await press("Escape");
+  await dialog.waitFor({ state: "detached" });
+};
+async function ask(text, label) {
+  const input = dialog.getByLabel("Ask for a control");
+  await input.fill(text);
+  await input.press("Enter");
+  const control = dialog.getByRole("slider", { name: label });
+  await control.or(page.locator(".inspect-message")).first().waitFor();
+  assert.equal(
+    await page.locator(".inspect-message").count(),
+    0,
+    await page
+      .locator(".inspect-message")
+      .allTextContents()
+      .then((a) => a.join(" ")),
+  );
+  return control;
+}
+let calls = 0;
+try {
+  if (process.env.DEMO_CODE)
+    await page.addInitScript(
+      (code) => sessionStorage.setItem("demo", code),
+      process.env.DEMO_CODE,
+    );
+  await page.route("**/api/studio", async (route) => {
+    const input = route.request().postDataJSON();
+    if (["voiceSession", "captionSession"].includes(input.action))
+      return route.fulfill({ status: 502, json: { error: "Offline" } });
+    if (input.action === "listen")
+      return route.fulfill({ json: { text: transcript, words: [] } });
+    if (input.action === "speak")
+      return route.fulfill({
+        path: "public/take-0-0.mp3",
+        contentType: "audio/mpeg",
+      });
+    if (input.action === "direct") {
+      calls++;
+      if (!input.inspector)
+        assert.deepEqual(
+          input.marks.find((m) => m.kind === "circle").through.toSorted(),
+          ["shot2", "shot3"],
+        );
+      if (process.env.LIVE === "1") return route.continue();
+      const call = !input.inspector
+        ? {
+            name: "join",
+            args: {
+              target: null,
+              first: "shot2",
+              second: "shot3",
+              offset: -0.5,
+            },
+          }
+        : {
+            name: "control",
+            args:
+              input.inspector === "cut1"
+                ? {
+                    target: "cut1",
+                    name: "Crossfade",
+                    preset: "crossfade",
+                    amount: 0,
+                    code: "",
+                  }
+                : {
+                    target: "shot2",
+                    name: "Golden hour",
+                    preset: "custom",
+                    amount: 0,
+                    code: "return {warmth:amount*.68,contrast:-amount*.2}",
+                  },
+          };
+      return route.fulfill({ json: await runPlan(input, [call]) });
+    }
+    if (process.env.LIVE === "1") return route.continue();
+    return route.fulfill({ json: { access: "open" } });
+  });
+  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await boardReady(page);
+  await card("shot2").click();
+  await snap("selection");
+  await show();
+  await snap("shot");
+  const warmth = await ask(
+    "Give me one custom slider named Golden Hour that raises warmth and lowers contrast together.",
+    /golden hour/i,
+  );
+  await warmth.press("End");
+  assert.match(
+    await dialog.locator(".asset .photo").getAttribute("style"),
+    /contrast\([0-9]{1,2}(\.\d+)?%\)/,
+  );
+  await warmth.blur();
+  await snap("custom");
+  await leave();
+  await show();
+  assert.equal(
+    await dialog.getByRole("slider", { name: /golden hour/i }).count(),
+    0,
+  );
+  await leave();
+  await press("Escape");
+  const a = await card("shot2").boundingBox(),
+    b = await card("shot3").boundingBox();
+  const x = (a.x + b.x + b.width) / 2,
+    y = a.y + a.height / 2;
+  await press("a");
+  await page.mouse.move(x, a.y - 14);
+  await page.mouse.down();
+  for (let i = 1; i <= 72; i++) {
+    const t = (Math.PI * 2 * i) / 72;
+    await page.mouse.move(
+      x + (x - a.x + 15) * Math.sin(t),
+      y - (a.height / 2 + 14) * Math.cos(t),
+    );
+  }
+  await page.mouse.up();
+  await press("a");
+  await press("v");
+  await page.locator(".recording").waitFor();
+  await page.waitForTimeout(620);
+  await press("v");
+  await page.getByText(transcript, { exact: true }).waitFor();
+  await snap("circle");
+  assert.equal(calls, 1);
+  await press("Enter");
+  await card("cut1").or(page.locator(".paper.review")).first().waitFor();
+  assert.equal(
+    await card("cut1").count(),
+    1,
+    (await page.locator(".hint,.toast").allTextContents()).join(" "),
+  );
+  await page.locator(".paper").waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".assigned").count(), 0);
+  await snap("joined");
+  await show();
+  assert.equal(await dialog.getByLabel("Sound cut").inputValue(), "-0.5");
+  assert.deepEqual(await page.locator(".cut-sources > div").allTextContents(), [
+    "First look",
+    "Citrus burst",
+  ]);
+  await snap("transition");
+  const slider = await ask(
+    "Add a crossfade slider for smoothing out the sound at the transition.",
+    /fade/i,
+  );
+  await slider.press("Home");
+  for (let i = 0; i < 4; i++) await slider.press("PageUp");
+  const value = await slider.inputValue();
+  await dialog.getByRole("button", { name: "L-cut", exact: true }).click();
+  assert.equal(await dialog.getByLabel("Sound cut").inputValue(), "0.5");
+  await page.mouse.move(1120, 775);
+  await snap("crossfade");
+  await leave(true);
+  await show();
+  assert.equal(
+    await dialog.getByRole("slider", { name: /fade/i }).inputValue(),
+    value,
+  );
+  await leave();
+  await press("Meta+z");
+  await show();
+  assert.equal(await dialog.getByRole("slider", { name: /fade/i }).count(), 0);
+  assert.equal(await dialog.getByLabel("Sound cut").inputValue(), "-0.5");
+  await leave();
+  await press("Meta+z");
+  await card("cut1").waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+  console.log(
+    "Inspector, custom look, circle, join, follow-up, save, cancel and undo passed.",
+  );
+} catch (err) {
+  await page.screenshot({ path: "/tmp/inspector-failure.png" });
+  console.error(
+    errors,
+    await page.locator(".hint,.inspect-message,.toast").allTextContents(),
+  );
+  throw err;
+} finally {
+  await browser.close();
+}
