@@ -34,6 +34,45 @@ export function Photo({ image }: { image: number }) {
   );
 }
 
+// The planning layer intercepts pointer events. Follow its existing hit test
+// so overlapping cards still have a single lit edge, even at a different zoom.
+function useEdgeLight(focus: string) {
+  const board = useRef<HTMLDivElement>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const focused =
+      focus && board.current?.querySelector<HTMLElement>(".focus > [data-id]");
+    let frame = 0;
+    function light(card: HTMLElement) {
+      const p = pointer.current;
+      if (!p || reduced.matches) return;
+      const r = card.getBoundingClientRect();
+      const x = Math.round(((p.x - r.left) * 100) / r.width);
+      const y = Math.round(((p.y - r.top) * 100) / r.height);
+      if (x < 0 || y < 0 || x > 100 || y > 100) return;
+      card.style.setProperty("--edge", `${x}% ${y}%`);
+    }
+    function move(e: PointerEvent) {
+      cancelAnimationFrame(frame);
+      if (e.buttons || reduced.matches || e.pointerType === "touch") return;
+      const target = e.target as Element;
+      const card = target.matches(".paper.plan")
+        ? focused
+        : target.closest<HTMLElement>("[data-id]");
+      pointer.current = { x: e.clientX, y: e.clientY };
+      if (card) frame = requestAnimationFrame(() => light(card));
+    }
+    if (focused) light(focused);
+    window.addEventListener("pointermove", move, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+    };
+  }, [focus]);
+  return board;
+}
+
 // Menus move with their object, but their controls stay at reading size.
 function Menu({
   kind,
@@ -126,6 +165,7 @@ export function Board({
   changed: string[];
 }) {
   const [draft, setDraft] = useState("");
+  const light = useEdgeLight(focus);
   const active =
     player.playing === "board"
       ? timings.findLastIndex((t) => t <= player.elapsed)
@@ -189,6 +229,7 @@ export function Board({
   );
   return (
     <div
+      ref={light}
       className="board"
       style={{
         transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`,
