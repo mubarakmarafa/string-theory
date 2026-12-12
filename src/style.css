@@ -571,6 +571,9 @@ small {
 .paper.done {
   cursor: pointer;
 }
+.dock[hidden] {
+  display: none;
+}
 .dock {
   position: fixed;
   bottom: var(--dock-bottom);
@@ -684,11 +687,13 @@ small {
   color: #a94026;
   font-size: 12px;
 }
-.use-selection {
-  display: flex;
-  align-items: center;
-  padding: 10px 16px;
-  gap: 10px;
+.paper.annotating {
+  cursor: crosshair;
+}
+.ink[aria-pressed="true"],
+.ink[aria-pressed="true"]:hover {
+  background: #efebff;
+  color: var(--purple);
 }
 .toast {
   position: fixed;

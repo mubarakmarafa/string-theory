@@ -8,6 +8,23 @@ const length = (p) =>
 const a = { x: 120, y: 100, width: 260, height: 180, bottom: 280 };
 const b = { ...a, x: 420, y: 400, bottom: 580 };
 
+test("the box stays paid out as it settles around a single card or a group", () => {
+  for (const others of [[], [b]]) {
+    const flight = new Traveller();
+    const box = track({ x: 80, y: 70, width: 650, height: 540 }, [], [], 0, 9);
+    const route = track(a, others, [], 5, 19, "selected", true);
+    const start = flight.enclose(box);
+    const release = flight.step(0, 16, a, route, 0);
+    assert.ok(distance(start[0], release[0]) < 0.01);
+    assert.ok(length(release) > box.length * 0.99);
+    for (let t = 16; t <= 320; t += 16) {
+      const path = flight.step(t, 16, a, route, 0);
+      assert.ok(length(path) > Math.min(box.length, route.length) * 0.8);
+    }
+    assert.ok(Math.abs(length(flight.path) - (route.length - 36)) < 1);
+  }
+});
+
 test("the resting coil stays inside the disc with both loose ends clear", () => {
   const center = { x: 0, y: 0 };
   for (const size of [54, 62]) {

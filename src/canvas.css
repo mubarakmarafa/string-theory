@@ -51,6 +51,6 @@
   pointer-events: none;
   stroke: var(--purple);
   stroke-width: 1;
-  fill: #6646ef10;
+  fill: none;
   z-index: 2;
 }
