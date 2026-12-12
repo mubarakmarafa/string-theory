@@ -93,7 +93,12 @@ try {
   assert.equal(r.status(), 200);
   await page.waitForSelector(".pull", { timeout: 6000 });
   await page.locator('[data-id="line2"]').click();
-  assert.equal(await page.locator(".line-edit select").inputValue(), "1");
+  await page.keyboard.press("Meta+i");
+  const inspector = page.locator("dialog");
+  assert.equal(
+    await inspector.getByLabel("Voice", { exact: true }).inputValue(),
+    "1",
+  );
 } finally {
   await browser.close();
 }

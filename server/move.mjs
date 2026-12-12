@@ -1,0 +1,175 @@
+const sides = ["left", "right", "above", "below"];
+const nudge = { type: "integer", minimum: -2000, maximum: 2000 };
+const gap = { type: "integer", minimum: 0, maximum: 500 };
+const maxCards = 32;
+const fields = {
+  ids: {
+    type: "array",
+    items: { type: "string" },
+    minItems: 1,
+    maxItems: maxCards,
+  },
+  relation: { type: "string", enum: [...sides, "nudge"] },
+  anchor: { type: ["string", "null"] },
+  gap,
+  dx: nudge,
+  dy: nudge,
+};
+
+export const moveTool = {
+  type: "function",
+  function: {
+    name: "move",
+    description:
+      "Move board cards together without changing the ad. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
+    strict: true,
+    parameters: {
+      type: "object",
+      properties: fields,
+      required: Object.keys(fields),
+      additionalProperties: false,
+    },
+  },
+};
+
+const ask = (report) => ({ review: true, report });
+const inRange = (value, spec) =>
+  Number.isInteger(value) && value >= spec.minimum && value <= spec.maximum;
+const validId = (id) =>
+  typeof id === "string" &&
+  /^[a-zA-Z0-9_-]{1,64}$/.test(id) &&
+  !Object.hasOwn(Object.prototype, id);
+
+function measured(box) {
+  return (
+    Array.isArray(box) &&
+    box.length === 4 &&
+    box.every(Number.isFinite) &&
+    box[2] > 0 &&
+    box[3] > 0
+  );
+}
+
+// Layout already includes each offset and the shot captions. Translate the
+// outer edges once, then apply the same delta to every member of the group.
+function beside(boxes, [x, y, w, h], relation, gap) {
+  const left = Math.min(...boxes.map(([x]) => x));
+  const top = Math.min(...boxes.map(([, y]) => y));
+  const right = Math.max(...boxes.map(([x, , w]) => x + w));
+  const bottom = Math.max(...boxes.map(([, y, , h]) => y + h));
+  let dx = x + (w - left - right) / 2;
+  let dy = y + (h - top - bottom) / 2;
+  if (relation === "left") dx = x - gap - right;
+  if (relation === "right") dx = x + w + gap - left;
+  if (relation === "above") dy = y - gap - bottom;
+  if (relation === "below") dy = y + h + gap - top;
+  return { dx, dy };
+}
+
+export function moveCards(
+  { board, marks = [], layout = {}, offsets = {} },
+  args,
+) {
+  const cards = [...board.shots, ...board.lines, ...(board.cuts ?? [])];
+  const names = new Map(cards.map(({ id, name }) => [id, name]));
+  const known = (id) => validId(id) && names.has(id);
+  const { ids, relation, anchor, dx, dy, gap: space } = args ?? {};
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > maxCards ||
+    !ids.every(known) ||
+    new Set(ids).size !== ids.length ||
+    names.size !== cards.length
+  )
+    return ask("Which cards should I move?");
+
+  const groups = marks.filter((m) => m.kind === "group");
+  const selected = new Set(groups.flatMap((m) => m.through));
+  if (groups.length && !ids.every((id) => selected.has(id)))
+    return ask("Which of the selected cards should I move?");
+
+  if (
+    Object.keys(args).some((key) => !Object.hasOwn(fields, key)) ||
+    !inRange(dx, nudge) ||
+    !inRange(dy, nudge) ||
+    !inRange(space, gap)
+  )
+    return ask("How far should I move them?");
+
+  let delta = { dx, dy };
+  let destination;
+  if (relation === "nudge") {
+    if (anchor !== null || space !== 0 || (!dx && !dy))
+      return ask("Which direction should I move them?");
+    destination = [
+      dx && Math.abs(dx) + (dx > 0 ? " right" : " left"),
+      dy && Math.abs(dy) + (dy > 0 ? " down" : " up"),
+    ]
+      .filter(Boolean)
+      .join(" and ");
+  } else {
+    if (
+      !sides.includes(relation) ||
+      dx ||
+      dy ||
+      !known(anchor) ||
+      ids.includes(anchor)
+    )
+      return ask(
+        "Which card should stay in place, and on which side should the others go?",
+      );
+    const boxes = ids.map((id) => layout[id]);
+    if (!boxes.every(measured) || !measured(layout[anchor]))
+      return ask("I couldn't locate those cards. Can you select them again?");
+    delta = beside(boxes, layout[anchor], relation, space);
+    const of = relation === "left" || relation === "right" ? " of " : " ";
+    destination = relation + of + names.get(anchor);
+  }
+
+  if (
+    !Number.isFinite(delta.dx) ||
+    !Number.isFinite(delta.dy) ||
+    Math.max(Math.abs(delta.dx), Math.abs(delta.dy)) > 4096
+  )
+    return ask("Can you pick a closer spot?");
+  if (!delta.dx && !delta.dy)
+    return ask("Those cards are already there. Where should they go?");
+
+  const next = { ...offsets };
+  let z = 0;
+  for (const position of Object.values(next)) {
+    if (!Number.isSafeInteger(position?.z))
+      return ask(
+        "I couldn't read the card positions. Can you select them again?",
+      );
+    z = Math.max(z, position.z);
+  }
+  const order = (id) => offsets[id]?.z ?? 0;
+  const moving = cards
+    .filter((c) => ids.includes(c.id))
+    .sort((a, b) => order(a.id) - order(b.id));
+  for (const { id } of moving) {
+    const prior = offsets[id] ?? { x: 0, y: 0 };
+    const x = prior.x + delta.dx;
+    const y = prior.y + delta.dy;
+    z++;
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      Math.max(Math.abs(x), Math.abs(y)) > 16384 ||
+      !Number.isSafeInteger(z)
+    )
+      return ask("Can you pick a closer spot?");
+    next[id] = { x, y, z };
+  }
+  const subject =
+    ids.length > 2
+      ? ids.length + " cards"
+      : ids.map((id) => names.get(id)).join(" and ");
+  return {
+    offsets: next,
+    changed: ids,
+    report: "Moved " + subject + " " + destination + ".",
+  };
+}

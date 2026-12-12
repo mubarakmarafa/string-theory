@@ -6,12 +6,14 @@ import {
   Clock3,
   Ellipsis,
   Pause,
+  Film,
   Play,
-  X,
+  SlidersHorizontal,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { BoardCanvas } from "./useCanvas";
 import { type Board as Scene, timings, voices, lines, time } from "./model";
+import { Photo, Motion } from "./Photo";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
 
@@ -20,18 +22,6 @@ function assignment(board: Scene, id: string, index: number) {
   const shots = board.shots.flatMap((s, i) => (s.line === id ? [i] : []));
   if (shots.length === 1 && shots[0] === index) return time(timings[index]);
   return shots.length ? "Shot " + shots.map((i) => i + 1).join(", ") : "Unused";
-}
-
-export function Photo({ image }: { image: number }) {
-  return (
-    <span
-      className="photo"
-      style={{
-        backgroundPosition:
-          (image % 2 ? "100%" : "0") + " " + (image > 1 ? "100%" : "0"),
-      }}
-    />
-  );
 }
 
 // The planning layer intercepts pointer events. Follow its existing hit test
@@ -73,70 +63,19 @@ function useEdgeLight(focus: string) {
   return board;
 }
 
-// Menus move with their object, but their controls stay at reading size.
-function Menu({
-  kind,
+function VoiceMenu({
   view,
   children,
 }: {
-  kind: "shot" | "line" | "cast";
   view: BoardCanvas["view"];
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const menu = ref.current!;
-    const parent = menu.parentElement!;
-    const anchor =
-      kind === "cast" ? parent.querySelector(".voice-picker")! : parent;
-    const surface = parent.closest(".surface")!;
-    function position() {
-      const pane = surface.getBoundingClientRect();
-      const base = parent.getBoundingClientRect();
-      const rect = anchor.getBoundingClientRect();
-      if (kind !== "cast") menu.style.width = rect.width + "px";
-      const width = menu.offsetWidth,
-        height = menu.offsetHeight;
-      const left = kind === "cast" ? rect.right - width : rect.left;
-      const x = Math.max(
-        pane.left + 10,
-        Math.min(left, pane.right - width - 10),
-      );
-      const dock = document.querySelector(".dock")?.getBoundingClientRect();
-      const bottom =
-        dock && x < dock.right && x + width > dock.left
-          ? dock.top
-          : pane.bottom;
-      const min = pane.top + 10,
-        max = bottom - height - 10;
-      const above = rect.top - height - 10,
-        below = rect.bottom + 8;
-      const flip = kind === "line" ? above >= min : below > max;
-      const y = Math.max(min, Math.min(flip ? above : below, max));
-      menu.style.left = (x - base.left) / view.zoom + "px";
-      menu.style.top = (y - base.top) / view.zoom + "px";
-    }
-    position();
-    const observer = new ResizeObserver(position);
-    for (const el of [menu, anchor, surface]) observer.observe(el);
-    return () => observer.disconnect();
-  }, [view, kind]);
   return (
     <div
-      ref={ref}
-      className={
-        "popover " +
-        (kind === "cast"
-          ? "cast"
-          : kind === "shot"
-            ? "object"
-            : "object line-edit")
-      }
+      className="popover cast"
       style={{
         transform: "scale(" + 1 / view.zoom + ")",
-        transformOrigin: "0 0",
-        right: "auto",
-        bottom: "auto",
+        transformOrigin: "top right",
       }}
     >
       {children}
@@ -147,6 +86,7 @@ function Menu({
 export function Board({
   board,
   change,
+  inspect,
   selected,
   select,
   player,
@@ -155,6 +95,7 @@ export function Board({
   changed,
 }: {
   board: Scene;
+  inspect: (id: string) => void;
   change: (b: Scene) => void;
   selected: string;
   select: (id: string) => void;
@@ -163,20 +104,13 @@ export function Board({
   canvas: BoardCanvas;
   changed: string[];
 }) {
-  const [draft, setDraft] = useState("");
   const light = useEdgeLight(focus);
   const active =
     player.playing === "board"
       ? timings.findLastIndex((t) => t <= player.elapsed)
       : -1;
-  function edit(id: string) {
-    // Enter and the caption's menu button can open a card without a face click.
-    if (id !== "cast" && selected !== id) canvas.pick(id);
-    setDraft(board.lines.find((l) => l.id === id)?.text ?? "");
-    select(selected === id ? "" : id);
-  }
-  function apply(b: Scene) {
-    change(b);
+  function click(id: string, detail: number) {
+    if (detail === 0) canvas.pick(id);
     select("");
   }
   const { view, layout, picked, dragging } = canvas;
@@ -185,7 +119,6 @@ export function Board({
     const className = [
       "tile",
       picked.includes(id) ? (dragging ? "picked dragged" : "picked") : "",
-      selected === id ? "selected" : "",
       focus === id ? "focus" : "",
       changed.includes(id) ? "changed" : "",
       active >= 0 && active === i ? "current" : "",
@@ -197,7 +130,7 @@ export function Board({
       "data-card": id,
       style: {
         transform: p ? `translate3d(${p.x}px, ${p.y}px, 0)` : undefined,
-        zIndex: selected === id ? 1000000 : (p?.z ?? 0),
+        zIndex: p?.z ?? 0,
       },
     };
   }
@@ -217,15 +150,6 @@ export function Board({
       )}
     </button>
   );
-  const close = (
-    <button
-      className="icon tiny"
-      aria-label="Close menu"
-      onClick={() => select("")}
-    >
-      <X />
-    </button>
-  );
   return (
     <div
       ref={light}
@@ -234,6 +158,50 @@ export function Board({
         transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`,
       }}
     >
+      {board.cuts.map((cut) => {
+        const clips = [cut.first, cut.second].map((id) =>
+          board.shots.find((s) => s.id === id)!,
+        );
+        const length = clips.reduce((n, shot) => {
+          const i = board.shots.indexOf(shot);
+          return n + timings[i + 1] - timings[i];
+        }, 0);
+        const props = tile(cut.id, -1);
+        return (
+          <div key={cut.id} {...props} className={props.className + " joined"}>
+            <button
+              className="shot"
+              data-id={cut.id}
+              aria-pressed={picked.includes(cut.id)}
+              aria-label={cut.name}
+              onClick={(e) => click(cut.id, e.detail)}
+              onDoubleClick={(e) => {
+                if (!e.shiftKey) inspect(cut.id);
+              }}
+            >
+              {clips.map((s, i) => (
+                <span className={"pair-frame frame-" + i} key={s.id}>
+                  <Photo image={s.image} look={s.look} />
+                </span>
+              ))}
+              <span className="stamp">{length}s</span>
+            </button>
+            <div className="caption">
+              <Film />
+              {cut.name}
+              <span className="spacer" />
+              <button
+                className="icon tiny"
+                title="Inspect (⌘I)"
+                aria-label={"Inspect " + cut.name}
+                onClick={() => inspect(cut.id)}
+              >
+                <SlidersHorizontal />
+              </button>
+            </div>
+          </div>
+        );
+      })}
       <div className="row-label">
         <Clapperboard />
         Shots<span className="count">4</span>
@@ -250,10 +218,14 @@ export function Board({
               className="shot"
               data-id={shot.id}
               aria-pressed={picked.includes(shot.id)}
-              onClick={() => edit(shot.id)}
+              onClick={(e) => click(shot.id, e.detail)}
+              onDoubleClick={(e) => {
+                if (!e.shiftKey) inspect(shot.id);
+              }}
               aria-label={"Shot " + (i + 1) + " · " + shot.name}
             >
-              <Photo image={shot.image} />
+              <Photo image={shot.image} look={shot.look} />
+              {active === i && <Motion image={shot.image} look={shot.look} />}
               <span className="stamp">{timings[i + 1] - timings[i]}s</span>
             </button>
             <div className="caption">
@@ -272,82 +244,13 @@ export function Board({
               <span className="spacer" />
               <button
                 className="icon tiny"
-                onClick={() => edit(shot.id)}
-                aria-label={"Edit " + shot.name}
+                onClick={() => inspect(shot.id)}
+                title="Inspect (⌘I)"
+                aria-label={"Inspect " + shot.name}
               >
-                <Ellipsis />
+                {shot.look ? <SlidersHorizontal /> : <Ellipsis />}
               </button>
             </div>
-            {selected === shot.id && (
-              <Menu kind="shot" view={view}>
-                <div className="pop-head">
-                  {shot.name}
-                  {close}
-                </div>
-                <div className="option">
-                  {play(shot.id)}
-                  <label>
-                    Voiceover
-                    <select
-                      value={shot.line}
-                      onChange={(e) =>
-                        apply({
-                          ...board,
-                          shots: board.shots.map((s) =>
-                            s === shot ? { ...s, line: e.target.value } : s,
-                          ),
-                        })
-                      }
-                    >
-                      {board.lines.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {shot.line !== board.lines[i].id && (
-                  <button
-                    className="restore"
-                    onClick={() =>
-                      apply({
-                        ...board,
-                        shots: board.shots.map((s) =>
-                          s === shot ? { ...s, line: board.lines[i].id } : s,
-                        ),
-                      })
-                    }
-                  >
-                    Restore {board.lines[i].name}
-                  </button>
-                )}
-                <small>Swap shot with</small>
-                <div className="choices">
-                  {board.shots.map((s) => (
-                    <button
-                      disabled={s === shot}
-                      title={s.name}
-                      key={s.id}
-                      onClick={() =>
-                        apply({
-                          ...board,
-                          shots: board.shots.map((obj) =>
-                            obj === shot
-                              ? { ...obj, name: s.name, image: s.image }
-                              : obj === s
-                                ? { ...s, name: shot.name, image: shot.image }
-                                : obj,
-                          ),
-                        })
-                      }
-                    >
-                      <Photo image={s.image} />
-                    </button>
-                  ))}
-                </div>
-              </Menu>
-            )}
           </div>
         ))}
       </div>
@@ -355,7 +258,10 @@ export function Board({
         <AudioLines />
         Voiceover<span className="count">4</span>
         <span className="spacer" />
-        <button className="voice-picker" onClick={() => edit("cast")}>
+        <button
+          className="voice-picker"
+          onClick={() => select(selected === "cast" ? "" : "cast")}
+        >
           <i className="swatch" />
           {board.lines.every((l) => l.voice === board.lines[0].voice)
             ? voices[board.lines[0].voice]
@@ -363,16 +269,17 @@ export function Board({
           <ChevronDown />
         </button>
         {selected === "cast" && (
-          <Menu kind="cast" view={view}>
+          <VoiceMenu view={view}>
             {voices.map((voice, i) => (
               <button
                 key={voice}
-                onClick={() =>
-                  apply({
+                onClick={() => {
+                  select("");
+                  change({
                     ...board,
                     lines: board.lines.map((l) => ({ ...l, voice: i })),
-                  })
-                }
+                  });
+                }}
               >
                 <i className={"swatch v" + i} />
                 {voice}
@@ -380,7 +287,7 @@ export function Board({
                 {board.lines.every((l) => l.voice === i) && <Check />}
               </button>
             ))}
-          </Menu>
+          </VoiceMenu>
         )}
       </div>
       <div className="grid lines">
@@ -402,9 +309,13 @@ export function Board({
               role="button"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && e.target === e.currentTarget)
-                  edit(line.id);
+                  click(line.id, 0);
               }}
-              onClick={() => edit(line.id)}
+              onClick={(e) => click(line.id, e.detail)}
+              onDoubleClick={(e) => {
+                if (!e.shiftKey && !(e.target as Element).closest("button"))
+                  inspect(line.id);
+              }}
             >
               <div className="meta">
                 {play(line.id)}
@@ -430,64 +341,6 @@ export function Board({
                 ) ?? <small>Edited · Play to hear</small>}
               </span>
             </div>
-            {selected === line.id && (
-              <Menu kind="line" view={view}>
-                <div className="pop-head">
-                  {play(line.id)}
-                  {line.name}
-                  <span className="spacer" />
-                  {close}
-                </div>
-                <textarea
-                  value={draft}
-                  maxLength={120}
-                  onChange={(e) => setDraft(e.target.value)}
-                  aria-label="Script wording"
-                />
-                {line.text !== lines[i] && (
-                  <button
-                    className="restore"
-                    onClick={() => setDraft(lines[i])}
-                  >
-                    Restore original wording
-                  </button>
-                )}
-                <div className="option">
-                  <select
-                    aria-label="Voice"
-                    value={line.voice}
-                    onChange={(e) =>
-                      change({
-                        ...board,
-                        lines: board.lines.map((l) =>
-                          l === line ? { ...l, voice: +e.target.value } : l,
-                        ),
-                      })
-                    }
-                  >
-                    {voices.map((v, j) => (
-                      <option key={v} value={j}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    className="dark"
-                    disabled={!draft.trim()}
-                    onClick={() =>
-                      apply({
-                        ...board,
-                        lines: board.lines.map((l) =>
-                          l === line ? { ...l, text: draft.trim() } : l,
-                        ),
-                      })
-                    }
-                  >
-                    Apply
-                  </button>
-                </div>
-              </Menu>
-            )}
           </div>
         ))}
       </div>

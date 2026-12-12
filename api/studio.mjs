@@ -53,7 +53,10 @@ export default async function studio(req, res) {
     if (action === "direct") {
       if (
         !env.AGENT_KEY ||
-        JSON.stringify(body).length > 36000 ||
+        JSON.stringify(body).length > 256000 ||
+        JSON.stringify(body, (k, v) => (k === "samples" ? undefined : v))
+          .length > 48000 ||
+        (body.board?.cuts?.length ?? 0) > 4 ||
         body.board?.shots.length !== 4 ||
         body.board?.lines.length !== 4 ||
         body.marks.length > 9

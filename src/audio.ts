@@ -1,5 +1,12 @@
 import { useRef, useState, useEffect, useCallback } from "react";
-import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
+import {
+  type Board,
+  type Sound,
+  type Speech,
+  lines,
+  timings,
+  alignSpeech,
+} from "./model";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
 
@@ -47,7 +54,12 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     setPlaying("");
     setElapsed(0);
   }
-  async function playText(text: string, voice = 0, preview = "reply") {
+  async function playText(
+    text: string,
+    voice = 0,
+    preview = "reply",
+    sound?: Sound,
+  ) {
     const id = run.current;
     const i = lines.indexOf(text),
       key = voice + text;
@@ -60,6 +72,11 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     if (run.current !== id) return;
     const a = media;
     a.src = url;
+    // Reuse the original take. A new source can reset the playback rate as
+    // it loads, so set both rates on each cue, including spoken replies.
+    a.defaultPlaybackRate = a.playbackRate = sound?.rate ?? 1;
+    a.volume = sound?.volume ?? 1;
+    a.currentTime = sound?.start ?? 0;
     a.onended = () => {
       if (preview !== "board" && id === run.current) stop();
     };
@@ -82,11 +99,12 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     stop();
     if (playing === id) return;
     setPlaying(id);
-    const token = run.current;
     const shot = board.shots.find((s) => s.id === id);
     function cue(line: string) {
+      // Late speech from an earlier cue must not replace the current line.
+      const token = ++run.current;
       const obj = board.lines.find((l) => l.id === line)!;
-      playText(obj.text, obj.voice, id).catch((err) => {
+      playText(obj.text, obj.voice, id, obj.sound).catch((err) => {
         if (token === run.current) {
           stop();
           notice(err.message);

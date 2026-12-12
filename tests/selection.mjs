@@ -15,7 +15,10 @@ await page.route("**/api/studio", (route) => {
 const card = (id) => page.locator('[data-id="' + id + '"]');
 const outline = (id) =>
   card(id).evaluate((el) => getComputedStyle(el).outlineStyle);
-const menu = page.locator(".object");
+const inspector = page.locator("dialog");
+const quiet = async () => {
+  assert.equal(await page.locator(".board .popover, dialog[open]").count(), 0);
+};
 const save = async (name) => {
   if (!process.env.SCREENSHOTS) return;
   mkdirSync(process.env.SCREENSHOTS, { recursive: true });
@@ -42,8 +45,7 @@ const shiftClick = async (target) => {
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await boardReady(page);
-  // Park the pointer over a card obscured by the first card's menu,
-  // then hold Shift without moving the pointer again.
+  // Neither the initial click nor a Shift preview should open an editor.
   for (const [first, second] of [
     ["shot2", "line2"],
     ["line2", "shot2"],
@@ -52,9 +54,9 @@ try {
     await picked(first);
     const at = await center(second);
     await page.mouse.move(...at);
-    await menu.waitFor();
+    await quiet();
     await page.keyboard.down("Shift");
-    await menu.waitFor({ state: "hidden" });
+    await quiet();
     assert.equal(
       await outline(first),
       "none",
@@ -62,14 +64,16 @@ try {
     );
     await page.locator('.strand[data-preview="' + second + '"]').waitFor();
     await page.keyboard.up("Shift");
-    await menu.waitFor();
+    await quiet();
     assert.equal(await outline(first), "none");
     await page.keyboard.down("Shift");
     await page.mouse.down();
     await page.keyboard.up("Shift");
     await page.mouse.up();
     await picked(first, second);
-    assert.equal(await menu.count(), 0);
+    await page.keyboard.press("Meta+i");
+    await quiet();
+    await picked(first, second);
     await shiftClick(card(first));
     await picked(second);
     await page.keyboard.press("Escape");
@@ -85,8 +89,18 @@ try {
   );
   assert.equal(await outline("line2"), "solid");
   await page.keyboard.press("Escape");
+  // The explicit inspector button selects its shot. Closing keeps the selection.
+  await page.getByLabel("Inspect First look").click();
+  await inspector.waitFor();
+  assert.equal(
+    await inspector.getByLabel("Voiceover", { exact: true }).inputValue(),
+    "line2",
+  );
+  await page.keyboard.press("Meta+i");
+  await inspector.waitFor({ state: "detached" });
+  await picked("shot2");
+
   // Shift over a nested control addresses its card and never starts playback.
-  await page.getByLabel("Edit First look").click();
   await shiftClick(card("line2").locator(".mini-play"));
   await picked("shot2", "line2");
   assert.equal(await page.locator(".playing").count(), 0);
@@ -124,15 +138,22 @@ try {
   assert.deepEqual(await center("shot2"), before);
   await page.keyboard.press("Escape");
 
-  // Uppercase text and Shift-Tab inside a menu still belong to the editor.
+  // Uppercase text and Shift-Tab inside the inspector belong to the editor.
   await card("line3").click();
+  const previous = await card("line3").locator("p").innerText();
+  await page.keyboard.press("Meta+i");
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
   await editor.press("Shift+KeyA");
   assert.equal(await editor.inputValue(), "A");
   await editor.press("Shift+Tab");
-  assert.ok(await menu.isVisible());
+  assert.ok(await inspector.isVisible());
   await page.keyboard.press("Escape");
+  await inspector.waitFor({ state: "detached" });
+  assert.equal(await card("line3").locator("p").innerText(), previous);
+  await picked("line3");
+  await page.keyboard.press("Escape");
+  await picked();
 
   await card("shot1").click();
   await shiftClick(card("shot2"));
@@ -174,7 +195,8 @@ try {
   await page.mouse.click(...third);
   await page.keyboard.up("Shift");
   await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2"]');
-  assert.equal(await page.locator(".tag, .object").count(), 0);
+  await quiet();
+  assert.equal(await page.locator(".tag").count(), 0);
   assert.equal(await page.locator(".hint").getAttribute("data-marks"), "1");
   assert.deepEqual(errors, []);
   console.log(

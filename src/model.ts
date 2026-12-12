@@ -28,11 +28,44 @@ export const lines = [
 ];
 export const timings = [0, 8, 15, 22, 30];
 export const voices = ["Mara", "Leo"] as const;
+export const adjustments = [
+  "brightness",
+  "contrast",
+  "saturation",
+  "warmth",
+] as const;
+export type Adjustment = (typeof adjustments)[number];
+export type Look = Record<Adjustment, number> & {
+  name: string;
+  controls: Adjustment[];
+};
+export const neutral: Look = {
+  name: "Image",
+  controls: [...adjustments],
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  warmth: 0,
+};
+export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
+export type Control<T> = { name: string; amount: number; samples: T[] };
+export type CutMix = { offset: number; fade?: number; volume?: number };
+export type Cut = CutMix & {
+  id: string;
+  name: string;
+  first: string;
+  second: string;
+  dials?: Control<Partial<CutMix>>[];
+};
 export const initial = {
+  cuts: [] as Cut[],
   shots: names.map((name, i) => ({
     id: "shot" + (i + 1),
     name,
     image: i,
+    look: undefined as Look | undefined,
+    dials: undefined as
+      Control<Partial<Record<Adjustment, number>>>[] | undefined,
     line: "line" + (i + 1),
   })),
   lines: lines.map((text, i) => ({
@@ -40,11 +73,17 @@ export const initial = {
     text,
     name: "Line " + (i + 1),
     voice: 0,
+    sound: undefined as Sound | undefined,
+    dials: undefined as Control<Sound>[] | undefined,
   })),
 };
 export type Board = typeof initial;
 export function describe(board: Board, id: string) {
-  return [...board.shots, ...board.lines].find((o) => o.id === id)?.name ?? "";
+  return (
+    [...board.shots, ...board.lines, ...(board.cuts ?? [])].find(
+      (o) => o.id === id,
+    )?.name ?? ""
+  );
 }
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
@@ -124,10 +163,8 @@ export function classify(
     for (const [id, r] of boxes)
       if (encloses(ps, { x: r.x + r.width / 2, y: r.y + r.height / 2 }))
         inside.push(id);
-    if (inside.length) {
-      through.clear();
-      for (const id of inside) through.add(id);
-    }
+    through.clear();
+    for (const id of inside) through.add(id);
   }
   const kind = closed
     ? "circle"

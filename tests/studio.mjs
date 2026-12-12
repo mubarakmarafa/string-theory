@@ -36,6 +36,27 @@ const center = async (sel) => {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 };
 const at = (id) => center('[data-id="' + id + '"]');
+const checkAssignment = async (shot, line, capture = false) => {
+  await page.locator('[data-id="' + shot + '"]').click();
+  const inspector = page.locator("dialog");
+  assert.equal(await inspector.count(), 0);
+  await page.keyboard.press("Meta+i");
+  const assignment = inspector.getByLabel("Voiceover", { exact: true });
+  assert.equal(await assignment.inputValue(), line);
+  if (capture) {
+    await inspector.evaluate(async (dialog) => {
+      const motion = dialog.getAnimations({ subtree: true });
+      await Promise.allSettled(
+        motion
+          .filter((a) => a.effect.getTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      );
+    });
+    await show("shot-inspector");
+  }
+  await page.keyboard.press("Escape");
+  await inspector.waitFor({ state: "detached" });
+};
 const drag = async (a, b, bend = 0) => {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
@@ -164,10 +185,7 @@ try {
     });
     await show("result");
     assert.equal(submitted.length, 1);
-    await page.locator('[data-id="shot2"]').click();
-    assert.equal(await page.locator(".object select").inputValue(), "line3");
-    await wait(240);
-    await show("object-menu");
+    await checkAssignment("shot2", "line3", true);
     await page.keyboard.press("Escape");
     await page.locator(".recall").click();
     await page.keyboard.press("Backspace");
@@ -189,12 +207,9 @@ try {
     await wait(300);
     await show("corrected");
     await page.waitForSelector(".pull");
-    await page.locator('[data-id="shot1"]').click();
-    assert.equal(await page.locator(".object select").inputValue(), "line3");
-    await page.keyboard.press("Escape");
+    await checkAssignment("shot1", "line3");
     await page.locator('[aria-label="Undo"]').click();
-    await page.locator('[data-id="shot1"]').click();
-    assert.equal(await page.locator(".object select").inputValue(), "line1");
+    await checkAssignment("shot1", "line1");
   }
   assert.deepEqual(errors, []);
 } catch (e) {
