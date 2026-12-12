@@ -2,29 +2,29 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/selection.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/direct.md) · [Look inside the agent](server/agent.mjs)
 
-![A single strand follows three selected cards around an inside corner](docs/selection/corner.png)
+![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
 
 ## Point, speak, send
 
 The board holds a 30-second spot for Sola, a fictional orange soda. Play it once to hear which lines go with which pictures. Select any shot or line to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
-Try dragging a shot up out of the row. Shift-click another object or drag a box around several to move them together. One strand wraps the group. Press **S** to carry it into a plan, or Shift-click with the string already out. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving a shot keeps its place in the ad.
+1. Click **Line 2**. The string wraps it. Shift-click to add or remove a card, or drag from empty space to stretch the string into a box. Release and it settles around the cards the box touched.
+2. Press **V** and say “use the deeper voice for this line.” Press **V** again to stop. The words stay with your selection. You can make another selection and keep going.
+3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Select the line to check its new speaker or play it back.
 
-1. Click the white disc, drag its strand onto something or press **S**. Let go. The string stays out.
-2. Click a shot and watch the string travel around it. Drag from **First look** to **Line 3** to pair them. Dots gather between the two cards while the strand follows your hand. Start in open space to draw a circle, underline or scribble.
-3. **V** starts and stops voice. Try resting the pointer over Line 2 and saying “use the deeper voice for this line.” Move to another card to keep talking. Hover a card afterward to see its words in the bottom bar.
-4. Press **Enter** to send. You can stop talking, listen back to the spot in between plans, or think for a moment without a silence detector deciding when you're done.
-5. Watch the strand wind back into the disc. The new assignment keeps a dotted link as you move either card. Select a shot to audition or restore its assignment. Select a line to change its speaker or wording.
+To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Dots gather between them. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
+
+While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving a shot keeps its place in the ad.
 
 Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. DialKit starts folded and saves your variations in this browser on this site.
 
-**S** and **V** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** puts the string away while planning. **⌘ Z** undoes an edit. The project title opens the reset control.
+**S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
 
 ## Try a miss
 
-Start with a fresh board. Draw from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
+Start with a fresh board. Press **S**, drag from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
 
 The agent uses the snapped line. Because the pointer landed outside the card, the string changes colour and stays. The bottom bar names the match. **Drag from Line 2 onto Line 3** and hit Enter again. That first change is rolled back before the new one is applied. You can also redraw or give a spoken correction.
 
@@ -66,6 +66,7 @@ The speech adapter sends multipart audio to `/speech-to-text` and text to `/text
 - `npm test` checks geometry, tool behavior and rollback without network calls.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
+- `node tests/select-voice.mjs` checks voice on one or several cards, typing and demo access. `node tests/marquee.mjs` checks all four edges of the string box, selection while speaking and deliberate drawing.
 - `node tests/canvas.mjs` checks moved targets, group selection, the camera, dot links and history with a controlled agent response.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
 - `node tests/pointing.mjs` checks voice timing, passing over a card, undo and freehand drawing with a controlled transcript.
