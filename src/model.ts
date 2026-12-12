@@ -197,6 +197,37 @@ export function classify(
   };
 }
 
+// Speech can correct a snap without another drag. Only a single changed
+// assignment can disambiguate the endpoints of a single submitted link.
+export function resolvedLink(
+  mark: Mark,
+  before: Board,
+  after: Board,
+  boxes: Map<string, DOMRect>,
+): Mark {
+  const changed = after.shots.filter((s, i) => s.line !== before.shots[i].line);
+  if (changed.length !== 1) return mark;
+  const shot = changed[0];
+  const reversed = before.lines.some((l) => l.id === mark.from);
+  const [from, to] = reversed ? [shot.line, shot.id] : [shot.id, shot.line];
+  if (mark.from === from && mark.to === to) return mark;
+  const a = boxes.get(from),
+    b = boxes.get(to);
+  if (!a || !b) return mark;
+  const center = (box: DOMRect) => ({
+    x: box.left + box.width / 2,
+    y: box.top + box.height / 2,
+  });
+  return {
+    ...mark,
+    from,
+    to,
+    through: [from, to],
+    points: [center(a), center(b)],
+    uncertain: false,
+  };
+}
+
 // Focus is evidence about timing. Keep the uncut transcript as well, since
 // someone can point before or after they say a word like "this".
 export function alignSpeech(

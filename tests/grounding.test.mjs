@@ -201,3 +201,32 @@ test("erasing a paused clip mark invalidates its old frame", () => {
     assert.deepEqual(result.board, board);
   }
 });
+
+test("spoken repair redraws the accepted pair in the original drawing direction", async () => {
+  const { resolvedLink } = await import("../src/model.ts");
+  const target = structuredClone(board);
+  target.shots[0].line = "line3";
+  const boxes = new Map([
+    ["shot1", { left: 0, top: 0, width: 90, height: 70 }],
+    ["line3", { left: 200, top: 100, width: 100, height: 100 }],
+  ]);
+  for (const reversed of [false, true]) {
+    const [from, to] = reversed ? ["line2", "shot1"] : ["shot1", "line2"];
+    const mark = {
+      kind: "link",
+      from,
+      to,
+      through: [from, to],
+      points: [],
+      uncertain: true,
+    };
+    const fixed = resolvedLink(mark, board, target, boxes);
+    const pair = reversed ? ["line3", "shot1"] : ["shot1", "line3"];
+    assert.deepEqual([fixed.from, fixed.to], pair);
+    assert.deepEqual(fixed.through, pair);
+    assert.deepEqual(fixed.points[reversed ? 0 : 1], { x: 250, y: 150 });
+    assert.equal(fixed.uncertain, false);
+    assert.equal(resolvedLink(mark, board, board, boxes), mark);
+    assert.equal(mark.uncertain, true);
+  }
+});
