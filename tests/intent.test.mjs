@@ -99,3 +99,8 @@ test("undo needs history and swaps keep audio at its old timing", () => {
   assert.equal(changed.board.shots[0].name, "First look");
   assert.equal(changed.board.shots[0].line, "line1");
 });
+test("starting in the gutter keeps a freehand stroke even near a card", () => {
+  const stroke = mark({ x: 96, y: 64 }, end);
+  assert.equal(stroke.kind, "stroke");
+  assert.equal(stroke.from, undefined);
+});

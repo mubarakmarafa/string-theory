@@ -142,6 +142,12 @@ export class Traveller {
     this.lead = undefined;
     this.route = undefined;
   }
+  follow(point: Point) {
+    this.path = [point];
+    this.lead = point;
+    this.route = undefined;
+    this.lifted = -Infinity;
+  }
   step(
     t: number,
     dt: number,
@@ -184,7 +190,11 @@ export class Traveller {
     if (!this.path.length || distance(tip, this.path.at(-1)!) > 0.25)
       this.path.push(tip);
     const length = route
-      ? Math.min(320, route.length * 0.32)
+      ? Math.min(
+          320,
+          route.length * 0.32,
+          48 + Math.max(0, t - this.landing - 160) * 0.45,
+        )
       : Math.min(92, 53 + distance(this.lead, p) * 0.75);
     this.path = tail(this.path, length);
     return this.path;

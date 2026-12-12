@@ -348,7 +348,11 @@ header {
   box-shadow: var(--lift);
   transform: translateY(-2px);
 }
-:is(.selected, .focus, .changed, .current) > :is(.shot, .script-card) {
+.focus > :is(.shot, .script-card),
+.changed > :is(.shot, .script-card) {
+  box-shadow: var(--lift);
+}
+:is(.selected, .current) > :is(.shot, .script-card) {
   box-shadow:
     0 0 0 2px white,
     0 0 0 4px var(--purple),
@@ -536,19 +540,19 @@ input {
   pointer-events: none;
 }
 .strand {
-  filter: drop-shadow(0 1px 2px #6242ee44);
+  filter: saturate(0.75);
 }
 .strand.review {
   filter: hue-rotate(108deg);
 }
 .strand.working {
-  filter: drop-shadow(0 0 5px #6f3dfd);
+  filter: saturate(1);
 }
 .paper {
   top: 62px;
   pointer-events: auto;
   touch-action: none;
-  cursor: crosshair;
+  cursor: default;
 }
 .paper.working {
   cursor: progress;
@@ -571,7 +575,7 @@ input {
 .pull {
   height: auto;
   flex-direction: column;
-  gap: 0;
+  gap: 9px;
   padding: 0;
   touch-action: none;
   cursor: grab;
@@ -603,22 +607,33 @@ kbd {
 }
 .ball {
   display: block;
-  position: relative;
-  width: 78px;
-  height: 78px;
-  transition: transform 0.25s;
-}
-.ball canvas {
-  width: 125%;
-  height: 125%;
-  inset: -12.5%;
-  position: absolute;
-}
-.ball canvas:last-child {
-  filter: drop-shadow(0 4px 4px #6749ed38);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--lift);
+  transition: box-shadow 0.2s;
 }
 .pull:hover .ball {
-  transform: translateY(-3px) scale(1.12);
+  box-shadow:
+    0 0 0 1px #0001,
+    0 3px 6px #0001,
+    0 10px 30px #29214f20;
+}
+.departing {
+  position: absolute;
+  bottom: 28px;
+  pointer-events: none;
+  animation: vanish 120ms 80ms both;
+}
+.dock.plan > :is(.hint, .tools) {
+  animation: arrive 150ms 145ms both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 .tools {
   padding: 6px;
@@ -637,11 +652,6 @@ kbd {
   width: 40px;
   padding: 0;
 }
-.tools .ball {
-  width: 44px;
-  height: 44px;
-  flex: none;
-}
 .recording {
   color: #c03525;
   background: #fff1ea;
@@ -657,17 +667,16 @@ kbd {
   text-align: center;
   max-width: 520px;
 }
-.tag,
-.arrow {
+.tag {
   position: fixed;
-  z-index: 4;
+  z-index: 8;
   pointer-events: none;
 }
 .tag,
 .tag:not(:disabled):hover {
   transform: translateX(-50%);
-  color: white;
-  background: var(--purple);
+  color: #433984;
+  background: white;
   height: 26px;
   font-size: 12px;
   gap: 5px;
@@ -682,14 +691,8 @@ kbd {
   width: 13px;
 }
 .tag.review {
+  color: white;
   background: #c64927;
-}
-.arrow {
-  width: 0;
-  height: 0;
-  border-left: 13px solid var(--purple);
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
 }
 .toast {
   position: fixed;
@@ -726,8 +729,8 @@ kbd {
     bottom: 16px;
   }
   .ball {
-    width: 64px;
-    height: 64px;
+    width: 54px;
+    height: 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -760,15 +763,13 @@ kbd {
 }
 .tag em {
   font-size: 11px;
-  border-right: 1px solid #fff5;
+  border-right: 1px solid #8885;
   padding-right: 7px;
   margin-right: 2px;
   font-style: normal;
-  color: #ffffffe0;
+  opacity: 0.78;
 }
-.tag.plan,
-.tag.review,
-.tag.done {
+.tag.link {
   cursor: grab;
   touch-action: none;
 }
@@ -792,14 +793,10 @@ kbd {
 .tag:hover .explanation {
   display: block;
 }
-.arrow.review {
-  border-left-color: #c64927;
-}
 .tag.review:not(:disabled):hover {
   background: #bc3f22;
 }
-.tag.done,
-.arrow.done {
+.tag.done {
   animation: vanish 0.55s 1.35s both;
 }
 @keyframes vanish {
@@ -808,15 +805,15 @@ kbd {
   }
 }
 .strand.idle {
-  z-index: 12;
+  z-index: 7;
+  filter: saturate(0.21) brightness(0.62);
 }
-.tools .listening {
-  animation: pulse 1.3s ease-in-out infinite alternate;
+.strand.plan {
+  z-index: 7;
 }
-@keyframes pulse {
-  to {
-    transform: scale(1.18);
-    filter: hue-rotate(46deg);
+@media (prefers-reduced-motion: reduce) {
+  .departing {
+    display: none;
   }
 }
 .assigned,

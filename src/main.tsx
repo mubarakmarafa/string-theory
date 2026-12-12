@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import { Board } from "./Board";
-import { Orb } from "./Orb";
+import { bridge } from "./thread";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
 import {
@@ -416,7 +416,8 @@ function Studio() {
     // A pull passes over other cards on its way out. Only the landing
     // counts. Once released, every subsequent stroke records the full path.
     function follow(e: PointerEvent) {
-      if (drag.current && planning) move(point(e));
+      if (planning && !(e.target as HTMLElement).closest(".paper"))
+        move(point(e));
     }
     function drop(e: PointerEvent) {
       if (!drag.current) return;
@@ -589,6 +590,7 @@ function Studio() {
         marks={marks}
         live={live}
         pointer={pointer}
+        areas={areas}
         listening={recording}
       />
       {!idle && (
@@ -617,8 +619,13 @@ function Studio() {
         />
       )}
       {marks.map((m, i) => {
-        const [a, b] = [m.points[0], m.points.at(-1)!],
-          mid = sample(m.points, 3)[1];
+        const box = m.to && areas.current.get(m.to);
+        const mid =
+          m.kind === "link"
+            ? bridge(areas.current.get(m.from!)!, areas.current.get(m.to!)!)[16]
+            : box && (m.kind === "point" || m.kind === "hover")
+              ? { x: box.right - 56, y: box.y - 6 }
+              : sample(m.points, 3)[1];
         const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
         const transcript = said.find(
           (s) => s.end >= m.at && s.start <= m.end,
@@ -628,21 +635,8 @@ function Studio() {
           m.kind === "link" && m.from?.slice(0, 4) !== m.to?.slice(0, 4);
         return (
           <div key={i}>
-            {m.kind === "link" && (
-              <span
-                className={"arrow " + phase}
-                style={{
-                  left: b.x,
-                  top: b.y,
-                  transform:
-                    "translate(-50%,-50%) rotate(" +
-                    Math.atan2(b.y - a.y, b.x - a.x) +
-                    "rad)",
-                }}
-              />
-            )}
             <button
-              className={"tag " + phase}
+              className={"tag " + phase + (m.kind === "link" ? " link" : "")}
               onPointerDown={(e) => {
                 if (working || m.kind !== "link") return;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -653,7 +647,10 @@ function Studio() {
                 };
               }}
               onPointerMove={(e) => {
-                if (retarget.current?.index === i) correct(point(e));
+                if (retarget.current?.index === i) {
+                  pointer.current = point(e);
+                  correct(point(e));
+                }
               }}
               onPointerCancel={() => {
                 retarget.current = null;
@@ -666,7 +663,7 @@ function Studio() {
               }}
               style={{
                 left: Math.min(innerWidth - 135, Math.max(135, mid.x)),
-                top: Math.max(90, mid.y - 23),
+                top: Math.max(74, mid.y - 13),
               }}
               onClick={() => {
                 const wasDragged = retarget.current?.dragged;
@@ -741,19 +738,20 @@ function Studio() {
             }}
             onPointerUp={(e) => {
               drag.current = null;
-              if (idle) start({ x: innerWidth / 2, y: innerHeight - 170 });
+              if (idle) start(point(e));
             }}
             onClick={(e) => {
               if (!e.detail) start();
             }}
           >
-            <Orb phase={phase} listening={false} />
+            <span className="ball" aria-hidden />
             <span>
               Pull string <kbd>{keys.pull}</kbd>
             </span>
           </button>
         ) : (
           <>
+            {planning && <span className="ball departing" aria-hidden />}
             <div className="hint" aria-live="polite">
               {label ||
                 (mic.busy
@@ -762,8 +760,8 @@ function Studio() {
                     ? "Listening…"
                     : said.at(-1)?.text ||
                       (targets.length
-                        ? "Keep marking or press Enter to send"
-                        : "Draw a link, circle a shot, or point and speak"))}
+                        ? "Point to another object or press Enter to send"
+                        : "Point and speak, click a card or drag between two"))}
             </div>
             <div className="tools floating">
               <button
@@ -772,7 +770,7 @@ function Studio() {
                 disabled={working}
                 onClick={() => (review || done ? pullBack() : reset())}
               >
-                <Orb phase={phase} listening={recording} />
+                <X />
               </button>
               {planning && (
                 <>

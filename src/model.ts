@@ -102,7 +102,7 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
   const ps = mark.points,
     a = ps[0],
     b = ps.at(-1)!;
-  const from = hit(a, boxes, 18),
+  const from = hit(a, boxes),
     to = hit(b, boxes, 18);
   const dx = Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x));
   const dy = Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y));
@@ -128,7 +128,7 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
           : "stroke";
   // A near miss between cards is a tentative snap. Keep the inferred
   // destination visible until the author accepts or repairs it.
-  const uncertain = kind === "link" && (!hit(a, boxes) || !hit(b, boxes));
+  const uncertain = kind === "link" && !hit(b, boxes);
   return {
     ...mark,
     from,
