@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
+import { VoiceMeter } from "./voiceWave";
 
 export async function request(action: string, body: object) {
   const response = await fetch("/api/studio", {
@@ -20,6 +21,15 @@ export async function request(action: string, body: object) {
 const cache = new Map<string, string>();
 export function usePlayer(board: Board, notice: (s: string) => void) {
   const [media] = useState(() => new Audio());
+  const [replyLevel] = useState(() => new VoiceMeter());
+  const speaking = useRef(false);
+  useEffect(
+    () => () => {
+      replyLevel.stop();
+      media.pause();
+    },
+    [media, replyLevel],
+  );
   const run = useRef(0),
     timer = useRef(0);
   const [playing, setPlaying] = useState(""),
@@ -28,6 +38,8 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     clearInterval(timer.current);
     run.current++;
     media.pause();
+    speaking.current = false;
+    replyLevel.stop();
     setPlaying("");
     setElapsed(0);
   }
@@ -48,6 +60,18 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       if (preview !== "board" && id === run.current) stop();
     };
     await a.play();
+    if (preview === "reply" && id === run.current) {
+      speaking.current = true;
+      // Meter a copy so analysis can never interrupt confirmation playback.
+      const source = a as HTMLAudioElement & {
+        captureStream?: () => MediaStream;
+      };
+      try {
+        if (source.captureStream) replyLevel.start(source.captureStream());
+      } catch {
+        // Some browsers can play a response but cannot expose its samples.
+      }
+    }
   }
   function play(id: string) {
     stop();
@@ -81,7 +105,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       }
     }, 60);
   }
-  return { playing, elapsed, play, stop, playText };
+  return { playing, elapsed, play, stop, playText, replyLevel, speaking };
 }
 
 export function useSpeech(
@@ -91,6 +115,7 @@ export function useSpeech(
 ) {
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
+  const [level] = useState(() => new VoiceMeter());
   const rec = useRef<MediaRecorder | null>(null),
     segment = useRef<Speech | null>(null);
   const pending = useRef<Promise<void> | null>(null),
@@ -129,6 +154,8 @@ export function useSpeech(
       segment.current = s;
       const parts: Blob[] = [];
       recorder.ondataavailable = (e) => parts.push(e.data);
+      recorder.start();
+      level.start(stream);
       setRecording(true);
       setBusy(false);
       pending.current = new Promise<void>((resolve) => {
@@ -139,6 +166,7 @@ export function useSpeech(
           clearTimeout(timeout);
           acquired.getTracks().forEach((t) => t.stop());
           if (epoch !== generation.current) return resolve();
+          level.stop();
           rec.current = null;
           setRecording(false);
           setBusy(true);
@@ -172,10 +200,12 @@ export function useSpeech(
           }
         };
       });
-      recorder.start();
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      if (epoch !== generation.current) return;
+      level.stop();
       rec.current = null;
+      segment.current = null;
       setBusy(false);
       setRecording(false);
       notice("Microphone unavailable. Check browser permissions.");
@@ -183,6 +213,7 @@ export function useSpeech(
   }
   function cancel() {
     generation.current++;
+    level.stop();
     if (rec.current?.state === "recording") rec.current.stop();
     rec.current = null;
     segment.current = null;
@@ -191,5 +222,5 @@ export function useSpeech(
     setRecording(false);
   }
   useEffect(() => () => cancel(), []);
-  return { recording, busy, toggle, focus, forget, cancel, pending };
+  return { recording, busy, toggle, focus, forget, cancel, pending, level };
 }

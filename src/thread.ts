@@ -233,7 +233,7 @@ export class Traveller {
     dt: number,
     p: Point,
     route: ReturnType<typeof track> | undefined,
-    listening: boolean,
+    energy: number,
   ) {
     // A new pickup can intercept a return anywhere along its route.
     if (this.trip) {
@@ -281,8 +281,8 @@ export class Traveller {
         p,
         Math.min(k, maxStep / Math.max(1, distance(this.lead, p))),
       );
-      this.angle += dt * (listening ? 0.007 : 0.0046);
-      const r = (listening ? 15 : 11.5) + 1.6 * Math.sin(t * 0.0032);
+      this.angle += dt * (0.0046 + 0.0024 * energy);
+      const r = 11.5 + 3.5 * energy + 1.6 * Math.sin(t * 0.0032);
       tip = {
         x: this.lead.x + r * Math.cos(this.angle),
         y: this.lead.y + r * Math.sin(this.angle),

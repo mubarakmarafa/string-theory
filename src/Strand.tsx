@@ -3,6 +3,7 @@ import { Rive, RuntimeLoader, Fit, Layout } from "@rive-app/canvas";
 import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
+import { voiceWave } from "./voiceWave";
 import { coil, track, Traveller } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
@@ -11,7 +12,9 @@ type Props = {
   marks: Mark[];
   live: { current: Mark | null };
   pointer: { current: Point | null };
-  listening: boolean;
+  level: { readonly current: number };
+  reply: { readonly current: number };
+  speaking: { readonly current: boolean };
   areas: { current: Map<string, DOMRect> };
 };
 const pi = Math.PI;
@@ -53,7 +56,7 @@ export function Strand(props: Props) {
           ]),
         }));
         el.dataset.engine = "rive";
-        let old: Props | undefined;
+
         const frozen: (Mark | undefined)[] = [];
         const strand = new Traveller();
         let button: Element | null = null;
@@ -65,7 +68,7 @@ export function Strand(props: Props) {
         function tick(t: number) {
           raf = requestAnimationFrame(tick);
           const state = latest.current;
-          const { phase, marks, pointer, live, listening, areas } = state;
+          const { phase, marks, pointer, live, areas } = state;
           const boxes = areas.current;
           if (prev !== phase) {
             since = t;
@@ -82,7 +85,7 @@ export function Strand(props: Props) {
           )
             return;
           last = t;
-          if (dirty || old?.listening !== listening) {
+          if (dirty) {
             frozen.length = 0;
             if (phase === "idle") {
               button = document.querySelector(".pull");
@@ -90,7 +93,7 @@ export function Strand(props: Props) {
               lift = 0;
             }
           }
-          old = state;
+
           dirty = false;
           const sx = 1200 / innerWidth,
             sy = 800 / innerHeight;
@@ -114,6 +117,13 @@ export function Strand(props: Props) {
             review = phase === "review";
           const fade =
             phase === "done" ? Math.min(1, Math.max(0, (age - 1200) / 680)) : 0;
+          const energy = reduced
+            ? 0
+            : Math.max(
+                state.level.current,
+                state.reply.current * 0.78,
+                state.speaking.current ? 0.14 : 0,
+              );
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const p = pointer.current;
@@ -138,7 +148,12 @@ export function Strand(props: Props) {
               const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
-            paint(used++, points, (1 - fade) * 0.92, 2.35);
+            paint(
+              used++,
+              mark === stroke ? voiceWave(points, t, energy) : points,
+              (1 - fade) * 0.92,
+              2.35,
+            );
           }
 
           // Keep the same path slot for the disc, pickup, cursor and card rims.
@@ -193,7 +208,7 @@ export function Strand(props: Props) {
                 dt,
                 p ?? strand.path.at(-1) ?? route!.at(0),
                 route,
-                listening,
+                energy,
               );
             }
           }
@@ -202,10 +217,12 @@ export function Strand(props: Props) {
           const tip = slots - 1;
           if (path.length) {
             const atRest = phase === "idle" && !strand.returning;
-            const pts = atRest ? path : sample(path, knots);
-            if (!reduced && (listening || busy)) {
+            const pts = atRest
+              ? path
+              : voiceWave(sample(path, knots), t, energy);
+            if (!reduced && busy) {
               pts.forEach((p, i) => {
-                p.y += Math.sin(t * 0.018 + i * 0.34) * (busy ? 1.65 : 0.85);
+                p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
               });
             }
             paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);

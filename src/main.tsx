@@ -622,7 +622,9 @@ function Studio() {
         live={live}
         pointer={pointer}
         areas={areas}
-        listening={recording}
+        level={mic.level}
+        reply={player.replyLevel}
+        speaking={player.speaking}
       />
       {!idle && (
         <div

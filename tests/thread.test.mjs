@@ -30,18 +30,17 @@ test("the waiting coil unwinds to its own tip and leaves no tether", () => {
   const cursor = { x: 950, y: 110 };
   // The first frame must retain the whole coil, including on a wide turn.
   assert.ok(
-    Math.abs(
-      length(flight.step(0, 10, cursor, undefined, false)) - length(path),
-    ) < 0.001,
+    Math.abs(length(flight.step(0, 10, cursor, undefined, 0)) - length(path)) <
+      0.001,
   );
   for (let t = 10; t < 135; t += 10) {
     assert.deepEqual(
-      flight.step(t, 10, cursor, undefined, false).at(-1),
+      flight.step(t, 10, cursor, undefined, 0).at(-1),
       path.at(-1),
     );
   }
   for (let t = 140; t <= 1400; t += 10) {
-    const pts = flight.step(t, 10, cursor, undefined, false);
+    const pts = flight.step(t, 10, cursor, undefined, 0);
     assert.ok(length(pts) <= 92.001);
   }
   assert.ok(flight.path.every((p) => distance(p, cursor) < 16));
@@ -86,7 +85,7 @@ test("the moving end leaves the card, travels and winds into the live coil", () 
   const homeAt = (t) => coil(center, 20, t / 1000);
   const point = { x: 202, y: 120 };
   flight.follow(point);
-  for (let t = 0; t < 1200; t += 16) flight.step(t, 16, point, orbit, false);
+  for (let t = 0; t < 1200; t += 16) flight.step(t, 16, point, orbit, 0);
   const tip = flight.path.at(-1);
   assert.deepEqual(flight.home(1200, homeAt(1200)).at(-1), tip);
   assert.ok(flight.returning);
@@ -111,7 +110,7 @@ test("intercepting the return carries on from the current tip", () => {
   const home = coil({ x: 700, y: 700 }, 20, 0);
   flight.home(0, home);
   const tip = flight.home(260, home).at(-1);
-  const next = flight.step(276, 16, p, undefined, false);
+  const next = flight.step(276, 16, p, undefined, 0);
   assert.ok(distance(tip, next.at(-1)) < 75);
   assert.equal(flight.returning, false);
 });
