@@ -10,8 +10,16 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { type Board as Scene, timings, voices, names, time } from "./model";
+import { type Board as Scene, timings, voices, lines, time } from "./model";
+import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
+
+const envelopes: Record<string, number[]> = peaks;
+function assignment(board: Scene, id: string, index: number) {
+  const shots = board.shots.flatMap((s, i) => (s.line === id ? [i] : []));
+  if (shots.length === 1 && shots[0] === index) return time(timings[index]);
+  return shots.length ? "Shot " + shots.map((i) => i + 1).join(", ") : "Unused";
+}
 
 export function Photo({ image }: { image: number }) {
   return (
@@ -115,6 +123,16 @@ export function Board({
             <div className="caption">
               <span>0{i + 1}</span>
               {shot.name}
+              {shot.line !== board.lines[i].id && (
+                <button
+                  className="assigned"
+                  onClick={() => player.play(shot.id)}
+                  title="Hear the assigned line"
+                >
+                  {player.playing === shot.id ? <Pause /> : <AudioLines />}
+                  {board.lines.find((l) => l.id === shot.line)?.name}
+                </button>
+              )}
               <span className="spacer" />
               <button
                 className="icon tiny"
@@ -153,6 +171,21 @@ export function Board({
                     </select>
                   </label>
                 </div>
+                {shot.line !== board.lines[i].id && (
+                  <button
+                    className="restore"
+                    onClick={() =>
+                      apply({
+                        ...board,
+                        shots: board.shots.map((s) =>
+                          s === shot ? { ...s, line: board.lines[i].id } : s,
+                        ),
+                      })
+                    }
+                  >
+                    Restore {board.lines[i].name}
+                  </button>
+                )}
                 <small>Swap shot with</small>
                 <div className="choices">
                   {board.shots.map((s) => (
@@ -244,19 +277,7 @@ export function Board({
                 {line.name}
                 <span className="spacer" />
                 <span className="assignment">
-                  {board.shots
-                    .flatMap((s, j) =>
-                      s.line === line.id
-                        ? [String(j + 1).padStart(2, "0")]
-                        : [],
-                    )
-                    .join(" · ") !== String(i + 1).padStart(2, "0")
-                    ? board.shots
-                        .flatMap((s, j) =>
-                          s.line === line.id ? ["Shot " + (j + 1)] : [],
-                        )
-                        .join(", ") || "Unused"
-                    : time(timings[i])}
+                  {assignment(board, line.id, i)}
                 </span>
               </div>
               <p>{line.text}</p>
@@ -265,27 +286,21 @@ export function Board({
                   "wave " + (player.playing === line.id ? "playing" : "")
                 }
               >
-                {Array.from({ length: 62 }, (_, j) => (
-                  <i
-                    key={j}
-                    style={{
-                      height:
-                        3 +
-                        Math.abs(
-                          Math.sin(j * 73 + i) * Math.cos(j * 0.126 + i),
-                        ) *
-                          15 +
-                        "px",
-                      animationDelay: -j * 0.034 + "s",
-                    }}
-                  />
-                ))}
+                {envelopes[line.voice + "-" + lines.indexOf(line.text)]?.map(
+                  (height, j) => (
+                    <i
+                      key={j}
+                      style={{ height, animationDelay: -j * 0.034 + "s" }}
+                    />
+                  ),
+                ) ?? <small>Edited · Play to hear</small>}
               </span>
             </div>
             {selected === line.id && (
               <div className="popover object line-edit">
                 <div className="pop-head">
                   {line.name}
+                  {play(line.id)}
                   {close}
                 </div>
                 <textarea
@@ -294,6 +309,14 @@ export function Board({
                   onChange={(e) => setDraft(e.target.value)}
                   aria-label="Script wording"
                 />
+                {line.text !== lines[i] && (
+                  <button
+                    className="restore"
+                    onClick={() => setDraft(lines[i])}
+                  >
+                    Restore original wording
+                  </button>
+                )}
                 <div className="option">
                   <select
                     aria-label="Voice"

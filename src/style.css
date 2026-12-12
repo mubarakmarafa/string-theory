@@ -811,3 +811,36 @@ kbd {
     filter: hue-rotate(46deg);
   }
 }
+.assigned,
+.restore {
+  height: 23px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-weight: 500;
+  font-size: 11px;
+  gap: 4px;
+  color: #6343be;
+  background: #f0ecfd;
+}
+.assigned svg {
+  width: 14px;
+}
+.restore {
+  display: flex;
+  margin-bottom: 9px;
+}
+.wave small {
+  font-size: 11px;
+}
+@media (max-width: 1120px) {
+  .caption {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .assigned {
+    padding: 0 4px;
+  }
+  .assigned svg {
+    display: none;
+  }
+}
