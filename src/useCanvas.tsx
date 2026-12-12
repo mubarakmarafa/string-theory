@@ -34,6 +34,7 @@ type Gesture = {
   start: Point;
   view: Camera;
   previous: string[];
+  additive: boolean;
   id?: string;
   moving: Card[];
   others: Card[];
@@ -105,6 +106,7 @@ export function useCanvas({
   const [picked, setPicked] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [hand, setHand] = useState(false);
+  const [extending, setExtending] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   const space = useRef<number | null>(null);
   const blockClick = useRef(false);
@@ -152,6 +154,7 @@ export function useCanvas({
       setPreview(null);
     }
     setHand(false);
+    setExtending(false);
     space.current = null;
   }
 
@@ -228,7 +231,8 @@ export function useCanvas({
         target?.closest("textarea,input,select,[contenteditable],.popover")
       )
         return;
-      if (e.key === " ") {
+      if (e.key === "Shift") setExtending(true);
+      else if (e.key === " ") {
         if (keyboardButton && keyboardButton === target) return;
         e.preventDefault();
         space.current = performance.now();
@@ -237,6 +241,7 @@ export function useCanvas({
         fitFromKeyboard();
     }
     function up(e: KeyboardEvent) {
+      if (e.key === "Shift") setExtending(false);
       if (e.key !== " " || space.current === null) return;
       if (performance.now() - space.current < 300 && !gesture.current) tap();
       space.current = null;
@@ -263,13 +268,17 @@ export function useCanvas({
     const target = e.target as Element;
     if (target.closest(".popover")) return;
     const pan = e.button === 1 || space.current !== null;
-    if (!pan && target.closest("button:not(.shot),input,select,textarea,a"))
+    const id = target.closest<HTMLElement>("[data-card]")?.dataset.card;
+    if (
+      !pan &&
+      !(id && e.shiftKey) &&
+      target.closest("button:not(.shot),input,select,textarea,a")
+    )
       return;
     if (pan) {
       e.preventDefault();
       if (space.current !== null) space.current = -Infinity;
     }
-    const id = target.closest<HTMLElement>("[data-card]")?.dataset.card;
     const { cards, board } = measure(e.currentTarget, camera);
     const ids = id && picked.includes(id) ? picked : [id];
     const moving = cards
@@ -281,6 +290,7 @@ export function useCanvas({
       start: here(e),
       view,
       previous: picked,
+      additive: e.shiftKey,
       id,
       moving,
       others: cards.filter((c) => !ids.includes(c.id)),
@@ -298,7 +308,9 @@ export function useCanvas({
       if (Math.hypot(dx, dy) < 4) return;
       g.active = true;
       select("");
-      if (g.kind === "move") setPicked(g.moving.map((c) => c.id));
+      // Keep the order of selection, even though moving cards stack by depth.
+      if (g.id && g.kind === "move" && !g.previous.includes(g.id))
+        setPicked([g.id]);
     }
     if (g.kind === "pan") {
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy });
@@ -360,11 +372,11 @@ export function useCanvas({
     const next = move(e);
     gesture.current = null;
     setPreview(null);
-    blockClick.current = g.active || g.kind === "pan" || e.shiftKey;
+    blockClick.current = g.active || g.kind === "pan" || g.additive;
     if (next) commit(next);
     if (!g.active && g.kind !== "pan") {
       const id = g.id;
-      if (e.shiftKey && id) {
+      if (g.additive && id) {
         select("");
         setPicked(
           picked.includes(id)
@@ -377,6 +389,7 @@ export function useCanvas({
   const surfaceProps = {
     ref: surface,
     "data-gesture": preview?.kind ?? (hand ? "hand" : undefined),
+    "data-extending": extending ? "" : undefined,
     onPointerDownCapture: begin,
     onPointerMove: move,
     onPointerUp: finish,
@@ -411,6 +424,7 @@ export function useCanvas({
       view,
       layout: preview?.layout ?? layout,
       picked: enabled ? picked : [],
+      pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
     },
   };
@@ -420,6 +434,7 @@ export function useCanvas({
     zoomBy,
     fit,
     boardProps,
+    picked: boardProps.canvas.picked,
     overlay,
     busy: !!preview || hand,
     clearSelection: () => setPicked([]),
