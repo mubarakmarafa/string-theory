@@ -1,0 +1,62 @@
+main .surface {
+  background-color: var(--paper);
+}
+main .surface :is(.shot, .script-card) {
+  border-radius: var(--card-radius);
+}
+main .field {
+  opacity: var(--field-opacity);
+}
+main :is(.field-dots, .field-live) {
+  filter: var(--dot-filter);
+}
+main .field-link {
+  opacity: var(--link-opacity);
+}
+main .shimmer {
+  opacity: var(--light-opacity);
+  filter: var(--light-filter);
+}
+
+@media (max-height: 780px) {
+  main .dock,
+  main .strand {
+    --disc-size: calc(var(--orb-diameter, 62px) - 8px);
+  }
+}
+
+/* Keep the closed dial beside Help, clear of both the cards and playback. */
+.dialkit-root .dialkit-panel-wrapper {
+  display: flex;
+}
+.dialkit-root .dialkit-panel[data-position="bottom-right"] {
+  right: 68px;
+  bottom: 19px;
+}
+body .dialkit-root[data-theme="light"] {
+  font-family: "Inter Variable", sans-serif;
+  font-weight: 500;
+  line-height: normal;
+  --dial-glass-bg: white;
+  --dial-shadow: var(--lift);
+  --dial-shadow-collapsed: var(--raised);
+  --dial-focus-ring: var(--purple);
+}
+.dialkit-root .dialkit-panel-inner[data-collapsed="true"] {
+  border-color: transparent;
+}
+/* A folded header contains only an absolutely positioned icon. Make its
+   keyboard focus ring and hit area match the whole visible button. */
+.dialkit-panel-inner[data-collapsed="true"] .dialkit-folder-header-top {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.dialkit-panel-inner[data-collapsed="true"]
+  .dialkit-folder-header-top:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
+}
+.dialkit-root .dialkit-panel-inner[data-collapsed="true"] .dialkit-panel-icon {
+  color: #5d5d5d;
+}

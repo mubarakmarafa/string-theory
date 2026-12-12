@@ -1,0 +1,111 @@
+import { DialRoot, DialStore, useDialKit, type DialConfig } from "dialkit";
+import type { CSSProperties } from "react";
+import controls from "dialkit/styles.css?raw";
+import "./tuning.css";
+
+// Reuse the board's local type. The upstream stylesheet imports a web font.
+const panelCSS = controls.replace(/^@import url\(.*?\);/m, "");
+const panelId = "string-theory";
+const settings = {
+  orb: {
+    _collapsed: true,
+    shape: {
+      type: "select",
+      options: [
+        { value: "coil", label: "Coil" },
+        { value: "loop", label: "Loop" },
+        { value: "orbit", label: "Orbit" },
+      ],
+      default: "coil",
+    },
+    diameter: [62, 44, 96, 1],
+    speed: [1, 0, 3, 0.05],
+  },
+  string: {
+    _collapsed: true,
+    stroke: [1, 0.5, 2, 0.05],
+    tail: [92, 40, 200, 1],
+    pace: [1, 0.2, 2.5, 0.05],
+    gap: [5, 2, 18, 1],
+    rounding: [19, 3, 50, 1],
+    wave: [1, 0, 2, 0.05],
+    light: [1, 0, 2, 0.05],
+  },
+  surface: {
+    _collapsed: true,
+    radius: [15, 0, 36, 1],
+    paper: "#fbfbfb",
+    dots: [0.6, 0, 1, 0.05],
+    links: [1, 0, 1.6, 0.05],
+  },
+  reset: { type: "action", label: "Reset tuning" },
+} satisfies DialConfig;
+
+export function useTuning() {
+  const { orb, string, surface } = useDialKit("Tune", settings, {
+    id: panelId,
+    persist: true,
+    defaultCollapsed: true,
+    onAction: (name) => {
+      if (name === "reset") DialStore.resetValues(panelId);
+    },
+  });
+  return {
+    orb: { ...orb, shape: orb.shape as "coil" | "loop" | "orbit" },
+    string,
+    surface,
+  };
+}
+export type Tuning = ReturnType<typeof useTuning>;
+
+export function tuningStyle({ orb, string, surface }: Tuning) {
+  // The field composites dots and links together. Keep that single opacity
+  // pass at the defaults and attenuate a layer only when it needs to differ.
+  const links = 0.6 * surface.links;
+  const alpha = Math.max(surface.dots, links, 0.001);
+  return {
+    "--orb-diameter": orb.diameter + "px",
+    "--disc-size": "var(--orb-diameter)",
+    "--card-radius": surface.radius + "px",
+    "--paper": surface.paper,
+    "--field-opacity": alpha,
+    "--dot-filter":
+      surface.dots < alpha ? "opacity(" + surface.dots / alpha + ")" : "none",
+    "--link-opacity": links / alpha,
+    "--light-opacity": Math.min(1, string.light),
+    "--light-filter":
+      string.light > 1
+        ? "drop-shadow(0 0 2px rgb(121 78 255 / " + (string.light - 1) + "))"
+        : "none",
+  } as CSSProperties;
+}
+
+export function TuningRoot() {
+  // React propagates events through the portal. Keep Enter and Space in
+  // the editor while someone adjusts a control with the keyboard.
+  return (
+    <div
+      onKeyDown={(event) => {
+        const { key, target } = event;
+        if (
+          (target as Element).closest("input, textarea, [contenteditable]") ||
+          ["Enter", " ", "Escape"].includes(key)
+        )
+          event.stopPropagation();
+      }}
+    >
+      <style>{panelCSS}</style>
+      <DialRoot
+        position="bottom-right"
+        theme="light"
+        defaultOpen={false}
+        onOpenChange={(open) => {
+          const el = document.activeElement;
+          if (!open && el instanceof HTMLElement && el.closest(".dialkit-root"))
+            el.blur();
+        }}
+        productionEnabled
+      />
+    </div>
+  );
+}
