@@ -13,16 +13,22 @@
     "@rive-app/canvas": "^2.59.0",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "surface-field": "github:angelolibero/surface-field#1674954a249b2e76aac1a83c8bfa1c3a4e5d543f",
+    "vgpu": "^0.6.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@webgpu/types": "^0.1.74",
     "playwright": "^1.66.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
+  },
+  "overrides": {
+    "@modelcontextprotocol/server": "^2.2.1"
   }
 }

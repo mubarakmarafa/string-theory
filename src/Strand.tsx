@@ -3,6 +3,7 @@ import { Rive, RuntimeLoader, Fit, Layout } from "@rive-app/canvas";
 import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
+import { createShimmer } from "./shimmer";
 import { voiceWave } from "./voiceWave";
 import { coil, track, Traveller } from "./thread";
 
@@ -21,6 +22,7 @@ const pi = Math.PI;
 // Input is sampled independently of the animated spine. A moving tip can never
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
+  const shine = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -32,6 +34,7 @@ export function Strand(props: Props) {
       since = 0;
     let dirty = true;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const light = createShimmer(shine.current!);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -218,15 +221,19 @@ export function Strand(props: Props) {
           if (path.length) {
             const atRest = phase === "idle" && !strand.returning;
             const pts = atRest
-              ? path
+              ? voiceWave(path, t, energy * 0.15)
               : voiceWave(sample(path, knots), t, energy);
             if (!reduced && busy) {
               pts.forEach((p, i) => {
                 p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
               });
             }
+            light.draw(atRest && !energy ? [] : pts, t, energy);
             paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);
-          } else if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
+          } else {
+            light.draw([], t, 0);
+            if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
+          }
           for (let i = used; i < tip; i++) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
@@ -239,10 +246,14 @@ export function Strand(props: Props) {
     return () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(raf);
+      light.dispose();
       rive.cleanup();
     };
   }, []);
   return (
-    <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    <>
+      <canvas aria-hidden ref={shine} className="shimmer" hidden />
+      <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    </>
   );
 }
