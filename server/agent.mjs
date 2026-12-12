@@ -6,6 +6,7 @@ import {
 } from "./runtime.mjs";
 import { readBoard, neighbors } from "../src/grounding.mjs";
 import { editable, selectedIds, activeFrame, voiceScope } from "./scope.mjs";
+import { wordingTarget } from "./wording.mjs";
 import { respond } from "./respond.mjs";
 
 export { readBoard };
@@ -395,10 +396,15 @@ export async function direct(input, key) {
         s.text,
       ),
     );
+  const target = !singleDial && wordingTarget(input);
+  const eligible = choices.filter(
+    (t) => t.function.name !== "alternate_take" || target,
+  );
   const available = input.inspector
-    ? choices.filter(
+    ? eligible.filter(
         (t) =>
           t.function.name === "control" ||
+          t.function.name === "alternate_take" ||
           t.function.name === "report" ||
           (t.function.name === "edit_cut" &&
             input.board.cuts?.some((c) => c.id === input.inspector)) ||
@@ -409,7 +415,7 @@ export async function direct(input, key) {
             !singleDial &&
             shot.enum.includes(input.inspector)),
       )
-    : choices;
+    : eligible;
   // The gesture already supplies both operands. A new clip has no ID
   // until the board accepts it, so only ask the model for the timing.
   const selection = input.marks.findLast(
@@ -420,6 +426,11 @@ export async function direct(input, key) {
       ? selection
       : null;
   let scopedTools = available.map((t) => {
+    if (t.function.name === "alternate_take" && target)
+      return tool("alternate_take", t.function.description, {
+        ...t.function.parameters.properties,
+        target: pick(target),
+      });
     // A card can point to a picture without being the picture. Let the
     // model choose a relation and resolve it against measured geometry.
     if (!input.inspector && t.function.name === "grade") {
@@ -450,6 +461,9 @@ export async function direct(input, key) {
   const guide = [
     instructions,
     choices === spokenTools ? grounding : "",
+    target
+      ? "Use alternate_take alone for a switch between two wordings or revising just one of them. A shot uses its assigned line. Preserve the other take and the current switch position unless asked to flip it. Do not rewrite the active line to create a switch."
+      : "",
     choices === spokenTools
       ? (singleDial ? "" : gradeInstructions) + " " + capabilities
       : "",

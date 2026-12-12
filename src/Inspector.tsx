@@ -132,6 +132,17 @@ export function Inspector({
   const i = draft.shots.findIndex((s) => s.id === id);
   const shot = draft.shots[i],
     line = draft.lines.find((l) => l.id === id);
+  const assigned = line ?? draft.lines.find((l) => l.id === shot?.line);
+  const wording = assigned?.wording;
+  const shared =
+    !!shot && draft.shots.some((s) => s !== shot && s.line === shot.line);
+  const replay = useRef(false);
+  // Wait for the player to see the new draft before auditioning the other take.
+  useLayoutEffect(() => {
+    if (!replay.current) return;
+    replay.current = false;
+    player.play(id);
+  }, [draft]);
   const mix = line && playbackSummary(line);
   const cut = draft.cuts.find((c) => c.id === id);
   const length = cut && cutTiming(draft, cut);
@@ -185,13 +196,17 @@ export function Inspector({
     setCompare(false);
     setError("");
     if (player.playing) {
-      const take = line && next.lines.find((item) => item.id === id);
+      const take = next.lines.find(
+        (item) => item.id === (shot ? next.shots[i].line : id),
+      );
       if (
-        take &&
+        assigned &&
+        take?.id === assigned.id &&
+        (!shot || next.shots[i].image === shot.image) &&
         player.playing === id &&
-        take.text === line.text &&
-        take.voice === line.voice &&
-        (take.sound?.start ?? 0) === (line.sound?.start ?? 0)
+        take.text === assigned.text &&
+        take.voice === assigned.voice &&
+        (take.sound?.start ?? 0) === (assigned.sound?.start ?? 0)
       )
         player.updateSound(take.sound);
       else player.stop();
@@ -207,7 +222,7 @@ export function Inspector({
   function editLine(fields: Partial<Board["lines"][number]>) {
     change({
       ...draft,
-      lines: draft.lines.map((l) => (l === line ? { ...l, ...fields } : l)),
+      lines: draft.lines.map((l) => (l === assigned ? { ...l, ...fields } : l)),
     });
   }
   async function ask() {
@@ -293,6 +308,39 @@ export function Inspector({
     });
   }
   const isPlaying = player.playing === id;
+  const wordingSwitch = assigned && wording && (
+    <>
+      <button
+        type="button"
+        role="switch"
+        className="wording-switch"
+        aria-checked={wording.on}
+        aria-describedby={shared ? "shared-wording" : undefined}
+        disabled={shared || !assigned.text.trim()}
+        title={shared ? undefined : wording.other}
+        onClick={() => {
+          replay.current = isPlaying && wording.other !== assigned.text;
+          editLine({
+            text: wording.other,
+            wording: {
+              ...wording,
+              other: assigned.text.trim(),
+              on: !wording.on,
+            },
+          });
+        }}
+      >
+        {wording.name}
+        <span aria-hidden="true" />
+      </button>
+      {shared && (
+        <p id="shared-wording" className="quote">
+          Several shots use this line. Open {assigned.name} to switch them
+          together.
+        </p>
+      )}
+    </>
+  );
   const play = (
     <button
       className="mini-play"
@@ -650,9 +698,8 @@ export function Inspector({
                     </select>
                   </label>
                 </div>
-                <p className="quote">
-                  {draft.lines.find((l) => l.id === shot.line)?.text}
-                </p>
+                {wordingSwitch}
+                <p className="quote">{assigned?.text}</p>
                 {shot.line !== draft.lines[i].id && (
                   <button
                     className="text-button"
@@ -713,6 +760,7 @@ export function Inspector({
                     ))}
                   </select>
                 </div>
+                {wordingSwitch}
                 {mix && <p className="quote">{mix}</p>}
                 {line.dials?.map((d) => (
                   <Dial

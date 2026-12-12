@@ -118,6 +118,12 @@ export function readBoard(board, layout = {}, world = layout) {
     lines: board.lines.map((line) => ({
       ...card(line, "line"),
       sound: line.sound,
+      wording: line.wording && {
+        name: line.wording.name,
+        selected: line.wording.on ? "alternate" : "original",
+        original: line.wording.on ? line.wording.other : line.text,
+        alternate: line.wording.on ? line.text : line.wording.other,
+      },
       text: line.text,
       voice: ["Mara", "Leo"][line.voice],
       usedBy: board.shots.filter((s) => s.line === line.id).map((s) => s.id),

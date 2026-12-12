@@ -196,6 +196,47 @@ main:has(.inspector[open]) .strand {
   flex: 1;
   justify-content: space-between;
 }
+.wording-switch {
+  width: calc(100% + 12px);
+  height: auto;
+  margin: 6px -6px 0;
+  padding: 7px 6px;
+  justify-content: space-between;
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wording-switch span {
+  flex: none;
+  width: 32px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #c5c5c9;
+}
+.wording-switch span::before {
+  content: "";
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--raised);
+}
+.wording-switch[aria-checked="true"] span {
+  background: var(--purple);
+}
+.wording-switch[aria-checked="true"] span::before {
+  transform: translateX(13px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wording-switch span,
+  .wording-switch span::before {
+    transition:
+      background 150ms,
+      transform 150ms;
+  }
+}
 .inspector-panel select {
   height: 34px;
   font-size: 13px;

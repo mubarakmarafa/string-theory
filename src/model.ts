@@ -82,6 +82,8 @@ export const initial = {
     name: "Line " + (i + 1),
     voice: 0,
     sound: undefined as Sound | undefined,
+    wording: undefined as
+      { name: string; on: boolean; other: string } | undefined,
     dials: undefined as Control<Sound>[] | undefined,
   })),
 };

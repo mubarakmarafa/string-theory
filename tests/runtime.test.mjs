@@ -225,6 +225,7 @@ test("inspector calls cannot apply standard or custom controls to another card",
     assert.deepEqual(result.changed, []);
     assert.deepEqual(result.board, initial);
     assert.deepEqual(requests[attempt].tools.map((t) => t.name).sort(), [
+      "alternate_take",
       "control",
       "grade",
       "report",

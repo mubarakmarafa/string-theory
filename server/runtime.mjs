@@ -1,3 +1,4 @@
+import { wordingTool, editWording } from "./wording.mjs";
 import { controlRange } from "./ranges.mjs";
 import { editable, voiceScope } from "./scope.mjs";
 import { moveTool, moveCards } from "./move.mjs";
@@ -49,6 +50,7 @@ const actions = [
   [tidyTool, tidyCards],
   [joinTool, joinClips],
   [voiceTool, mixVoice],
+  [wordingTool, editWording],
   [clipTool, editCut],
   [controlTool, addControl],
 ];
@@ -221,6 +223,8 @@ export async function runPlan(input, calls, perform) {
       calls.find((c) => c.name === "report")?.args.question ||
         "Should I undo the last edit first?",
     );
+  if (calls.length > 1 && calls.some((c) => c.name === "alternate_take"))
+    return review("Can we set up the two readings on their own?");
   const special = (call) => apply.has(call.name);
   // Parallel tool calls may arrive in any order. Create clips before
   // trimming them, and make controls after their values are set.
