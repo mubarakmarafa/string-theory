@@ -94,8 +94,7 @@ function Menu({
       const pane = surface.getBoundingClientRect();
       const base = parent.getBoundingClientRect();
       const rect = anchor.getBoundingClientRect();
-      if (kind !== "cast")
-        menu.style.width = Math.min(320, Math.max(240, rect.width)) + "px";
+      if (kind !== "cast") menu.style.width = rect.width + "px";
       const width = menu.offsetWidth,
         height = menu.offsetHeight;
       const left = kind === "cast" ? rect.right - width : rect.left;
@@ -434,8 +433,9 @@ export function Board({
             {selected === line.id && (
               <Menu kind="line" view={view}>
                 <div className="pop-head">
-                  {line.name}
                   {play(line.id)}
+                  {line.name}
+                  <span className="spacer" />
                   {close}
                 </div>
                 <textarea
