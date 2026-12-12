@@ -79,3 +79,39 @@ test("one route wraps both cards, leaving both faces clear", () => {
   assert.deepEqual(orbit.at(0), orbit.at(orbit.length));
   assert.equal(orbit.at(orbit.closest({ x: 140, y: 110 })).y, 95);
 });
+test("the moving end leaves the card, travels and winds into the live coil", () => {
+  const flight = new Traveller();
+  const orbit = track(a, b);
+  const center = { x: 460, y: 740 };
+  const homeAt = (t) => coil(center, 20, t / 1000);
+  const point = { x: 202, y: 120 };
+  flight.follow(point);
+  for (let t = 0; t < 1200; t += 16) flight.step(t, 16, point, orbit, false);
+  const tip = flight.path.at(-1);
+  assert.deepEqual(flight.home(1200, homeAt(1200)).at(-1), tip);
+  assert.ok(flight.returning);
+  let last = tip,
+    travelled = false;
+  for (let t = 1216; t < 2300; t += 16) {
+    const path = flight.home(t, homeAt(t));
+    assert.ok(length(path) > 30);
+    assert.ok(distance(path.at(-1), last) < 60);
+    last = path.at(-1);
+    if (distance(last, center) > 115 && distance(last, tip) > 115)
+      travelled = true;
+  }
+  assert.ok(travelled);
+  assert.equal(flight.returning, false);
+  assert.deepEqual(flight.home(2300, homeAt(2300)), homeAt(2300));
+});
+test("intercepting the return carries on from the current tip", () => {
+  const flight = new Traveller();
+  const p = { x: 350, y: 280 };
+  flight.follow(p);
+  const home = coil({ x: 700, y: 700 }, 20, 0);
+  flight.home(0, home);
+  const tip = flight.home(260, home).at(-1);
+  const next = flight.step(276, 16, p, undefined, false);
+  assert.ok(distance(tip, next.at(-1)) < 75);
+  assert.equal(flight.returning, false);
+});

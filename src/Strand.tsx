@@ -3,7 +3,7 @@ import { Rive, RuntimeLoader, Fit, Layout } from "@rive-app/canvas";
 import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
-import { bridge, coil, track, Traveller } from "./thread";
+import { coil, track, Traveller } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
@@ -74,7 +74,13 @@ export function Strand(props: Props) {
           }
           const age = t - since;
           const dt = Math.min(48, t - last);
-          if (!dirty && phase === "idle" && (reduced || t - last < 33)) return;
+          if (
+            !dirty &&
+            phase === "idle" &&
+            !strand.returning &&
+            (reduced || t - last < 33)
+          )
+            return;
           last = t;
           if (dirty || old?.listening !== listening) {
             frozen.length = 0;
@@ -112,30 +118,19 @@ export function Strand(props: Props) {
           const drawing = stroke && stroke.points.length > 1;
           const p = pointer.current;
           const from = drawing ? hit(stroke.points[0], boxes) : undefined;
-          const to = drawing && p ? hit(p, boxes, 18) : undefined;
-          const connecting = from && to && from !== to;
-          // A pull from a card is a potential pairing. Only draw freely from open space.
-          const preview = drawing && (!from || connecting) ? stroke : null;
+          // Only freehand ink can stay on the board. A link is a route for
+          // the travelling strand itself. Its label keeps the pair editable.
+          const preview = drawing && !from ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
-            if ((mark.kind === "point" || mark.kind === "hover") && mark.to)
-              continue;
+            if (["point", "hover", "link"].includes(mark.kind)) continue;
             const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
               used++;
               continue;
             }
             frozen[used] = fixed ? mark : undefined;
-            const link =
-              mark.kind === "link" || (mark === stroke && connecting);
-            const ps = link
-              ? bridge(
-                  boxes.get(mark.from ?? from!)!,
-                  boxes.get(mark.to ?? to!)!,
-                )
-              : mark.kind === "point"
-                ? coil(mark.points[0], 6, 0)
-                : mark.points;
+            const ps = mark.points;
             const points = sample(ps, knots).map((p, j) => {
               if (reduced) return p;
               const k = j / (knots - 1);
@@ -143,12 +138,7 @@ export function Strand(props: Props) {
               const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
-            paint(
-              used++,
-              points,
-              (1 - fade) * (link ? 0.62 : 0.92),
-              link ? 1.8 : 2.35,
-            );
+            paint(used++, points, (1 - fade) * 0.92, 2.35);
           }
 
           // Keep the same path slot for the disc, pickup, cursor and card rims.
@@ -186,7 +176,8 @@ export function Strand(props: Props) {
               reduced ? 0 : t / 1000,
               lift,
             );
-            strand.rest(path);
+            if (reduced) strand.rest(path);
+            else path = strand.home(t, path);
           } else if (drawing && !from) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
@@ -206,24 +197,18 @@ export function Strand(props: Props) {
               );
             }
           }
+          if (strand.returning !== el.hasAttribute("data-returning"))
+            el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
           if (path.length) {
-            const pts = phase === "idle" ? path : sample(path, knots);
-            if (!reduced && (listening || busy || fade)) {
+            const atRest = phase === "idle" && !strand.returning;
+            const pts = atRest ? path : sample(path, knots);
+            if (!reduced && (listening || busy)) {
               pts.forEach((p, i) => {
-                p.y +=
-                  26 * fade +
-                  (listening || busy
-                    ? Math.sin(t * 0.018 + i * 0.34) * (busy ? 1.65 : 0.85)
-                    : 0);
+                p.y += Math.sin(t * 0.018 + i * 0.34) * (busy ? 1.65 : 0.85);
               });
             }
-            paint(
-              tip,
-              pts,
-              1 - fade,
-              phase === "idle" ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65,
-            );
+            paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);
           } else if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
           for (let i = used; i < tip; i++) {
             frozen[i] = undefined;

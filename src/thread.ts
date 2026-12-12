@@ -141,6 +141,56 @@ export function track(a: DOMRect, b?: DOMRect) {
   return { length, at, closest };
 }
 
+function pathLength(path: Point[]) {
+  return path.reduce(
+    (len, p, i) => (i ? len + distance(p, path[i - 1]) : 0),
+    0,
+  );
+}
+
+// Draw only as far as the travelling tip. Keep a fractional last segment
+// so slow movement through a bend doesn't jump from vertex to vertex.
+function prefix(path: Point[], progress: number) {
+  if (progress >= 1) return path;
+  const u = (path.length - 1) * progress;
+  const i = Math.floor(u);
+  return [...path.slice(0, i + 1), mix(path[i], path[i + 1], u - i)];
+}
+
+function tangent(a: Point, b: Point, reach: number) {
+  return mix(a, b, -reach / Math.max(distance(a, b), 0.01));
+}
+
+// Leave the rim along its tangent and bend into the first turn of the coil.
+// The coil keeps moving, so use its current coordinates on every frame.
+function tripHome(path: Point[], destination: Point[], start: number) {
+  const a = path.at(-1)!;
+  const span = distance(a, destination[0]);
+  const b = tangent(a, path.at(-2) ?? a, Math.min(112, span * 0.32));
+  const travel = Math.min(650, 240 + span * 0.55);
+  const initial = pathLength(path);
+  const trailing = Math.min(165, 65 + span * 0.2);
+  return (t: number, home: Point[]) => {
+    const fly = Math.min(1, (t - start) / travel);
+    const wind = Math.max(0, (t - start - travel) / 320);
+    if (wind >= 1) return home;
+    const d = home[0];
+    const c = tangent(d, home[1], Math.min(64, span * 0.22));
+    const arc = Array.from({ length: 49 }, (_, i) => {
+      const u = i / 48;
+      const mid = mix(b, c, u);
+      return mix(mix(mix(a, b, u), mid, u), mix(mid, mix(c, d, u), u), u);
+    });
+    const approach = prefix(arc, fly * fly * (2 - fly));
+    const wound = prefix(home, wind * (2 - wind));
+    const length = initial + (trailing - initial) * fly;
+    return tail(
+      [...path, ...approach.slice(1), ...(wind ? wound.slice(1) : [])],
+      length * (1 - wind) + pathLength(wound),
+    );
+  };
+}
+
 export class Traveller {
   path: Point[] = [];
   private lead?: Point;
@@ -151,12 +201,28 @@ export class Traveller {
   private offset = 0;
   private landing = 0;
   private origin?: Point;
+  private trip?: ReturnType<typeof tripHome>;
+  get returning() {
+    return !!this.trip;
+  }
+
+  home(t: number, points: Point[]) {
+    if (this.lead && this.path.length) {
+      this.trip ??= tripHome(this.path, points, t);
+      this.path = this.trip(t, points);
+      if (this.path !== points) return this.path;
+    }
+    this.rest(points);
+    return this.path;
+  }
   rest(points: Point[]) {
+    this.trip = undefined;
     this.path = points;
     this.lead = undefined;
     this.route = undefined;
   }
   follow(point: Point) {
+    this.trip = undefined;
     this.path = [point];
     this.lead = point;
     this.route = undefined;
@@ -169,13 +235,16 @@ export class Traveller {
     route: ReturnType<typeof track> | undefined,
     listening: boolean,
   ) {
+    // A new pickup can intercept a return anywhere along its route.
+    if (this.trip) {
+      this.trip = undefined;
+      this.lead = this.path.at(-1);
+      this.route = undefined;
+      this.lifted = -Infinity;
+    }
     if (!this.lead) {
       this.lifted = t;
-      this.restLength = this.path.reduce(
-        (length, point, i, path) =>
-          i ? length + distance(point, path[i - 1]) : 0,
-        0,
-      );
+      this.restLength = pathLength(this.path);
       this.lead = this.path.at(-1) ?? p;
     }
     // Draw the tail into the last visible point before that same tip takes off.
@@ -183,7 +252,7 @@ export class Traveller {
     if (age < 135 && this.path.length) {
       this.path = tail(
         this.path,
-        this.restLength * Math.pow(1 - age / 145, 1.5),
+        Math.max(8, this.restLength * Math.pow(1 - age / 145, 1.5)),
       );
       return this.path;
     }
@@ -191,17 +260,27 @@ export class Traveller {
       this.route = route;
       this.origin = this.path.at(-1) ?? p;
       this.offset = route?.closest(this.origin) ?? 0;
+      this.restLength = pathLength(this.path);
       this.landing = t;
       this.lead = this.origin;
     }
     const k = 1 - Math.exp(-dt / 35);
     let tip: Point;
     if (route) {
-      const progress = Math.min(1, (t - this.landing) / 145);
+      const progress = Math.min(1, (t - this.landing) / 180);
       this.offset += dt * Math.min(0.84, route.length / 1550) * progress;
-      tip = mix(this.origin!, route.at(this.offset), 1 - (1 - progress) ** 3);
+      tip = mix(
+        this.origin!,
+        route.at(this.offset),
+        progress * progress * (3 - 2 * progress),
+      );
     } else {
-      this.lead = mix(this.lead, p, k);
+      const maxStep = Math.min(80, 3 * dt);
+      this.lead = mix(
+        this.lead,
+        p,
+        Math.min(k, maxStep / Math.max(1, distance(this.lead, p))),
+      );
       this.angle += dt * (listening ? 0.007 : 0.0046);
       const r = (listening ? 15 : 11.5) + 1.6 * Math.sin(t * 0.0032);
       tip = {
@@ -217,8 +296,9 @@ export class Traveller {
           route.length * 0.32,
           48 + Math.max(0, t - this.landing - 160) * 0.45,
         )
-      : Math.min(92, 53 + distance(this.lead, p) * 0.75);
-    this.path = tail(this.path, length);
+      : Math.min(92, 47 + distance(this.lead, p) * 0.75);
+    const keep = this.restLength * Math.max(0, 1 - (t - this.landing) / 180);
+    this.path = tail(this.path, Math.max(keep, length));
     return this.path;
   }
 }

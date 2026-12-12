@@ -327,7 +327,6 @@ function Studio() {
     previous.current = board;
     setPhase("working");
     setFocus("");
-    pointer.current = null;
     setLabel("Reading your marks…");
     try {
       const res = await request("direct", {
