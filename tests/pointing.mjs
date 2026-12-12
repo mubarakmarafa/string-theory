@@ -2,6 +2,8 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { joinClips } from "../server/join.mjs";
+import { frameAt } from "../src/grounding.mjs";
+import { neutral } from "../src/model.ts";
 import { boardReady } from "./board-ready.mjs";
 
 const shots = process.env.SCREENSHOTS || "/tmp/string-checks";
@@ -20,6 +22,9 @@ const page = await browser.newPage({
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const plans = [];
+let edit, scene;
+const original = "Use this one here.";
+let transcript = original;
 const wait = (ms) => page.waitForTimeout(ms);
 const snap = (name) => page.screenshot({ path: shots + "/" + name + ".png" });
 const center = async (id) => {
@@ -27,13 +32,42 @@ const center = async (id) => {
   return [box.x + box.width / 2, box.y + box.height / 2];
 };
 try {
-  // Deterministic transcription timing. No audio or plan leaves this browser.
+  await page.addInitScript(() => {
+    const play = HTMLAudioElement.prototype.play;
+    HTMLAudioElement.prototype.play = function () {
+      window.reply = this;
+      return play.call(this);
+    };
+  });
+  // Inspect the same live context a spoken suggestion would use. Keep
+  // transcription deterministic and all audio and plans in this browser.
+  const url = "wss://example.invalid/voice";
+  await page.routeWebSocket(url, (socket) => {
+    socket.onMessage((data) => {
+      const { type, session } = JSON.parse(data);
+      if (type === "session.update")
+        scene = JSON.parse(
+          session.instructions.slice(session.instructions.indexOf("{")),
+        );
+    });
+    socket.send(JSON.stringify({ type: "session.created" }));
+  });
   await page.route("**/api/studio", async (route) => {
     const body = route.request().postDataJSON();
-    if (["voiceSession", "captionSession"].includes(body.action))
+    if (body.action === "voiceSession") {
+      scene = undefined;
+      return route.fulfill({ json: { url, secret: "test" } });
+    }
+    if (body.action === "captionSession")
       return route.fulfill({ status: 502, json: { error: "Offline" } });
     if (body.action === "direct") {
       plans.push(body);
+      if (edit) {
+        const board = structuredClone(body.board);
+        const changed = [edit(board)];
+        edit = undefined;
+        return route.fulfill({ json: { board, changed, report: "Updated." } });
+      }
       if (!body.speech.length && body.marks[0]?.kind === "group") {
         const cut = joinClips(
           { ...body, layout: body.world },
@@ -46,11 +80,14 @@ try {
     const json = {
       status: { access: "open" },
       listen: {
-        text: "Use this one here.",
-        words: [
-          { start: 0.15, text: "Use this one " },
-          { start: 1.55, text: "here." },
-        ],
+        text: transcript,
+        words:
+          transcript === original
+            ? [
+                { start: 0.15, text: "Use this one " },
+                { start: 1.55, text: "here." },
+              ]
+            : [],
       },
       direct: {
         board: body.board,
@@ -137,16 +174,20 @@ try {
   const key = (k) => page.keyboard.press(k);
   const card = (id) => page.locator(`[data-id="${id}"]`);
   const play = (id) => page.locator(`[data-card="${id}"] .clip-toggle`).click();
-  async function finishVoice() {
+  async function finishVoice(text = original, change) {
+    transcript = text;
+    edit = change;
     const count = plans.length;
     await wait(300);
     await key("v");
-    await words.filter({ hasText: "Use this one here." }).waitFor();
+    await words.filter({ hasText: text }).waitFor();
     assert.equal(plans.length, count);
     await key("Enter");
-    await page.locator(".paper.review").waitFor();
+    await page.locator(change ? ".paper.done" : ".paper.review").waitFor();
     assert.equal(plans.length, count + 1);
-    return plans.at(-1);
+    const plan = plans.at(-1);
+    assert.deepEqual(scene.frame, frameAt(plan.board, plan.playhead));
+    return plan;
   }
   await card("shot2").click();
   await card("shot3").click({ modifiers: ["Shift"] });
@@ -176,8 +217,114 @@ try {
   assert.deepEqual(clip.playhead, { id: "cut1", seconds: frozen });
   assert.deepEqual(clip.marks[0].through, ["cut1"]);
 
+  // Correcting the request keeps the original frame. A grade and its spoken
+  // confirmation should leave it available for comparison, including undo.
+  const grade = (index) => (board) => {
+    const shot = board.shots[index];
+    shot.look = { ...neutral, warmth: 25 };
+    return shot.id;
+  };
+  const talk = async () => {
+    await key("v");
+    await page.locator(".recording").waitFor({ timeout: 5000 });
+  };
+  const speaking = () =>
+    page.waitForFunction(() => window.reply?.paused === false);
+  const keep = () =>
+    page.getByRole("button", { name: "Keep", exact: true }).click();
+  await speaking();
+  await talk();
+  assert.ok(await page.evaluate(() => window.reply.paused));
+  const corrected = await finishVoice("Warm only the paused shot.", grade(2));
+  assert.deepEqual(corrected.playhead, clip.playhead);
+  const tint = frame.locator(".clip-tint");
+  await speaking();
+  await tint.waitFor();
+  assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
+  await page.waitForFunction(() => window.reply.ended, null, { timeout: 8000 });
+  assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
+  await snap("graded-frame");
+  await key("Meta+z");
+  await tint.waitFor({ state: "detached" });
+  await key("Meta+Shift+z");
+  await tint.waitFor();
+  assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
+
+  // Removing the playback mark and dwelling elsewhere is a fresh reference.
+  await talk();
+  await key("Backspace");
+  await page.mouse.move(...(await center("shot4")));
+  await page.locator('.hint[data-targets="shot4"]').waitFor();
+  const retargeted = await finishVoice();
+  assert.equal(retargeted.playhead, undefined);
+  assert.deepEqual(
+    retargeted.marks.map((m) => m.through),
+    [["shot4"]],
+  );
   await key("Escape");
   await key("Escape");
+
+  // A marquee replaces the original group without a Backspace.
+  await play("cut1");
+  await second.waitFor();
+  await talk();
+  const box = await card("shot4").boundingBox();
+  await page.mouse.move(box.x - 9, box.y - 9);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 9, box.y + box.height + 9, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  const boxed = await finishVoice();
+  assert.equal(boxed.playhead, undefined);
+  assert.deepEqual(
+    boxed.marks.map((m) => m.through),
+    [["shot4"]],
+  );
+  await key("Escape");
+  await key("Escape");
+
+  // A trim invalidates the frame even though both source ids are unchanged.
+  await play("cut1");
+  await second.waitFor();
+  await talk();
+  await finishVoice("Shorten the first part.", (board) => {
+    board.cuts[0].before = 0.5;
+    return "cut1";
+  });
+  await second.waitFor({ state: "detached" });
+  await keep();
+
+  // The same rule holds for a single shot. Resume interrupts narration,
+  // while swapping the underlying recording retires the old paused frame.
+  await play("shot2");
+  const pictureFrame = card("shot2").locator(".cut-frames");
+  await page.waitForFunction(
+    () => document.querySelector('[data-id="shot2"] video')?.currentTime > 1.9,
+  );
+  await talk();
+  const graded = await finishVoice("Warm this one.", grade(1));
+  await speaking();
+  assert.equal(
+    Number(await pictureFrame.getAttribute("data-seconds")),
+    graded.playhead.seconds,
+  );
+  await keep();
+  await play("shot2");
+  await page.waitForFunction(
+    () => window.reply.paused && !window.reply.ended,
+    null,
+    { timeout: 1000 },
+  );
+  await talk();
+  await finishVoice("Swap this picture.", (board) => {
+    board.shots[1].image = 0;
+    return "shot2";
+  });
+  await pictureFrame.locator("video").waitFor({ state: "detached" });
+  await keep();
+
+  // A different explicit selection always wins over a playing preview.
   await play("shot2");
   await page.waitForFunction(
     () => document.querySelector('[data-id="shot2"] video')?.currentTime > 1.9,
@@ -189,7 +336,9 @@ try {
   assert.deepEqual(explicit.marks[0].through, ["shot4"]);
   assert.equal(explicit.playhead, undefined);
   assert.deepEqual(errors, []);
-  console.log("Dwell, captions, Enter, undo, freehand and clip focus passed.");
+  console.log(
+    "Dwell, captions, Enter, undo, freehand, paused edits and retargeting passed.",
+  );
 } finally {
   await browser.close();
 }

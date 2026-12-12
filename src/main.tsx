@@ -58,6 +58,24 @@ const point = (e: { clientX: number; clientY: number }) => ({
 });
 type Snapshot = { board: Scene; layout: Layout };
 type Playhead = { id: string; seconds: number };
+// A grade changes what a paused frame looks like. Replacing a recording or
+// trimming a cut changes which source frame that position would refer to.
+function sameFootage(before: Scene, after: Scene, id: string) {
+  const a = before.cuts.find((cut) => cut.id === id);
+  const b = after.cuts.find((cut) => cut.id === id);
+  if (
+    a?.first !== b?.first ||
+    a?.second !== b?.second ||
+    a?.before !== b?.before ||
+    a?.after !== b?.after
+  )
+    return false;
+  return (a ? [a.first, a.second] : [id]).every(
+    (shot) =>
+      before.shots.find((s) => s.id === shot)?.image ===
+      after.shots.find((s) => s.id === shot)?.image,
+  );
+}
 function boxes() {
   const stack = (el: HTMLElement) =>
     Number(el.closest<HTMLElement>(".tile")?.style.zIndex || 0);
@@ -239,6 +257,17 @@ function Studio() {
   const extending = useRef(false);
   const markList = useRef(marks);
   markList.current = marks;
+  // Live suggestions and Enter share one frame. A later hover must not
+  // resurrect the frame of a mark the user removed or replaced.
+  useLayoutEffect(() => {
+    const position = playhead.current;
+    if (!planning || !position) return;
+    const id =
+      position.id === "board" ? frameAt(board, position)?.picture : position.id;
+    if (marks.some((m) => m.kind !== "hover" && m.through.includes(id))) return;
+    playhead.current = undefined;
+    player.stop();
+  }, [planning, marks]);
   async function unlock(code: string) {
     sessionStorage.setItem("demo", code.trim());
     try {
@@ -380,21 +409,24 @@ function Studio() {
     }, 300);
     return () => clearTimeout(timer);
   }, [mic.recording, focus, planning, annotating, anchored]);
+  function showBoard(next: Scene) {
+    if (player.preview && sameFootage(board, next, player.preview))
+      player.stopReply();
+    else player.stop();
+    setBoard(next);
+  }
   function replace(next: Scene, nextLayout = layout) {
     setLayout(nextLayout);
-    // Rearranging the board leaves a running clip alone.
-    if (next !== board || !player.preview) player.stop();
     history([...past, { board, layout }]);
     redoStack([]);
-    setBoard(next);
+    showBoard(next);
     saved.current = null;
     setChanged([]);
   }
   function undo() {
     if (!past.length) return;
     select("");
-    player.stop();
-    setBoard(past.at(-1)!.board);
+    showBoard(past.at(-1)!.board);
     setLayout(past.at(-1)!.layout);
     history(past.slice(0, -1));
     redoStack([{ board, layout }, ...future]);
@@ -404,9 +436,8 @@ function Studio() {
   function redo() {
     if (!future.length) return;
     select("");
-    player.stop();
     history([...past, { board, layout }]);
-    setBoard(future[0].board);
+    showBoard(future[0].board);
     setLayout(future[0].layout);
     redoStack(future.slice(1));
     saved.current = null;
@@ -444,6 +475,7 @@ function Studio() {
       seconds !== undefined &&
       (ids.includes(clip) || (usePlayback && !ids.length))
     ) {
+      player.stopReply();
       player.transport.current?.pause();
       playhead.current = { id: clip, seconds: Number(seconds) };
       if (!ids.length) ids = [clip];
@@ -471,7 +503,7 @@ function Studio() {
     const last = saved.current;
     if (!last) return;
     if (last.before !== board) undo();
-    start(undefined, false);
+    start(undefined, false, keep && last.playhead?.id === player.preview);
     if (keep) {
       setMarks(last.marks);
       markList.current = last.marks;
@@ -913,6 +945,7 @@ function Studio() {
   return (
     <main
       style={tuningStyle(tune)}
+      onPlayCapture={player.preview ? player.stopReply : undefined}
       onPointerDown={(e) => {
         if (!(e.target as HTMLElement).closest("button,.popover,.script-card"))
           select("");

@@ -140,7 +140,10 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     updateSound(sound);
     a.currentTime = sound?.start ?? 0;
     a.onended = () => {
-      if (preview !== "board" && id === run.current) stop();
+      if (id !== run.current || preview === "board") return;
+      // A spoken confirmation can finish over a still-paused video.
+      if (preview === "reply") release();
+      else stop();
     };
     await a.play();
     if (preview === "reply" && id === run.current) {
@@ -235,6 +238,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
     play,
     stop,
     playText,
+    stopReply: release,
     updateSound,
     replyLevel,
     speaking,
