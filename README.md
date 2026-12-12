@@ -2,7 +2,7 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/direct.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/attention.md) · [Look inside the agent](server/agent.mjs)
 
 ![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
 
@@ -18,7 +18,9 @@ To point as you talk, press **S** or pull the strand from the white disc, then p
 
 While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving a shot keeps its place in the ad.
 
-Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. DialKit starts folded and saves your variations in this browser on this site.
+Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The strand stretches towards the picture and thins. Release Shift to let it spring back or Shift-click to draw around both cards. [See the tips in motion, frame by frame](docs/attention.md).
+
+Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site.
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
 
@@ -66,6 +68,7 @@ The speech adapter sends multipart audio to `/speech-to-text` and text to `/text
 - `npm test` checks geometry, tool behavior and rollback without network calls.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
+- `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
 - `node tests/select-voice.mjs` checks voice on one or several cards, typing and demo access. `node tests/marquee.mjs` checks all four edges of the string box, selection while speaking and deliberate drawing.
 - `node tests/canvas.mjs` checks moved targets, group selection, the camera, dot links and history with a controlled agent response.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
