@@ -4,13 +4,16 @@ import { distance, type Point } from "./model.ts";
 // so the microphone needs no timer and no per-frame React state.
 export class VoiceMeter {
   private context?: AudioContext;
+  private ownedStream?: MediaStream;
   private analyser?: AnalyserNode;
   private samples = new Float32Array(1024);
   private level = 0;
   private last = 0;
 
-  start(stream: MediaStream) {
+  start(stream: MediaStream, ownership: "shared" | "owned" = "shared") {
     this.stop();
+    // A playback tap belongs to the meter. The microphone belongs to the recorder.
+    if (ownership === "owned") this.ownedStream = stream;
     this.last = performance.now();
     try {
       const context = new AudioContext();
@@ -32,6 +35,8 @@ export class VoiceMeter {
   }
 
   stop() {
+    this.ownedStream?.getTracks().forEach((track) => track.stop());
+    this.ownedStream = undefined;
     this.analyser = undefined;
     void this.context?.close().catch(() => {});
     this.context = undefined;

@@ -178,6 +178,15 @@ export function useCanvas({
       return;
     }
     const pane = surface.current!;
+    // Test focus-visible when focus arrives. Pressing Space changes it even
+    // for a button that was clicked with the mouse moments earlier.
+    let keyboardButton: Element | null = null;
+    function focus(e: FocusEvent) {
+      keyboardButton =
+        e.target instanceof Element
+          ? e.target.closest("button:not(.shot):focus-visible")
+          : null;
+    }
     function wheel(e: WheelEvent) {
       if ((e.target as Element).closest(".popover")) return;
       e.preventDefault();
@@ -220,7 +229,7 @@ export function useCanvas({
       )
         return;
       if (e.key === " ") {
-        if (target?.closest("button:not(.shot):focus-visible")) return;
+        if (keyboardButton && keyboardButton === target) return;
         e.preventDefault();
         space.current = performance.now();
         setHand(true);
@@ -234,11 +243,13 @@ export function useCanvas({
       setHand(false);
     }
     pane.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("focusin", focus);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", cancel);
     return () => {
       pane.removeEventListener("wheel", wheel);
+      window.removeEventListener("focusin", focus);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", cancel);
