@@ -163,3 +163,25 @@ test("a silent shot to line link cannot turn into a swap or drift to another lin
     assert.equal(perform(input, [swap]).board.shots[0].name, "Citrus burst");
   }
 });
+
+test("groups carry named members in click order and do not imply a link", () => {
+  const group = {
+    kind: "group",
+    through: ["line3", "shot1"],
+    points: [end, first],
+  };
+  const input = plan(group);
+  const read = readString(input).marks[0];
+  assert.deepEqual(
+    read.objects.map((o) => o.name),
+    ["Line 3", "The grove"],
+  );
+  assert.equal(read.start, undefined);
+  assert.equal(read.end, undefined);
+  const result = perform(input, [assign]);
+  assert.equal(result.review, true);
+  assert.deepEqual(result.changed, []);
+  assert.deepEqual(result.board, board);
+  input.speech.push({ text: "Use that line here.", focus: [] });
+  assert.equal(perform(input, [assign]).board.shots[0].line, "line3");
+});
