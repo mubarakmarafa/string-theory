@@ -121,10 +121,19 @@ function CaptionText({
   }
   useLayoutEffect(() => {
     const el = caption.current!;
-    // Follow the speaker unless the reader scrolled back.
-    if (!el.hasAttribute("data-below")) el.scrollTop = el.scrollHeight;
+    // A visit can point back to words that scrolled away while recording.
+    // Move this caption alone, leaving the board and its camera in place.
+    const phrase = el.querySelector("mark")?.getBoundingClientRect();
+    if (phrase) {
+      const box = el.getBoundingClientRect();
+      if (phrase.top < box.top || phrase.bottom > box.bottom)
+        el.scrollTop += phrase.top - box.top - 4;
+    } else if (!el.hasAttribute("data-below")) {
+      // Follow the speaker unless the reader scrolled back.
+      el.scrollTop = el.scrollHeight;
+    }
     updateEdges();
-  }, [children]);
+  }, [children, highlight]);
   return (
     <span ref={caption} className={className} onScroll={updateEdges}>
       {index >= 0 && highlight && children !== highlight ? (

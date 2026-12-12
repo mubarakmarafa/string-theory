@@ -877,6 +877,11 @@ small {
   scrollbar-width: thin;
   user-select: text;
 }
+@media (min-height: 870px) {
+  .utterance:only-child > .user-words {
+    max-height: 60px;
+  }
+}
 .utterance [data-above] {
   --top-ink: transparent;
 }

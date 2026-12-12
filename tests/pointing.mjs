@@ -24,6 +24,8 @@ page.on("pageerror", (e) => errors.push(e.message));
 const plans = [];
 let edit, scene;
 const original = "Use this one here.";
+const explanation =
+  "Use this one for the second picture. Let the afternoon stretch a bit. I still want to hear the soft sound of the waves in the distance before the voice comes in. Keep the last three words here.";
 let transcript = original;
 const wait = (ms) => page.waitForTimeout(ms);
 const snap = (name) => page.screenshot({ path: shots + "/" + name + ".png" });
@@ -82,12 +84,17 @@ try {
       listen: {
         text: transcript,
         words:
-          transcript === original
+          transcript === explanation
             ? [
-                { start: 0.15, text: "Use this one " },
-                { start: 1.55, text: "here." },
+                { start: 0.1, text: "Use this one " },
+                { start: 1.45, text: explanation.slice(13) },
               ]
-            : [],
+            : transcript === original
+              ? [
+                  { start: 0.15, text: "Use this one " },
+                  { start: 1.55, text: "here." },
+                ]
+              : [],
       },
       direct: {
         board: body.board,
@@ -335,6 +342,32 @@ try {
   const explicit = await finishVoice();
   assert.deepEqual(explicit.marks[0].through, ["shot4"]);
   assert.equal(explicit.playhead, undefined);
+
+  // A direction longer than the caption window should still reveal the
+  // earliest words when the pointer returns to their card.
+  await page.reload();
+  await boardReady(page);
+  transcript = explanation;
+  await page.mouse.move(...picture);
+  await key("s");
+  await key("v");
+  await page.locator(".recording").waitFor();
+  await page.locator('.hint[data-marks="1"]').waitFor();
+  await page.mouse.move(...line);
+  await page.locator('.hint[data-marks="2"]').waitFor();
+  await wait(1200);
+  await key("v");
+  await words.locator("mark").waitFor();
+  await words.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.mouse.move(...picture);
+  await words.locator("mark", { hasText: /^Use this one$/ }).waitFor();
+  assert.equal(await words.textContent(), explanation);
+  assert.equal(
+    await words.evaluate(
+      (el) => el.scrollTop === 0 && el.scrollHeight > el.clientHeight,
+    ),
+    true,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Dwell, captions, Enter, undo, freehand, paused edits and retargeting passed.",
