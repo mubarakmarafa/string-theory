@@ -2,7 +2,7 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/attention.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/voice.md) · [Look inside the agent](server/agent.mjs)
 
 ![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
 
@@ -11,7 +11,7 @@ I want to point at a picture, move to a sentence and say “use this one.” By 
 The board holds a 30-second spot for Sola, a fictional orange soda. Play it once to hear which lines go with which pictures. Select any shot or line to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
 1. Click **Line 2**. The string wraps it. Shift-click to add or remove a card, or drag from empty space to stretch the string into a box. Release and it settles around the cards the box touched.
-2. Press **V** and say “use the deeper voice for this line.” Press **V** again to stop. The words stay with your selection. You can make another selection and keep going.
+2. Press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Press **V** again to stop, or leave the microphone open until you send. [See the conversation in the toolbar](docs/voice.md).
 3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Select the line to check its new speaker or play it back.
 
 To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
@@ -36,12 +36,12 @@ A confident edit can still be wrong. After the strand returns, **Pull back last 
 
 ## What the agent sees
 
-The board gives every object a stable ID and a human name. The browser records gesture order, endpoints, the objects touched or enclosed, sampled points, hover timing and speech. When word timing is available the browser also groups the words by visit. The server makes two small reads before calling the model. No screenshot is sent.
+The board gives every object a stable ID and a human name. While you speak, a voice model can discuss the current selection and ask questions. It has no editing tools. The browser records gesture order, endpoints, the objects touched or enclosed, sampled points, hover timing and speech. When word timing is available the browser also groups the words by visit. The server makes two small reads before calling the model. No screenshot is sent.
 
 | Operation | What it contributes |
 | --- | --- |
 | Read board | Object types, names, bounds, shot positions, current assignments and words |
-| Read string | Ordered marks, named endpoints, speech segments and timed focus |
+| Read string | Ordered marks, named endpoints, speech segments, separate replies and timed focus |
 | Assign, swap, rewrite, cast | Change a pairing, exchange pictures, edit one line or switch a voice |
 | Report | Read back the actual change or ask a question when the request is unclear |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
@@ -58,12 +58,13 @@ For live calls, supply environment variables to the **server process** before st
 | --- | --- |
 | `AGENT_KEY` | API key for the model and fallback transcription |
 | `SPEECH_URL` | Speech service base URL, including its version path and no trailing slash |
-| `SPEECH_KEY` | API key with speech synthesis and transcription permissions |
+| `SPEECH_KEY` | Server key with access to synthesis, transcription, realtime transcription tokens and realtime voice sessions |
 | `SPEECH_MODEL` | Optional synthesis model ID |
+| `LIVE_VOICE_MODEL` | Optional override for the service’s default realtime model |
 | `DEMO_CODE` | Shared live access code for the hosted function |
 | `LOCAL_STUDIO=1` | Skip the code on a trusted local development server only |
 
-The speech adapter sends multipart audio to `/speech-to-text` and text to `/text-to-speech/{voiceId}`. The two voice IDs live in the server function. If the speech service explicitly reports missing transcription permission, audio goes to the model provider's transcription endpoint. Recording stops after 45 seconds. Use HTTPS or loopback for microphone access.
+Use HTTPS or loopback for the microphone. After unlocking, the browser asks the server for short-lived access to two WebSockets. It streams 24 kHz mono audio for captions and conversation. Both connections can incur charges while the microphone is open. A take ends after 45 seconds. The browser keeps a temporary recording in memory and uploads it for transcription only if the caption stream fails. If the speech service denies transcription permission, the server retries with the model provider. The board and prepared playback work without any live services.
 
 - `npm test` checks geometry, tool behavior and rollback without network calls.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
@@ -71,9 +72,10 @@ The speech adapter sends multipart audio to `/speech-to-text` and text to `/text
 - `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
 - `node tests/select-voice.mjs` checks voice on one or several cards, typing and demo access. `node tests/marquee.mjs` checks all four edges of the string box, selection while speaking and deliberate drawing.
 - `node tests/canvas.mjs` checks moved targets, group selection, the camera, dot links and history with a controlled agent response.
+- `node tests/live-voice.mjs` checks captions, interruption and Enter with mocked services at two desktop sizes. `node tests/live-audio.mjs` tests the worklet and playback against the dev server.
 - `node tests/voice-wave.mjs` measures the curve against a test tone and checks audio cleanup. `node tests/shimmer.mjs` checks the optional lighting against the dev server.
 - `node tests/pointing.mjs` checks voice timing, passing over a card, undo and freehand drawing with a controlled transcript.
-- `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice.
+- `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 
 ## What I prepared
 
