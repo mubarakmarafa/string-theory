@@ -70,8 +70,8 @@ For live calls, supply environment variables to the **server process** before st
 | Variable | Purpose |
 | --- | --- |
 | `AGENT_KEY` | API key for the model and fallback transcription |
-| `AGENT_MODEL` | Optional edit model override, normally `gpt-4.1-mini` |
-| `AGENT_TIER` | Optional service tier. Defaults to `default`. Choosing `ultrafast` uses `gpt-6.1-sol` unless overridden and can increase cost. |
+| `AGENT_MODEL` | Optional edit model override. The board and inspector use `gpt-6.1-sol` on Ultrafast by default. |
+| `AGENT_TIER` | Defaults to `ultrafast` to shorten the wait after sending a plan or asking for a control. This can increase cost. Setting `default` or `priority` uses `gpt-4.1-mini` unless overridden. |
 | `SPEECH_URL` | Speech service base URL, including its version path and no trailing slash |
 | `SPEECH_KEY` | Server key with access to synthesis, transcription, realtime transcription tokens and realtime voice sessions |
 | `SPEECH_MODEL` | Optional synthesis model ID |
