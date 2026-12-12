@@ -78,6 +78,34 @@ function group(
   });
   return { kind: "group", points, through: ids, at, end: Date.now() };
 }
+function CaptionText({
+  children,
+  className,
+}: {
+  children: string;
+  className?: string;
+}) {
+  const caption = useRef<HTMLSpanElement>(null);
+  function updateEdges() {
+    const el = caption.current!;
+    el.toggleAttribute("data-above", el.scrollTop > 1);
+    el.toggleAttribute(
+      "data-below",
+      el.scrollHeight - el.clientHeight - el.scrollTop > 1,
+    );
+  }
+  useLayoutEffect(() => {
+    const el = caption.current!;
+    // Follow the speaker unless the reader scrolled back.
+    if (!el.hasAttribute("data-below")) el.scrollTop = el.scrollHeight;
+    updateEdges();
+  }, [children]);
+  return (
+    <span ref={caption} className={className} onScroll={updateEdges}>
+      {children}
+    </span>
+  );
+}
 function Studio() {
   const tune = useTuning();
   const [board, setBoard] = useState(initial),
@@ -732,11 +760,6 @@ function Studio() {
   const showVoice = planning && (recording || mic.busy || !!said.length);
   const words =
     recording || mic.busy ? mic.partial : transcript || said.at(-1)?.text;
-  const caption = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (caption.current)
-      caption.current.scrollTop = caption.current.scrollHeight;
-  }, [words, mic.answer]);
   const boardPlaying = player.playing === "board";
   const close = (
     <button
@@ -1074,8 +1097,7 @@ function Studio() {
                 >
                   <div className="utterance">
                     <span className="speaker">You</span>
-                    <span
-                      ref={caption}
+                    <CaptionText
                       className={"user-words" + (!words ? " waiting" : "")}
                     >
                       {words ||
@@ -1084,12 +1106,12 @@ function Studio() {
                           : mic.pending.current
                             ? "Finishing…"
                             : "Connecting…")}
-                    </span>
+                    </CaptionText>
                   </div>
                   {mic.answer && (
                     <div className="utterance live-reply">
                       <AudioLines aria-label="Agent" />
-                      <span>{mic.answer}</span>
+                      <CaptionText>{mic.answer}</CaptionText>
                     </div>
                   )}
                   {recording && mic.offline && !mic.answer && (

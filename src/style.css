@@ -635,6 +635,9 @@ small {
   flex-direction: column;
   gap: 10px;
 }
+.dock:has(.with-voice) {
+  z-index: 8;
+}
 .pull {
   height: auto;
   flex-direction: column;
@@ -718,9 +721,16 @@ small {
   width: 40px;
   padding: 0;
 }
+.tools .voice {
+  min-width: 107px;
+  justify-content: space-between;
+}
 .recording {
   color: #c03525;
   background: #fff1ea;
+}
+.recording:not(:disabled):hover {
+  background: #ffe7dd;
 }
 .hint,
 .toast {
@@ -915,10 +925,24 @@ small {
   scrollbar-width: thin;
   user-select: text;
 }
+.utterance [data-above] {
+  --top-ink: transparent;
+}
+.utterance [data-below] {
+  --bottom-ink: transparent;
+}
+.utterance :is([data-above], [data-below]) {
+  mask-image: linear-gradient(
+    var(--top-ink, #000),
+    #000 14px,
+    #000 calc(100% - 14px),
+    var(--bottom-ink, #000)
+  );
+}
 .speaker,
 .waiting,
 .voice-fallback {
-  color: #6a6870;
+  color: var(--muted);
 }
 .speaker,
 .voice-fallback {
@@ -933,4 +957,17 @@ small {
 }
 .live-reply svg {
   margin: 1px 0 0 2px;
+}
+@media (max-height: 780px) {
+  .tools.with-voice {
+    padding-top: 0;
+    gap: 5px;
+  }
+  .hint.conversation {
+    padding: 6px;
+  }
+  .live-reply,
+  .voice-fallback {
+    margin-top: 4px;
+  }
 }
