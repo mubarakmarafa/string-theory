@@ -74,6 +74,9 @@ try {
     stills.src = "/sola.png";
     await Promise.all([stills.decode(), document.fonts.ready]);
   });
+  const strandFilter = () =>
+    page.locator(".strand").evaluate((el) => getComputedStyle(el).filter);
+  const restingInk = await strandFilter();
   await show("shell");
   const first = await at("shot1"),
     second = await at("shot2"),
@@ -87,6 +90,11 @@ try {
   await page.locator(".pull").click();
   await page.mouse.move(760, 465, { steps: 12 });
   await wait(850);
+  assert.equal(
+    await strandFilter(),
+    restingInk,
+    "Pickup changed the color of the strand",
+  );
   await show("pulled");
   // The whole visible strand should be at the pointer after pickup.
   const bounds = await page.locator(".strand").evaluate((canvas) => {

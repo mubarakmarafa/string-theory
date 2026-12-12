@@ -1,16 +1,29 @@
+import { knots } from "./budget.mjs";
 import { distance, mix, type Point } from "./model.ts";
 
 const turn = Math.PI * 2;
 
-// A single wandering loop. Both open ends move along the same curve.
-export function coil(center: Point, radius: number, seconds: number) {
-  return Array.from({ length: 64 }, (_, i) => {
-    const t = seconds * 0.85 + i * 0.205;
-    const r =
-      radius * (0.75 + 0.23 * Math.sin(2.36 * t) + 0.06 * Math.cos(5.2 * t));
+// Look across a short coil at an angle. One end pays out slightly
+// before the other catches up, keeping both tips outside the turns.
+export function coil(center: Point, radius: number, seconds: number, lift = 0) {
+  const beat = (seconds * turn) / 6;
+  const front = 1.68 + 0.93 * Math.sin(beat);
+  const back = 1.52 + 0.94 * Math.sin(beat - 0.91) - 2.5 * turn;
+  const tilt = -0.82 + 0.065 * Math.sin(beat - 0.55) - lift * 0.12;
+  const cos = Math.cos(tilt),
+    sin = Math.sin(tilt);
+  // Equal angles put more vertices around the tight bends.
+  return Array.from({ length: knots }, (_, i) => {
+    const u = i / (knots - 1);
+    const across = u - 0.5;
+    const angle = back + u * (front - back);
+    const taper = across * across;
+    const x = (0.95 - 0.9 * taper) * Math.cos(angle);
+    const y =
+      (0.296 - 0.06 * taper) * Math.sin(angle) + across * (1.42 + 0.12 * lift);
     return {
-      x: center.x + r * Math.cos(t) + radius * 0.14 * Math.cos(t * 0.47),
-      y: center.y + r * Math.sin(t) + radius * 0.13 * Math.sin(t * 0.63),
+      x: center.x + radius * (x * cos - y * sin),
+      y: center.y + radius * (x * sin + y * cos),
     };
   });
 }
@@ -133,6 +146,7 @@ export class Traveller {
   private lead?: Point;
   private angle = 0;
   private lifted = 0;
+  private restLength = 0;
   private route?: ReturnType<typeof track>;
   private offset = 0;
   private landing = 0;
@@ -157,12 +171,20 @@ export class Traveller {
   ) {
     if (!this.lead) {
       this.lifted = t;
+      this.restLength = this.path.reduce(
+        (length, point, i, path) =>
+          i ? length + distance(point, path[i - 1]) : 0,
+        0,
+      );
       this.lead = this.path.at(-1) ?? p;
     }
     // Draw the tail into the last visible point before that same tip takes off.
     const age = t - this.lifted;
     if (age < 135 && this.path.length) {
-      this.path = tail(this.path, 154 * Math.pow(1 - age / 145, 1.5));
+      this.path = tail(
+        this.path,
+        this.restLength * Math.pow(1 - age / 145, 1.5),
+      );
       return this.path;
     }
     if (this.route !== route) {

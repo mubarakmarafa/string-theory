@@ -56,7 +56,9 @@ export function Strand(props: Props) {
         let old: Props | undefined;
         const frozen: (Mark | undefined)[] = [];
         const strand = new Traveller();
+        let button: Element | null = null;
         let disc: DOMRect | undefined;
+        let lift = 0;
         let route: ReturnType<typeof track> | undefined;
         let start: DOMRect | undefined, end: DOMRect | undefined;
 
@@ -76,8 +78,11 @@ export function Strand(props: Props) {
           last = t;
           if (dirty || old?.listening !== listening) {
             frozen.length = 0;
-            if (phase === "idle")
-              disc = document.querySelector(".ball")?.getBoundingClientRect();
+            if (phase === "idle") {
+              button = document.querySelector(".pull");
+              disc = button?.querySelector(".ball")?.getBoundingClientRect();
+              lift = 0;
+            }
           }
           old = state;
           dirty = false;
@@ -173,7 +178,14 @@ export function Strand(props: Props) {
               x: disc.x + disc.width / 2,
               y: disc.y + disc.height / 2,
             };
-            path = coil(center, disc.width * 0.32, reduced ? 0 : t / 1000);
+            const raised = button?.matches(":hover, :focus-visible") ? 1 : 0;
+            if (!reduced) lift += (raised - lift) * (1 - Math.exp(-dt / 100));
+            path = coil(
+              center,
+              disc.width * 0.335,
+              reduced ? 0 : t / 1000,
+              lift,
+            );
             strand.rest(path);
           } else if (drawing && !from) {
             strand.follow(stroke.points.at(-1)!);
@@ -196,7 +208,7 @@ export function Strand(props: Props) {
           }
           const tip = slots - 1;
           if (path.length) {
-            const pts = sample(path, knots);
+            const pts = phase === "idle" ? path : sample(path, knots);
             if (!reduced && (listening || busy || fade)) {
               pts.forEach((p, i) => {
                 p.y +=
@@ -210,7 +222,7 @@ export function Strand(props: Props) {
               tip,
               pts,
               1 - fade,
-              phase === "idle" ? 1.9 : busy ? 3.3 : 2.65,
+              phase === "idle" ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65,
             );
           } else if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
           for (let i = used; i < tip; i++) {

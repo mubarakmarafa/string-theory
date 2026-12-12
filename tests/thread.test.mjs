@@ -8,12 +8,33 @@ const length = (p) =>
 const a = { x: 120, y: 100, width: 260, height: 180, bottom: 280 };
 const b = { ...a, x: 420, y: 400, bottom: 580 };
 
+test("the resting coil stays inside the disc with both loose ends clear", () => {
+  const center = { x: 0, y: 0 };
+  for (const size of [54, 62]) {
+    for (const lift of [0, 1]) {
+      for (let step = 0; step < 180; step++) {
+        const path = coil(center, size * 0.335, step / 30, lift);
+        assert.ok(path.every((p) => distance(p, center) < size / 2 - 5));
+        // Leave space between each end and the neighboring turn.
+        assert.ok(path.slice(6).every((p) => distance(p, path[0]) > 6));
+        assert.ok(path.slice(0, -6).every((p) => distance(p, path.at(-1)) > 6));
+      }
+    }
+  }
+});
+
 test("the waiting coil unwinds to its own tip and leaves no tether", () => {
   const path = coil({ x: 550, y: 720 }, 18, 2);
   const flight = new Traveller();
   flight.rest(path);
   const cursor = { x: 950, y: 110 };
-  for (let t = 0; t < 135; t += 10) {
+  // The first frame must retain the whole coil, including on a wide turn.
+  assert.ok(
+    Math.abs(
+      length(flight.step(0, 10, cursor, undefined, false)) - length(path),
+    ) < 0.001,
+  );
+  for (let t = 10; t < 135; t += 10) {
     assert.deepEqual(
       flight.step(t, 10, cursor, undefined, false).at(-1),
       path.at(-1),

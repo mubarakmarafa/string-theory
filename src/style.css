@@ -7,6 +7,9 @@
     sans-serif;
   color: #202020;
   --purple: #6646ef;
+  --dock-bottom: clamp(18px, 4.1vh, 48px);
+  --disc-size: 62px;
+  --pull-label: 28px;
   --raised: 0 0 0 0.5px #0002, 0 1px 1px #0000000f, 0 2px 4px #0000000a;
   --lift: 0 0 0 0.5px #0002, 0 2px 5px #0001, 0 10px 32px #0001;
   letter-spacing: -0.02em;
@@ -563,7 +566,7 @@ input {
 }
 .dock {
   position: fixed;
-  bottom: clamp(18px, 4.1vh, 48px);
+  bottom: var(--dock-bottom);
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -607,22 +610,25 @@ kbd {
 }
 .ball {
   display: block;
-  width: 62px;
-  height: 62px;
+  width: var(--disc-size);
+  height: var(--disc-size);
   border-radius: 50%;
   background: white;
-  box-shadow: var(--lift);
-  transition: box-shadow 0.2s;
+  box-shadow:
+    0 0 0 1px #24213b0b,
+    0 2px 4px #24213b0a,
+    0 6px 16px #24213b12;
+  transition: box-shadow 0.24s;
 }
 .pull:hover .ball {
   box-shadow:
-    0 0 0 1px #0001,
-    0 3px 6px #0001,
-    0 10px 30px #29214f20;
+    0 0 0 1px #6343ec24,
+    0 2px 4px #251c4c0e,
+    0 7px 18px #4223bd1a;
 }
 .departing {
   position: absolute;
-  bottom: 28px;
+  bottom: var(--pull-label);
   pointer-events: none;
   animation: vanish 120ms 80ms both;
 }
@@ -725,12 +731,9 @@ kbd {
   .script-card p {
     font-size: 14px;
   }
-  .dock {
-    bottom: 16px;
-  }
-  .ball {
-    width: 54px;
-    height: 54px;
+  :root {
+    --dock-bottom: 16px;
+    --disc-size: 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -804,12 +807,29 @@ kbd {
     opacity: 0;
   }
 }
-.strand.idle {
-  z-index: 7;
-  filter: saturate(0.21) brightness(0.62);
-}
+.strand.idle,
 .strand.plan {
   z-index: 7;
+  /* Let the back of the coil recede without changing its ink. */
+  --disc-y: calc(
+    100% - var(--dock-bottom) - var(--pull-label) - var(--disc-size) / 2
+  );
+  --coil-depth: radial-gradient(
+    circle 35px at calc(50% - 15px) calc(var(--disc-y) - 15px),
+    #0006,
+    #000
+  );
+}
+.strand.idle {
+  mask-image: var(--coil-depth);
+}
+.strand.plan {
+  animation: unwind 135ms step-end;
+}
+@keyframes unwind {
+  from {
+    mask-image: var(--coil-depth);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .departing {
