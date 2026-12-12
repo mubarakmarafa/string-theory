@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { coil, tail, track, Traveller } from "../src/thread.ts";
+import { distance } from "../src/model.ts";
+
+const length = (p) =>
+  p.slice(1).reduce((sum, b, i) => sum + distance(p[i], b), 0);
+const a = { x: 120, y: 100, width: 260, height: 180, bottom: 280 };
+const b = { ...a, x: 420, y: 400, bottom: 580 };
+
+test("the resting coil stays inside the disc with both loose ends clear", () => {
+  const center = { x: 0, y: 0 };
+  for (const size of [54, 62]) {
+    for (const lift of [0, 1]) {
+      for (let step = 0; step < 180; step++) {
+        const path = coil(center, size * 0.335, step / 30, lift);
+        assert.ok(path.every((p) => distance(p, center) < size / 2 - 5));
+        // Leave space between each end and the neighboring turn.
+        assert.ok(path.slice(6).every((p) => distance(p, path[0]) > 6));
+        assert.ok(path.slice(0, -6).every((p) => distance(p, path.at(-1)) > 6));
+      }
+    }
+  }
+});
+
+test("the waiting coil unwinds to its own tip and leaves no tether", () => {
+  const path = coil({ x: 550, y: 720 }, 18, 2);
+  const flight = new Traveller();
+  flight.rest(path);
+  const cursor = { x: 950, y: 110 };
+  // The first frame must retain the whole coil, including on a wide turn.
+  assert.ok(
+    Math.abs(length(flight.step(0, 10, cursor, undefined, 0)) - length(path)) <
+      0.001,
+  );
+  for (let t = 10; t < 135; t += 10) {
+    assert.deepEqual(
+      flight.step(t, 10, cursor, undefined, 0).at(-1),
+      path.at(-1),
+    );
+  }
+  for (let t = 140; t <= 1400; t += 10) {
+    const pts = flight.step(t, 10, cursor, undefined, 0);
+    assert.ok(length(pts) <= 92.001);
+  }
+  assert.ok(flight.path.every((p) => distance(p, cursor) < 16));
+  assert.deepEqual(
+    tail(
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+      ],
+      80,
+    ),
+    [
+      { x: 320, y: 0 },
+      { x: 400, y: 0 },
+    ],
+  );
+});
+test("a link leaves the strand on one card, even at a small zoom", () => {
+  for (const box of [a, b, { ...a, width: 40, height: 18 }]) {
+    const orbit = track(box);
+    for (let d = 0; d < orbit.length; d += 2) {
+      const p = orbit.at(d);
+      assert.ok(p.x >= box.x - 5 && p.x <= box.x + box.width + 5);
+      assert.ok(p.y >= box.y - 5 && p.y <= box.y + box.height + 5);
+    }
+    assert.deepEqual(orbit.at(0), orbit.at(orbit.length));
+  }
+  const orbit = track(a);
+  assert.equal(orbit.at(orbit.closest({ x: 140, y: 110 })).y, 95);
+});
+test("the moving end leaves the card, travels and winds into the live coil", () => {
+  const flight = new Traveller();
+  const orbit = track(a);
+  const center = { x: 460, y: 740 };
+  const homeAt = (t) => coil(center, 20, t / 1000);
+  const point = { x: 202, y: 120 };
+  flight.follow(point);
+  for (let t = 0; t < 1200; t += 16) flight.step(t, 16, point, orbit, 0);
+  const tip = flight.path.at(-1);
+  assert.deepEqual(flight.home(1200, homeAt(1200)).at(-1), tip);
+  assert.ok(flight.returning);
+  let last = tip,
+    travelled = false;
+  for (let t = 1216; t < 2300; t += 16) {
+    const path = flight.home(t, homeAt(t));
+    assert.ok(length(path) > 30);
+    assert.ok(distance(path.at(-1), last) < 60);
+    last = path.at(-1);
+    if (distance(last, center) > 115 && distance(last, tip) > 115)
+      travelled = true;
+  }
+  assert.ok(travelled);
+  assert.equal(flight.returning, false);
+  assert.deepEqual(flight.home(2300, homeAt(2300)), homeAt(2300));
+});
+test("intercepting the return carries on from the current tip", () => {
+  const flight = new Traveller();
+  const p = { x: 350, y: 280 };
+  flight.follow(p);
+  const home = coil({ x: 700, y: 700 }, 20, 0);
+  flight.home(0, home);
+  const tip = flight.home(260, home).at(-1);
+  const next = flight.step(276, 16, p, undefined, 0);
+  assert.ok(distance(tip, next.at(-1)) < 75);
+  assert.equal(flight.returning, false);
+});

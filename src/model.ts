@@ -14,7 +14,7 @@ export type Speech = {
   start: number;
   end: number;
   text: string;
-  focus: { id: string; at: number }[];
+  focus: { id: string; at: number; words?: string }[];
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review";
 export const keys = { pull: "s", voice: "v" };
@@ -102,7 +102,7 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
   const ps = mark.points,
     a = ps[0],
     b = ps.at(-1)!;
-  const from = hit(a, boxes, 18),
+  const from = hit(a, boxes),
     to = hit(b, boxes, 18);
   const dx = Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x));
   const dy = Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y));
@@ -113,10 +113,17 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
     const id = hit(p, boxes, 14);
     if (id) through.add(id);
   }
-  if (closed)
+  if (closed) {
+    // Grazing the next card in a tight row shouldn't add it to a group.
+    const inside = [];
     for (const [id, r] of boxes)
       if (encloses(ps, { x: r.x + r.width / 2, y: r.y + r.height / 2 }))
-        through.add(id);
+        inside.push(id);
+    if (inside.length) {
+      through.clear();
+      for (const id of inside) through.add(id);
+    }
+  }
   const kind = closed
     ? "circle"
     : from && to && from !== to
@@ -128,7 +135,7 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
           : "stroke";
   // A near miss between cards is a tentative snap. Keep the inferred
   // destination visible until the author accepts or repairs it.
-  const uncertain = kind === "link" && (!hit(a, boxes) || !hit(b, boxes));
+  const uncertain = kind === "link" && !hit(b, boxes);
   return {
     ...mark,
     from,
@@ -138,4 +145,33 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
     uncertain,
     end: Date.now(),
   };
+}
+
+// Focus is evidence about timing. Keep the uncut transcript as well, since
+// someone can point before or after they say a word like "this".
+export function alignSpeech(
+  segment: Speech,
+  words: { start: number; text: string }[],
+) {
+  const visits = segment.focus;
+  if (!visits.length || !words.length) return;
+  let index = 0;
+  for (const word of words) {
+    const at = segment.start + word.start * 1000;
+    while (index + 1 < visits.length && visits[index + 1].at <= at) index++;
+    const visit = visits[index];
+    visit.words = (visit.words ?? "") + word.text;
+  }
+  for (const visit of visits) visit.words = visit.words?.trim();
+}
+
+export function wordsAt(mark: Mark, segment: Speech) {
+  if (mark.kind !== "hover") return segment.text;
+  const visits = segment.focus.filter((f) => f.id === mark.to);
+  return (
+    visits
+      .map((f) => f.words)
+      .filter(Boolean)
+      .join(" … ") || segment.text
+  );
 }

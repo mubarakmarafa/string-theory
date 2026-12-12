@@ -2,20 +2,28 @@ import { useEffect, useRef } from "react";
 import { Rive, RuntimeLoader, Fit, Layout } from "@rive-app/canvas";
 import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
-import { type Mark, type Point, type Phase, mix, sample } from "./model";
+import { type Mark, type Point, type Phase, hit, sample } from "./model";
+import { createShimmer } from "./shimmer";
+import { voiceWave } from "./voiceWave";
+import { coil, track, Traveller } from "./thread";
 
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  strandTip: { current: (Point & { energy: number }) | null };
   marks: Mark[];
   live: { current: Mark | null };
   pointer: { current: Point | null };
-  listening: boolean;
+  level: { readonly current: number };
+  reply: { readonly current: number };
+  speaking: { readonly current: boolean };
+  areas: { current: Map<string, DOMRect> };
 };
 const pi = Math.PI;
 // Input is sampled independently of the animated spine. A moving tip can never
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
+  const shine = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -23,11 +31,11 @@ export function Strand(props: Props) {
     const el = canvas.current!;
     let raf = 0,
       last = 0,
-      lead: Point | undefined,
       prev: Phase = "idle",
       since = 0;
     let dirty = true;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const light = createShimmer(shine.current!);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -52,28 +60,44 @@ export function Strand(props: Props) {
           ]),
         }));
         el.dataset.engine = "rive";
-        let old: Props | undefined;
+
         const frozen: (Mark | undefined)[] = [];
-        let reel: DOMRect | undefined;
+        const strand = new Traveller();
+        let button: Element | null = null;
+        let disc: DOMRect | undefined;
+        let lift = 0;
+        let route: ReturnType<typeof track> | undefined;
+        let start: DOMRect | undefined;
+
         function tick(t: number) {
           raf = requestAnimationFrame(tick);
           const state = latest.current;
-          const { phase, marks, pointer, live, listening } = state;
+          const { phase, marks, pointer, live, areas } = state;
+          const boxes = areas.current;
           if (prev !== phase) {
             since = t;
             prev = phase;
             dirty = true;
-            lead = undefined;
           }
           const age = t - since;
           const dt = Math.min(48, t - last);
+          if (
+            !dirty &&
+            phase === "idle" &&
+            !strand.returning &&
+            (reduced || t - last < 33)
+          )
+            return;
           last = t;
-          if (!dirty && old === state && phase === "idle") return;
-          if (dirty || old?.listening !== listening) {
+          if (dirty) {
             frozen.length = 0;
-            reel = document.querySelector(".reel")?.getBoundingClientRect();
+            if (phase === "idle") {
+              button = document.querySelector(".pull");
+              disc = button?.querySelector(".ball")?.getBoundingClientRect();
+              lift = 0;
+            }
           }
-          old = state;
+
           dirty = false;
           const sx = 1200 / innerWidth,
             sy = 800 / innerHeight;
@@ -93,86 +117,129 @@ export function Strand(props: Props) {
             });
           };
           let used = 0;
-          for (const mark of [...marks, live.current]) {
+          const busy = phase === "working",
+            review = phase === "review";
+          const fade =
+            phase === "done" ? Math.min(1, Math.max(0, (age - 1200) / 680)) : 0;
+          const energy = reduced
+            ? 0
+            : Math.max(
+                state.level.current,
+                state.reply.current * 0.78,
+                state.speaking.current ? 0.14 : 0,
+              );
+          const stroke = live.current;
+          const drawing = stroke && stroke.points.length > 1;
+          const p = pointer.current;
+          const from = drawing ? hit(stroke.points[0], boxes) : undefined;
+          // A drag starting on a card lets the field show the relationship.
+          // A stroke starting in open space leaves freehand ink.
+          const preview = drawing && !from ? stroke : null;
+          for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
-            const fixed =
-              phase === "plan" &&
-              mark !== live.current &&
-              mark.voice === undefined;
+            if (["point", "hover", "link"].includes(mark.kind)) continue;
+            const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
               used++;
               continue;
             }
             frozen[used] = fixed ? mark : undefined;
-            const ps = mark.points,
-              first = ps[0];
-            let points = sample(ps, knots);
-            if (mark.kind === "point" || mark.kind === "hover")
-              points = points.map((_, i) => ({
-                x: first.x + Math.cos(i * 0.106) * 10,
-                y: first.y + Math.sin(i * 0.106) * 9,
-              }));
-            const busy = phase === "working",
-              review = phase === "review",
-              done = phase === "done";
-            const fade = done
-              ? Math.min(1, Math.max(0, (age - 1200) / 680))
-              : 0;
-            const tension = review ? Math.min(age / 420, 1) : 0;
-            const moved = points.map((p, j) => {
+            const ps = mark.points;
+            const points = sample(ps, knots).map((p, j) => {
               if (reduced) return p;
               const k = j / (knots - 1);
-              const wave = busy
-                ? Math.sin(t * 0.012 - 13 * k) * 5
-                : mark.voice !== undefined
-                  ? Math.sin(t * 0.007 - 38 * k) * 1.65
-                  : 0;
-              const drop =
-                tension * (mark.kind === "link" ? 24 : 4) + fade * 34;
+              const wave = busy ? Math.sin(t * 0.012 - 13 * k) * 3 : 0;
+              const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
             paint(
               used++,
-              moved,
-              1 - fade,
-              busy ? 4 + Math.sin(t * 0.008) * 0.8 : 3.15,
+              mark === stroke ? voiceWave(points, t, energy) : points,
+              (1 - fade) * 0.92,
+              2.35,
             );
           }
-          if (phase === "plan" && pointer.current && !live.current) {
-            const p = pointer.current;
-            const origin = reel
-              ? { x: reel.left + reel.width / 2, y: reel.top + reel.height / 2 }
-              : { x: innerWidth / 2, y: innerHeight - 65 };
-            lead = mix(lead ?? origin, p, reduced ? 1 : 1 - Math.exp(-dt / 54));
-            const tether = marks.length === 0;
-            frozen[used] = undefined;
-            const start = tether ? origin : lead;
-            const curl = (listening ? 20 : 12) * (reduced ? 0 : 1);
-            const pts = Array.from({ length: knots }, (_, j) => {
-              const k = j / (knots - 1),
-                a = k * 5 + t * 0.0035,
-                u = mix(start, p, k);
-              return {
-                x:
-                  u.x +
-                  (tether
-                    ? Math.sin(k * pi) *
-                      ((lead!.x - p.x) * 0.35 +
-                        24 * Math.sin(6 * k + (reduced ? 0 : t * 0.002)))
-                    : Math.cos(a) * curl * (1 - k)),
-                y:
-                  u.y +
-                  (tether
-                    ? Math.sin(k * pi) *
-                      ((lead!.y - p.y) * 0.35 +
-                        26 +
-                        curl * Math.cos(7 * k + t * 0.003))
-                    : Math.sin(a) * curl * (1 - k)),
-              };
-            });
-            paint(used++, pts, tether ? 0.77 : 1, tether ? 2.6 : 3);
+
+          // Keep the same path slot for the disc, pickup, cursor and card rims.
+          const lastMark = marks.at(-1);
+          const target =
+            lastMark && ["point", "hover", "link"].includes(lastMark.kind)
+              ? lastMark
+              : undefined;
+          const over = p && hit(p, boxes, 18);
+          const orbit =
+            target &&
+            !drawing &&
+            (phase !== "plan" || over === target.to || over === target.from);
+          const id =
+            orbit &&
+            (phase === "plan" && over === target.from
+              ? target.from
+              : target.to);
+          const a = id ? boxes.get(id) : undefined;
+          if (start !== a) {
+            start = a;
+            route = a ? track(a) : undefined;
           }
-          for (let i = used; i < slots; i++) {
+          let path: Point[] = [];
+          if (phase === "idle" && disc) {
+            const center = {
+              x: disc.x + disc.width / 2,
+              y: disc.y + disc.height / 2,
+            };
+            const raised = button?.matches(":hover, :focus-visible") ? 1 : 0;
+            if (!reduced) lift += (raised - lift) * (1 - Math.exp(-dt / 100));
+            path = coil(
+              center,
+              disc.width * 0.335,
+              reduced ? 0 : t / 1000,
+              lift,
+            );
+            if (reduced) strand.rest(path);
+            else path = strand.home(t, path);
+          } else if (drawing && !from) {
+            strand.follow(stroke.points.at(-1)!);
+          } else if (route || p) {
+            if (reduced) {
+              path = route
+                ? Array.from({ length: knots }, (_, i) =>
+                    route!.at((route!.length * i) / (knots - 1)),
+                  )
+                : coil(p!, 9, 0);
+            } else {
+              path = strand.step(
+                t,
+                dt,
+                p ?? strand.path.at(-1) ?? route!.at(0),
+                route,
+                energy,
+              );
+            }
+          }
+          if (strand.returning !== el.hasAttribute("data-returning"))
+            el.toggleAttribute("data-returning", strand.returning);
+          const tip = slots - 1;
+          if (path.length) {
+            const atRest = phase === "idle" && !strand.returning;
+            const pts = atRest
+              ? voiceWave(path, t, energy * 0.15)
+              : voiceWave(sample(path, knots), t, energy);
+            if (!reduced && busy) {
+              pts.forEach((p, i) => {
+                p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
+              });
+            }
+            state.strandTip.current = atRest
+              ? null
+              : { ...pts.at(-1)!, energy };
+            light.draw(atRest && !energy ? [] : pts, t, energy);
+            paint(tip, pts, 1, atRest ? 2.25 + lift * 0.4 : busy ? 3.3 : 2.65);
+          } else {
+            state.strandTip.current = null;
+            light.draw([], t, 0);
+            if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
+          }
+          for (let i = used; i < tip; i++) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
           }
@@ -184,10 +251,14 @@ export function Strand(props: Props) {
     return () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(raf);
+      light.dispose();
       rive.cleanup();
     };
   }, []);
   return (
-    <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    <>
+      <canvas aria-hidden ref={shine} className="shimmer" hidden />
+      <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+    </>
   );
 }

@@ -9,7 +9,8 @@ import {
   Play,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { BoardCanvas } from "./useCanvas";
 import { type Board as Scene, timings, voices, lines, time } from "./model";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
@@ -32,6 +33,79 @@ export function Photo({ image }: { image: number }) {
     />
   );
 }
+
+// Menus move with their object, but their controls stay at reading size.
+function Menu({
+  kind,
+  view,
+  children,
+}: {
+  kind: "shot" | "line" | "cast";
+  view: BoardCanvas["view"];
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = ref.current!;
+    const parent = menu.parentElement!;
+    const anchor =
+      kind === "cast" ? parent.querySelector(".voice-picker")! : parent;
+    const surface = parent.closest(".surface")!;
+    function position() {
+      const pane = surface.getBoundingClientRect();
+      const base = parent.getBoundingClientRect();
+      const rect = anchor.getBoundingClientRect();
+      if (kind !== "cast")
+        menu.style.width = Math.min(320, Math.max(240, rect.width)) + "px";
+      const width = menu.offsetWidth,
+        height = menu.offsetHeight;
+      const left = kind === "cast" ? rect.right - width : rect.left;
+      const x = Math.max(
+        pane.left + 10,
+        Math.min(left, pane.right - width - 10),
+      );
+      const dock = document.querySelector(".dock")?.getBoundingClientRect();
+      const bottom =
+        dock && x < dock.right && x + width > dock.left
+          ? dock.top
+          : pane.bottom;
+      const min = pane.top + 10,
+        max = bottom - height - 10;
+      const above = rect.top - height - 10,
+        below = rect.bottom + 8;
+      const flip = kind === "line" ? above >= min : below > max;
+      const y = Math.max(min, Math.min(flip ? above : below, max));
+      menu.style.left = (x - base.left) / view.zoom + "px";
+      menu.style.top = (y - base.top) / view.zoom + "px";
+    }
+    position();
+    const observer = new ResizeObserver(position);
+    for (const el of [menu, anchor, surface]) observer.observe(el);
+    return () => observer.disconnect();
+  }, [view, kind]);
+  return (
+    <div
+      ref={ref}
+      className={
+        "popover " +
+        (kind === "cast"
+          ? "cast"
+          : kind === "shot"
+            ? "object"
+            : "object line-edit")
+      }
+      style={{
+        transform: "scale(" + 1 / view.zoom + ")",
+        transformOrigin: "0 0",
+        right: "auto",
+        bottom: "auto",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function Board({
   board,
   change,
@@ -39,7 +113,7 @@ export function Board({
   select,
   player,
   focus,
-  zoom,
+  canvas,
   changed,
 }: {
   board: Scene;
@@ -48,7 +122,7 @@ export function Board({
   select: (id: string) => void;
   player: ReturnType<typeof usePlayer>;
   focus: string;
-  zoom: number;
+  canvas: BoardCanvas;
   changed: string[];
 }) {
   const [draft, setDraft] = useState("");
@@ -64,13 +138,27 @@ export function Board({
     change(b);
     select("");
   }
-  function style(id: string, i: number) {
-    return [
+  const { view, layout, picked, dragging } = canvas;
+  function tile(id: string, i: number) {
+    const p = layout[id];
+    const className = [
+      "tile",
+      picked.includes(id) ? (dragging ? "picked dragged" : "picked") : "",
       selected === id ? "selected" : "",
       focus === id ? "focus" : "",
       changed.includes(id) ? "changed" : "",
       active >= 0 && active === i ? "current" : "",
-    ].join(" ");
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      className,
+      "data-card": id,
+      style: {
+        transform: p ? `translate3d(${p.x}px, ${p.y}px, 0)` : undefined,
+        zIndex: selected === id ? 1000000 : (p?.z ?? 0),
+      },
+    };
   }
   const play = (id: string) => (
     <button
@@ -98,7 +186,12 @@ export function Board({
     </button>
   );
   return (
-    <div className="board" style={{ transform: "scale(" + zoom + ")" }}>
+    <div
+      className="board"
+      style={{
+        transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`,
+      }}
+    >
       <div className="row-label">
         <Clapperboard />
         Shots<span className="count">4</span>
@@ -110,7 +203,7 @@ export function Board({
       </div>
       <div className="grid shots">
         {board.shots.map((shot, i) => (
-          <div className={"tile " + style(shot.id, i)} key={shot.id}>
+          <div {...tile(shot.id, i)} key={shot.id}>
             <button
               className="shot"
               data-id={shot.id}
@@ -143,7 +236,7 @@ export function Board({
               </button>
             </div>
             {selected === shot.id && (
-              <div className="popover object">
+              <Menu kind="shot" view={view}>
                 <div className="pop-head">
                   {shot.name}
                   {close}
@@ -210,7 +303,7 @@ export function Board({
                     </button>
                   ))}
                 </div>
-              </div>
+              </Menu>
             )}
           </div>
         ))}
@@ -227,7 +320,7 @@ export function Board({
           <ChevronDown />
         </button>
         {selected === "cast" && (
-          <div className="popover cast">
+          <Menu kind="cast" view={view}>
             {voices.map((voice, i) => (
               <button
                 key={voice}
@@ -244,21 +337,18 @@ export function Board({
                 {board.lines.every((l) => l.voice === i) && <Check />}
               </button>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
       <div className="grid lines">
         {board.lines.map((line, i) => (
           <div
-            className={
-              "tile " +
-              style(
-                line.id,
-                board.shots.findIndex(
-                  (s, j) => j === active && s.line === line.id,
-                ),
-              )
-            }
+            {...tile(
+              line.id,
+              board.shots.findIndex(
+                (s, j) => j === active && s.line === line.id,
+              ),
+            )}
             key={line.id}
           >
             <div
@@ -297,7 +387,7 @@ export function Board({
               </span>
             </div>
             {selected === line.id && (
-              <div className="popover object line-edit">
+              <Menu kind="line" view={view}>
                 <div className="pop-head">
                   {line.name}
                   {play(line.id)}
@@ -351,7 +441,7 @@ export function Board({
                     Apply
                   </button>
                 </div>
-              </div>
+              </Menu>
             )}
           </div>
         ))}

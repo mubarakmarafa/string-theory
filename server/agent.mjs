@@ -44,6 +44,28 @@ const tools = [
     { question: text },
   ),
 ];
+// A single silent link has a known vocabulary. Keep a clarification available
+// and constrain the edit to its endpoints, including after a label is dragged.
+function toolsFor({ marks, speech }) {
+  if (speech.length || marks.length !== 1 || marks[0].kind !== "link")
+    return tools;
+  const { from, to } = marks[0];
+  const shots = [from, to].filter((id) => shot.enum.includes(id));
+  const script = [from, to].find((id) => line.enum.includes(id));
+  let properties;
+  if (shots.length === 1 && script)
+    properties = { shot: pick(shots[0]), line: pick(script) };
+  else if (shots.length === 2 && from !== to)
+    properties = { first: pick(from), second: pick(to) };
+  else return tools;
+  const name = script ? "assign" : "swap";
+  const action = tools.find((t) => t.function.name === name).function;
+  return [
+    tool(name, action.description, properties),
+    tools.find((t) => t.function.name === "report"),
+  ];
+}
+
 export function readBoard(board, layout = {}) {
   return {
     shots: board.shots.map(({ id, name, line }, i) => ({
@@ -103,8 +125,11 @@ export function perform(input, calls) {
   };
   const review = (report) => ({ board, review: true, report, changed: [] });
   if (!calls?.length) return review("Which shot or line should I change?");
+  const available = toolsFor(input);
+  if (available !== tools && calls.length !== 1)
+    return review("Which pair should I change?");
   for (const { name, args } of calls) {
-    const schema = tools.find((t) => t.function.name === name)?.function
+    const schema = available.find((t) => t.function.name === name)?.function
       .parameters;
     if (
       !schema ||
@@ -114,8 +139,13 @@ export function perform(input, calls) {
           (!schema.properties[k].enum ||
             schema.properties[k].enum.includes(args[k])),
       )
-    )
+    ) {
+      if (available !== tools)
+        return review(
+          "That edit missed the linked pair. Can you check the two ends?",
+        );
       throw Error("Invalid tool");
+    }
     if (name === "report") return review(args.question.slice(0, 145));
     if (name === "undo")
       return canUndo
@@ -193,6 +223,7 @@ export async function direct(input, key) {
     string: readString(input),
     canUndo: input.canUndo,
   };
+  const available = toolsFor(input);
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -204,7 +235,8 @@ export async function direct(input, key) {
       model: "gpt-4.1-mini",
       temperature: 0,
       max_completion_tokens: 800,
-      tools,
+      tools: available,
+      parallel_tool_calls: available === tools,
       tool_choice: "required",
       messages: [
         { role: "system", content: instructions },

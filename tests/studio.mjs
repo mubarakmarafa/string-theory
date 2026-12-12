@@ -74,6 +74,9 @@ try {
     stills.src = "/sola.png";
     await Promise.all([stills.decode(), document.fonts.ready]);
   });
+  const strandFilter = () =>
+    page.locator(".strand").evaluate((el) => getComputedStyle(el).filter);
+  const restingInk = await strandFilter();
   await show("shell");
   const first = await at("shot1"),
     second = await at("shot2"),
@@ -81,13 +84,41 @@ try {
     line2 = await at("line2");
   await drag(await center(".ball"), second);
   assert.equal((await page.locator(".tag").innerText()).trim(), "First look");
+  await wait(650);
+  await show("orbit");
   await page.keyboard.press("Escape");
   await page.locator(".pull").click();
   await page.mouse.move(760, 465, { steps: 12 });
-  await wait(350);
+  await wait(850);
+  assert.equal(
+    await strandFilter(),
+    restingInk,
+    "Pickup changed the color of the strand",
+  );
   await show("pulled");
+  // The whole visible strand should be at the pointer after pickup.
+  const bounds = await page.locator(".strand").evaluate((canvas) => {
+    const { width, height } = canvas;
+    const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    let ink = 0,
+      far = 0;
+    for (let i = 3; i < rgba.length; i += 4) {
+      if (rgba[i] < 32) continue;
+      ink++;
+      const px = (i - 3) / 4;
+      far = Math.max(
+        far,
+        Math.hypot((px % width) - 760, Math.floor(px / width) - 465),
+      );
+    }
+    return { ink, far };
+  });
+  assert.ok(bounds.ink > 55 && bounds.far < 24, JSON.stringify(bounds));
+  await page.mouse.click(first.x, first.y);
+  assert.equal(await page.locator(".tag").innerText(), "The grove");
+  await page.keyboard.press("Backspace");
   await drag(second, third, 32);
-  await wait(250);
+  await wait(860);
   await show("connection");
   assert.equal(submitted.length, 0);
   await drag(first, line2);
@@ -101,13 +132,19 @@ try {
   } else {
     await page.keyboard.press("Enter");
     await page.waitForSelector(".paper.working");
+    await wait(400);
     await show("working");
     await page.waitForSelector(".paper.done", { timeout: 27000 });
     await page.locator(".tag").hover();
     await wait(180);
     await show("label");
     await page.waitForSelector(".pull");
-    await wait(300);
+    await page.waitForSelector(".strand[data-returning]");
+    await wait(240);
+    await show("return");
+    await page.waitForSelector(".strand[data-returning]", {
+      state: "detached",
+    });
     await show("result");
     assert.equal(submitted.length, 1);
     await page.locator('[data-id="shot2"]').click();

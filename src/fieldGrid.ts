@@ -1,0 +1,178 @@
+export type View = { x: number; y: number; zoom: number };
+export type StrandTip = {
+  current: { x: number; y: number; energy: number } | null;
+};
+
+// Every second row and column survives the next zoom step. The origin
+// repeats after two cells, so a pan only has to translate one texture.
+export function grid({ x, y, zoom }: View) {
+  const spacing = 16 * zoom;
+  const pitch = spacing * 2 ** Math.ceil(Math.log2(12 / spacing));
+  const t = Math.min(1, Math.max(0, (pitch - 12) / 1.5));
+  const offset = (v: number) =>
+    v - (Math.floor(v / (2 * pitch)) + 1) * 2 * pitch;
+  return { pitch, minor: t * t * (3 - 2 * t), x: offset(x), y: offset(y) };
+}
+
+// The nearest dots darken the most. Displacement peaks 24px from the pointer.
+export function nudge(dx: number, dy: number, energy: number) {
+  const weight = Math.max(0, 1 - Math.hypot(dx, dy) / 72) ** 2 * energy;
+  return { dx: dx * weight * 0.375, dy: dy * weight * 0.375, weight };
+}
+
+type Dot = ReturnType<typeof nudge> & { x: number; y: number; alpha: number };
+
+export function drawGrid(
+  canvas: HTMLCanvasElement,
+  pitch: number,
+  minor: number,
+  reduced: boolean,
+  strand?: StrandTip,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const root = canvas.parentElement!;
+  const pane = root.parentElement!;
+  const touched = new Map<number, Dot>();
+  let frame = 0,
+    last = 0,
+    energy = 0;
+  let previous: { x: number; y: number; tip: boolean } | undefined;
+  const opacity = (odd: boolean) => 0.168 * (odd ? minor : 1);
+  const resize = () => {
+    // Two extra cells on every edge keep the overscan hidden through a pan.
+    const width = root.clientWidth + 96,
+      height = root.clientHeight + 96;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (canvas.width !== Math.ceil(width * ratio))
+      canvas.width = Math.ceil(width * ratio);
+    if (canvas.height !== Math.ceil(height * ratio))
+      canvas.height = Math.ceil(height * ratio);
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = getComputedStyle(root).color;
+    touched.clear();
+    for (let i = 0; i * pitch < width; i++)
+      for (let j = 0; j * pitch < height; j++) {
+        ctx.globalAlpha = opacity(Boolean(i % 2 || j % 2));
+        ctx.beginPath();
+        ctx.arc(i * pitch, j * pitch, 0.8, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+  };
+
+  function disturb(clientX: number, clientY: number, voice?: number) {
+    const b = canvas.getBoundingClientRect();
+    const point = {
+      x: clientX - b.x,
+      y: clientY - b.y,
+      tip: voice !== undefined,
+    };
+    const start = previous?.tip === point.tip ? previous : point;
+    previous = point;
+    const dx = point.x - start.x,
+      dy = point.y - start.y;
+    const length = Math.hypot(dx, dy);
+    energy = Math.min(1, energy + length / 40);
+    const pressure =
+      voice === undefined
+        ? energy
+        : 0.25 + 0.6 * energy + 0.25 * Math.max(0, Math.min(1, voice));
+    const steps = Math.max(1, Math.ceil(length / 12));
+    for (let step = 1; step <= steps; step++) {
+      const x = start.x + (dx * step) / steps,
+        y = start.y + (dy * step) / steps;
+      for (let i = Math.ceil((x - 72) / pitch); i * pitch <= x + 72; i++)
+        for (let j = Math.ceil((y - 72) / pitch); j * pitch <= y + 72; j++) {
+          const pull = nudge(i * pitch - x, j * pitch - y, pressure);
+          const key = i * 65536 + j;
+          if (
+            pull.weight < 0.002 ||
+            pull.weight <= (touched.get(key)?.weight ?? 0)
+          )
+            continue;
+          touched.set(key, {
+            x: i * pitch,
+            y: j * pitch,
+            alpha: opacity(Boolean(i % 2 || j % 2)),
+            ...pull,
+          });
+        }
+    }
+  }
+
+  const thread = strand && pane.parentElement?.querySelector(".strand");
+  const wake = () => {
+    if (!frame) {
+      last = performance.now();
+      frame = requestAnimationFrame(settle);
+    }
+  };
+  const settle = (now: number) => {
+    const dt = Math.min(150, now - last);
+    if (dt < 30) {
+      frame = requestAnimationFrame(settle);
+      return;
+    }
+    frame = 0;
+    energy *= Math.exp(-dt / 160);
+    const tip = strand?.current;
+    if (tip) disturb(tip.x, tip.y, tip.energy);
+    const decay = Math.exp(-dt / 280);
+    // Only repaint disturbed cells. A still canvas schedules no frames.
+    for (const d of touched.values()) ctx.clearRect(d.x - 6, d.y - 6, 12, 12);
+    for (const [key, d] of touched) {
+      d.dx *= decay;
+      d.dy *= decay;
+      d.weight *= decay;
+      if (Math.abs(d.dx) + Math.abs(d.dy) + d.weight < 0.035) {
+        d.dx = d.dy = d.weight = 0;
+        touched.delete(key);
+      }
+      ctx.globalAlpha = d.alpha * (1 + 1.8 * d.weight);
+      ctx.beginPath();
+      ctx.arc(d.x + d.dx, d.y + d.dy, 0.8 + 0.4 * d.weight, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    if (touched.size || tip || thread?.matches(":not(.idle),[data-returning]"))
+      wake();
+  };
+  const leave = () => {
+    previous = undefined;
+    energy = 0;
+  };
+  function move(e: PointerEvent) {
+    if (strand?.current) return;
+    if (
+      e.buttons ||
+      e.pointerType === "touch" ||
+      (e.target instanceof Element &&
+        e.target.closest(".tile, .popover, button, [data-id]"))
+    )
+      return leave();
+    disturb(e.clientX, e.clientY);
+    wake();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(root);
+  const phase = new MutationObserver(wake);
+  if (!reduced) {
+    if (thread) {
+      phase.observe(thread, { attributeFilter: ["class", "data-returning"] });
+      wake();
+    }
+    pane.addEventListener("pointermove", move, { passive: true });
+    pane.addEventListener("pointerleave", leave);
+    pane.addEventListener("wheel", leave, { passive: true });
+  }
+  return () => {
+    cancelAnimationFrame(frame);
+    phase.disconnect();
+    observer.disconnect();
+    pane.removeEventListener("pointermove", move);
+    pane.removeEventListener("pointerleave", leave);
+    pane.removeEventListener("wheel", leave);
+  };
+}

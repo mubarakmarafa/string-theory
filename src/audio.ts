@@ -1,5 +1,6 @@
-import { useRef, useState, useEffect } from "react";
-import { type Board, type Speech, lines, timings } from "./model";
+import { useRef, useState, useEffect, useCallback } from "react";
+import { type Board, type Speech, lines, timings, alignSpeech } from "./model";
+import { VoiceMeter } from "./voiceWave";
 
 export async function request(action: string, body: object) {
   const response = await fetch("/api/studio", {
@@ -20,14 +21,23 @@ export async function request(action: string, body: object) {
 const cache = new Map<string, string>();
 export function usePlayer(board: Board, notice: (s: string) => void) {
   const [media] = useState(() => new Audio());
+  const [replyLevel] = useState(() => new VoiceMeter());
+  const speaking = useRef(false);
   const run = useRef(0),
     timer = useRef(0);
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0);
-  function stop() {
+  const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
+    media.onended = null;
     media.pause();
+    speaking.current = false;
+    replyLevel.stop();
+  }, [media, replyLevel]);
+  useEffect(() => release, [release]);
+  function stop() {
+    release();
     setPlaying("");
     setElapsed(0);
   }
@@ -48,6 +58,19 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       if (preview !== "board" && id === run.current) stop();
     };
     await a.play();
+    if (preview === "reply" && id === run.current) {
+      speaking.current = true;
+      // Meter a copy so analysis can never interrupt confirmation playback.
+      const source = a as HTMLAudioElement & {
+        captureStream?: () => MediaStream;
+      };
+      try {
+        if (source.captureStream)
+          replyLevel.start(source.captureStream(), "owned");
+      } catch {
+        // Some browsers can play a response but cannot expose its samples.
+      }
+    }
   }
   function play(id: string) {
     stop();
@@ -81,24 +104,32 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       }
     }, 60);
   }
-  return { playing, elapsed, play, stop, playText };
+  return { playing, elapsed, play, stop, playText, replyLevel, speaking };
 }
 
 export function useSpeech(
   onSegment: (s: Speech) => void,
+  onDiscard: (start: number) => void,
   notice: (s: string) => void,
 ) {
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
+  const [level] = useState(() => new VoiceMeter());
   const rec = useRef<MediaRecorder | null>(null),
     segment = useRef<Speech | null>(null);
   const pending = useRef<Promise<void> | null>(null),
     generation = useRef(0);
-  function focus(id?: string) {
-    const list = segment.current?.focus;
-    if (id && list && list.at(-1)?.id !== id) list.push({ id, at: Date.now() });
+  function focus(id: string, at: number) {
+    const s = segment.current;
+    if (!s || s.focus.at(-1)?.id === id) return;
+    s.focus.push({ id, at });
+    return s.start;
   }
-  async function toggle(id?: string) {
+  function forget(id: string) {
+    const s = segment.current;
+    if (s) s.focus = s.focus.filter((f) => f.id !== id);
+  }
+  async function toggle() {
     if (rec.current) {
       if (rec.current.state === "recording") rec.current.stop();
       return pending.current;
@@ -120,9 +151,10 @@ export function useSpeech(
       rec.current = recorder;
       const s: Speech = { start: Date.now(), end: 0, text: "", focus: [] };
       segment.current = s;
-      focus(id);
       const parts: Blob[] = [];
       recorder.ondataavailable = (e) => parts.push(e.data);
+      recorder.start();
+      level.start(stream);
       setRecording(true);
       setBusy(false);
       pending.current = new Promise<void>((resolve) => {
@@ -133,8 +165,8 @@ export function useSpeech(
           clearTimeout(timeout);
           acquired.getTracks().forEach((t) => t.stop());
           if (epoch !== generation.current) return resolve();
+          level.stop();
           rec.current = null;
-          segment.current = null;
           setRecording(false);
           setBusy(true);
           s.end = Date.now();
@@ -151,21 +183,28 @@ export function useSpeech(
             ).json();
             if (epoch === generation.current) {
               s.text = result.text;
+              alignSpeech(s, result.words ?? []);
               if (s.text) onSegment(s);
               else notice("No speech detected. Try V again.");
             }
           } catch (e) {
             if (epoch === generation.current) notice((e as Error).message);
           } finally {
-            if (epoch === generation.current) setBusy(false);
+            if (epoch === generation.current) {
+              if (!s.text) onDiscard(s.start);
+              segment.current = null;
+              setBusy(false);
+            }
             resolve();
           }
         };
       });
-      recorder.start();
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      if (epoch !== generation.current) return;
+      level.stop();
       rec.current = null;
+      segment.current = null;
       setBusy(false);
       setRecording(false);
       notice("Microphone unavailable. Check browser permissions.");
@@ -173,6 +212,7 @@ export function useSpeech(
   }
   function cancel() {
     generation.current++;
+    level.stop();
     if (rec.current?.state === "recording") rec.current.stop();
     rec.current = null;
     segment.current = null;
@@ -181,5 +221,5 @@ export function useSpeech(
     setRecording(false);
   }
   useEffect(() => () => cancel(), []);
-  return { recording, busy, toggle, focus, cancel, pending };
+  return { recording, busy, toggle, focus, forget, cancel, pending, level };
 }

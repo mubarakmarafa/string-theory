@@ -1,0 +1,56 @@
+.surface .board {
+  transform-origin: center;
+}
+.surface :is(.shot, .script-card, .caption) {
+  cursor: grab;
+}
+.surface .shot:not(:disabled):active {
+  transform: none;
+}
+.surface .picked > :is(.shot, .script-card) {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 4px var(--purple),
+    0 3px 10px #5635e222;
+}
+.surface .dragged > :is(.shot, .script-card) {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 4px var(--purple),
+    0 5px 12px #26185814,
+    0 14px 36px #22194125;
+}
+.surface .row-label:has(.cast) {
+  z-index: 1000000;
+}
+.surface .popover {
+  animation: canvas-menu 0.12s ease-out;
+}
+@keyframes canvas-menu {
+  from {
+    opacity: 0;
+  }
+}
+.surface[data-gesture="hand"],
+.surface[data-gesture="hand"] * {
+  cursor: grab;
+}
+.surface:is([data-gesture="pan"], [data-gesture="move"]),
+.surface:is([data-gesture="pan"], [data-gesture="move"]) * {
+  cursor: grabbing;
+}
+.surface[data-gesture="marquee"],
+.surface[data-gesture="marquee"] * {
+  cursor: crosshair;
+}
+.surface .canvas-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: var(--purple);
+  stroke-width: 1;
+  fill: #6646ef10;
+  z-index: 2;
+}
