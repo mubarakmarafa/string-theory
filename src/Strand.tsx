@@ -92,7 +92,7 @@ export function Strand(props: Props) {
             const ps = mark.points,
               first = ps[0];
             let points = sample(ps, knots);
-            if (mark.kind === "point")
+            if (mark.kind === "point" || mark.kind === "hover")
               points = points.map((_, i) => ({
                 x: first.x + Math.cos(i * 0.106) * 10,
                 y: first.y + Math.sin(i * 0.106) * 9,
@@ -125,20 +125,37 @@ export function Strand(props: Props) {
           }
           if (phase === "plan" && pointer.current && !live.current) {
             const p = pointer.current;
-            const origin = { x: innerWidth / 2, y: innerHeight - 80 };
+            const origin = {
+              x: innerWidth / 2 - 89,
+              y: innerHeight - Math.min(48, innerHeight * 0.041) - 25,
+            };
             lead = mix(lead ?? origin, p, reduced ? 1 : 1 - Math.exp(-dt / 54));
-            const start = lead;
-            const curl = (listening ? 13 : 7) * (reduced ? 0 : 1);
+            const tether = marks.length === 0;
+            const start = tether ? origin : lead;
+            const curl = (listening ? 20 : 12) * (reduced ? 0 : 1);
             const pts = Array.from({ length: knots }, (_, j) => {
               const k = j / (knots - 1),
                 a = k * 5 + t * 0.0035,
                 u = mix(start, p, k);
               return {
-                x: u.x + Math.cos(a) * curl * (1 - k),
-                y: u.y + Math.sin(a) * curl * (1 - k),
+                x:
+                  u.x +
+                  (tether
+                    ? Math.sin(k * pi) *
+                      ((lead!.x - p.x) * 0.35 +
+                        24 * Math.sin(6 * k + t * 0.002))
+                    : Math.cos(a) * curl * (1 - k)),
+                y:
+                  u.y +
+                  (tether
+                    ? Math.sin(k * pi) *
+                      ((lead!.y - p.y) * 0.35 +
+                        26 +
+                        curl * Math.cos(7 * k + t * 0.003))
+                    : Math.sin(a) * curl * (1 - k)),
               };
             });
-            paint(used++, pts, 1, 3);
+            paint(used++, pts, tether ? 0.77 : 1, tether ? 2.6 : 3);
           }
           for (let i = used; i < slots; i++)
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;

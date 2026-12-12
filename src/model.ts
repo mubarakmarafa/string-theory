@@ -8,6 +8,7 @@ export type Mark = {
   at: number;
   end: number;
   voice?: number;
+  uncertain?: boolean;
 };
 export type Speech = {
   start: number;
@@ -125,5 +126,16 @@ export function classify(mark: Mark, boxes: Map<string, DOMRect>): Mark {
         : dx > dy * 4
           ? "underline"
           : "stroke";
-  return { ...mark, from, to, through: [...through], kind, end: Date.now() };
+  // A near miss between cards is a tentative snap. Keep the inferred
+  // destination visible until the author accepts or repairs it.
+  const uncertain = kind === "link" && (!hit(a, boxes) || !hit(b, boxes));
+  return {
+    ...mark,
+    from,
+    to,
+    through: [...through],
+    kind,
+    uncertain,
+    end: Date.now(),
+  };
 }

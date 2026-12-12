@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { type Board, type Speech, lines, timings } from "./model";
 
 export async function request(action: string, body: object) {
@@ -19,15 +19,15 @@ export async function request(action: string, body: object) {
 }
 const cache = new Map<string, string>();
 export function usePlayer(board: Board, notice: (s: string) => void) {
-  const media = useRef(new Audio()),
-    run = useRef(0),
+  const [media] = useState(() => new Audio());
+  const run = useRef(0),
     timer = useRef(0);
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0);
   function stop() {
     clearInterval(timer.current);
     run.current++;
-    media.current.pause();
+    media.pause();
     setPlaying("");
     setElapsed(0);
   }
@@ -42,7 +42,7 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       cache.set(key, url);
     }
     if (run.current !== id) return;
-    const a = media.current;
+    const a = media;
     a.src = url;
     a.onended = () => {
       if (preview !== "board" && id === run.current) stop();
@@ -100,14 +100,18 @@ export function useSpeech(
   }
   async function toggle(id?: string) {
     if (rec.current) {
-      rec.current.stop();
+      if (rec.current.state === "recording") rec.current.stop();
       return pending.current;
     }
     if (busy) return;
     const epoch = ++generation.current;
     setBusy(true);
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const acquired = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      stream = acquired;
       if (epoch !== generation.current) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -127,7 +131,7 @@ export function useSpeech(
         }, 45000);
         recorder.onstop = async () => {
           clearTimeout(timeout);
-          stream.getTracks().forEach((t) => t.stop());
+          acquired.getTracks().forEach((t) => t.stop());
           if (epoch !== generation.current) return resolve();
           rec.current = null;
           segment.current = null;
@@ -160,6 +164,8 @@ export function useSpeech(
       });
       recorder.start();
     } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      rec.current = null;
       setBusy(false);
       setRecording(false);
       notice("Microphone unavailable. Check browser permissions.");
@@ -174,5 +180,6 @@ export function useSpeech(
     setBusy(false);
     setRecording(false);
   }
+  useEffect(() => () => cancel(), []);
   return { recording, busy, toggle, focus, cancel, pending };
 }

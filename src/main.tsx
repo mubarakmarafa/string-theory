@@ -69,8 +69,17 @@ function Studio() {
     [name, setName] = useState("Sola — Summer spot");
   const live = useRef<Mark | null>(null),
     pointer = useRef<Point | null>(null),
-    areas = useRef(boxes()),
+    areas = useRef(new Map<string, DOMRect>()),
     speech = useRef<Speech[]>([]);
+  // A key can arrive before React has painted the hover state.
+  const cursor = useRef<Point | null>(null);
+  useEffect(() => {
+    const trace = (event: PointerEvent) => {
+      cursor.current = point(event);
+    };
+    window.addEventListener("pointermove", trace, true);
+    return () => window.removeEventListener("pointermove", trace, true);
+  }, []);
   const previous = useRef<Scene | null>(null),
     active = useRef(0),
     noticeTimer = useRef(0);
@@ -93,6 +102,25 @@ function Studio() {
   }
   const player = usePlayer(board, notice);
   const mic = useSpeech((s) => {
+    if (s.focus.length === 1 && marks.length === 0 && !live.current) {
+      const target = s.focus[0].id;
+      const box = areas.current.get(target);
+      if (box) {
+        const p = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        setMarks([
+          {
+            points: [p],
+            from: target,
+            to: target,
+            through: [target],
+            kind: "hover",
+            at: s.start,
+            end: s.end,
+            voice: s.start,
+          },
+        ]);
+      }
+    }
     speech.current = [...speech.current, s];
     setSaid(speech.current);
     setMarks((old) =>
@@ -146,7 +174,7 @@ function Studio() {
     player.stop();
     setPhase("plan");
     areas.current = boxes();
-    pointer.current = p ?? { x: innerWidth / 2, y: innerHeight - 95 };
+    pointer.current = p ?? { x: innerWidth / 2, y: innerHeight - 175 };
   }
   function pullBack(keep = true) {
     const last = saved.current;
@@ -196,19 +224,38 @@ function Studio() {
     setMarks((old) => [...old, m]);
   }
   function toggleVoice() {
+    if (planning && access === "locked") return select("access");
     if (!planning || mic.busy) return;
     player.stop();
-    void mic.toggle(focus);
+    const target = cursor.current && hit(cursor.current, areas.current, 10);
+    void mic.toggle(target || focus);
   }
   async function send() {
     if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
+    if (access === "locked") return select("access");
     const token = ++active.current;
+    const count = speech.current.length;
     if (mic.recording) await mic.toggle();
     else if (mic.busy) await mic.pending.current;
-    if (active.current !== token) return;
+    if (
+      active.current !== token ||
+      ((mic.recording || mic.busy) && speech.current.length === count)
+    )
+      return;
     if (!marks.length && !speech.current.length)
       return notice("Mark a shot or speak before pressing Enter.");
     const segments = speech.current;
+    if (
+      !marks.length &&
+      !segments.some((s) => s.focus.length) &&
+      segments.some((s) => /\b(this|that|here|these|it)\b/i.test(s.text)) &&
+      !segments.some((s) =>
+        /\b(shot|line) (one|two|three|four|[1-4])\b/i.test(s.text),
+      )
+    ) {
+      notice("Which object? Tap it, then press Enter again.");
+      return;
+    }
     const plan = marks.map((m) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
@@ -296,8 +343,11 @@ function Studio() {
         return;
       }
       if (e.metaKey || e.altKey || e.ctrlKey) return;
-      if (k === keys.pull && idle) start();
-      else if (k === keys.voice && review) {
+      if (k === keys.pull && idle) {
+        start(cursor.current ?? undefined);
+        if (cursor.current)
+          setFocus(hit(cursor.current, areas.current, 10) ?? "");
+      } else if (k === keys.voice && review) {
         pullBack();
         void mic.toggle();
       } else if (k === keys.voice) toggleVoice();
@@ -350,6 +400,33 @@ function Studio() {
       <X />
     </button>
   );
+  const retarget = useRef<{
+    index: number;
+    origin: Point;
+    dragged: boolean;
+  } | null>(null);
+  function correct(point: Point) {
+    const edit = retarget.current;
+    if (!edit) return;
+    if (!edit.dragged && distance(point, edit.origin) < 5) return;
+    if (!edit.dragged && (done || review)) pullBack();
+    edit.dragged = true;
+    const old = marks[edit.index];
+    const beginning = old.points[0];
+    const path = Array.from({ length: 32 }, (_, i) => {
+      const k = i / 31;
+      return {
+        x: beginning.x + (point.x - beginning.x) * k,
+        y:
+          beginning.y +
+          (point.y - beginning.y) * k +
+          20 * Math.sin(Math.PI * k),
+      };
+    });
+    const updated = classify({ ...old, points: path }, areas.current);
+    setFocus(updated.to ?? "");
+    setMarks((list) => list.map((m, j) => (j === edit.index ? updated : m)));
+  }
   const undoMark = () => setMarks(marks.slice(0, -1));
   return (
     <main
@@ -363,6 +440,7 @@ function Studio() {
         <i className="divider" />
         <button
           className="title"
+          disabled={!idle}
           onClick={() => select(selected === "project" ? "" : "project")}
         >
           {name}
@@ -487,11 +565,17 @@ function Studio() {
         const [a, b] = [m.points[0], m.points.at(-1)!],
           mid = sample(m.points, 3)[1];
         const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
+        const transcript = said.find(
+          (s) => s.end >= m.at && s.start <= m.end,
+        )?.text;
+        const explanation = label || transcript;
+        const assignment =
+          m.kind === "link" && m.from?.slice(0, 4) !== m.to?.slice(0, 4);
         return (
           <div key={i}>
             {m.kind === "link" && (
               <span
-                className="arrow"
+                className={"arrow " + phase}
                 style={{
                   left: b.x,
                   top: b.y,
@@ -504,11 +588,35 @@ function Studio() {
             )}
             <button
               className={"tag " + phase}
+              onPointerDown={(e) => {
+                if (working || m.kind !== "link") return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                retarget.current = {
+                  index: i,
+                  origin: point(e),
+                  dragged: false,
+                };
+              }}
+              onPointerMove={(e) => {
+                if (retarget.current?.index === i) correct(point(e));
+              }}
+              onPointerCancel={() => {
+                retarget.current = null;
+              }}
+              onPointerUp={(e) => {
+                if (retarget.current?.dragged) {
+                  correct(point(e));
+                  setFocus("");
+                }
+              }}
               style={{
                 left: Math.min(innerWidth - 135, Math.max(135, mid.x)),
                 top: Math.max(90, mid.y - 23),
               }}
               onClick={() => {
+                const wasDragged = retarget.current?.dragged;
+                retarget.current = null;
+                if (wasDragged) return;
                 if (review || done) pullBack();
                 else if (planning) setMarks(marks.filter((x) => x !== m));
               }}
@@ -518,6 +626,7 @@ function Studio() {
                 "Remove mark"
               }
             >
+              {assignment && <em>{planning ? "Link" : "Voiceover"}</em>}
               {ids.map((id, j) => (
                 <span key={id}>
                   {j > 0 && <ArrowRight />}
@@ -525,6 +634,10 @@ function Studio() {
                 </span>
               ))}
               {!ids.length && m.kind}
+              {transcript && <Mic />}
+              {explanation && (
+                <span className="explanation">{explanation}</span>
+              )}
               {planning && <X />}
             </button>
           </div>
@@ -577,7 +690,7 @@ function Studio() {
             }}
             onPointerUp={(e) => {
               drag.current = null;
-              if (idle) start(point(e));
+              if (idle) start({ x: innerWidth / 2, y: innerHeight - 170 });
               else finish(point(e));
             }}
             onClick={(e) => {
@@ -631,14 +744,9 @@ function Studio() {
                   >
                     <Undo2 />
                   </button>
-                  <button
-                    className="dark"
-                    onClick={() => void send()}
-                    disabled={!marks.length && !said.length && !recording}
-                  >
-                    Send
-                    <CornerDownLeft />
-                  </button>
+                  <span className="send" title="Press Enter to send your plan">
+                    Enter <CornerDownLeft />
+                  </span>
                 </>
               )}
               {working && <button onClick={reset}>Cancel</button>}
@@ -701,8 +809,8 @@ function Studio() {
             </div>
           ))}
           <p>
-            Got the wrong line? Pull back the last string and redraw the link or
-            say which line you meant.
+            Got the wrong line? Drag its label to a different line or say which
+            line you meant.
           </p>
         </div>
       )}
