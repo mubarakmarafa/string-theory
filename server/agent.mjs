@@ -350,6 +350,23 @@ export async function direct(input, key) {
         ["control", "grade", "report"].includes(t.function.name),
       )
     : choices;
+  // The gesture already supplies both operands. A new clip has no ID
+  // until the board accepts it, so only ask the model for the timing.
+  const selection = input.marks.findLast(
+    (m) => m.kind === "circle" || m.kind === "group",
+  )?.through;
+  const pair =
+    selection?.length === 2 && selection.every((id) => shot.enum.includes(id))
+      ? selection
+      : null;
+  let scopedTools = available.map((t) => {
+    if (!pair || t.function.name !== "join") return t;
+    return tool(
+      "join",
+      "Join the two selected shots as a separate new clip. Use seconds for the audio offset. Negative starts the next sound early (J-cut), positive continues the first sound (L-cut). Use zero for a straight cut.",
+      { offset: t.function.parameters.properties.offset },
+    );
+  });
   const tier = process.env.AGENT_TIER || "default";
   const model =
     process.env.AGENT_MODEL ||
@@ -358,6 +375,9 @@ export async function direct(input, key) {
   const guide = [
     instructions,
     choices === spokenTools ? gradeInstructions + " " + capabilities : "",
+    pair
+      ? "Joining creates one separate clip. Preserve both source shots and the entire original ad. For a join, use only join and optional controls for the new clip. Never assign a script line as part of joining."
+      : "",
     input.inspector
       ? `The user is inside the inspector for ${input.inspector}. Only add or adjust controls for this asset. Leave the rest of the ad untouched. Prefer a single custom slider for a combined effect. Use the crossfade preset for a cut audio fade. Use report for unsupported requests.`
       : "",
@@ -369,7 +389,7 @@ export async function direct(input, key) {
       model,
       tier,
       instructions: guide,
-      tools: available,
+      tools: scopedTools,
       parallel: allowsBatch(choices),
       input: JSON.stringify({ ...context, feedback }),
       signal,
@@ -387,7 +407,47 @@ export async function direct(input, key) {
         board: input.board,
         changed: [],
       };
-    const result = await runPlan(input, calls, perform);
+    if (pair && calls.some((c) => c.name === "join")) {
+      const nextId = ["cut1", "cut2", "cut3", "cut4"].find(
+        (id) => !input.board.cuts?.some((c) => c.id === id),
+      );
+      const unrelated = calls.some(
+        (c) =>
+          c.name !== "join" &&
+          !(c.name === "control" && c.args.target === nextId),
+      );
+      if (unrelated || calls.filter((c) => c.name === "join").length > 1) {
+        if (round === 1)
+          return {
+            board: input.board,
+            changed: [],
+            review: true,
+            report: "Should I make one separate clip from these two shots?",
+          };
+        scopedTools = scopedTools.filter((t) =>
+          ["join", "report", "control"].includes(t.function.name),
+        );
+        feedback = {
+          reason:
+            "Joining preserves the ad. Return one join call, plus only any requested controls on the new clip. If the user also wants to change source material, ask them to split the request.",
+        };
+        continue;
+      }
+    }
+    const plan = calls.map((call) =>
+      pair && call.name === "join"
+        ? {
+            name: "join",
+            args: {
+              first: pair[0],
+              second: pair[1],
+              target: null,
+              ...call.args,
+            },
+          }
+        : call,
+    );
+    const result = await runPlan(input, plan, perform);
     if (!result.repair || round === 1) return result;
     feedback = {
       failed: calls,

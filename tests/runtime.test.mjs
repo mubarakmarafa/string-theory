@@ -73,10 +73,6 @@ const below = {
   },
 };
 const cast = { name: "cast", args: { line: "line2", voice: "Leo" } };
-const join = {
-  name: "join",
-  args: { first: "shot1", second: "shot2", target: null, offset: -0.35 },
-};
 const crossfade = {
   name: "control",
   args: {
@@ -121,12 +117,19 @@ test("one plan casts a line, moves it relative to a moved shot and installs a ge
 
 test("a freshly joined pair can receive a crossfade in the same turn", async (t) => {
   // Parallel tool calls can arrive in reverse dependency order.
-  replies(t, [crossfade, join]);
+  const requests = replies(t, [
+    crossfade,
+    { name: "join", args: { offset: -0.35 } },
+  ]);
   const result = await direct(
     scene("Join these shots and give the cut a crossfade.", "shot1", "shot2"),
     "test",
   );
   assert.equal(result.review, false);
+  assert.deepEqual(
+    requests[0].tools.find((t) => t.name === "join").parameters.required,
+    ["offset"],
+  );
   assert.equal(result.created, "cut1");
   assert.deepEqual(result.changed, ["cut1"]);
   const [cut] = result.board.cuts;
@@ -269,4 +272,22 @@ test("constant settings in different key orders fail after one retry", async (t)
   assert.equal(result.review, true);
   assert.deepEqual(result.changed, []);
   assert.deepEqual(result.board, initial);
+});
+
+test("a join cannot silently change a source assignment", async (t) => {
+  const join = { name: "join", args: { offset: -0.5 } };
+  const requests = replies(
+    t,
+    [join, { name: "assign", args: { shot: "shot2", line: "line3" } }],
+    [join],
+  );
+  const input = scene("Join these with a J-cut.", "shot1", "shot2");
+  const result = await direct(input, "test");
+  assert.equal(result.created, "cut1");
+  assert.deepEqual(result.board.shots, input.board.shots);
+  assert.deepEqual(result.board.lines, input.board.lines);
+  assert.equal(
+    requests[1].tools.some((tool) => tool.name === "assign"),
+    false,
+  );
 });

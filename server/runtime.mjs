@@ -130,7 +130,7 @@ async function addControl(input, args, created) {
   if (shot) {
     shot.look = {
       name: "Image",
-      controls: [],
+      controls: ["brightness", "contrast", "saturation", "warmth"],
       brightness: 0,
       contrast: 0,
       warmth: 0,
