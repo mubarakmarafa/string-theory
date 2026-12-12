@@ -1,6 +1,6 @@
 # What stays when the string goes home?
 
-This is the first pass at dotted links. The [next experiment](selection.md) takes the labels off the cards and adds group selection.
+This is the first pass at dotted links. I [turned them off by default](attention.md#one-strand-on-the-board) later. Open **Tune → Surface → Dot Links** to try them. The [next experiment](selection.md) takes the labels off the cards and adds group selection.
 
 I kept losing track of which thing I was looking at. The thread I was holding would travel across the board to describe a relationship, just as I was about to point somewhere else. I tried giving the board that job.
 
