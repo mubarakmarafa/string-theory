@@ -6,6 +6,7 @@ import {
 } from "./runtime.mjs";
 import { readBoard, neighbors } from "../src/grounding.mjs";
 import { editable, selectedIds, activeFrame, voiceScope } from "./scope.mjs";
+import { canEditHandoff } from "./handoff.mjs";
 import { wordingTarget } from "./wording.mjs";
 import { respond } from "./respond.mjs";
 
@@ -396,9 +397,12 @@ export async function direct(input, key) {
         s.text,
       ),
     );
-  const target = !singleDial && wordingTarget(input);
+  const target = choices === spokenTools && !singleDial && wordingTarget(input);
+  const handoff = choices === spokenTools && canEditHandoff(input);
   const eligible = choices.filter(
-    (t) => t.function.name !== "alternate_take" || target,
+    (t) =>
+      (t.function.name !== "alternate_take" || target) &&
+      (t.function.name !== "handoff" || handoff),
   );
   const available = input.inspector
     ? eligible.filter(
@@ -461,6 +465,9 @@ export async function direct(input, key) {
   const guide = [
     instructions,
     choices === spokenTools ? grounding : "",
+    handoff
+      ? "For a change to both sides of an existing shared phrase across consecutive cues, use handoff alone. Follow the shot sequence and each shot’s assigned line. An outgoing handoff is next, an incoming one is previous. It changes just the matching end and start and preserves the rest. Ask if unclear."
+      : "",
     target
       ? "Use alternate_take alone for a switch between two wordings or revising just one of them. A shot uses its assigned line. Preserve the other take and the current switch position unless asked to flip it. Do not rewrite the active line to create a switch."
       : "",

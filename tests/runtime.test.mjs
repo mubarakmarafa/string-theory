@@ -371,3 +371,34 @@ test("the tidy tool aligns the full selection in world coordinates as one action
   });
   assert.deepEqual(output.board, initial);
 });
+
+test("a handoff is a single change to a matching boundary, never a free rewrite of the next line", async (t) => {
+  const call = {
+    name: "handoff",
+    args: { side: "next", from: "summer", to: "sunshine" },
+  };
+  const outside = {
+    name: "rewrite",
+    args: { line: "line3", words: "Unrelated." },
+  };
+  const requests = replies(t, [call], [call, outside], [outside]);
+  const input = scene(
+    "Replace the shared word with sunshine on both sides.",
+    "line2",
+  );
+  input.board.lines[1].text = "A taste of summer.";
+  input.board.lines[2].text = "Summer in a can.";
+  const result = await direct(input, "test");
+  assert.deepEqual(result.changed, ["line2", "line3"]);
+  assert.equal(result.board.lines[1].text, "A taste of sunshine.");
+  assert.equal(result.board.lines[2].text, "Sunshine in a can.");
+  assert.ok(requests[0].tools.some((t) => t.name === "handoff"));
+  const mixed = await direct(input, "test");
+  assert.deepEqual(mixed.board, input.board);
+  assert.deepEqual(mixed.changed, []);
+  input.speech[0].text = "Say sunshine on this line only.";
+  const blocked = await direct(input, "test");
+  assert.deepEqual(blocked.board, input.board);
+  assert.deepEqual(blocked.changed, []);
+  assert.ok(!requests[2].tools.some((t) => t.name === "handoff"));
+});

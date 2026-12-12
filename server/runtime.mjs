@@ -1,3 +1,4 @@
+import { handoffTool, editHandoff } from "./handoff.mjs";
 import { wordingTool, editWording } from "./wording.mjs";
 import { controlRange } from "./ranges.mjs";
 import { editable, voiceScope } from "./scope.mjs";
@@ -51,6 +52,7 @@ const actions = [
   [joinTool, joinClips],
   [voiceTool, mixVoice],
   [wordingTool, editWording],
+  [handoffTool, editHandoff],
   [clipTool, editCut],
   [controlTool, addControl],
 ];
@@ -223,6 +225,8 @@ export async function runPlan(input, calls, perform) {
       calls.find((c) => c.name === "report")?.args.question ||
         "Should I undo the last edit first?",
     );
+  if (calls.length > 1 && calls.some((c) => c.name === "handoff"))
+    return review("Can we change just the shared phrase first?");
   if (calls.length > 1 && calls.some((c) => c.name === "alternate_take"))
     return review("Can we set up the two readings on their own?");
   const special = (call) => apply.has(call.name);
