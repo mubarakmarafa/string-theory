@@ -291,3 +291,20 @@ test("a join cannot silently change a source assignment", async (t) => {
     false,
   );
 });
+
+test("one custom dial cannot become two independent grade sliders", async (t) => {
+  const requests = replies(t, [custom()]);
+  const result = await direct(
+    {
+      ...scene("Add one Late Sun slider to warm and soften.", "shot2"),
+      inspector: "shot2",
+    },
+    "test",
+  );
+  assert.equal(result.board.shots[1].dials.length, 1);
+  assert.equal(requests[0].parallel_tool_calls, false);
+  assert.deepEqual(requests[0].tools.map((t) => t.name).sort(), [
+    "control",
+    "report",
+  ]);
+});

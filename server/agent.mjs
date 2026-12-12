@@ -345,9 +345,23 @@ export async function direct(input, key) {
     canUndo: input.canUndo,
   };
   const choices = toolsFor(input);
+  // A named, single dial must bind its parameters together. A grade
+  // would instead expose one standard slider per channel.
+  const singleDial =
+    input.inspector &&
+    input.speech.some((s) =>
+      /\b(one|single|custom)\b[^.!?]{0,40}\b(slider|control|dial)\b/i.test(
+        s.text,
+      ),
+    );
   const available = input.inspector
-    ? choices.filter((t) =>
-        ["control", "grade", "report"].includes(t.function.name),
+    ? choices.filter(
+        (t) =>
+          t.function.name === "control" ||
+          t.function.name === "report" ||
+          (t.function.name === "grade" &&
+            !singleDial &&
+            shot.enum.includes(input.inspector)),
       )
     : choices;
   // The gesture already supplies both operands. A new clip has no ID
@@ -374,7 +388,9 @@ export async function direct(input, key) {
   const signal = AbortSignal.timeout(32000);
   const guide = [
     instructions,
-    choices === spokenTools ? gradeInstructions + " " + capabilities : "",
+    choices === spokenTools
+      ? (singleDial ? "" : gradeInstructions) + " " + capabilities
+      : "",
     pair
       ? "Joining creates one separate clip. Preserve both source shots and the entire original ad. For a join, use only join and optional controls for the new clip. Never assign a script line as part of joining."
       : "",
@@ -390,7 +406,7 @@ export async function direct(input, key) {
       tier,
       instructions: guide,
       tools: scopedTools,
-      parallel: allowsBatch(choices),
+      parallel: !singleDial && allowsBatch(choices),
       input: JSON.stringify({ ...context, feedback }),
       signal,
     });
