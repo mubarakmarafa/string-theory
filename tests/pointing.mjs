@@ -61,23 +61,20 @@ try {
   await page.keyboard.press("s");
   await page.keyboard.press("v");
   await page.waitForSelector(".recording");
-  await page.waitForSelector(".tag.hover");
+  await page.waitForSelector('.hint[data-marks="1"]');
   await wait(370);
   await page.mouse.move(...other);
   await wait(65);
   await page.mouse.move(...line);
   await wait(1020);
-  assert.equal(await page.locator(".tag.hover").count(), 2);
+  assert.equal(await page.locator(".hint").getAttribute("data-marks"), "2");
+  assert.equal(await page.locator(".tag").count(), 0);
   await snap("listening");
   await page.keyboard.press("v");
-  await page.getByText("Use this one here.", { exact: true }).waitFor();
+  await page.getByText("here.", { exact: true }).waitFor();
   assert.equal(plans.length, 0);
-  await page.locator(".tag.hover").first().hover();
-  await page.locator(".explanation").first().waitFor();
-  assert.deepEqual(await page.locator(".explanation").allTextContents(), [
-    "Use this one",
-    "here.",
-  ]);
+  await page.mouse.move(...picture);
+  await page.getByText("Use this one", { exact: true }).waitFor();
   await wait(920);
   await snap("speech");
   await page.keyboard.press("Enter");
@@ -110,12 +107,12 @@ try {
     await page.mouse.move(x + 155 * Math.sin(angle), y - 114 * Math.cos(angle));
   }
   await page.mouse.up();
-  await page.waitForSelector(".tag.circle");
+  await page.waitForSelector('.hint[data-targets="shot2"]');
   await wait(600);
-  assert.equal(await page.locator(".tag.circle").innerText(), "First look");
+  assert.equal(await page.locator(".tag").count(), 0);
   await snap("freehand");
   assert.deepEqual(errors, []);
-  console.log("Dwell, ordered voice pins, Enter, undo and freehand passed.");
+  console.log("Dwell, ordered voice focus, Enter, undo and freehand passed.");
 } finally {
   await browser.close();
 }

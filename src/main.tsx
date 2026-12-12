@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowRight,
   Check,
   ChevronDown,
   CircleHelp,
@@ -19,9 +18,9 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import { useCanvas, type Layout } from "./useCanvas";
+import { TuningRoot, tuningStyle, useTuning } from "./Tuning";
 import { Board } from "./Board";
 import { Field } from "./Field";
-import { connection } from "./fieldLinks";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
 import {
@@ -58,54 +57,21 @@ function boxes() {
       .map((el) => [el.dataset.id!, el.getBoundingClientRect()]),
   );
 }
-// Keep the handle clear of the moving dots, even for a short gap.
-function linkHandle(
-  a: DOMRect,
-  b: DOMRect,
-  faces: Map<string, DOMRect>,
-  zoom: number,
-  handles: Point[],
-) {
-  const line = connection(a, b);
-  if (!line || Math.abs(line.end.y - line.start.y) < 58)
-    return { x: b.x + b.width / 2, y: b.top - 20 };
-  const x = (line.start.x + line.end.x) / 2;
-  const y = (line.start.y + line.end.y) / 2;
-  const side =
-    x > innerWidth - 290 ? -1 : x < 290 ? 1 : Math.sign(b.x - a.x) || 1;
-  // Try the middle of the gap first. Allow for the caption below a shot.
-  for (const shift of [0, 30, -30, 60, -60]) {
-    for (const dir of [side, -side]) {
-      const p = { x: x + dir * 142, y: y + shift };
-      if (
-        p.x < 126 ||
-        p.x > innerWidth - 126 ||
-        p.y < 84 ||
-        p.y > innerHeight - 100
-      )
-        continue;
-      if (
-        handles.some(
-          (q) => Math.abs(p.x - q.x) < 240 && Math.abs(p.y - q.y) < 31,
-        )
-      )
-        continue;
-      if (
-        [...faces].some(
-          ([id, r]) =>
-            p.x > r.left - 120 &&
-            p.x < r.right + 120 &&
-            p.y > r.top - 22 &&
-            p.y < r.bottom + 22 + (id.startsWith("shot") ? 34 * zoom : 0),
-        )
-      )
-        continue;
-      return p;
-    }
-  }
-  return { x: x + side * 142, y };
+// A Shift selection is one ordered instruction. Only deliberate clicks
+// contribute members, even when the visible outline passes another card.
+function group(
+  ids: string[],
+  boxes: Map<string, DOMRect>,
+  at = Date.now(),
+): Mark {
+  const points = ids.map((id) => {
+    const box = boxes.get(id)!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  return { kind: "group", points, through: ids, at, end: Date.now() };
 }
 function Studio() {
+  const tune = useTuning();
   const [board, setBoard] = useState(initial),
     [past, history] = useState<Snapshot[]>([]),
     [future, redoStack] = useState<Snapshot[]>([]);
@@ -130,7 +96,8 @@ function Studio() {
   const cursor = useRef<Point | null>(null);
   useEffect(() => {
     const trace = (event: PointerEvent) => {
-      cursor.current = point(event);
+      if (!(event.target as Element)?.closest?.(".dialkit-root"))
+        cursor.current = point(event);
     };
     window.addEventListener("pointermove", trace, true);
     return () => window.removeEventListener("pointermove", trace, true);
@@ -164,10 +131,13 @@ function Studio() {
     onSpaceTap: () => player.play("board"),
   });
   const { zoom } = canvas.camera;
+  const selectedGroup = canvas.picked.length > 1 ? canvas.picked : [];
+  const extending = useRef(false);
   const markList = useRef(marks);
   markList.current = marks;
   function remeasure() {
     if (
+      !selectedGroup.length &&
       !saved.current &&
       !markList.current.length &&
       !live.current &&
@@ -203,11 +173,13 @@ function Studio() {
     canvas.camera.y,
     zoom,
     planning,
+    canvas.boardProps.canvas.layout,
+    canvas.picked.join(" "),
   ]);
   useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, [planning]);
+  }, [planning, selectedGroup.length]);
   const mic = useSpeech(
     (s) => {
       speech.current = [...speech.current, s];
@@ -251,9 +223,16 @@ function Studio() {
         end: at,
         voice,
       };
-      // A revisit updates the same small pin. The speech keeps every visit in order.
+      // Keep one hover per card. The recording retains the full visit order.
       const others = old.filter((m) => !(m.to === focus && m.kind === "hover"));
-      if (old.some((m) => m.kind === "point" && m.to === focus)) return;
+      if (
+        old.some(
+          (m) =>
+            (m.kind === "point" && m.to === focus) ||
+            (m.kind === "group" && m.through.includes(focus)),
+        )
+      )
+        return;
       setMarks([...others, visit]);
     }, 300);
     return () => clearTimeout(timer);
@@ -303,18 +282,20 @@ function Studio() {
     previous.current = null;
     select("");
   }
-  function start(p?: Point) {
+  function start(p?: Point, carry = true) {
     reset();
     player.stop();
     setPhase("plan");
     areas.current = boxes();
+    if (carry && (selectedGroup.length || canvas.picked.includes(selected)))
+      setMarks([group(canvas.picked, areas.current)]);
     pointer.current = p ?? { x: innerWidth / 2, y: innerHeight - 175 };
   }
   function pullBack(keep = true) {
     const last = saved.current;
     if (!last) return;
     if (last.before !== board) undo();
-    start();
+    start(undefined, false);
     if (keep) {
       setMarks(last.marks);
       setSaid(last.said);
@@ -322,8 +303,12 @@ function Studio() {
     }
     saved.current = null;
   }
-  function begin(p: Point) {
-    if (marks.length >= slots - 1)
+  function begin(p: Point, shift = false) {
+    extending.current = shift;
+    if (
+      marks.length >= slots - 1 &&
+      !(shift && ["group", "point"].includes(marks.at(-1)!.kind))
+    )
       return notice("Send this plan or undo a mark first.");
     areas.current = boxes();
     pointer.current = p;
@@ -355,6 +340,31 @@ function Studio() {
       m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
     }
     live.current = null;
+    if (marks.length >= slots - 1 && (m.kind !== "point" || !m.to))
+      return notice("Send this plan or undo a mark first.");
+    if (extending.current && m.kind === "point" && m.to) {
+      const id = m.to;
+      // A dwell while reaching the next member must not take the place of
+      // the selection. The voice transcript still has the timing of that visit.
+      const prior = marks.filter((m) => m.kind !== "hover" || m.to !== id);
+      const previous = prior.at(-1);
+      const extend =
+        previous && ["point", "group", "hover"].includes(previous.kind);
+      const ids = extend ? previous.through : [];
+      const members = ids.includes(id)
+        ? ids.filter((k) => k !== id)
+        : [...ids, id];
+      const rest = extend ? prior.slice(0, -1) : prior;
+      setMarks(
+        members.length
+          ? [
+              ...rest,
+              group(members, areas.current, extend ? previous.at : m.at),
+            ]
+          : rest,
+      );
+      return;
+    }
     setMarks((old) => [
       ...old.filter(
         (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
@@ -514,7 +524,10 @@ function Studio() {
     // A pull passes over other cards on its way out. Only the landing
     // counts. Once released, every subsequent stroke records the full path.
     function follow(e: PointerEvent) {
-      if (planning && !(e.target as HTMLElement).closest(".paper"))
+      if (
+        planning &&
+        !(e.target as HTMLElement).closest(".paper,.dialkit-root")
+      )
         move(point(e));
     }
     function drop(e: PointerEvent) {
@@ -562,7 +575,14 @@ function Studio() {
       pairs.map((pair) => [[pair.from, pair.to].sort().join(":"), pair]),
     ).values(),
   );
-  const handles: Point[] = [];
+  const hovered = marks.findLast((m) => m.kind === "hover" && m.to === focus);
+  const segment =
+    hovered &&
+    said.findLast((s) => s.end >= hovered.at && s.start <= hovered.end);
+  const transcript = hovered && segment && wordsAt(hovered, segment);
+  const match =
+    marks.findLast((m) => m.kind === "link" && m.uncertain) ??
+    marks.findLast((m) => m.kind === "link");
   const recording = mic.recording;
   const boardPlaying = player.playing === "board";
   const close = (
@@ -587,6 +607,7 @@ function Studio() {
     if (!edit.dragged && (done || review)) pullBack();
     edit.dragged = true;
     const old = marks[edit.index];
+    pointer.current = point;
     const beginning = old.points[0];
     const path = Array.from({ length: 32 }, (_, i) => {
       const k = i / 31;
@@ -604,6 +625,13 @@ function Studio() {
   }
   function removeMark(mark?: Mark) {
     if (!mark) return;
+    if (mark.kind === "group" && mark.through.length > 1) {
+      setMarks([
+        ...marks.slice(0, -1),
+        group(mark.through.slice(0, -1), areas.current, mark.at),
+      ]);
+      return;
+    }
     if (mark.kind === "hover" && mark.to) {
       mic.forget(mark.to);
       speech.current = speech.current.map((s) => ({
@@ -617,6 +645,7 @@ function Studio() {
   const undoMark = () => removeMark(marks.at(-1));
   return (
     <main
+      style={tuningStyle(tune)}
       onPointerDown={(e) => {
         if (!(e.target as HTMLElement).closest("button,.popover,.script-card"))
           select("");
@@ -706,6 +735,7 @@ function Studio() {
       </header>
       <section className="surface" inert={!idle} {...canvas.surfaceProps}>
         <Field
+          theme={tune.surface.radius + tune.surface.paper}
           camera={canvas.camera}
           working={working ? activeIds : []}
           changed={changed}
@@ -732,6 +762,8 @@ function Studio() {
       </section>
       <Strand
         phase={phase}
+        tune={tune}
+        picked={selectedGroup}
         marks={marks}
         live={live}
         pointer={pointer}
@@ -749,6 +781,19 @@ function Studio() {
               reset();
               return;
             }
+            if (
+              review &&
+              match &&
+              hit(point(e), areas.current, 12) === match.to
+            ) {
+              retarget.current = {
+                index: marks.indexOf(match),
+                origin: point(e),
+                dragged: false,
+              };
+              e.currentTarget.setPointerCapture(e.pointerId);
+              return;
+            }
             if (review) {
               pullBack(false);
               begin(point(e));
@@ -757,105 +802,24 @@ function Studio() {
             }
             if (!planning || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            begin(point(e));
+            begin(point(e), e.shiftKey);
           }}
-          onPointerMove={(e) => move(point(e))}
-          onPointerUp={(e) => finish(point(e))}
+          onPointerMove={(e) =>
+            retarget.current ? correct(point(e)) : move(point(e))
+          }
+          onPointerUp={(e) => {
+            if (retarget.current) {
+              correct(point(e));
+              retarget.current = null;
+            } else finish(point(e));
+          }}
           onPointerCancel={() => {
+            retarget.current = null;
             live.current = null;
             setFocus("");
           }}
         />
       )}
-      {marks.map((m, i) => {
-        const box = m.to && areas.current.get(m.to);
-        const mid =
-          m.kind === "link"
-            ? linkHandle(
-                areas.current.get(m.from!)!,
-                areas.current.get(m.to!)!,
-                areas.current,
-                zoom,
-                handles,
-              )
-            : box && (m.kind === "point" || m.kind === "hover")
-              ? { x: box.right - 56, y: box.y - 6 }
-              : m.kind === "circle"
-                ? {
-                    ...m.points.reduce((top, p) => (p.y < top.y ? p : top)),
-                    y: Math.min(...m.points.map((p) => p.y)) - 10,
-                  }
-                : sample(m.points, 3)[1];
-        handles.push(mid);
-        const ids = m.kind === "link" ? [m.from!, m.to!] : m.through;
-        const segment = said.findLast((s) => s.end >= m.at && s.start <= m.end);
-        const transcript = segment && wordsAt(m, segment);
-        const explanation = label || transcript;
-        const assignment =
-          m.kind === "link" && m.from?.slice(0, 4) !== m.to?.slice(0, 4);
-        return (
-          <div key={i}>
-            <button
-              className={`tag ${phase} ${m.kind}`}
-              aria-label={
-                m.kind === "hover"
-                  ? "Voice focus on " + describe(board, m.to!)
-                  : undefined
-              }
-              onPointerDown={(e) => {
-                if (working || m.kind !== "link") return;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                retarget.current = {
-                  index: i,
-                  origin: point(e),
-                  dragged: false,
-                };
-              }}
-              onPointerMove={(e) => {
-                if (retarget.current?.index === i) {
-                  pointer.current = point(e);
-                  correct(point(e));
-                }
-              }}
-              onPointerCancel={() => {
-                retarget.current = null;
-              }}
-              onPointerUp={(e) => {
-                if (retarget.current?.dragged) {
-                  correct(point(e));
-                  setFocus("");
-                }
-              }}
-              style={{
-                left: Math.min(innerWidth - 135, Math.max(135, mid.x)),
-                top: Math.max(74, Math.min(innerHeight - 40, mid.y - 13)),
-              }}
-              onClick={() => {
-                const wasDragged = retarget.current?.dragged;
-                retarget.current = null;
-                if (wasDragged) return;
-                if (review || done) pullBack();
-                else if (planning) removeMark(m);
-              }}
-              title={explanation ? undefined : "Remove mark"}
-            >
-              {assignment && <em>{planning ? "Link" : "Voiceover"}</em>}
-              {ids.map((id, j) => (
-                <span key={id}>
-                  {j > 0 && <ArrowRight />}
-                  {describe(previous.current ?? board, id)}
-                </span>
-              ))}
-              {!ids.length && m.kind}
-              {(transcript || m.kind === "hover") && <Mic />}
-              {explanation && (
-                <span className="explanation">{explanation}</span>
-              )}
-              {planning && <X />}
-            </button>
-          </div>
-        );
-      })}
       <div className="zoom floating">
         <button
           aria-label="Zoom out"
@@ -895,7 +859,7 @@ function Studio() {
             onPointerMove={(e) => {
               if (!drag.current) return;
               const p = point(e);
-              if (idle && distance(drag.current, p) > 6) start(p);
+              if (idle && distance(drag.current, p) > 6) start(p, false);
             }}
             onPointerUp={(e) => {
               drag.current = null;
@@ -905,24 +869,47 @@ function Studio() {
               if (!e.detail) start();
             }}
           >
-            <span className="ball" aria-hidden />
-            <span>
-              Pull string <kbd>{keys.pull}</kbd>
-            </span>
+            {selectedGroup.length ? (
+              <span className="use-selection floating">
+                Use selection <kbd>{keys.pull}</kbd>
+              </span>
+            ) : (
+              <>
+                <span className="ball" aria-hidden />
+                <span>
+                  Pull string <kbd>{keys.pull}</kbd>
+                </span>
+              </>
+            )}
           </button>
         ) : (
           <>
             {planning && <span className="ball departing" aria-hidden />}
-            <div className="hint" aria-live="polite">
+            <div
+              className="hint"
+              aria-live="polite"
+              data-marks={marks.length}
+              data-targets={targets.join(" ")}
+            >
               {label ||
                 (mic.busy
                   ? "Transcribing…"
                   : recording
                     ? "Listening…"
-                    : said.at(-1)?.text ||
+                    : transcript ||
+                      said.at(-1)?.text ||
                       (targets.length
-                        ? "Point to another object or press Enter to send"
+                        ? pick?.kind === "group"
+                          ? targets.length + " selected · Shift-click to adjust"
+                          : pick?.kind === "point"
+                            ? "Shift-click to add another object"
+                            : "Point to another object or press Enter to send"
                         : "Point and speak, click a card or drag between two"))}
+              {review && match?.to && (
+                <span className="repair">
+                  Drag from {describe(board, match.to)} to correct
+                </span>
+              )}
             </div>
             <div className="tools floating">
               <button
@@ -1028,8 +1015,8 @@ function Studio() {
             talking to attach words to it.
           </p>
           <p>
-            Got the wrong line? Drag its label to a different line or say which
-            line you meant.
+            Got the wrong line? Drag from the wrong line to the right one or say
+            which line you meant.
           </p>
         </div>
       )}
@@ -1064,4 +1051,9 @@ function Studio() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<Studio />);
+createRoot(document.getElementById("root")!).render(
+  <>
+    <Studio />
+    <TuningRoot />
+  </>,
+);

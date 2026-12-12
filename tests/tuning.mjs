@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ channel: "chromium" });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+const calls = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const button = (name) => page.getByRole("button", { name, exact: true });
+const slider = (name) => page.getByRole("slider", { name, exact: true });
+const folded = async (name) => {
+  await button(name).waitFor();
+  assert.equal(
+    await button(name).getAttribute("aria-expanded"),
+    "false",
+    name + " should start closed",
+  );
+};
+const open = async () => {
+  await folded("Tune");
+  await button("Tune").click();
+  for (const folder of ["Orb", "String", "Surface"]) await folded(folder);
+};
+const disc = () => page.locator(".ball").boundingBox();
+const save = async (name) => {
+  if (!process.env.SCREENSHOTS) return;
+  mkdirSync(process.env.SCREENSHOTS, { recursive: true });
+  await page.waitForTimeout(440);
+  await page.screenshot({
+    path: process.env.SCREENSHOTS + "/" + name + ".png",
+  });
+};
+try {
+  await page.route("**/api/studio", (route) => {
+    calls.push(route.request().postDataJSON().action);
+    return route.fulfill({ json: { access: "open" } });
+  });
+  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.waitForSelector(".strand[data-engine=rive]");
+  const home = await disc();
+  await open();
+  await save("tuning");
+  await button("Orb").click();
+  await button("Shape Coil").click();
+  await page.getByRole("option", { name: "Orbit" }).click();
+  await slider("Diameter").press("ArrowRight");
+  assert.equal((await disc()).width, home.width + 1);
+  await save("orb");
+  await button("Orb").click();
+  await button("Surface").click();
+  await slider("Radius").press("ArrowRight");
+  assert.equal(
+    await page
+      .locator(".shot")
+      .first()
+      .evaluate((el) => getComputedStyle(el).borderRadius),
+    "16px",
+  );
+  // Reload with a folder expanded. Values persist locally, the panel state does not.
+  await page.reload();
+  await page.waitForSelector(".strand[data-engine=rive]");
+  await open();
+  await button("Orb").click();
+  await button("Shape Orbit").waitFor();
+  assert.equal((await disc()).width, home.width + 1);
+  await button("Reset tuning").click();
+  await button("Shape Coil").waitFor();
+  assert.equal((await disc()).width, home.width);
+  await button("Tune").click();
+  await page.keyboard.press("s");
+  await page.locator(".paper.plan").waitFor();
+  await page.mouse.click(250, 300);
+  await page.locator(".strand[data-orbit=shot1]").waitFor();
+  await button("Tune").click();
+  await button("String").click();
+  await slider("Light").press("Home");
+  assert.equal(
+    await page
+      .locator(".shimmer")
+      .evaluate((el) => getComputedStyle(el).opacity),
+    "0",
+  );
+  await slider("Gap").press("Enter");
+  const input = page.getByLabel("Gap value");
+  await input.fill("8");
+  await input.press("Enter");
+  assert.equal(await slider("Gap").getAttribute("aria-valuenow"), "8");
+  assert.equal(await page.locator(".paper.plan").count(), 1);
+  await save("tuning-string");
+  assert.ok(calls.every((action) => action === "status"));
+  assert.deepEqual(errors, []);
+  console.log(
+    "Closed editor and folders, local tuning, reset and isolated keyboard edits passed.",
+  );
+} finally {
+  await browser.close();
+}

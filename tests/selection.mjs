@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ channel: "chromium" });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.route("**/api/studio", (route) => {
+  const { action } = route.request().postDataJSON();
+  if (action !== "status") errors.push("Unexpected request " + action);
+  return route.fulfill({ json: { access: "open" } });
+});
+const card = (id) => page.locator('[data-id="' + id + '"]');
+const menu = page.locator(".object");
+const save = async (name) => {
+  if (!process.env.SCREENSHOTS) return;
+  mkdirSync(process.env.SCREENSHOTS, { recursive: true });
+  await page.screenshot({
+    path: process.env.SCREENSHOTS + "/" + name + ".png",
+  });
+};
+async function picked(...ids) {
+  const current = await page
+    .locator('[data-id][aria-pressed="true"]')
+    .evaluateAll((els) => els.map((el) => el.dataset.id));
+  assert.deepEqual(current.sort(), ids.sort());
+}
+async function center(id) {
+  const { x, y, width, height } = await card(id).boundingBox();
+  return [x + width / 2, y + height / 2];
+}
+const shiftClick = async (target) => {
+  await page.keyboard.down("Shift");
+  await target.click();
+  await page.keyboard.up("Shift");
+};
+
+try {
+  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.waitForSelector(".strand[data-engine=rive]");
+  await page.evaluate(() => document.fonts.ready);
+  // Park the pointer over a card obscured by the first card's menu,
+  // then hold Shift without moving the pointer again.
+  for (const [first, second] of [
+    ["shot2", "line2"],
+    ["line2", "shot2"],
+  ]) {
+    await card(first).click();
+    await picked(first);
+    const at = await center(second);
+    await page.mouse.move(...at);
+    await menu.waitFor();
+    await page.keyboard.down("Shift");
+    await menu.waitFor({ state: "hidden" });
+    await page.keyboard.up("Shift");
+    await menu.waitFor();
+    await page.keyboard.down("Shift");
+    await page.mouse.down();
+    await page.keyboard.up("Shift");
+    await page.mouse.up();
+    await picked(first, second);
+    assert.equal(await menu.count(), 0);
+    await shiftClick(card(first));
+    await picked(second);
+    await page.keyboard.press("Escape");
+    await picked();
+  }
+  // Shift over a nested control addresses its card and never starts playback.
+  await page.getByLabel("Edit First look").click();
+  await shiftClick(card("line2").locator(".mini-play"));
+  await picked("shot2", "line2");
+  assert.equal(await page.locator(".playing").count(), 0);
+  const [x, y] = await center("line2");
+  const before = await center("shot2");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 37, y - 34, { steps: 8 });
+  await page.mouse.up();
+  const shot = await center("shot2"),
+    line = await center("line2");
+  assert.ok(shot[0] > before[0] + 20);
+  assert.equal(shot[0] - before[0], line[0] - x);
+  assert.equal(shot[1] - before[1], line[1] - y);
+  await page.mouse.click(50, 150);
+  await picked();
+  await page.keyboard.press("Meta+z");
+
+  // The existing selection survives an additive box and a cancelled drag.
+  await card("line1").click();
+  const box = await card("shot2").boundingBox();
+  await page.keyboard.down("Shift");
+  await page.mouse.move(box.x - 6, box.y - 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 60, box.y + 35, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await picked("line1", "shot2", "shot3");
+  await page.mouse.move(...before);
+  await page.mouse.down();
+  await page.mouse.move(before[0] + 50, before[1] + 15);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await picked("line1", "shot2", "shot3");
+  assert.deepEqual(await center("shot2"), before);
+  await page.keyboard.press("Escape");
+
+  // Uppercase text and Shift-Tab inside a menu still belong to the editor.
+  await card("line3").click();
+  const editor = page.getByLabel("Script wording");
+  await editor.fill("");
+  await editor.press("Shift+KeyA");
+  assert.equal(await editor.inputValue(), "A");
+  await editor.press("Shift+Tab");
+  assert.ok(await menu.isVisible());
+  await page.keyboard.press("Escape");
+
+  await card("shot1").click();
+  await shiftClick(card("shot2"));
+  await picked("shot1", "shot2");
+  await page.waitForSelector('.strand.idle[data-orbit="shot1 shot2"]');
+  // Verify ink on both outer edges of the pair, independently of React state.
+  await page.waitForFunction(
+    () => {
+      const canvas = document.querySelector(".strand");
+      const ctx = canvas.getContext("2d");
+      return ["shot1", "shot2"].every((id, i) => {
+        const rect = document
+          .querySelector('[data-id="' + id + '"]')
+          .getBoundingClientRect();
+        const x = i ? rect.right : rect.left - 14;
+        const pixels = ctx.getImageData(
+          x,
+          rect.top + 20,
+          14,
+          rect.height - 40,
+        ).data;
+        let ink = 0;
+        for (let j = 3; j < pixels.length; j += 4) if (pixels[j] > 96) ink++;
+        return ink > 100;
+      });
+    },
+    null,
+    { timeout: 4000 },
+  );
+  await save("pair");
+  await page.keyboard.press("s");
+  await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2"]');
+  const third = await center("line2");
+  await page.keyboard.down("Shift");
+  await page.mouse.click(...third);
+  await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2 line2"]');
+  await page.waitForTimeout(780);
+  await save("group");
+  await page.mouse.click(...third);
+  await page.keyboard.up("Shift");
+  await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2"]');
+  assert.equal(await page.locator(".tag, .object").count(), 0);
+  assert.equal(await page.locator(".hint").getAttribute("data-marks"), "1");
+  assert.deepEqual(errors, []);
+  console.log(
+    "Cross-row selection, toggle, group drag, text entry and pickup passed.",
+  );
+} finally {
+  await browser.close();
+}

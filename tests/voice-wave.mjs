@@ -62,7 +62,7 @@ try {
   await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
   await page.keyboard.press("s");
   await page.keyboard.press("v");
-  await page.waitForSelector(".tag.hover");
+  await page.waitForSelector('.hint[data-marks="1"]');
   await page.waitForTimeout(950);
   // Measure visible pixels on the long straight edges, ignoring the rounded corners.
   // Comparing position against the card keeps this independent of orbit timing.
