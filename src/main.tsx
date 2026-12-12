@@ -954,7 +954,9 @@ function Studio() {
           {boardPlaying ? (
             <>
               <Pause fill="currentColor" />
-              Stop {time(player.elapsed)}
+              {player.preparing
+                ? "Cancel preview"
+                : "Stop " + time(player.elapsed)}
             </>
           ) : (
             <>

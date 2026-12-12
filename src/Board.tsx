@@ -184,7 +184,7 @@ export function Board({
 }) {
   const light = useEdgeLight(focus);
   const active =
-    player.playing === "board"
+    player.playing === "board" && !player.preparing
       ? timings.findLastIndex((t) => t <= player.elapsed)
       : -1;
   function click(id: string, detail: number) {

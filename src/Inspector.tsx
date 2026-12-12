@@ -152,7 +152,18 @@ export function Inspector({
   function change(next: Board) {
     setCompare(false);
     setError("");
-    if (player.playing) player.stop();
+    if (player.playing) {
+      const take = line && next.lines.find((item) => item.id === id);
+      if (
+        take &&
+        player.playing === id &&
+        take.text === line.text &&
+        take.voice === line.voice &&
+        (take.sound?.start ?? 0) === (line.sound?.start ?? 0)
+      )
+        player.updateSound(take.sound);
+      else player.stop();
+    }
     setDraft(next);
   }
   function editShot(fields: Partial<typeof shot>) {
