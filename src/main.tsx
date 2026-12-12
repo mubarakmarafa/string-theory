@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter";
+import { useCanvas, type Layout } from "./useCanvas";
 import { Board } from "./Board";
 import { bridge } from "./thread";
 import { Strand } from "./Strand";
@@ -45,22 +46,26 @@ const point = (e: { clientX: number; clientY: number }) => ({
   x: e.clientX,
   y: e.clientY,
 });
+type Snapshot = { board: Scene; layout: Layout };
 function boxes() {
+  const stack = (el: HTMLElement) =>
+    Number(el.closest<HTMLElement>(".tile")?.style.zIndex || 0);
   return new Map(
-    Array.from(document.querySelectorAll<HTMLElement>("[data-id]")).map(
-      (el) => [el.dataset.id!, el.getBoundingClientRect()],
-    ),
+    Array.from(document.querySelectorAll<HTMLElement>("[data-id]"))
+      .reverse()
+      .sort((a, b) => stack(b) - stack(a))
+      .map((el) => [el.dataset.id!, el.getBoundingClientRect()]),
   );
 }
 function Studio() {
   const [board, setBoard] = useState(initial),
-    [past, history] = useState<Scene[]>([]),
-    [future, redoStack] = useState<Scene[]>([]);
+    [past, history] = useState<Snapshot[]>([]),
+    [future, redoStack] = useState<Snapshot[]>([]);
   const [phase, setPhase] = useState<Phase>("idle"),
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [selected, select] = useState(""),
-    [zoom, setZoom] = useState(1),
+    [layout, setLayout] = useState<Layout>({}),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
     [changed, setChanged] = useState<string[]>([]),
@@ -102,37 +107,58 @@ function Studio() {
     if (message.includes("demo code")) select("access");
   }
   const player = usePlayer(board, notice);
+  const canvas = useCanvas({
+    layout,
+    commit: (next) => replace(board, next),
+    enabled: idle,
+    select,
+    onSpaceTap: () => player.play("board"),
+  });
+  const { zoom } = canvas.camera;
   const markList = useRef(marks);
   markList.current = marks;
-  useEffect(() => {
-    function remeasure() {
-      const before = areas.current;
-      const after = boxes();
-      areas.current = after;
-      const anchor = before.get("shot1"),
-        base = after.get("shot1");
-      if (!anchor || !base) return;
-      const adjust = (marks: Mark[]) =>
-        marks.map((m) => {
-          const points = m.points.map((p, i) => {
-            const id =
-              hit(p, before, 20) ??
-              (i === 0 ? m.from : i === m.points.length - 1 ? m.to : undefined);
-            const old = id ? before.get(id)! : anchor;
-            const box = id ? after.get(id)! : base;
-            return {
-              x: box.left + ((p.x - old.left) * box.width) / old.width,
-              y: box.top + ((p.y - old.top) * box.height) / old.height,
-            };
-          });
-          return { ...m, points };
+  function remeasure() {
+    if (
+      !saved.current &&
+      !markList.current.length &&
+      !live.current &&
+      !planning
+    )
+      return;
+    const before = areas.current;
+    const after = boxes();
+    areas.current = after;
+    const anchor = before.get("shot1"),
+      base = after.get("shot1");
+    if (!anchor || !base) return;
+    const adjust = (marks: Mark[]) =>
+      marks.map((m) => {
+        const points = m.points.map((p, i) => {
+          const id =
+            hit(p, before, 20) ??
+            (i === 0 ? m.from : i === m.points.length - 1 ? m.to : undefined);
+          const old = id ? before.get(id)! : anchor;
+          const box = id ? after.get(id)! : base;
+          return {
+            x: box.left + ((p.x - old.left) * box.width) / old.width,
+            y: box.top + ((p.y - old.top) * box.height) / old.height,
+          };
         });
-      setMarks(adjust);
-      if (saved.current) saved.current.marks = adjust(saved.current.marks);
-    }
+        return { ...m, points };
+      });
+    if (markList.current.length) setMarks(adjust);
+    if (saved.current) saved.current.marks = adjust(saved.current.marks);
+  }
+  useLayoutEffect(remeasure, [
+    canvas.camera.x,
+    canvas.camera.y,
+    zoom,
+    planning,
+  ]);
+  useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, []);
+  }, [planning]);
   const mic = useSpeech(
     (s) => {
       speech.current = [...speech.current, s];
@@ -183,9 +209,10 @@ function Studio() {
     }, 300);
     return () => clearTimeout(timer);
   }, [mic.recording, focus, planning]);
-  function replace(next: Scene) {
+  function replace(next: Scene, nextLayout = layout) {
+    setLayout(nextLayout);
     player.stop();
-    history([...past, board]);
+    history([...past, { board, layout }]);
     redoStack([]);
     setBoard(next);
     saved.current = null;
@@ -194,17 +221,19 @@ function Studio() {
   function undo() {
     if (!past.length) return;
     player.stop();
-    setBoard(past.at(-1)!);
+    setBoard(past.at(-1)!.board);
+    setLayout(past.at(-1)!.layout);
     history(past.slice(0, -1));
-    redoStack([board, ...future]);
+    redoStack([{ board, layout }, ...future]);
     setChanged([]);
     saved.current = null;
   }
   function redo() {
     if (!future.length) return;
     player.stop();
-    history([...past, board]);
-    setBoard(future[0]);
+    history([...past, { board, layout }]);
+    setBoard(future[0].board);
+    setLayout(future[0].layout);
     redoStack(future.slice(1));
     saved.current = null;
   }
@@ -400,6 +429,7 @@ function Studio() {
       }
       if (
         (e.target as HTMLElement).matches("input,textarea,select") ||
+        canvas.busy ||
         e.repeat
       )
         return;
@@ -422,10 +452,7 @@ function Studio() {
         e.preventDefault();
         void send();
       } else if (k === "backspace" && planning) undoMark();
-      else if (k === " " && idle && e.target === document.body) {
-        e.preventDefault();
-        player.play("board");
-      } else if (k === "?" && idle) select("help");
+      else if (k === "?" && idle) select("help");
     }
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -546,7 +573,8 @@ function Studio() {
             <button
               onClick={() => {
                 reset();
-                replace(initial);
+                replace(initial, {});
+                requestAnimationFrame(canvas.fit);
               }}
             >
               <RotateCcw />
@@ -598,7 +626,7 @@ function Studio() {
           )}
         </button>
       </header>
-      <section className="surface" inert={!idle}>
+      <section className="surface" inert={!idle} {...canvas.surfaceProps}>
         <Board
           board={board}
           change={replace}
@@ -606,9 +634,10 @@ function Studio() {
           select={select}
           player={player}
           focus={focus}
-          zoom={zoom}
+          {...canvas.boardProps}
           changed={changed}
         />
+        {canvas.overlay}
         {boardPlaying && (
           <div
             className="progress"
@@ -736,18 +765,18 @@ function Studio() {
       <div className="zoom floating">
         <button
           aria-label="Zoom out"
-          disabled={!idle || zoom <= 0.71}
-          onClick={() => setZoom(zoom - 0.1)}
+          disabled={!idle || zoom <= 0.15}
+          onClick={() => canvas.zoomBy(1 / 1.15)}
         >
           <Minus />
         </button>
-        <button disabled={!idle} onClick={() => setZoom(1)}>
+        <button disabled={!idle} title="Fit board (F)" onClick={canvas.fit}>
           {Math.round(zoom * 100)}%
         </button>
         <button
           aria-label="Zoom in"
-          disabled={!idle || zoom >= 1.19}
-          onClick={() => setZoom(zoom + 0.1)}
+          disabled={!idle || zoom >= 4}
+          onClick={() => canvas.zoomBy(1.15)}
         >
           <Plus />
         </button>
@@ -891,6 +920,8 @@ function Studio() {
             ["Enter", "Send your plan"],
             ["⌘ Z", "Undo a mark or edit"],
             ["Esc", "Put string away"],
+            ["F", "Fit the board"],
+            ["Space + drag", "Pan the board"],
           ].map(([k, t]) => (
             <div className="key" key={k}>
               {t}
@@ -898,8 +929,9 @@ function Studio() {
             </div>
           ))}
           <p>
-            Start in open space to draw freely. Rest on a card while talking to
-            attach words to it.
+            Drag cards to arrange them. Shift-click to select several. With the
+            string out, start in open space to draw freely. Rest on a card while
+            talking to attach words to it.
           </p>
           <p>
             Got the wrong line? Drag its label to a different line or say which
