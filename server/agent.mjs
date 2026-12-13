@@ -18,6 +18,7 @@ import {
   activeFrame,
   voiceScope,
 } from "./scope.mjs";
+import { nextCutId } from "./join.mjs";
 import { guide, reference } from "./guide.mjs";
 import { choicesFor, tool, pick, sides } from "./choices.mjs";
 import { respond } from "./respond.mjs";
@@ -571,9 +572,7 @@ export async function direct(input, key) {
       if (result) return { ...result, serviceTier };
     }
     if (pair && calls.some((c) => c.name === "join")) {
-      const nextId = ["cut1", "cut2", "cut3", "cut4"].find(
-        (id) => !input.board.cuts?.some((c) => c.id === id),
-      );
+      const nextId = nextCutId(input.board.cuts);
       const unrelated = calls.some(
         (c) =>
           c.name !== "join" &&
@@ -600,19 +599,33 @@ export async function direct(input, key) {
         continue;
       }
     }
-    const plan = calls.map((call) =>
-      pair && call.name === "join"
-        ? {
-            name: "join",
-            args: {
-              first: pair[0],
-              second: pair[1],
-              target: null,
-              ...call.args,
-            },
-          }
-        : call,
-    );
+    // Ask for the cut in one decision. Reuse the same trim checks and
+    // rollback as a manual adjustment, before attaching any controls.
+    const clips = [...(input.board.cuts ?? [])];
+    const plan = calls.flatMap((call) => {
+      if (call.name !== "join") return [call];
+      const {
+        before = null,
+        after = null,
+        fadeIn = null,
+        fadeOut = null,
+        ...args
+      } = call.args;
+      if (pair)
+        Object.assign(args, { first: pair[0], second: pair[1], target: null });
+      const join = { name: "join", args };
+      const target = args.target ?? nextCutId(clips);
+      if (args.target === null) clips.push({ id: target });
+      const edges = { before, after, fadeIn, fadeOut };
+      if (Object.values(edges).every((v) => v === null)) return [join];
+      return [
+        join,
+        {
+          name: "edit_cut",
+          args: { target, ...edges },
+        },
+      ];
+    });
     const result = await runPlan(input, plan, perform);
     // Report the tier that actually served the final decision, including retries.
     if (!result.repair || round === 1) return { ...result, serviceTier };

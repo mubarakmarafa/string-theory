@@ -1,3 +1,5 @@
+import { clipFields } from "./media.mjs";
+import { nextCutId } from "./join.mjs";
 import { editorKind } from "../src/direction.mjs";
 import { activeFrame, editable, selectedIds } from "./scope.mjs";
 import { canEditHandoff } from "./handoff.mjs";
@@ -68,7 +70,7 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
     assign: writableShot || any(lines) || clip,
     tidy: any(lines),
     join: canJoin || clip,
-    edit_cut: canJoin || clip,
+    edit_cut: clip,
     control: writableShot || writableVoice || clip,
     mix_voice: writableVoice,
     place_read: writableVoice,
@@ -149,12 +151,22 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
         shot: pick(...references, ...(activeFrame(input) ? ["frame"] : [])),
       });
     }
-    if (pair && name === "join")
+    if (canJoin && name === "join") {
+      const id = nextCutId(board.cuts);
+      const action = pair
+        ? "Join the selected shots in order. Sound offset in seconds, negative for early (J), positive for late (L), zero for straight."
+        : description;
       return tool(
         name,
-        "Join the two selected shots into a separate clip. Sound offset in seconds, negative for early (J), positive for late (L), zero for straight.",
-        { offset: properties.offset },
+        action +
+          (id ? " A new clip gets ID " + id + "." : "") +
+          " Include requested lengths and outer fades here. Use null to leave edges alone.",
+        {
+          ...(pair ? { offset: properties.offset } : properties),
+          ...clipFields,
+        },
       );
+    }
     return t;
   });
   return { tools, pair, singleDial };

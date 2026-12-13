@@ -18,7 +18,7 @@ const voice = {
   volume: field(0, 1, "Absolute gain. 0 is silent and 1 is full level."),
   start: field(0, 2, "Seconds to skip at the start of this take."),
 };
-const clip = {
+export const clipFields = {
   before: field(
     0.25,
     8,
@@ -89,7 +89,7 @@ export const musicTool = mediaTool(
 export const clipTool = mediaTool(
   "edit_cut",
   "Trim a joined video around the picture edit or fade the sound at either outer edge. The existing picture join stays fixed in source footage. The saved settings are adjustable. Never use for crossfade between sources.",
-  clip,
+  clipFields,
   "cut",
 );
 
@@ -271,7 +271,7 @@ export function editCut(input, args, created) {
     fadeIn: asset.fadeIn ?? 0,
     fadeOut: asset.fadeOut ?? 0,
   };
-  const fields = requested(clip, args, current);
+  const fields = requested(clipFields, args, current);
   if (!fields) return ask("How many seconds should I keep or fade?");
   const changes = differences(fields, current);
   const updated = { ...asset, ...changes };

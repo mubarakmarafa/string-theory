@@ -128,7 +128,7 @@ test("a freshly joined pair can receive a crossfade in the same turn", async (t)
   assert.equal(result.review, false);
   assert.deepEqual(
     requests[0].tools.find((t) => t.name === "join").parameters.required,
-    ["offset"],
+    ["offset", "before", "after", "fadeIn", "fadeOut"],
   );
   assert.equal(result.created, "cut1");
   assert.deepEqual(result.changed, ["cut1"]);
@@ -137,6 +137,88 @@ test("a freshly joined pair can receive a crossfade in the same turn", async (t)
   assert.equal(cut.fade, 0.35);
   assert.deepEqual(cut.dials[0].samples[100], { fade: 1 });
   assert.ok(result.offsets.cut1.y < -200);
+});
+
+test("a single join keeps the chosen order, J-cut and requested edges on the next available clip", async (t) => {
+  const args = {
+    offset: -0.25,
+    before: 2,
+    after: 3,
+    fadeIn: null,
+    fadeOut: 0.5,
+  };
+  const requests = replies(t, [{ name: "join", args }]);
+  const input = scene(
+    "Join these with two seconds before and three after.",
+    "shot2",
+    "shot1",
+  );
+  input.board.cuts = [
+    { id: "cut1", name: "Cut 1", first: "shot1", second: "shot2", offset: 0 },
+  ];
+  input.layout.cut1 = [20, -260, 200, 160];
+  const result = await direct(input, "test");
+  assert.equal(requests.length, 1);
+  assert.equal(result.review, false);
+  assert.equal(result.created, "cut2");
+  assert.deepEqual(result.changed, ["cut2"]);
+  assert.deepEqual(result.board.cuts[0], input.board.cuts[0]);
+  assert.deepEqual(result.board.cuts[1], {
+    id: "cut2",
+    name: "Cut 2",
+    first: "shot2",
+    second: "shot1",
+    offset: -0.25,
+    before: 2,
+    after: 3,
+    fadeOut: 0.5,
+  });
+});
+
+test("a pair of joins by name keeps the correct lengths on each clip", async (t) => {
+  const a = {
+    first: "shot1",
+    second: "shot2",
+    target: null,
+    offset: 0,
+    before: 1,
+    after: 2,
+    fadeIn: null,
+    fadeOut: null,
+  };
+  const b = { ...a, first: "shot2", second: "shot1", before: 3, after: 1.5 };
+  replies(t, [
+    { name: "join", args: a },
+    { name: "join", args: b },
+  ]);
+  const result = await direct(
+    scene("Make two different edits in opposite orders."),
+    "test",
+  );
+  assert.equal(result.review, false);
+  assert.deepEqual(
+    result.board.cuts.map((c) => [c.id, c.before, c.after]),
+    [
+      ["cut1", 1, 2],
+      ["cut2", 3, 1.5],
+    ],
+  );
+});
+
+test("invalid durations discard the whole join, including its canvas placement", async (t) => {
+  const args = { offset: -0.25, before: 1, after: 2, fadeIn: 2, fadeOut: 2 };
+  replies(t, [{ name: "join", args }]);
+  const input = scene(
+    "Keep three seconds, fade two at each end.",
+    "shot2",
+    "shot1",
+  );
+  const result = await direct(input, "test");
+  assert.equal(result.review, true);
+  assert.match(result.report, /overlap/);
+  assert.equal(result.board, input.board);
+  assert.deepEqual(result.changed, []);
+  assert.equal(result.offsets, undefined);
 });
 
 test("the model sees dial endpoints for shots, script and cuts without the full sample tables", async (t) => {
