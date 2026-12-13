@@ -122,8 +122,8 @@
 .library-list:is([data-above], [data-below]) {
   mask-image: linear-gradient(
     var(--list-start, black),
-    black 16px,
-    black calc(100% - 16px),
+    black 6px,
+    black calc(100% - 6px),
     var(--list-end, black)
   );
 }

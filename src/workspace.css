@@ -335,21 +335,31 @@ main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
   mix-blend-mode: normal;
 }
 ::view-transition-old(board) {
-  animation: leave-board 90ms ease-in both;
+  animation: leave-board 90ms ease-in;
+  opacity: 0;
 }
 ::view-transition-new(board) {
-  animation: enter-board 150ms 90ms cubic-bezier(0.2, 0.72, 0.2, 1) both;
+  animation: enter-board 150ms 90ms cubic-bezier(0.2, 0.72, 0.2, 1) forwards;
+  opacity: 0;
 }
+/* Switch readable layers at half strength, without placing a blank
+   canvas or two different sets of labels between the two views. */
 @keyframes leave-board {
+  from {
+    opacity: 1;
+  }
   to {
-    opacity: 0;
+    opacity: 0.55;
     transform: scale(var(--depart-scale));
   }
 }
 @keyframes enter-board {
   from {
-    opacity: 0;
+    opacity: 0.55;
     transform: scale(var(--arrive-scale));
+  }
+  to {
+    opacity: 1;
   }
 }
 header .brand {
@@ -457,7 +467,8 @@ header .trail,
   width: 16px;
   color: var(--ws-secondary);
 }
-header .dark.create-asset {
+header :is(.dark.create-asset, .dark.preview) {
+  min-width: 112px;
   padding: 0 14px 0 11px;
 }
 .create-asset svg {
@@ -574,7 +585,7 @@ header .dark.create-asset {
   width: calc(100% - 36px);
   margin: 0 18px;
   height: 106px;
-  border: 1px dashed #cacacf;
+  border: 1px dashed #b7b7be;
   border-radius: 15px;
   font-size: 13px;
   color: var(--ws-secondary);
