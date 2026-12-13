@@ -195,3 +195,19 @@ test("new versions start side by side and show their own opening frame", () => {
   assert.equal(board.assets[0].cover, 3);
   assert.equal(board.assets[1].cover, 0);
 });
+
+test("when every shot has a read a new alternate stays available without claiming it plays", () => {
+  const pages = starter();
+  const change = author(
+    pages,
+    "a1",
+    { type: "reuse", ids: ["a1_line2"], include: true },
+    contents(pages, "a1"),
+  );
+  assert.match(change.hint, /scratch/);
+  assert.ok(change.page.layout.line5);
+  assert.deepEqual(program(change.page.board), program(pages.a1.board));
+  const placed = place(change.page, ["line5"], { kind: "voice", index: 1 });
+  assert.equal(program(placed.board).cues[1].line, "line5");
+  assert.ok(placed.layout.line2);
+});

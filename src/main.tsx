@@ -62,6 +62,7 @@ import {
   catalog,
   applyEdit,
   removeCards,
+  voiceHint,
   type Change,
   type Direction,
 } from "./workspace";
@@ -292,6 +293,8 @@ function Studio() {
     commit: (next, ids, at) => {
       const destination = findDrop(board, commonKind(ids), at);
       const result = place(page, ids, destination, next);
+      const hint = destination && voiceHint(result.board, ids);
+      if (hint) return notice(hint);
       save(result);
       if (
         ids.some(
@@ -376,6 +379,7 @@ function Studio() {
   }
   function stage(change: Change) {
     if (!save(change.page, change.child)) return;
+    if (change.hint) notice(change.hint);
     requestAnimationFrame(() => {
       if (change.created) canvas.boardProps.canvas.pick(change.created);
       canvas.fit();
@@ -974,7 +978,7 @@ function Studio() {
       });
       const result = await res.json();
       if (token !== active.current) return;
-      const reply = result.report as string;
+      let reply = result.report as string;
       if (result.undo) {
         undo();
         reset();
@@ -984,6 +988,10 @@ function Studio() {
       if (result.authoring) {
         const change = author(pages, current, result.authoring, entries);
         if (!save(change.page, change.child)) throw Error("Try another asset.");
+        if (change.hint) {
+          reply = change.hint;
+          result.review = true;
+        }
         result.created = change.created;
         result.changed = change.changed;
         result.board = change.page.board;
@@ -1762,7 +1770,10 @@ function Studio() {
                             : "Include in playback"
                         }
                         onClick={() => {
-                          save(enroll(page, [one], !member));
+                          const next = enroll(page, [one], !member);
+                          const hint = !member && voiceHint(next.board, [one]);
+                          if (hint) return notice(hint);
+                          save(next);
                           requestAnimationFrame(canvas.fit);
                         }}
                       >

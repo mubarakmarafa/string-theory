@@ -71,6 +71,7 @@ export type Change = {
   page: Page;
   created?: string;
   changed: string[];
+  hint?: string;
   child?: { ref: string; page: Page };
 };
 export const home = "home";
@@ -481,6 +482,19 @@ function compose(
   return { page, created: id, changed: [id], child: { ref, page: child } };
 }
 
+// Creating a fifth read is useful even when all four shots have a voice.
+// Keep it available and tell the editor how to choose a replacement.
+export function voiceHint(board: Board, ids: string[]) {
+  if (
+    board.workspace ||
+    !ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id))
+  )
+    return;
+  return track(board, "voice")?.items.length
+    ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
+    : "That take is in scratch. Add a shot or a cut to give it a place to play.";
+}
+
 export function author(
   pages: Workspace,
   current: string,
@@ -494,9 +508,11 @@ export function author(
   let page = copyPage(pages[current]);
   const b = page.board;
   if (action.type === "place") {
+    const next = enroll(page, action.ids, action.include);
     return {
-      page: enroll(page, action.ids, action.include),
+      page: next,
       changed: action.ids,
+      hint: action.include ? voiceHint(next.board, action.ids) : undefined,
     };
   }
   const ids: string[] = [];
@@ -540,7 +556,12 @@ export function author(
   if (drop) page = place(page, ids, drop);
   else if (action.include && !b.workspace) page = enroll(page, ids, true);
   else for (const id of ids) floatCard(page, id, at);
-  return { page, changed: ids, created: ids[0] };
+  return {
+    page,
+    changed: ids,
+    created: ids[0],
+    hint: action.include || drop ? voiceHint(page.board, ids) : undefined,
+  };
 }
 
 export function removeCards(current: Page, ids: string[]) {
