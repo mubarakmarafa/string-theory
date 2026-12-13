@@ -834,7 +834,10 @@ function Studio() {
           seconds: player.elapsed,
           speaking: player.reads.some(
             (r) =>
-              r.line && r.start <= player.elapsed && player.elapsed < r.end,
+              !r.scope &&
+              r.line &&
+              r.start <= player.elapsed &&
+              player.elapsed < r.end,
           ),
         };
         const frame = frameAt(board, position);

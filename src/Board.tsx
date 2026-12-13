@@ -234,6 +234,7 @@ export function Board({
       (active &&
         player.reads.some(
           (r) =>
+            !r.scope &&
             r.line === id &&
             r.start <= player.elapsed &&
             player.elapsed < r.end,

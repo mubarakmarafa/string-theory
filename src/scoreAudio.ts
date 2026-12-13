@@ -1,46 +1,89 @@
 import type { Bed } from "./composition";
+import type { MusicCard } from "./model";
+import { musicCurve, musicLevel, type ReadInterval, type Level } from "./music";
 
-// All source sound and music share one clock. A cut's outer envelope
-// multiplies the crossfade, including when the two ramps overlap.
+function automate(
+  clock: AudioContext,
+  level: AudioParam,
+  origin: number,
+  points: Level[],
+  from: number,
+  live = false,
+) {
+  // Replace the remaining ramp without pausing the preview or seeking.
+  const elapsed = Math.max(from, clock.currentTime - origin);
+  const start = elapsed + (live ? 0.012 : 0);
+  if (live) {
+    level.cancelScheduledValues(clock.currentTime);
+    level.setValueAtTime(level.value, clock.currentTime);
+    level.linearRampToValueAtTime(musicLevel(points, start), origin + start);
+  } else
+    level.setValueAtTime(
+      musicLevel(points, start),
+      Math.max(0, origin + start),
+    );
+  for (const p of points)
+    if (p.time > start) level.linearRampToValueAtTime(p.gain, origin + p.time);
+}
+
+// A crossfade and a fade at the edge of a clip multiply. Evaluate both
+// envelopes at the chosen in-point, including previews started mid-cut.
 function schedule(
   clock: AudioContext,
   origin: number,
   bed: Bed,
   buffer: AudioBuffer,
+  reads: ReadInterval[],
+  from: number,
 ) {
   const { start, end, offset, volume, cross, envelope } = bed;
-  const source = clock.createBufferSource();
+  const source = clock.createBufferSource(),
+    level = clock.createGain();
   source.buffer = buffer;
-  const level = clock.createGain();
   source.connect(level);
-  level.gain.value = volume;
-  if (cross) {
-    const { from, to, incoming } = cross;
-    const first = Math.max(start, from);
-    const last = Math.min(end, to);
-    // A very short trim can start in the middle of a J-cut crossfade.
-    if (last > first) {
-      const mix = (t: number) =>
-        (volume * (incoming ? t - from : to - t)) / (to - from);
-      level.gain.setValueAtTime(mix(first), origin + first);
-      level.gain.linearRampToValueAtTime(mix(last), origin + last);
-    }
-  }
-  if (envelope && (envelope.attack || envelope.release)) {
+  const at = Math.max(start, from);
+  const update = (music: MusicCard, live = true) =>
+    automate(
+      clock,
+      level.gain,
+      origin,
+      musicCurve(music, bed, reads),
+      at,
+      live,
+    );
+  if (bed.music) update(bed.music, false);
+  else if (cross)
+    automate(
+      clock,
+      level.gain,
+      origin,
+      [
+        { time: cross.from, gain: cross.incoming ? 0 : volume },
+        { time: cross.to, gain: cross.incoming ? volume : 0 },
+      ],
+      at,
+    );
+  else level.gain.value = volume;
+  if (!bed.music && envelope && (envelope.attack || envelope.release)) {
     const output = clock.createGain();
     const { attack, release } = envelope;
-    if (attack) {
-      output.gain.setValueAtTime(0, origin + envelope.start);
-      output.gain.linearRampToValueAtTime(1, origin + envelope.start + attack);
-    }
-    if (release) {
-      output.gain.setValueAtTime(1, origin + envelope.end - release);
-      output.gain.linearRampToValueAtTime(0, origin + envelope.end);
-    }
+    automate(
+      clock,
+      output.gain,
+      origin,
+      [
+        ...(attack ? [{ time: envelope.start, gain: 0 }] : []),
+        { time: envelope.start + attack, gain: 1 },
+        { time: envelope.end - release, gain: 1 },
+        ...(release ? [{ time: envelope.end, gain: 0 }] : []),
+      ],
+      at,
+    );
     level.connect(output).connect(clock.destination);
   } else level.connect(clock.destination);
-  source.start(origin + start, offset);
-  source.stop(origin + end);
+  source.start(Math.max(0, origin + at), offset + at - start);
+  source.stop(Math.max(0, origin + end));
+  return update;
 }
 
 export async function prepareScore(
@@ -49,9 +92,12 @@ export async function prepareScore(
   clips: Map<string, string>,
 ) {
   if (!beds.length)
-    return () => {
+    return (_reads: ReadInterval[], from: number) => {
       const origin = performance.now();
-      return () => (performance.now() - origin) / 1000;
+      return {
+        time: () => from + (performance.now() - origin) / 1000,
+        update: (_music: MusicCard) => {},
+      };
     };
   const clock = new AudioContext();
   signal.addEventListener("abort", () => void clock.close(), { once: true });
@@ -76,12 +122,12 @@ export async function prepareScore(
       "Couldn’t play the soundtrack. Check your audio and try again.",
     );
   });
-  return (
-    reads: { start: number; end: number; sound?: { volume?: number } }[],
-  ) => {
+  return (reads: ReadInterval[], from: number) => {
     signal.throwIfAborted();
-    const origin = clock.currentTime;
+    const origin = clock.currentTime - from;
+    const mixers: ((m: MusicCard) => void)[] = [];
     for (const bed of beds) {
+      if (bed.end <= from) continue;
       // Let a read finish over the next shot. Resume camera sound at its
       // matching position instead of playing the start of the file late.
       const spill =
@@ -107,8 +153,23 @@ export async function prepareScore(
             },
           }
         : bed;
-      schedule(clock, origin, audible, buffers.get(bed.file)!);
+      const update = schedule(
+        clock,
+        origin,
+        audible,
+        buffers.get(bed.file)!,
+        reads,
+        from,
+      );
+      if (bed.music && !bed.scope)
+        mixers.push((song) => {
+          if (song.id === bed.music?.id && clock.currentTime < origin + bed.end)
+            update(song);
+        });
     }
-    return () => clock.currentTime - origin;
+    return {
+      time: () => clock.currentTime - origin,
+      update: (song: MusicCard) => mixers.forEach((update) => update(song)),
+    };
   };
 }

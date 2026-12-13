@@ -1,4 +1,4 @@
-import type { Board } from "./model";
+import type { Board, MusicCard } from "./model";
 import {
   cutTiming,
   musicLength,
@@ -13,6 +13,8 @@ export type Resolve = (ref: string) => Board | undefined;
 type Span = { start: number; end: number };
 type Picture = Span & { shot: Shot; trim: number };
 export type Bed = Span & {
+  music?: MusicCard;
+  scope?: string;
   file: string;
   offset: number;
   volume: number;
@@ -38,11 +40,12 @@ function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
 // playback, so two linked compositions can both have a "shot1" or "line1".
 export function composition(board: Board, resolve?: Resolve) {
   const pictures: Picture[] = [];
-  const voices: (Span & { line: Line; nested?: boolean })[] = [];
+  const voices: (Span & { line: Line; scope?: string })[] = [];
   const beds: Bed[] = [];
   const path = new Set<string>();
   function visit(scene: Board, origin: number) {
     const { duration, cues } = program(scene, resolve);
+    const scope = path.size ? [...path].join("/") : undefined;
     const narration = new Map(
       voiceWindows(scene, cues).map((read) => [read.id, read]),
     );
@@ -61,6 +64,8 @@ export function composition(board: Board, resolve?: Resolve) {
         end,
         offset: 0,
         volume: music.volume,
+        music,
+        scope,
         // A mid-song cut needs a brief ramp to avoid an audible click.
         envelope: envelope(start, end, 0, 0.08),
       });
@@ -86,7 +91,7 @@ export function composition(board: Board, resolve?: Resolve) {
             start,
             end: origin + read.end,
             line,
-            ...(path.size ? { nested: true } : {}),
+            scope,
           });
       }
       const shot = scene.shots.find((s) => s.id === cue.id);

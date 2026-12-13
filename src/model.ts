@@ -81,7 +81,17 @@ export type NoteCard = {
   name: string;
   text: string;
 };
+export type Ducking = {
+  depth: number;
+  attack: number;
+  release: number;
+  floor: number;
+  lines?: string[];
+};
 export type MusicCard = {
+  duck?: Ducking;
+  fadeIn?: number;
+  fadeOut?: number;
   id: string;
   name: string;
   track: number;
