@@ -516,7 +516,7 @@ export async function direct(input, key) {
     string: readString(input),
   };
   if (creating) choices.push(...authoringTools(input, catalog, tool));
-  const { tools, pair, singleDial } = choicesFor(input, choices, {
+  const { tools, pair } = choicesFor(input, choices, {
     shots,
     lines,
     spoken,
@@ -535,7 +535,7 @@ export async function direct(input, key) {
       tier,
       instructions: guide(input, scopedTools),
       tools: scopedTools,
-      parallel: !singleDial && !input.brief && batch,
+      parallel: !input.brief && batch,
       input: JSON.stringify({ ...context, feedback }),
       signal,
     });

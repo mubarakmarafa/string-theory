@@ -85,19 +85,10 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
       has(board.graphics) ||
       !selected?.some((id) => /^(shot|asset|cut)/.test(id)),
   };
-  const singleDial =
-    inspector &&
-    editors[kind]?.includes("control") &&
-    input.speech.some((s) =>
-      /\b(one|single|custom)\b[^.!?]{0,40}\b(slider|control|dial)\b/i.test(
-        s.text,
-      ),
-    );
   const available = all.filter(({ function: { name } }) => {
     if (name === "report") return true;
     if (input.brief) return name === "compose";
     if (inspector) {
-      if (singleDial) return name === "control";
       return (
         editors[kind]?.includes(name) && (name !== "alternate_take" || word)
       );
@@ -169,5 +160,5 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
     }
     return t;
   });
-  return { tools, pair, singleDial };
+  return { tools, pair };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { direct } from "../server/agent.mjs";
+import { starter } from "../src/workspace.ts";
 import { initial } from "../src/model.ts";
 
 // Only the model response is simulated. The live tool schemas, sandbox,
@@ -380,21 +381,35 @@ test("a join cannot silently change a source assignment", async (t) => {
   );
 });
 
-test("one custom dial cannot become two independent grade sliders", async (t) => {
-  const requests = replies(t, [custom()]);
+test("asking for one blended slider still allows a separate sound change", async (t) => {
+  const requests = replies(t, [
+    custom(),
+    {
+      name: "shot_sound",
+      args: { target: "shot2", line: null, sourceMuted: true },
+    },
+  ]);
   const result = await direct(
     {
-      ...scene("Add one Late Sun slider to warm and soften.", "shot2"),
+      ...scene(
+        "Add one Late Sun slider to warm and soften. Mute the camera too.",
+        "shot2",
+      ),
+      board: starter().a1.board,
       inspector: "shot2",
     },
     "test",
   );
-  assert.equal(result.board.shots[1].dials.length, 1);
-  assert.equal(requests[0].parallel_tool_calls, false);
-  assert.deepEqual(requests[0].tools.map((t) => t.name).sort(), [
-    "control",
-    "report",
-  ]);
+  const shot = result.board.shots[1];
+  assert.equal(shot.dials.length, 1);
+  assert.equal(shot.sourceMuted, true);
+  assert.equal(shot.line, "line2");
+  assert.equal(requests[0].parallel_tool_calls, true);
+  assert.match(requests[0].instructions, /one control/);
+  const names = requests[0].tools.map((t) => t.name);
+  for (const choice of ["control", "shot_sound", "trim_shot", "report"])
+    assert.ok(names.includes(choice));
+  assert.ok(!names.includes("mix_music"));
 });
 
 test("board and inspector request Ultrafast by default and report the served tier", async (t) => {

@@ -70,7 +70,11 @@ export function guide(input, tools) {
     );
   if (has("grade"))
     notes.push(
-      "Grade from the current look. Preserve prior sliders unless asked to replace them. Warmth is positive. A combined effect can use one custom slider.",
+      "Grade from the current look. Preserve prior sliders unless asked to replace them. Warmth is positive.",
+    );
+  if (has("control"))
+    notes.push(
+      "For a single slider blending settings, use one control with a custom curve and null amount to preserve the current values. Use separate tools for other requested edits.",
     );
   if (has("join") && !inspector)
     notes.push(
