@@ -14,6 +14,8 @@ page.on("pageerror", (error) => errors.push(error.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
 const panel = page.locator(".library");
 const sheet = page.locator(".surface");
+const tracks = sheet.locator(".composition-tracks");
+const clips = tracks.locator("[data-id]");
 const last = page.locator('[data-id="shot4"]');
 const search = page.getByRole("searchbox", { name: "Search assets" });
 const near = (a, b) =>
@@ -44,13 +46,17 @@ try {
   // but should not recenter the board or throw away the chosen magnification.
   const full = await sheet.boundingBox();
   assert.ok(full.x > 0 && full.y > full.x);
-  const title = await page.locator(".trail .title").boundingBox();
+  const title = await page.locator(".project-title").boundingBox();
+  const initialZoom = Number.parseInt(
+    await page.locator(".zoom").textContent(),
+  );
   await last.click();
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -170);
   await page.keyboard.up("Control");
   await page.waitForFunction(
-    () => Number.parseInt(document.querySelector(".zoom").textContent) > 110,
+    (z) => Number.parseInt(document.querySelector(".zoom").textContent) > z,
+    initialZoom,
   );
   await last.evaluate((face) =>
     Promise.all(face.getAnimations().map((a) => a.finished.catch(() => {}))),
@@ -59,7 +65,7 @@ try {
   await toggle();
   const narrow = await sheet.boundingBox();
   const held = await last.boundingBox();
-  near(title.x, (await page.locator(".trail .title").boundingBox()).x);
+  near(title.x, (await page.locator(".project-title").boundingBox()).x);
   near(narrow.x + narrow.width, full.x + full.width);
   near(
     narrow.x,
@@ -94,7 +100,7 @@ try {
     return window.audition?.paused && Number(frame?.dataset.seconds) > 0;
   });
   await button("Stop preview of The grove").first().click();
-  assert.equal(await sheet.locator("[data-card]").count(), 8);
+  assert.equal(await clips.count(), 8);
   assert.equal(await last.getAttribute("aria-pressed"), "true");
   await toggle();
   const restored = await last.boundingBox();
@@ -123,7 +129,7 @@ try {
   near(moved.y, widened.y);
 
   // A clipped canvas cannot scroll an offscreen tab stop into view.
-  await button("Play entire edit").focus();
+  await sheet.locator(".reel-transport").focus();
   await page.keyboard.press("Tab");
   await page.waitForFunction(() => {
     const pane = document.querySelector(".surface").getBoundingClientRect();
@@ -151,14 +157,27 @@ try {
   assert.equal(await page.locator("html[data-drawer]").count(), 0);
   await button("List view").click();
   const shot = button("Add a copy of The grove").first();
-  await shot.dragTo(page.locator('[data-section="shots"]'));
-  await sheet.locator('[data-id="shot5"]').waitFor();
+  const shots = tracks.locator('[data-track-kind="shots"]');
+  await shot.dragTo(shots.locator(".ct-lane"));
+  await shots.locator('[data-id="shot5"]').waitFor();
+  assert.equal(await clips.count(), 9);
   assert.equal(
-    await sheet.locator('[data-card="shot5"]').getAttribute("data-member"),
-    "shots",
+    await tracks.getByRole("slider").getAttribute("aria-valuemax"),
+    "38",
   );
   await button("Undo").click();
-  assert.equal(await sheet.locator("[data-card]").count(), 8);
+  await shots.locator('[data-id="shot5"]').waitFor({ state: "detached" });
+  assert.equal(await clips.count(), 8);
+  assert.equal(
+    await tracks.getByRole("slider").getAttribute("aria-valuemax"),
+    "30",
+  );
+  // A narrow sheet can reveal either drawer, never both over the tracks.
+  await button("Convo log").click();
+  await page.locator(".history").waitFor();
+  await panel.waitFor({ state: "hidden" });
+  assert.equal(await clips.count(), 8);
+  await button("Close Convo log").click();
   assert.deepEqual(errors, []);
   console.log(
     "Library reveal, camera restoration, grid/list focus, local auditions, reduced motion and insertion passed.",

@@ -97,6 +97,17 @@ test("a reference card can leave the workspace without losing the source", () =>
   assert.equal(program(restored.board).duration, 0);
 });
 
+test("a copied read keeps the take name from Assets even when its local ID changes", () => {
+  const pages = starter();
+  const take = pages.a1.board.lines[1];
+  take.name = "Mina · Three hours";
+  const copied = borrow(pages, "home", "a1_line2").board.lines[0];
+  assert.notEqual(copied.id, take.id);
+  assert.equal(copied.name, take.name);
+  assert.equal(copied.text, take.text);
+  assert.equal(copied.voice, take.voice);
+});
+
 test("a borrowed cut brings its two sources without adding visible cards", () => {
   const pages = starter();
   pages.a1.board.cuts.push({
@@ -170,6 +181,9 @@ test("catalog entries identify documents without shipping their full text to ano
   );
   assert.equal(item.name, "Outline");
   assert.equal(item.text, undefined);
+  const pointed = catalog(contents(pages, "a1"), [], item.id)[0];
+  assert.equal(pointed.text, "Private outline.");
+  assert.equal(pointed.local, undefined);
   borrow(pages, "a1", "home_note1");
   assert.equal(pages.a1.board.notes[0].text, "Private outline.");
   assert.equal(program(pages.a1.board).duration, 30);
@@ -271,6 +285,14 @@ test("a full library keeps prepared sounds and the selected board's active shots
     scene.filter((c) => c.kind === "music" && c.groupId === "builtin").length,
     2,
   );
+  const missing = items.find((i) => !scene.some((e) => e.id === i.key));
+  const pinned = catalog(items, [latest], missing.key);
+  assert.equal(pinned.length, 96);
+  assert.equal(pinned[0].id, missing.key);
+  const first = catalog(items, [], latest + "_board");
+  assert.equal(first[0].id, latest + "_board");
+  assert.ok(first[0].local);
+  assert.equal(first.filter((c) => c.groupId === latest && c.order).length, 8);
 });
 
 test("putting a shot before or after another one maintains membership at both edges", () => {

@@ -37,6 +37,9 @@ export type Page = {
   board: Board;
   layout: Layout;
   description: string;
+  // Only the project sheet has a surface. Its active rows belong to the
+  // composition shown in place. A bare composition still plays on its own.
+  surface?: { title: string; open?: string; placed?: string[] };
   // An exclusive read set aside with a picture can travel back with it.
   // Moving a read out by hand does not opt into that behavior.
   parked?: Record<string, string>;
@@ -128,7 +131,7 @@ export function clearSpace(box: Rect, avoid: Rect[], pad = gap): Point {
     for (const top of ys) {
       const d = (left - x) ** 2 + (top - y) ** 2;
       if (d >= cost) continue;
-      const option = { ...box, x: left, y: top };
+      const option = { width: w, height: h, x: left, y: top };
       if (clear(option)) {
         best = { x: left, y: top };
         cost = d;
@@ -175,7 +178,7 @@ export function centerSections(board: Board) {
 
 export function floatCard(page: Page, id: string, center?: Point) {
   const size = sizeOf(id, false, page.board);
-  const boxes = (page.board.sections ?? []).map(sectionBox);
+  const boxes = page.surface ? [] : (page.board.sections ?? []).map(sectionBox);
   for (const [key, p] of Object.entries(page.layout))
     if (key !== id) boxes.push({ ...sizeOf(key, false, page.board), ...p });
   // Let new versions sit side by side for comparison. A drag always wins
@@ -220,6 +223,12 @@ export function floatCard(page: Page, id: string, center?: Point) {
 }
 
 function reflow(page: Page) {
+  if (page.surface) {
+    for (const section of page.board.sections ?? []) {
+      for (const id of section.items) delete page.layout[id];
+    }
+    return;
+  }
   const sections = page.board.sections ?? [];
   // A fifth picture grows its section by one row. Move only the sections
   // below it and keep the user's horizontal alignment intact.
@@ -363,6 +372,14 @@ function bringBack(page: Page, id: string, index: number) {
 // Use the free column beside the edit for an automatic Set aside. Wait for
 // both rows to shrink, then line up a picture and its read with their peers.
 function parkBeside(page: Page, source: Section, id: string) {
+  const frame = page.surface?.open && page.layout[page.surface.open];
+  if (frame) {
+    floatCard(page, id, { x: frame.x + 690, y: frame.y + 80 });
+    const line = page.parked?.[id];
+    if (line && !sectionOf(page.board, line))
+      floatCard(page, line, { x: frame.x + 690, y: frame.y + 315 });
+    return;
+  }
   const row = track(page.board, source.kind)!;
   const read = page.parked?.[id];
   const voice = read && track(page.board, "voice");
@@ -426,6 +443,22 @@ export function place(
     }
   }
   setAsideUnused(next, page.board);
+  if (next.surface?.open) {
+    // Opening a composition moves neighbours temporarily. A deliberate
+    // drag after that should preserve the whole group exactly as dropped.
+    // Forget the exceptions on moving the composition or rejoining a row.
+    const pinned = new Set(next.surface.placed);
+    if (members.has(next.surface.open)) pinned.clear();
+    else
+      for (const id of members) {
+        if (dragged && !target) pinned.add(id);
+        else pinned.delete(id);
+      }
+    next.surface = {
+      ...next.surface,
+      placed: pinned.size ? [...pinned] : undefined,
+    };
+  }
   if (!target && !dragged) {
     for (const id of ids) {
       const source = sectionOf(page.board, id);

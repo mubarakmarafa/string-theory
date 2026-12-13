@@ -4,23 +4,41 @@
   pointer-events: none;
   overflow: clip;
   border-radius: var(--canvas-radius);
-  color: #19191b;
-  --ink-edge: #ffffffe0;
+  color: var(--ws-ink);
 }
-.handwriting[data-dark] {
-  color: #fafafa;
-  --ink-edge: #101010e0;
-}
+.handwriting-pad,
 .handwriting-note,
-.handwriting textarea,
-.handwriting-dismiss {
+.handwriting textarea {
   position: absolute;
-  transform-origin: 0 0;
 }
-.handwriting-note.editing {
+.handwriting-pad {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: var(--lift);
+  transition: opacity 150ms ease-out;
+}
+@starting-style {
+  .handwriting-pad {
+    opacity: 0;
+  }
+}
+.handwriting-pad[data-closing] {
+  opacity: 0;
+}
+.handwriting[data-active] .handwriting-pad {
   cursor: text;
   touch-action: none;
   pointer-events: auto;
+}
+.handwriting-note[data-writer="agent"] {
+  color: #414146;
+}
+.handwriting-note[data-writer="agent"]::before {
+  content: "";
+  position: absolute;
+  inset: -9px 2px auto;
+  height: 1px;
+  background: #00000012;
 }
 .handwriting .handwriting-ink {
   display: block;
@@ -32,8 +50,6 @@
   font:
     17px/1 system-ui,
     sans-serif;
-  filter: drop-shadow(0 0 0.9px var(--ink-edge))
-    drop-shadow(0 0 0.6px var(--ink-edge));
 }
 .handwriting-caret {
   fill: none;
@@ -47,10 +63,13 @@
     opacity: 0.8;
   }
   to {
-    opacity: 0.22;
+    opacity: 0.58;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .handwriting-pad {
+    transition: none;
+  }
   .handwriting-caret {
     animation: none;
   }
@@ -94,52 +113,17 @@
     system-ui,
     sans-serif;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
-  text-shadow:
-    0 0 1px var(--ink-edge),
-    0 0 3px var(--ink-edge);
 }
 .handwriting [data-writer="agent"] .handwriting-plain::before {
   content: "↳ ";
 }
-.handwriting textarea[readonly],
-main:has(> .paper) .handwriting-note .handwriting-plain {
+.handwriting-pad[data-closing] .handwriting-plain {
   pointer-events: none;
-}
-main:has(> .paper) .handwriting-dismiss {
-  display: none;
-}
-.handwriting-dismiss {
-  pointer-events: none;
-  padding: 0;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: var(--raised);
-  opacity: 0;
-  transition: opacity 120ms;
-}
-.handwriting .handwriting-dismiss svg {
-  width: 13px;
-  height: 13px;
-}
-.handwriting .handwriting-dismiss:hover {
-  color: #19191b;
-  background: #f0f0f0;
-}
-.handwriting-dismiss:is([data-near], :focus-visible) {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: none) {
-  .handwriting-dismiss {
-    opacity: 0.77;
-    pointer-events: auto;
-  }
 }
 main:has(.inspector[open]) .handwriting {
   visibility: hidden;

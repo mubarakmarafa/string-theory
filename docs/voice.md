@@ -1,6 +1,6 @@
 # A pause is part of the plan
 
-*These captures show the first live conversation. The [current opening](journal/README.md#one-number) lets me edit the stopped transcript before I send. The strand carries the motion.*
+*These captures show the first live conversation, including its old shortcuts. I’ve since [split listening from talking back](journal/README.md#speak-to-it-or-speak-with-it). Today **/** starts dictation. I have to choose the phone to hear a reply.*
 
 I selected Line 2 and asked for a deeper voice. The first few words appeared at the bottom while I was still talking. That gave me two ways to catch a mistake early. I could check the words against what I meant, and the loop against the line I meant.
 

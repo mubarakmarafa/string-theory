@@ -1,7 +1,7 @@
 import { clipFields } from "./media.mjs";
 import { nextCutId } from "./join.mjs";
 import { editorKind } from "../src/direction.mjs";
-import { activeFrame, editable, selectedIds } from "./scope.mjs";
+import { activeFrame, addressedIds, editable, selectedIds } from "./scope.mjs";
 import { canEditHandoff } from "./handoff.mjs";
 import { wordingTarget } from "./wording.mjs";
 
@@ -46,6 +46,7 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
   const { inspector, board, marks } = input;
   const kind = editorKind(inspector);
   const selected = selectedIds(marks);
+  const shelfOnly = input.library && !addressedIds(marks)?.length;
   const picks = marks.filter((m) => m.kind === "group" || m.kind === "circle");
   const selection = picks.at(-1)?.through;
   const pair =
@@ -87,6 +88,7 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
   };
   const available = all.filter(({ function: { name } }) => {
     if (name === "report") return true;
+    if (shelfOnly) return ["compose", "reuse", "write_card"].includes(name);
     if (input.brief) return name === "compose";
     if (inspector) {
       return (

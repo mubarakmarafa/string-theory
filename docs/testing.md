@@ -1,0 +1,51 @@
+# How I check an edit
+
+I use the same project twice. On the prepared board I can predict which shot should be under the playhead, which voice should be audible and what an undo should restore. In a live session I can check whether the agent actually understands the direction.
+
+## Local checks
+
+Install dependencies with `npm ci` on Node 22.22 or later. Run `npm test` for the offline suite and `npm run build` for TypeScript and the production bundle. The browser exercises use a running dev server. Start it with `npm run dev`, then in a second terminal run the following.
+
+```sh
+npx playwright install chromium webkit
+npm run check:browser
+node tests/campaign.mjs
+BROWSER=webkit node tests/written-history.mjs
+```
+
+The table links to individual exercises. Run one with `node tests/track-input.mjs`, for example. Use `BROWSER=webkit` on a script that imports both browser engines. The default checks use prepared material, controlled responses and test microphones. A passing script tells me that the edit worked for that input. It can’t tell me whether the voice sounded convincing.
+
+| What to try | Browser checks | What to watch |
+| --- | --- | --- |
+| Find an interaction | [studio](../tests/studio.mjs) · [board-keys](../tests/board-keys.mjs) · [tuning](../tests/tuning.mjs) | Pick up the string, open Help from the keyboard and adjust a value in a closed group. |
+| Work on one surface | [workspace](../tests/workspace.mjs) · [workspace-authoring](../tests/workspace-authoring.mjs) · [campaign](../tests/campaign.mjs) | Start blank, borrow shots, fold a composition, edit another, restore an import and play three cuts. Measure the centre during a fold. |
+| Move between the sheet and a drawer | [canvas](../tests/canvas.mjs) · [canvas-frame](../tests/canvas-frame.mjs) · [surface-library](../tests/surface-library.mjs) | Pan, resize, reveal Assets, switch to list view and place an auditioned item. |
+| Select or draw | [marquee](../tests/marquee.mjs) · [selection](../tests/selection.mjs) · [wrap](../tests/wrap.mjs) · [attention](../tests/attention.mjs) | Compare a reverse selection box with a drawn rectangle. Check which names survive Shift-click, hover, enclosure and a close miss. |
+| Read the strand | [ink](../tests/ink.mjs) · [pointer](../tests/pointer.mjs) · [shimmer](../tests/shimmer.mjs) · [aperture](../tests/aperture.mjs) · [voice-wave](../tests/voice-wave.mjs) | Measure the rendered ink, the pointer silhouettes and the pulse with a test tone. Check the shelf during a transition. |
+| Send or cancel | [string-key](../tests/string-key.mjs) · [select-voice](../tests/select-voice.mjs) · [pointing](../tests/pointing.mjs) · [microphone](../tests/microphone.mjs) | Release a held slash, interrupt a take, switch tabs and simulate permission arriving after cancellation. |
+| Talk through an edit | [live-audio](../tests/live-audio.mjs) · [live-voice](../tests/live-voice.mjs) · [sound-adjustments](../tests/sound-adjustments.mjs) | Exercise the audio worklet, interruption and switching between captions and spoken replies. Ordinary dictation should never request a voice session. |
+| Correct an edit | [written-history](../tests/written-history.mjs) · [written-reflow](../tests/written-reflow.mjs) · [retarget](../tests/retarget.mjs) | Quote a thumbnail, correct a direction, retry a failure and undo one action. Move the tip of an uncertain link while the row stays put. |
+| Expand a card | [inspector](../tests/inspector.mjs) · [inspector-voice](../tests/inspector-voice.mjs) · [cut-player](../tests/cut-player.mjs) · [canvas-video](../tests/canvas-video.mjs) | Try a new slider, join two shots, check a sound transition, cancel a draft and play the result on the board. |
+| Follow the playhead | [playback](../tests/playback.mjs) · [track-input](../tests/track-input.mjs) · [continuous-voice](../tests/continuous-voice.mjs) · [switch](../tests/switch.mjs) | Scrub to a frame, adjust a read by 100 ms and let one voice continue across two cuts. Exercise playback without WebGPU. |
+| Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
+| Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
+
+## Live checks
+
+These can use paid services. Keep credentials on the server as described in [Run locally](../README.md#run-locally). With live tools enabled, `LIVE=1 npm run check:browser` exercises real calls. The script accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` destination. `LIVE=1 node tests/inspector.mjs` tries a real edit with a fixed transcript. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` takes a recorded request for a deeper voice followed by a few seconds of silence.
+
+I repeated these directions on the [single surface](journal/README.md#one-surface-two-ways-to-listen). The words of an answer can vary. These are the changes I checked.
+
+| Direction | Result to check |
+| --- | --- |
+| Circle **Mina listens** and type “Set the warmth here to 15.” | Only that shot changes. The pad answers in writing. |
+| Point at its thumbnail in **Convo log** and type “Same shot. Try minus 5 instead.” | The first shot reaches −5 with no fresh mark on the film. **Undo edit** brings back 15. |
+| Point at **Stay for dinner** in **Assets** and ask for a separate reference. | A folded version appears beside the current edit. **Ten more minutes** stays expanded. |
+| Select **Mina listens**, start a call and ask “Which shot is selected right now?” | The voice names the shot. Hanging up stops the microphone. Nothing has been edited. |
+| Ask how to send the cut to a friend. | The reply points to **Download review video**. The board is unchanged. |
+
+The call used a prerecorded question through the browser microphone. I checked the transcript, the returned audio buffers and microphone release. Listening by ear is still useful for judging pace and delivery.
+
+For the review file I added the wordmark and vignette, cancelled the first save, then saved again and decoded the download. I checked picture changes, overlay timing, duration and the stereo mix. This happens in the browser, so keep the tab visible.
+
+If the prepared audio changes, run `node motion/peaks.mjs` with FFmpeg installed to rebuild the waveform data and measured durations.

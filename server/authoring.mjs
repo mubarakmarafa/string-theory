@@ -6,6 +6,7 @@ import {
   pictureLimit,
 } from "../src/sources.mjs";
 import { isEffect, trackNames } from "../src/tracks.mjs";
+import { formats } from "../src/frames.mjs";
 import { maxVoiceDelay, validDelay } from "../src/narration.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
@@ -18,41 +19,108 @@ const libraryKinds = [...kinds, "asset", "shot", "cut", "music", "graphic"];
 const short = (value, n = 64) =>
   typeof value === "string" ? value.slice(0, n) : undefined;
 
-// Library entries describe available copies. The original board, controls
-// and document contents stay out of the decision unless brought on stage.
-export function readCatalog({ catalog: items = [], board }) {
+function available(item) {
+  return (
+    item &&
+    !item.disabled &&
+    typeof item.name === "string" &&
+    typeof item.id === "string" &&
+    /^[a-zA-Z0-9_-]{1,96}$/.test(item.id) &&
+    libraryKinds.includes(item.kind)
+  );
+}
+
+function describe(entry) {
+  return {
+    id: entry.id,
+    kind: entry.kind,
+    name: short(entry.name),
+    board: short(entry.board),
+    groupId: short(entry.groupId),
+    image: Number.isInteger(entry.image) ? entry.image : undefined,
+    track: Number.isInteger(entry.track) ? entry.track : undefined,
+    duration: Number.isFinite(entry.duration) ? entry.duration : undefined,
+    order: Number.isInteger(entry.order) ? entry.order : undefined,
+    line: short(entry.line, 120),
+    sourceMuted: entry.sourceMuted === true || undefined,
+    text: entry.kind === "line" ? short(entry.text, 120) : undefined,
+  };
+}
+
+// The key comes from a specific row in Assets. Never infer a card from
+// a similar title, a shared image, or the numeric end of a foreign ID.
+export function libraryItem({ board, catalog, library, inspector, brief }) {
+  if (
+    inspector ||
+    brief ||
+    typeof library !== "string" ||
+    !Array.isArray(catalog)
+  )
+    return;
+  const matches = catalog.filter((item) => item?.id === library);
+  const [entry] = matches;
+  if (matches.length !== 1 || !available(entry)) return;
+  const item = describe(entry);
+  if (item.kind === "asset") {
+    if (
+      !item.groupId ||
+      (entry.format === undefined
+        ? library !== item.groupId + "_board"
+        : !formats.includes(entry.format) ||
+          !/_asset[1-9]\d*_view$/.test(library))
+    )
+      return;
+    const copies = (board.assets ?? []).filter(
+      (a) => a.ref === entry.groupId && a.frame?.format === entry.format,
+    );
+    const source =
+      copies.find(
+        (a) => !board.sections?.some((s) => s.items.includes(a.id)),
+      ) ?? copies[0];
+    if (entry.local !== undefined && entry.local !== source?.id) return;
+    if (source) item.local = source.id;
+    if (entry.canInclude === false) item.canInclude = false;
+    if (entry.format) item.format = short(entry.format, 8);
+  } else if (entry.local !== undefined) {
+    const card = visibleCards(board).find((c) => c.id === entry.local);
+    if (
+      !card ||
+      !item.groupId ||
+      item.groupId === "builtin" ||
+      (item.groupId !== "home" && entry.board !== board.title) ||
+      library !== item.groupId + "_" + card.id ||
+      (card.kind ?? card.id.replace(/\d+$/, "")) !== item.kind ||
+      card.name !== entry.name ||
+      (item.kind === "shot" && card.image !== item.image) ||
+      (item.kind === "music" && card.track !== item.track) ||
+      (item.kind === "line" && card.text !== item.text)
+    )
+      return;
+    item.local = card.id;
+  } else if (["text", "document", "note", "graphic"].includes(item.kind)) {
+    item.text = short(entry.text, 8000);
+  }
+  return item;
+}
+
+// The full drafts stay on the client unless the user points to one.
+export function readCatalog(input, picked = libraryItem(input)) {
+  const { catalog: items = [], board } = input;
   const linked = new Set(
     board.assets?.map((a) => a.ref + "@" + (a.frame?.format ?? "")),
   );
   return items
     .filter(
       (item) =>
-        item &&
-        !item.disabled &&
-        !(
-          item.kind === "asset" &&
-          linked.has(item.groupId + "@" + (item.format ?? ""))
-        ) &&
-        typeof item.name === "string" &&
-        typeof item.id === "string" &&
-        /^[a-zA-Z0-9_-]{1,96}$/.test(item.id) &&
-        libraryKinds.includes(item.kind),
+        available(item) &&
+        (item.id === picked?.id ||
+          !(
+            item.kind === "asset" &&
+            linked.has(item.groupId + "@" + (item.format ?? ""))
+          )),
     )
     .slice(0, 96)
-    .map((entry) => ({
-      id: entry.id,
-      kind: entry.kind,
-      name: short(entry.name),
-      board: short(entry.board),
-      groupId: short(entry.groupId),
-      image: Number.isInteger(entry.image) ? entry.image : undefined,
-      track: Number.isInteger(entry.track) ? entry.track : undefined,
-      duration: Number.isFinite(entry.duration) ? entry.duration : undefined,
-      order: Number.isInteger(entry.order) ? entry.order : undefined,
-      line: short(entry.line, 120),
-      sourceMuted: entry.sourceMuted === true || undefined,
-      text: entry.kind === "line" ? short(entry.text, 120) : undefined,
-    }));
+    .map((entry) => (entry.id === picked?.id ? picked : describe(entry)));
 }
 
 const name = {
@@ -68,7 +136,7 @@ const text = { type: "string" };
 const include = {
   type: "boolean",
   description:
-    "True to use in composition playback. False for a loose reference or experiment. Always false in the workspace.",
+    "True to play in the expanded composition. False for a loose card or if no composition is expanded.",
 };
 const duckDb = {
   type: ["number", "null"],
@@ -118,12 +186,16 @@ const media = (card) => !card.id.startsWith("note");
 // decision to its library group. An unselected lookup stays read-only.
 function footageFor(input, catalog) {
   const selected = addressedIds(input.marks);
-  const inScope = (card) => !selected || selected.includes(card.id);
+  const picked = catalog.find((c) => c.id === input.library);
+  const targeted = picked?.kind === "shot" || picked?.kind === "asset";
+  const inScope = (card) => (selected ? selected.includes(card.id) : !targeted);
   const local = input.board.shots.filter((s) => !s.hidden && inScope(s));
   const refs = new Map(
     input.board.assets?.filter(inScope).map((a) => [a.ref, a.count]),
   );
-  const scoped = Boolean(selected && (local.length || refs.size));
+  if (picked?.kind === "asset" && !refs.has(picked.groupId))
+    refs.set(picked.groupId, 0);
+  const scoped = Boolean(targeted || (selected && (local.length || refs.size)));
   // A linked composition's library group also contains work in progress.
   // Only ordered shots are on its timeline. Loose shots remain available
   // through reuse or by selecting those individual cards directly.
@@ -131,7 +203,12 @@ function footageFor(input, catalog) {
     refs.has(c.groupId) && (c.order > 0 || refs.get(c.groupId) === undefined);
   const sources = [
     ...local,
-    ...catalog.filter((c) => c.kind === "shot" && (!scoped || included(c))),
+    ...catalog.filter(
+      (c) =>
+        c.kind === "shot" &&
+        !c.local &&
+        (!scoped || c.id === input.library || included(c)),
+    ),
   ];
   return { scoped, sources };
 }
@@ -145,12 +222,13 @@ export function authoringTools(input, catalog, tool) {
   const actions = [
     tool(
       "compose",
-      "Create a blank asset or an independent recut. Preserve selected source IDs, order and words unless asked otherwise. Blank means shots=[] and music=null. Use alone.",
+      "Create a blank composition or an independent recut. Preserve selected source IDs, order and words unless asked otherwise. Blank means shots=[] and music=null. Use alone.",
       {
         name,
         description: {
           ...text,
-          description: "Short brief for this asset, up to 400 characters.",
+          description:
+            "Short brief for this composition, up to 400 characters.",
         },
         shots: {
           type: "array",
@@ -210,12 +288,15 @@ export function authoringTools(input, catalog, tool) {
       },
     ),
   );
-  if (catalog.length)
+  const keys = catalog
+    .filter((c) => !input.library || c.id === input.library)
+    .map((c) => c.id);
+  if (keys.length)
     actions.push(
       tool(
         "reuse",
-        "Bring items from the library onto this board. A whole asset links to its original. Other items become editable copies. Use alone.",
-        { ids: list(catalog.map((c) => c.id)), include, duckDb },
+        "Bring the chosen items from Assets. A composition stays linked. Other items become editable copies. An item already here uses its existing card. Use alone.",
+        { ids: list(keys), include, duckDb },
       ),
     );
   const playable = visibleCards(input.board).filter(media);
@@ -350,7 +431,9 @@ export function author(input, calls, catalog) {
       !Array.isArray(shots) ||
       shots.length > 8
     )
-      return reply("What should I call this asset, with up to eight shots?");
+      return reply(
+        "What should I call this composition, with up to eight shots?",
+      );
     const { scoped, sources } = footageFor(input, catalog);
     const clips = [];
     for (const s of shots) {
@@ -425,7 +508,7 @@ export function author(input, calls, catalog) {
       return reply("What short title and wording should I use?");
     if (id !== null) {
       const prior = board.notes?.find((n) => n.id === id && n.kind === kind);
-      if (!prior || !inScope(id))
+      if (!prior || !inScope(id) || (input.library && !selected))
         return reply("Which written card should I revise?");
       if (!selected?.includes(id) && prior.text.length > 320)
         return reply("Select that card so I can read the whole text first.");
@@ -441,13 +524,41 @@ export function author(input, calls, catalog) {
     });
   }
 
-  const { ids, include } = args;
+  let { ids } = args;
+  const { include } = args;
   if (!validIds(ids) || typeof include !== "boolean")
     return reply("Which cards should I use?");
-  if (type === "reuse") {
+  const picked = library.get(input.library);
+  if (input.library && !picked)
+    return reply("Which item in Assets do you mean?");
+  if (picked?.canInclude === false && include)
+    return reply(
+      "That composition would play itself. Use its individual shots instead?",
+    );
+  if (type === "reuse" && picked) {
+    if (ids.length !== 1 || ids[0] !== picked.id)
+      return reply("Should I use " + picked.name + " from Assets?");
+    if (picked.local) {
+      if (
+        !include ||
+        board.workspace ||
+        !media({ id: picked.local }) ||
+        board.sections?.some((s) => s.items.includes(picked.local))
+      )
+        return {
+          board,
+          changed: [],
+          unchanged: true,
+          review: false,
+          report: picked.name + " is already on the canvas.",
+        };
+      ids = [picked.local];
+    }
+  }
+  if (type === "reuse" && !picked?.local) {
     const entries = ids.map((id) => library.get(id));
     if (entries.some((item) => !item))
-      return reply("Which library item do you mean?");
+      return reply("Which item in Assets do you mean?");
     if (
       reduction != null &&
       !entries.some((e) => e.kind === "music" && !isEffect(e.track))
@@ -492,9 +603,10 @@ export function author(input, calls, catalog) {
   const selectedIds = [...new Set([...ids, ...targets])];
   if (
     board.workspace ||
+    (picked && (!picked.local || !selectedIds.includes(picked.local))) ||
     !ids.every((id) => inScope(id) && cards.some((c) => c.id === id))
   )
-    return reply("Which selected media should change sections?");
+    return reply("Which selected cards should play in the composition?");
   const subject =
     selectedIds.length === 1
       ? cards.find((c) => c.id === selectedIds[0]).name
@@ -507,7 +619,7 @@ export function author(input, calls, catalog) {
   return reply(
     (include ? "Included " : "Set aside ") + subject + "." + timing,
     {
-      type,
+      type: "place",
       ids: selectedIds,
       include,
       ...(reads.length && {

@@ -4,6 +4,13 @@ import { direct, perform, readString } from "../server/agent.mjs";
 import { validScene } from "../server/scene.mjs";
 import { readBoard, frameAt } from "../src/grounding.mjs";
 import { initial } from "../src/model.ts";
+import { initialSurface, saveSurface } from "../src/surface.ts";
+import {
+  author,
+  catalog as shelf,
+  contents,
+  starter,
+} from "../src/workspace.ts";
 
 // Simulate only the director response. The request, choice of grounded
 // tools and validation of the returned proposal all run as in a live turn.
@@ -233,6 +240,153 @@ test("library keys are distinct from local IDs, and only local media can enter a
   });
   rejected((await run(selected, move("shot15"))).result, board);
   rejected((await run(input, reuse, move("shot9"))).result, board);
+});
+
+test("a pointed item in Assets wins over an identical shot from another composition", async (t) => {
+  const run = director(t),
+    board = scene();
+  const input = {
+    ...turn(board, "Use this one"),
+    library: "a2_shot1",
+    catalog,
+  };
+  const add = (...ids) => run(input, ["reuse", { ids, include: true }]);
+  const { request, result } = await add(input.library);
+  assert.deepEqual(proposed(result).ids, [input.library]);
+  assert.equal(request.input.library.id, input.library);
+  assert.match(request.instructions, /exact item pointed at in Assets/);
+  const tools = Object.fromEntries(
+    request.tools.map((x) => [x.name, x.parameters.properties]),
+  );
+  assert.deepEqual(tools.reuse.ids.items.enum, [input.library]);
+  assert.deepEqual(tools.compose.shots.items.properties.source.enum, [
+    input.library,
+    null,
+  ]);
+  assert.equal(tools.grade, undefined);
+  rejected((await add("a1_shot1")).result, board);
+  rejected((await add(input.library, "a1_shot1")).result, board);
+  const shots = [{ ...picture, source: "a1_shot1" }];
+  rejected((await run(input, ["compose", { ...draft, shots }])).result, board);
+});
+
+test("a shelf reference to a loose card places the original and keeps track edits local", async (t) => {
+  const run = director(t);
+  const pages = initialSurface(starter());
+  const add = { type: "reuse", ids: ["a1_shot1"], include: false };
+  const loose = author(pages, "home", add, contents(pages, "home"));
+  const next = saveSurface(pages, loose.page);
+  const board = next.home.board;
+  const entries = contents(next, "home");
+  const point = (key) => ({
+    ...turn(board, "Use this one"),
+    catalog: shelf(entries, [], key),
+    library: key,
+  });
+  const key = "home_" + loose.created;
+  const { request, result } = await run(point(key), [
+    "reuse",
+    { ids: [key], include: true },
+  ]);
+  assert.equal(request.input.library.local, loose.created);
+  assert.deepEqual(request.input.selection, [loose.created]);
+  assert.deepEqual(proposed(result), {
+    type: "place",
+    ids: [loose.created],
+    include: true,
+  });
+  const included = author(next, "home", result.authoring, entries);
+  assert.equal(included.page.board.shots.length, board.shots.length);
+  assert.equal(included.page.board.sections[0].items.at(-1), loose.created);
+  const grade = (shot) =>
+    run(point("a1_shot1"), [
+      "grade",
+      {
+        shot,
+        name: "Evening",
+        controls: [{ key: "warmth", value: 25 }],
+      },
+    ]);
+  assert.deepEqual((await grade("shot1")).result.changed, ["shot1"]);
+  rejected((await grade(loose.created)).result, board);
+});
+
+test("an existing composition stays addressable without linking another copy", async (t) => {
+  const run = director(t);
+  const pages = starter();
+  const board = pages.home.board;
+  const library = "a1_board";
+  const input = {
+    ...turn(board, "Bring this here"),
+    library,
+    catalog: shelf(contents(pages, "home"), [], library),
+  };
+  const { request, result } = await run(input, [
+    "reuse",
+    { ids: [library], include: false },
+  ]);
+  assert.equal(request.input.library.local, "asset1");
+  assert.deepEqual(request.input.selection, ["asset1"]);
+  assert.ok(result.unchanged);
+  assert.deepEqual(result.changed, []);
+  assert.equal(result.authoring, undefined);
+  const shots = [{ ...picture, source: "a1_shot1" }];
+  assert.deepEqual(
+    proposed((await run(input, ["compose", { ...draft, shots }])).result).shots,
+    shots,
+  );
+  const expanded = initialSurface(pages);
+  const active = {
+    ...input,
+    board: expanded.home.board,
+    catalog: shelf(contents(expanded, "home"), [], library),
+  };
+  for (const [type, id] of [
+    ["reuse", library],
+    ["place", "asset1"],
+  ]) {
+    const attempt = await run(active, [type, { ids: [id], include: true }]);
+    rejected(attempt.result, active.board);
+    assert.match(attempt.result.report, /play itself/);
+  }
+});
+
+test("missing, ambiguous or stale Assets references cannot authorize a different target", async (t) => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("No model call needed"));
+  const board = scene(),
+    input = { ...turn(board, "Use this one"), catalog, library: "a1_shot1" };
+  const row = catalog[1];
+  for (const change of [
+    { library: "shot9" },
+    { library: null },
+    { library: {} },
+    { library: "unknown" },
+    { catalog: [] },
+    { catalog: [row, row] },
+    { catalog: [{ ...row, disabled: true }] },
+    { catalog: [{ ...row, local: "shot9" }] },
+    { library: "a2_board", catalog: [{ ...catalog[0], id: "a2_board" }] },
+    { brief: true },
+    { inspector: "shot9" },
+  ]) {
+    const q = { ...input, ...change };
+    assert.equal(validScene(q), false);
+    rejected(await direct(q, "test"), board);
+  }
+  const silent = {
+    ...input,
+    speech: [],
+    marks: [
+      {
+        kind: "link",
+        from: "line7",
+        to: "shot15",
+        through: ["line7", "shot15"],
+      },
+    ],
+  };
+  assert.ok(validScene(silent));
+  rejected(await direct(silent, "test"), board);
 });
 
 test("section order, a silent shot and a restored voice link survive sparse IDs", () => {

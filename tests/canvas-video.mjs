@@ -66,17 +66,16 @@ try {
     );
   }
 
-  // Only the choice of edit and the spoken confirmation are fixtures.
+  // Only the choice of edit is a fixture. Typing keeps spoken replies off.
   await page.route("**/api/studio", (route) => {
     const body = route.request().postDataJSON();
     if (body.action === "status")
       return route.fulfill({ json: { access: "open" } });
-    if (body.action === "speak")
-      return route.fulfill({
-        path: "public/take-0-0.mp3",
-        contentType: "audio/mpeg",
-      });
-    assert.equal(body.action, "direct");
+    if (body.action !== "direct") {
+      errors.push("Unexpected request " + body.action);
+      return route.abort();
+    }
+    assert.equal(body.written, true);
     const result = joinClips(
       { ...body, layout: body.world ?? body.layout },
       { first: "shot2", second: "shot3", target: null, offset: -0.5 },
@@ -84,12 +83,30 @@ try {
     assert.equal(result.created, "cut1");
     return route.fulfill({ json: result });
   });
+  await page.addInitScript(() => {
+    // Keep permission unresolved until typing has taken over.
+    navigator.mediaDevices.getUserMedia = () =>
+      new Promise((resolve) => {
+        window.letGo = () => resolve(new MediaStream());
+      });
+  });
   await page.goto(solaURL);
   await boardReady(page);
-  assert.equal(await page.locator(".tile video").count(), 0);
+  // A track plays in the composition. Move two shots and their paired reads
+  // into the scratch area to audition each clip on its own card.
+  const reel = page.locator('.reel[data-expanded="true"]');
+  const transport = reel.locator(".reel-transport");
+  for (const id of ["shot2", "shot3"]) {
+    await reel.locator('[data-id="' + id + '"]').click();
+    await page.getByRole("button", { name: "Set aside" }).click();
+    await toggle(id).waitFor();
+    await tile("line" + id.slice(4)).waitFor();
+  }
+  await page.keyboard.press("f");
+  assert.equal(await page.locator(".tile:not(.reel-tile) video").count(), 0);
   await card("shot2").click();
   await toggle("shot3").click({ modifiers: ["Shift"] });
-  assert.equal(await page.locator(".tile video").count(), 0);
+  assert.equal(await page.locator(".tile:not(.reel-tile) video").count(), 0);
 
   assert.deepEqual(await selected(), ["shot2", "shot3"]);
   assert.match(
@@ -124,16 +141,29 @@ try {
   await toggle("shot2").click();
   await frame("shot2");
   assert.equal(await page.locator(".wave.playing").count(), 0);
-  await page.locator(".preview").click();
-  await page.locator(".progress").waitFor();
+  await transport.click();
+  await reel.locator('.reel-transport[aria-label^="Pause "]').waitFor();
+  await page.waitForFunction(
+    () =>
+      Number(
+        document.querySelector(".ct-ruler")?.getAttribute("aria-valuenow"),
+      ) > 0.15,
+  );
   await stopped("shot2");
-  await page.locator(".preview").click();
-  await page.locator(".progress").waitFor({ state: "detached" });
+  await transport.click();
+  await reel.locator('.reel-transport[aria-label^="Play "]').waitFor();
+  await page.mouse.click(45, 130);
 
   await card("shot2").click();
   await card("shot3").click({ modifiers: ["Shift"] });
-  await page.keyboard.press("s");
+  await page.keyboard.press("/");
+  await page.waitForFunction(() => !!window.letGo);
+  await page.keyboard.press("j");
+  await page.getByLabel("Write on the board").fill("Join these two clips.");
+  await page.evaluate(() => window.letGo());
   await page.keyboard.press("Enter");
+  await page.locator(".dock.done").waitFor();
+  await page.getByRole("button", { name: "Back to tools" }).click();
   await card("cut1").waitFor();
   await page.locator(".paper").waitFor({ state: "hidden" });
   assert.equal(
@@ -168,7 +198,7 @@ try {
   await stopped("cut1");
   assert.deepEqual(errors, []);
   console.log(
-    "Inline video, pause, resume, selection, voice and ad switching, cut, replay and inspection passed.",
+    "Inline video, pause, resume, selection, voice and composition switching, cut, replay and inspection passed.",
   );
 } finally {
   await browser.close();

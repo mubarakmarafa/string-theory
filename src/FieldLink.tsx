@@ -115,13 +115,24 @@ export function FieldLink({
     const size = new ResizeObserver(measure);
     const move = new MutationObserver(measure);
     size.observe(pane);
-    for (const card of [a, b]) {
-      size.observe(card);
-      move.observe(card.closest("[data-card]") ?? card, {
-        attributeFilter: ["style"],
-      });
+    const tiles = [a, b].map((card) => card.closest("[data-card]") ?? card);
+    size.observe(a);
+    size.observe(b);
+    // Undo and inline expansion can animate a transform without changing
+    // the style attribute again. Read the final positions when it settles.
+    const settle = (event: Event) => {
+      if (event.currentTarget === event.target) measure();
+    };
+    for (const tile of tiles) {
+      move.observe(tile, { attributeFilter: ["style"] });
+      tile.addEventListener("transitionend", settle);
+      tile.addEventListener("transitioncancel", settle);
     }
     return () => {
+      for (const tile of tiles) {
+        tile.removeEventListener("transitionend", settle);
+        tile.removeEventListener("transitioncancel", settle);
+      }
       size.disconnect();
       move.disconnect();
       cancelAnimationFrame(frame);

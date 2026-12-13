@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   AudioLines,
+  Check,
   ChevronRight,
   Clapperboard,
   FileText,
@@ -22,8 +23,9 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useDrawerDwell } from "./useDrawerDwell";
 import { Photo } from "./Photo";
-import { type Look, type Board, time, preciseTime } from "./model";
+import { type Look, type Board, preciseTime } from "./model";
 import { type Player } from "./AssetFace";
 import { type Resolve } from "./composition";
 import { LibraryPreview, sourceBoard, type Entry } from "./LibraryPreview";
@@ -107,7 +109,7 @@ export function useDrawers() {
 }
 
 const kinds = {
-  asset: { icon: Clapperboard, label: "Whole assets" },
+  asset: { icon: Clapperboard, label: "Compositions" },
   shot: { icon: Film, label: "Shots" },
   cut: { icon: Film, label: "Joined clips" },
   line: { icon: AudioLines, label: "Voiceover" },
@@ -177,20 +179,39 @@ function useTakeDuration(line?: Board["lines"][number]) {
 
 type Media = { player: Player; resolve: Resolve };
 
+const itemSelector = "button[data-library-key]";
+
+// Keys are local to the library. A reference can point at a source already
+// on the board, even when the normal drag-to-copy action would be disabled.
+export function libraryPick(element: Element | null) {
+  return element?.closest<HTMLElement>(itemSelector)?.dataset.libraryKey;
+}
+
 function Item({
   entry,
+  list,
   add,
+  onPick,
+  picked,
   term,
   player,
   resolve,
 }: {
   entry: Entry;
+  list: boolean;
   add(key: string): void;
+  onPick?(key: string): void;
+  picked: boolean;
   term: string;
 } & Media) {
   const { name, key, image, kind, disabled } = entry;
   const Icon = kinds[kind].icon;
-  const action = kind === "asset" ? "Link " : "Add a copy of ";
+  const action = onPick
+    ? "Reference "
+    : kind === "asset"
+      ? "Link "
+      : "Add a copy of ";
+  const blocked = onPick ? undefined : disabled;
   const type =
     kind === "shot" && isStill(image)
       ? "Image"
@@ -231,9 +252,7 @@ function Item({
       : detail;
   const summary =
     duration && canPlay && !detail.includes(preciseTime(duration))
-      ? detail.split(" · ")[0] +
-        " · " +
-        (duration < 2 ? preciseTime(duration) : time(Math.round(duration)))
+      ? detail.split(" · ")[0] + " · " + preciseTime(duration)
       : detail;
   const label = active ? "Stop preview of " + name : "Preview " + name;
   return (
@@ -245,19 +264,21 @@ function Item({
       <button
         type="button"
         className="library-item"
-        aria-label={disabled ? name + " · " + disabled : action + name}
+        data-library-key={key}
+        aria-label={blocked ? name + " · " + blocked : action + name}
+        aria-pressed={onPick ? picked : undefined}
         aria-description={
           entry.group +
           " · " +
           (summary === detail ? detail : summary + " · " + detail)
         }
         title={[
-          disabled || action + name + " to the board",
+          blocked || action + name + (onPick ? "" : " to the board"),
           detail,
           entry.group,
         ].join("\n")}
-        disabled={!!disabled}
-        draggable={!disabled}
+        disabled={!!blocked}
+        draggable={!onPick && !blocked}
         onDragStart={({ dataTransfer }) => {
           dataTransfer.effectAllowed = "copy";
           dataTransfer.setData("application/x-studio-item", key);
@@ -266,6 +287,13 @@ function Item({
           dataTransfer.setData("application/x-studio-key-" + key, "");
         }}
         onClick={({ currentTarget }) => {
+          if (onPick) {
+            onPick(key);
+            document
+              .querySelector<HTMLElement>(".paper.plan")
+              ?.focus({ preventScroll: true });
+            return;
+          }
           // WebKit can leave focus on the board after a click. Keep Escape
           // inside Assets if a link disables a row or a source moves to a board.
           const focus =
@@ -288,7 +316,7 @@ function Item({
             />
           ) : samples ? (
             <Waveform samples={samples} music={kind === "music"} />
-          ) : entry.text ? (
+          ) : entry.text && !list ? (
             <span className="library-excerpt">
               {matchText(entry.text, term)}
             </span>
@@ -307,13 +335,15 @@ function Item({
         <span className="library-label">
           <span>{matchText(name, term)}</span>
           <small>
-            {matchText(disabled || (term ? description : summary), term)}
+            {matchText(blocked || (term ? description : summary), term)}
           </small>
         </span>
-        {!disabled &&
-          (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
+        {onPick
+          ? picked && <Check aria-hidden="true" />
+          : !blocked &&
+            (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
       </button>
-      {canPlay && (
+      {canPlay && !onPick && (
         <button
           className="library-preview"
           type="button"
@@ -328,13 +358,7 @@ function Item({
           ) : (
             <Play fill="currentColor" />
           )}
-          {!!duration && (
-            <span>
-              {duration < 2
-                ? preciseTime(duration)
-                : time(Math.round(duration))}
-            </span>
-          )}
+          {!!duration && <span>{preciseTime(duration)}</span>}
         </button>
       )}
     </div>
@@ -348,16 +372,27 @@ export function Library({
   player,
   resolve,
   idle,
+  planning,
+  reference,
+  onPick,
   close,
   add,
 }: {
   entries: Entry[];
   idle: boolean;
+  planning?: boolean;
+  reference?: string;
+  onPick?(key: string): void;
   current: string;
   currentId?: string;
   close(): void;
   add(key: string): void;
 } & Media) {
+  const pick = planning ? onPick : undefined;
+  const dwell = useDrawerDwell(!!pick, itemSelector, (button) => {
+    const key = libraryPick(button);
+    if (key && key !== reference) pick?.(key);
+  });
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -465,10 +500,13 @@ export function Library({
       aria-label="Asset library"
       className="library"
       data-view={view}
-      inert={!idle}
+      data-planning={!!pick || undefined}
+      inert={!idle && !pick}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          if (pick && !filter && !query) return;
           e.preventDefault();
+          e.stopPropagation();
           if (filter || query) clear();
           else dismiss();
         }
@@ -567,6 +605,7 @@ export function Library({
       <div
         ref={list}
         className="library-list"
+        {...dwell}
         data-searching={!!term || undefined}
       >
         {[...groups].map(([id, items]) => {
@@ -598,7 +637,10 @@ export function Library({
                     <Item
                       key={entry.key}
                       entry={entry}
+                      list={view === "list"}
                       add={add}
+                      onPick={pick}
+                      picked={entry.key === reference}
                       term={term}
                       player={player}
                       resolve={resolve}
@@ -625,14 +667,16 @@ export function Library({
         )}
       </div>
       <footer className="library-tip">
-        Click or drag to link assets or copy items.
+        {pick
+          ? "Point or click to add context."
+          : "Click or drag to link compositions or copy items."}
       </footer>
     </aside>
   );
 }
 
 const fields = {
-  asset: { label: "asset", body: "Description", limit: 400 },
+  asset: { label: "composition", body: "Description", limit: 400 },
   line: { label: "voice line", body: "Spoken words", limit: 120 },
   note: { label: "note", body: "Note", limit: 1200 },
   text: { label: "text", body: "Text", limit: 1200 },
@@ -829,9 +873,7 @@ export function CreateCard({
               disabled={busy}
               rows={kind === "document" ? 12 : 4}
               placeholder={
-                asset
-                  ? "A 15-second summer spot that ends by the sea"
-                  : undefined
+                asset ? "A 15-second cut that ends on a laugh" : undefined
               }
               onChange={(e) => {
                 setText(e.target.value);
@@ -843,7 +885,7 @@ export function CreateCard({
         {asset && !initial && (
           <p>
             {locked
-              ? "Choose Unlock live tools in the top bar to draft with the agent."
+              ? "Unlock live tools to draft with the agent."
               : "The agent can turn this brief into a cut using existing shots."}
           </p>
         )}

@@ -9,18 +9,10 @@ export async function workspaceReady(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-// Existing editing checks start inside the example asset.
+// The example is already open beside the loose work.
 export async function boardReady(page) {
   await workspaceReady(page);
-  const example = page.locator('[data-ref="a1"]');
-  if (
-    (await example.count()) &&
-    !(await page.locator("[data-section]").count())
-  ) {
-    await example.dblclick();
-    await page.locator("[data-section=shots]").waitFor();
-    await page.waitForFunction(() => !document.documentElement.dataset.travel);
-  }
+  await page.locator(".composition-tracks [data-id]").first().waitFor();
   await page.evaluate(async () => {
     const stills = new Image();
     stills.src = "/sola.png";

@@ -9,12 +9,11 @@ import {
 import { frameAt, visibleCards } from "./grounding.mjs";
 import { recordedTake, validPicture } from "./sources.mjs";
 import { isEffect } from "./tracks.mjs";
+import { changes, type EditEvidence } from "./historyActions.ts";
 
 export type HistoryStatus =
   "applied" | "answered" | "clarifying" | "draft" | "undone" | "failed";
-export type HistoryCapture = {
-  board?: Board;
-  after?: Board;
+export type HistoryCapture = EditEvidence & {
   selected?: string[];
   marks?: Pick<Mark, "kind" | "from" | "to" | "through" | "at">[];
   speech?: Speech[];
@@ -24,8 +23,8 @@ export type HistoryCapture = {
   status?: HistoryStatus;
   source?: "board" | "inspector" | "create" | "typed";
   typed?: boolean;
-  changed?: string[];
-  created?: string;
+  transaction?: string;
+  scope?: string;
 };
 
 type Kind =
@@ -64,6 +63,7 @@ export type HistoryPick = {
   part: Line["part"] | "target";
   target?: number;
   line?: number;
+  action?: number;
 };
 type Exchange = {
   request: string;
@@ -93,9 +93,15 @@ export type HistoryTarget = Named & {
 export type HistoryEntry = Exchange & {
   id: string;
   page: string;
+  // The original scope stays in the heading even when a loose card remains
+  // visible in a different edit. Only the current view may use resolved IDs.
+  addressPage?: string;
   at: number;
   lines: Line[];
   targets: HistoryTarget[];
+  scope?: string;
+  transaction?: string;
+  actions: string[];
 };
 
 const perBoard = 60;
@@ -111,6 +117,11 @@ function text(value = "", limit = 240) {
     .trim();
   if (words.length <= limit) return words;
   return words.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+}
+
+export function historyActions(input: HistoryCapture) {
+  if (input.status && input.status !== "applied") return [];
+  return changes(input).map((row) => text(row));
 }
 
 // A listener can reply several times before Enter. Its "after" is a short
@@ -360,61 +371,113 @@ function context(
   return { targets, ...(visits.length && { visits }), ...(frame && { frame }) };
 }
 
-// One instance belongs to one mounted studio. Pages share a retention limit,
-// never a current selection or an address space. A weak key lets Undo restore
-// a card's identity without keeping any discarded board in memory.
-export function createHistoryLog() {
+// A weak key lets Undo restore a card's identity without keeping discarded
+// boards in memory. In a flat workspace, only tracks belong to the expanded
+// composition. Loose work has a continuous life across every fold.
+export function createHistoryLog({ singleSurface = false } = {}) {
   let entries: HistoryEntry[] = [];
   let sequence = 0;
+  let active: string | undefined;
   const pages = new Map<string, Identities>();
-  const known = new WeakMap<Card, Identity>();
+  let loose: Identities = new Map();
+  const shared = Symbol();
+  const known = new WeakMap<Card, Map<string | symbol, Identity>>();
 
   function locate(target: HistoryTarget, current: Identities) {
     if (target.life) {
+      if (!target.missing && current.get(target.id)?.life === target.life)
+        return target;
       for (const [id, item] of current) {
         if (item.life !== target.life) continue;
-        return id === target.id && !target.missing
-          ? target
-          : { ...target, id, missing: undefined };
+        return { ...target, id, missing: undefined };
       }
     }
     return target.missing ? target : { ...target, missing: true as const };
   }
 
   function observe(page: string, board: Board) {
-    const prior = pages.get(page);
+    const cards = visibleCards(board);
+    const previous = pages.get(page);
+    const members = singleSurface
+      ? new Set(board.sections?.flatMap((s) => s.items))
+      : undefined;
+    const inside: Identities = new Map();
+    const outside: Identities = new Map();
+    const prior = (id: string) => {
+      const local = previous?.get(id);
+      // Within one edit a card can cross a section boundary. Switching
+      // compositions can present a different clip in exactly the same slot.
+      if (singleSurface && active === page) return local ?? loose.get(id);
+      return members && !members.has(id) ? loose.get(id) : local;
+    };
+    // Reopening a composition can renumber a clip if loose work has taken
+    // its old slot. Require a unique source in each cut and a real collision.
+    function renumbered(card: Card, key: string) {
+      if (
+        !members ||
+        active === page ||
+        !previous ||
+        !members.has(card.id) ||
+        !("image" in card)
+      )
+        return;
+      const matches = [...previous].filter(([, i]) => i.source === key);
+      if (matches.length !== 1) return;
+      const [old, identity] = matches[0];
+      if (members.has(old) || !loose.has(old)) return;
+      if (
+        cards.some(
+          (c) => c !== card && members.has(c.id) && source(c, board) === key,
+        )
+      )
+        return;
+      return identity;
+    }
     const current: Identities = new Map();
     // A picture swap trades the source of two slots but leaves the voice
     // assignments in place. Follow only an unambiguous reciprocal trade.
     // An insertion or deletion on its own must never revive a lost target.
     const trades = board.shots.filter(
       (s) =>
-        !s.hidden &&
-        prior?.has(s.id) &&
-        prior.get(s.id)!.source !== source(s, board),
+        !s.hidden && prior(s.id) && prior(s.id)!.source !== source(s, board),
     );
-    for (const card of visibleCards(board)) {
+    for (const card of cards) {
       const key = source(card, board);
-      const oldSource = prior?.get(card.id)?.source;
+      const oldSource = prior(card.id)?.source;
       const pair =
         trades.length === 2 && "image" in card && key !== oldSource
           ? trades.find(
               (s) =>
                 s.id !== card.id &&
-                prior?.get(s.id)?.source === key &&
+                prior(s.id)?.source === key &&
                 source(s, board) === oldSource,
             )
           : undefined;
-      const old = known.get(card) ?? prior?.get(pair?.id ?? card.id);
+      const owner = members && !members.has(card.id) ? shared : page;
+      const appearances =
+        known.get(card) ?? new Map<string | symbol, Identity>();
+      const old =
+        appearances.get(owner) ??
+        prior(pair?.id ?? card.id) ??
+        renumbered(card, key);
       const item = old?.source === key ? old : { source: key, life: Symbol() };
       current.set(card.id, item);
-      known.set(card, item);
+      if (singleSurface)
+        (owner === shared ? outside : inside).set(card.id, item);
+      appearances.set(owner, item);
+      known.set(card, appearances);
     }
-    if (prior) pages.set(page, current);
+    if (singleSurface) {
+      active = page;
+      pages.set(page, inside);
+      loose = outside;
+    } else if (pages.has(page)) {
+      pages.set(page, current);
+    }
     let changed = false;
     const next = entries.map((entry) => {
-      if (entry.page !== page) return entry;
-      let update = false;
+      if (!singleSurface && entry.page !== page) return entry;
+      let update = (entry.addressPage ?? entry.page) !== page;
       const targets = entry.targets.map((target) => {
         const next = locate(target, current);
         if (next !== target) update = true;
@@ -422,7 +485,7 @@ export function createHistoryLog() {
       });
       if (!update) return entry;
       changed = true;
-      return { ...entry, targets };
+      return { ...entry, targets, addressPage: page };
     });
     if (changed) entries = next;
     return current;
@@ -436,21 +499,26 @@ export function createHistoryLog() {
     // A single edit can replace the very picture that was pointed to. Keep
     // its original identity for Undo and use the result for new cards only.
     const before = observe(page, board);
-    pages.set(page, before);
+    if (!singleSurface) pages.set(page, before);
     const current =
       input.after && input.after !== board && status === "applied"
         ? observe(page, input.after)
         : before;
     const cards = context(input, input.board ?? board, before, current);
     cards.targets = cards.targets.map((target) => locate(target, current));
-    if (!words.lines.length && !cards.targets.length) {
-      if (!entries.some((e) => e.page === page)) pages.delete(page);
+    const actions = historyActions({ board, ...input, status });
+    if (!words.lines.length && !cards.targets.length && !actions.length) {
+      if (!singleSurface && !entries.some((e) => e.page === page))
+        pages.delete(page);
       return;
     }
     const entry: HistoryEntry = {
       id: String(++sequence),
       at: Date.now(),
       page,
+      scope: text(input.scope ?? board.title, 96),
+      transaction: status === "applied" ? input.transaction : undefined,
+      actions,
       source: input.source ?? "board",
       status,
       ...((input.typed || input.source === "typed") && { typed: true }),
@@ -461,16 +529,92 @@ export function createHistoryLog() {
     if (here.length >= perBoard) entries = entries.filter((e) => e !== here[0]);
     entries = [...entries.slice(1 - perSession), entry];
     const retained = new Set(entries.map((e) => e.page));
-    for (const key of pages.keys()) if (!retained.has(key)) pages.delete(key);
+    const lives = singleSurface
+      ? new Set(entries.flatMap((e) => e.targets.map((t) => t.life)))
+      : undefined;
+    for (const [key, ids] of pages)
+      if (
+        !retained.has(key) &&
+        ![...ids.values()].some((i) => lives?.has(i.life))
+      )
+        pages.delete(key);
     return entry.id;
+  }
+
+  // A preview becomes a real action only after the user keeps it. Preserve
+  // the original words, pointing times and miniature of what they chose.
+  function promote(id: string | undefined, input: HistoryCapture) {
+    const entry = entries.find((e) => e.id === id);
+    const { board, after } = input;
+    if (
+      !entry ||
+      !["clarifying", "draft"].includes(entry.status) ||
+      !board ||
+      !after
+    )
+      return;
+    const before = observe(entry.page, board);
+    const current = observe(entry.page, after);
+    const changes = context(
+      { after, changed: input.changed, created: input.created },
+      board,
+      before,
+      current,
+    ).targets;
+    // All change-only thumbnails are appended after the selection, visits
+    // and frame. Replacing that tail leaves their indices undisturbed.
+    const targets = entry.targets.flatMap((t) => {
+      const roles = t.roles.filter((r) => r !== "changed" && r !== "created");
+      return roles.length ? [locate({ ...t, roles }, current)] : [];
+    });
+    for (const change of changes) {
+      const target = targets.find((t) => t.life && t.life === change.life);
+      if (target) target.roles.push(...change.roles);
+      else if (targets.length < maxTargets)
+        targets.push(locate(change, current));
+    }
+    entries = entries.map((e) =>
+      e.id === id
+        ? {
+            ...e,
+            status: "applied",
+            transaction: input.transaction,
+            scope: text(input.scope ?? e.scope, 96),
+            actions: historyActions({ ...input, status: "applied" }),
+            targets,
+          }
+        : e,
+    );
+  }
+
+  function setUndone(transaction: string, undone: boolean) {
+    if (!transaction) return;
+    const from = undone ? "applied" : "undone";
+    const status = undone ? "undone" : "applied";
+    if (
+      !entries.some((e) => e.transaction === transaction && e.status === from)
+    )
+      return;
+    entries = entries.map((e) =>
+      e.transaction === transaction && e.status === from ? { ...e, status } : e,
+    );
   }
   return {
     get entries() {
       return entries;
     },
     record,
+    promote,
+    setUndone,
     observe,
-    clear(page: string) {
+    clear(page?: string) {
+      if (page === undefined) {
+        entries = [];
+        pages.clear();
+        loose.clear();
+        active = undefined;
+        return;
+      }
       entries = entries.filter((e) => e.page !== page);
       pages.delete(page);
     },
@@ -483,6 +627,7 @@ export function createHistoryLog() {
 export function historyPayload(
   entries: HistoryEntry[],
   pick?: HistoryPick,
+  page?: string,
 ): HistoryPayload | undefined {
   if (!pick || !["request", "reply", "live", "target"].includes(pick.part))
     return;
@@ -511,6 +656,17 @@ export function historyPayload(
     (!Number.isInteger(pick.line) || line?.part !== pick.part)
   )
     return;
+  const action =
+    pick.action === undefined ? undefined : entry.actions[pick.action];
+  if (
+    pick.action !== undefined &&
+    (!Number.isInteger(pick.action) || !action || line || pick.part !== "reply")
+  )
+    return;
+  // A request from a different composition is still useful as an example.
+  // Slot IDs can coincide. Only the active scope can supply live targets.
+  const other =
+    page !== undefined && (entry.addressPage ?? entry.page) !== page;
   return {
     request,
     reply,
@@ -518,13 +674,14 @@ export function historyPayload(
     status,
     part: pick.part,
     ...(line && { quote: text(line.text) }),
+    ...(action && { quote: action }),
     ...(pointed !== undefined && { pointed }),
     ...(typed && { typed }),
     ...(replies && { replies: replies.map((r) => ({ ...r })) }),
     ...(frame && { frame: { ...frame } }),
     ...(visits && { visits: visits.map((v) => ({ ...v })) }),
     targets: targets.map(({ id, kind, name, roles, detail, missing }) => ({
-      ...(missing ? { missing } : { id }),
+      ...(other || missing ? { missing: true as const } : { id }),
       kind,
       name,
       roles: roles.slice(),

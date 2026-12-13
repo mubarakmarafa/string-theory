@@ -26,6 +26,17 @@ main:has(.inspector[open]) .shimmer-frame {
   mix-blend-mode: normal;
 }
 
+/* While pointing or returning, give the trailing end the whole open
+   drawer. Clipping on the instant the tip crosses would cut it short. */
+main.library-open:has(.strand:is(.plan, [data-returning]))
+  :is(.strand, .shimmer-frame, .ink-masks) {
+  --canvas-left: 0px;
+}
+main.history-open:has(.strand:is(.plan, [data-returning]))
+  :is(.strand, .shimmer-frame, .ink-masks) {
+  --canvas-right: 0px;
+}
+
 /* In black and white mode, remove chroma and steepen the luma curve
    inside the ink. Burn sets the low end, dodge sets its width. */
 .ink-masks:not([hidden]) {

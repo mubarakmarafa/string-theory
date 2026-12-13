@@ -37,7 +37,7 @@ const properties = {
     type: ["array", "null"],
     items: { type: "string" },
     description:
-      "Place in Graphics over these shot, cut or linked asset IDs. Use [] for the whole edit with no pictures selected. Null keeps existing placement or uses selected shots for a new or loose layer.",
+      "Place in Graphics over these shot, cut or linked composition IDs. Use [] for the whole edit with no pictures selected. Null keeps existing placement or uses selected shots for a new or loose layer.",
   },
   edge: {
     type: ["string", "null"],
@@ -96,7 +96,7 @@ export function editGraphic(input, args, created) {
   const placing =
     !existing || changes.over != null || (!wasPlaced && shots.length > 0);
   if (placing && board.workspace && (existing || shots.length))
-    return review("Open the asset to put a graphic on its pictures.");
+    return review("Expand a composition to put a graphic on its pictures.");
   if (placing && shots.some((id) => !inEdit.includes(id)))
     return review(
       "Add the selected picture to Shots before putting a graphic over it.",

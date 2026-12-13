@@ -26,12 +26,36 @@ const errors = [],
   readings = [];
 page.on("pageerror", (error) => errors.push(error.message));
 async function open(id) {
-  await card(id).dblclick();
+  // The same recording can have multiple entrances on the voice track.
+  const item = card(id).first();
+  await item.click();
+  assert.equal(await item.getAttribute("aria-pressed"), "true", id);
+  await page.keyboard.press("Space");
   await dialog.waitFor();
+  assert.ok(
+    (await dialog.getAttribute("aria-label")).includes(
+      await item.getAttribute("aria-label"),
+    ),
+    id,
+  );
+  assert.equal(await dialog.evaluate((el) => el.matches(":modal")), false);
 }
 async function close(save = true) {
-  await button(save ? "Done" : "Cancel").click();
+  if (save) await button("Done").click();
+  else await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
+}
+// The voice row shows sound, not a second copy of the script. Check both
+// the visible composition and its source after saving, cancelling or undoing.
+async function savedWords(words) {
+  await page.waitForFunction((expected) => {
+    const pages = JSON.parse(localStorage.getItem("studio.workspace.1"));
+    return ["home", "a1"].every(
+      (ref) =>
+        pages[ref].board.lines.find((l) => l.id === "line4")?.text === expected,
+    );
+  }, words);
+  assert.equal(await card("line4").locator("p").count(), 0);
 }
 async function ask(text) {
   await input.fill(text);
@@ -115,14 +139,13 @@ try {
   await toggle.click();
   await wording(short, true);
   await audio(2, "spoken");
-  await toggle.press("Space");
+  await toggle.press("Enter");
   await audio(3, "/take-0-3.mp3");
   await button("Stop preview").click();
   await toggle.click();
   await snap("shot");
   await close();
-  const front = card("line4").locator("p");
-  assert.equal(await front.innerText(), short);
+  await savedWords(short);
   assert.equal(
     await page.getByRole("switch", { name: "Straight face" }).count(),
     0,
@@ -135,7 +158,7 @@ try {
   await toggle.click();
   await wording(original, false);
   await close(false);
-  assert.equal(await front.innerText(), short);
+  await savedWords(short);
   await open("shot4");
   await toggle.click();
   await ask(refine);
@@ -146,29 +169,32 @@ try {
   await wording(dry, true);
   await close();
   await page.keyboard.press("Meta+z");
-  assert.equal(await front.innerText(), short);
+  await savedWords(short);
   await page.keyboard.press("Meta+Shift+z");
-  assert.equal(await front.innerText(), dry);
+  await savedWords(dry);
 
   // Use the line over two shots. The first ad cue should play the alternate,
-  // and the line card should use the same cached recording.
+  // and the expanded voice card should use the same cached recording.
   await open("shot1");
   await dialog.getByLabel("Voiceover").selectOption("line4");
   assert.ok(await toggle.isDisabled());
   await dialog.getByText(/Open Line 4/).waitFor();
   await snap("shared");
   await close();
-  await page.locator(".preview").click();
+  assert.equal(await card("line4").count(), 2);
+  const play = card("asset1").locator(".reel-transport");
+  await play.click();
   await audio(4, "spoken");
-  await page.locator(".preview").click();
-  await page.locator('[data-card="line4"] .mini-play').click();
+  await play.click();
+  await open("line4");
+  await button("Play preview").click();
   await audio(5, "spoken");
   assert.deepEqual(readings, [
     [short, 0],
     [dry, 0],
   ]);
 
-  await open("line4");
+  await button("Stop preview").click();
   assert.ok(await toggle.isEnabled());
   const script = dialog.getByLabel("Script wording");
   assert.equal(await script.inputValue(), dry);

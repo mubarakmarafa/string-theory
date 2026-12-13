@@ -1,451 +1,579 @@
-/* Measure the opening once for both the sheet and the controls. Keep the
-   bottom edge fixed so a reply can grow upward without moving the mic. */
+/* The opening grows up from one fixed point. The measured body keeps
+   its real size while the background catches up. */
 main {
-  --opening-gap: 18px;
-  --opening-sides: 320px;
-  --opening-motion: 280ms cubic-bezier(0.2, 0.78, 0.22, 1);
-  --opening-length: 256px;
-  --opening-height: 60px;
-  --opening-width: min(
-    var(--opening-length),
-    100vw - var(--canvas-left) - var(--canvas-right) - var(--opening-sides)
-  );
-}
-@media (max-width: 908px) {
-  main:is(.library-open, .history-open) {
-    --opening-sides: 24px;
-  }
-}
-@media (max-width: 664px) {
-  main {
-    --opening-sides: 24px;
-  }
-}
-main:has(> .dock[data-state="rest"]) {
-  --opening-length: var(--orb-diameter);
-  --opening-height: var(--orb-diameter);
-}
-main:has(> .dock[data-state="pickup"]) {
-  --opening-length: 194px;
-}
-main:has(> .dock .inspect),
-main:has(> .dock .send) {
-  --opening-length: 390px;
-}
-main:has(> .dock :is(.membership, .make-version)) {
-  --opening-length: 482px;
-}
-main:has(> .dock .with-voice) {
-  --opening-length: 494px;
-}
-main:has(> .dock :is(.live-reply, .voice-fallback)) {
-  --opening-height: 108px;
-}
-main:has(> .dock.working) {
-  --opening-length: 290px;
-}
-main:has(> .dock:is(.review, .done, [data-state="answer"])) {
-  --opening-length: 510px;
-  --opening-height: 114px;
-}
-main:has(> .dock[data-state="answer"] .pull):not(:has(> .dock .tools)) {
-  --opening-height: max(80px, var(--orb-diameter));
-}
-
-/* Cut through the whole canvas, including dots, cards and playback. For
-   older engines and the independently moving drawer snapshots, fill the
-   opening with the same material as the back of the workspace. */
-@supports (clip-path: shape(from 0 0, hline to 100%, close)) {
-  :root:not([data-drawer])
-    main:has(> .dock:not([hidden]))
-    .workspace
-    > .surface {
-    --radius: calc(var(--opening-height) / 2);
-    --run: calc(var(--opening-width) - var(--opening-height));
-    clip-path: shape(
-      evenodd from 0 0,
-      hline to 100%,
-      vline to 100%,
-      hline to 0,
-      close,
-      move to calc(50% - var(--run) / 2)
-        calc(100% - var(--opening-gap) - var(--opening-height)),
-      hline by var(--run),
-      arc by 0 var(--opening-height) of var(--radius) cw,
-      hline by calc(-1 * var(--run)),
-      arc by 0 calc(-1 * var(--opening-height)) of var(--radius) cw,
-      close
-    );
-    transition: clip-path var(--opening-motion);
-  }
-  :root:not([data-drawer]) main > .dock {
-    background: transparent;
-  }
+  --shelf-room: calc(100vw - var(--canvas-left) - var(--canvas-right) - 24px);
+  --shelf-x: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
 }
 .dock {
+  --shelf-muted: #c4c4cb;
+  --morph: 210ms cubic-bezier(0.2, 0.82, 0.22, 1);
   position: fixed;
-  left: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
-  bottom: calc(var(--canvas-inset) + var(--opening-gap));
-  transform: translateX(-50%);
-  width: var(--opening-width);
-  height: var(--opening-height);
-  transition:
-    width var(--opening-motion),
-    height var(--opening-motion);
   z-index: 6;
-  overflow: clip;
-  border-radius: 999px;
-  color: #fafafa;
-  background: var(--back-surface);
-  box-shadow: inset 0 1px 3px #0005;
-  --muted: #b9b8c1;
+  bottom: calc(var(--canvas-inset) + 18px + var(--shelf-lift, 0px));
+  left: calc(var(--shelf-x) + var(--shelf-shift, 0px));
+  transform: translateX(-50%);
+  width: 240px;
+  height: 60px;
+  border-radius: 22px;
+  background: #1d1d20;
+  color: #fcfcfd;
+  font-size: 13px;
+  line-height: 18px;
+  box-shadow:
+    0 1px 2px #00000012,
+    0 5px 18px #00000014,
+    0 0 0 0.5px #00000025;
+  transition:
+    width var(--morph),
+    height var(--morph),
+    border-radius var(--morph),
+    background 100ms ease-out;
+}
+/* Keep the controls at their final hit positions. The opening gets a
+   small head start so new captions don't flash on the white paper. */
+@keyframes show-shelf-tools {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.dock .plan-tools,
+.dock .working-tools,
+.dock .receipt,
+.dock .home-tools > :is(.inspect, .make-version, .membership, .divider) {
+  animation: show-shelf-tools 90ms 65ms ease-out backwards;
 }
 .dock[hidden] {
   display: none;
 }
-.dock:has(.with-voice) {
-  z-index: 8;
+.dock.idle {
+  border-radius: 40px;
+  background: #fff;
+  color: #27272b;
 }
-.aperture-content {
+.dock.working {
+  border-radius: 28px;
+}
+/* Keep the permanent controls on the leading edge while the tray
+   makes room for actions on a selection. */
+.dock.idle .shelf-body {
+  left: 0;
+  transform: none;
+}
+.dock.idle:not(:has(.popover)) {
+  overflow: clip;
+}
+.shelf-body {
   position: absolute;
-  left: 50%;
   bottom: 0;
-  transform: translateX(-50%);
-  width: var(--opening-width);
-  height: var(--opening-height);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  container: opening / inline-size;
-}
-/* Rive can follow the same centre throughout a pickup and return, including
-   the frames where the pull button itself isn't mounted. */
-.dock-center,
-.dock .pull {
-  position: absolute;
-  top: 50%;
   left: 50%;
+  width: max-content;
+  max-width: var(--shelf-room);
+  transform: translateX(-50%);
+}
+.dock-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
   width: var(--orb-diameter);
   height: var(--orb-diameter);
-  border-radius: 50%;
-}
-.dock-center {
   pointer-events: none;
 }
-.dock.idle :is(.dock-center, .pull) {
-  left: calc(var(--opening-height) / 2);
-  width: min(var(--opening-height), var(--orb-diameter));
-  height: min(var(--opening-height), var(--orb-diameter));
+.tool-row,
+.home-tools,
+.drawing-tools,
+.working-tools,
+.receipt-top,
+.receipt-actions,
+.conversation,
+.cast-list,
+.ingredient-chip {
+  display: flex;
+  gap: 3px;
+  align-items: center;
 }
-.dock.idle .tools {
-  padding-left: var(--opening-height);
+.home-tools {
+  padding: 7px 12px;
+  gap: 2px;
 }
-.dock.idle:has(.tools) .pull {
-  z-index: 1;
+.dock button {
+  --size: 36px;
+  height: var(--size);
+  min-width: var(--size);
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 13px;
 }
-main:has(> .dock[data-state="selected"]) {
-  --opening-length: 278px;
-}
-main:has(> .dock.idle .inspect) {
-  --opening-length: 418px;
-}
-main:has(> .dock.idle :is(.membership, .make-version)) {
-  --opening-length: 536px;
-}
-.dock .pull {
+.dock
+  :is(.tool-row, .conversation, .receipt-top, .working-tools, .ingredient-chip)
+  button:has(> svg:only-child):not(.popover *, .unlock) {
   padding: 0;
-  touch-action: none;
-  cursor: grab;
-}
-.dock .pull .ball {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-.dock .pull:not(:disabled):hover {
-  background: #ffffff08;
-}
-.dock .pull:not(:disabled):active {
-  transform: translate(-50%, -50%);
-  cursor: grabbing;
 }
 .dock button:focus-visible {
-  outline-color: #ffffff;
   outline-offset: 1px;
-}
-.dock .pull:focus-visible {
-  outline-offset: -4px;
-}
-
-.dock .tools {
-  height: 100%;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: opacity 135ms 135ms;
-}
-@starting-style {
-  .dock .tools {
-    opacity: 0;
-  }
-}
-.dock .hint {
-  font-size: 13px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.dock.plan .hint:not(.conversation) {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.dock .tool-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  max-width: calc(100% - 20px);
-}
-.dock .tools button {
-  padding: 0 6px;
-  border-radius: 18px;
-  font-size: 13px;
-  gap: 6px;
-  min-width: 32px;
-  color: inherit;
-}
-.dock .tools button:not(:disabled):hover {
-  background: #ffffff17;
-}
-.dock .tools :is(.icon, .reel, .send, .recording),
-.dock .with-voice .voice {
-  width: 32px;
-  padding: 0;
+  outline-color: currentColor;
 }
 .dock .divider {
-  margin: 0 3px;
+  margin: 0 5px;
   flex: none;
-  background: #ffffff29;
 }
-.dock kbd {
-  border-color: #ffffff40;
-  background: transparent;
-  color: var(--muted);
-  box-shadow: none;
+.dock.idle .pull {
+  --size: var(--orb-diameter);
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 8px;
+  padding: 0;
+  color: white;
+  background: #1b1b1e;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 1px #00000022,
+    inset 0 0 0 1px #00000020;
+  cursor: grab;
+  touch-action: none;
 }
-.dock .tools .ink[aria-pressed="true"] {
-  background: #ffffff24;
-  color: #ffffff;
+.dock .pull .ball {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
 }
-.dock.plan .tools .reel:has(kbd) {
-  width: auto;
+.dock.idle .pull:hover {
+  background: #09090a;
 }
-.dock .tools .membership {
-  min-width: 34px;
+.dock.idle .pull:active {
+  cursor: grabbing;
+  transform: scale(0.96);
+}
+.dock.idle .pull:focus-visible {
+  outline-color: #1e1e22;
+}
+.dock .pull kbd {
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+  width: 17px;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  color: #414146;
+  font-size: 10px;
+  line-height: 1;
+  text-transform: none;
+}
+.dock .home-tools > button:not(.pull),
+.dock .add-item {
+  border-radius: 18px;
+}
+.dock .add-menu {
+  margin: 0;
+  display: flex;
+  align-items: center;
+}
+.dock .add-item[aria-expanded="true"] {
+  background: #ededf0;
+}
+.dock .add-menu .add-items {
+  bottom: calc(100% + 20px);
+  top: auto;
+  right: 50%;
+  translate: 50% 0;
+  max-height: calc(100dvh - 180px);
+  overflow: auto;
+}
+.dock .add-items button {
+  height: 34px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.dock .home-tools .inspect kbd {
+  margin-left: 2px;
 }
 .dock .membership span {
+  max-width: 135px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dock .tools :is(.send, .dark) {
-  background: #fafafa;
-  color: var(--back-surface);
+.dock:not(.idle) button:not(:disabled):hover,
+.dock:not(.idle) button[aria-expanded="true"] {
+  background: #ffffff18;
 }
-.dock .tools :is(.send, .dark):not(:disabled):hover {
-  background: #e7e7eb;
+.dock:not(.idle) .divider {
+  background: #ffffff28;
 }
-.dock .send svg {
-  width: 18px;
-  stroke-width: 2;
+.dock .send,
+.dock .send[aria-pressed] {
+  background: #fff;
+  color: #1a1a1e;
+  font-weight: 560;
 }
-
-/* Speech has a single meter, the strand on the canvas. The words take the
-   full leading edge of the opening. Both voices keep their own scroll. */
-.dock .tools.with-voice {
-  padding: 0 30px 0 31px;
-  gap: 10px;
+.dock:not(.idle) .send:not(:disabled):hover {
+  background: #e3e3e6;
 }
-.with-voice .tool-row {
-  flex: none;
-  align-self: flex-end;
-  height: 60px;
-  gap: 7px;
+.dock .send:focus-visible {
+  outline-color: #fff;
 }
-.dock .with-voice .recording {
-  color: #ffb6ac;
-  background: #ff958718;
+.dock .plan-tools {
+  min-width: min(370px, var(--shelf-room));
+  max-width: min(434px, var(--shelf-room));
+  padding: 9px 11px 11px;
 }
-.dock .with-voice .recording:hover {
-  background: #ff95872a;
+.dock .plan-tools .tool-row {
+  justify-content: space-between;
 }
-.dock .hint.conversation {
-  min-width: 0;
-  flex: 1;
-  text-align: left;
-  font-size: 15px;
-  line-height: 20px;
+.dock .plan-tools .tool-row button {
+  border-radius: 50%;
 }
-.dock .conversation:has(.live-reply, .voice-fallback) {
-  font-size: 14px;
+.dock .conversation {
+  padding: 0 0 7px 7px;
+  gap: 9px;
+  align-items: center;
+}
+.dock .conversation .cancel {
+  color: var(--shelf-muted);
+  --size: 32px;
+}
+.dock .cancel svg {
+  width: 16px;
 }
 .dock .utterance {
-  display: flex;
-  align-items: start;
-  gap: 8px;
-}
-.dock .utterance > span:last-child {
-  display: block;
-  max-height: 40px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  user-select: text;
-}
-.utterance [data-above] {
-  --top-ink: transparent;
-}
-.utterance [data-below] {
-  --bottom-ink: transparent;
-}
-.utterance :is([data-above], [data-below]) {
-  mask-image: linear-gradient(
-    var(--top-ink, #000),
-    #000 14px,
-    #000 calc(100% - 14px),
-    var(--bottom-ink, #000)
-  );
-}
-.dock .waiting {
-  color: var(--muted);
-}
-.dock .user-words[contenteditable] {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  line-height: 19px;
+  font-size: 13px;
+}
+.dock .utterance .unlock {
+  padding-left: 0;
+}
+.dock .utterance :is(.user-words, .live-reply > span) {
+  display: block;
+  max-height: 65px;
+  padding: 4px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.dock .waiting {
+  color: #d3d3d9;
+}
+.dock .user-words[contenteditable] {
   cursor: text;
-  caret-color: white;
+  user-select: text;
+  outline: none;
 }
 .dock .user-words[contenteditable]:focus-visible {
-  outline: 1px solid #ffffff80;
-  outline-offset: 3px;
-  border-radius: 3px;
-}
-.dock .speaker {
-  font-size: 12px;
-  color: var(--muted);
-  flex: 0 0 36px;
-}
-.dock .live-reply {
-  margin-top: 5px;
-  color: #dfdfe2;
-}
-.dock .voice-fallback {
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-  max-height: 48px;
-  overflow: auto;
-}
-.dock:has(.recording) .user-words:not(.waiting)::after {
-  content: "";
-  display: inline-block;
-  vertical-align: -3px;
-  height: 17px;
-  width: 2px;
-  margin-left: 3px;
-  background: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: #ffffff59;
+  text-underline-offset: 4px;
 }
 .dock .user-words mark {
-  background: #ffffff36;
-  color: #fff;
+  background: #ffffff32;
+  color: inherit;
   border-radius: 3px;
 }
-
-/* Reports and corrections share one opening with their actions. */
-.dock.working .aperture-content {
-  flex-direction: row;
+.dock .live-reply {
+  padding-top: 4px;
+  color: #e3e4eb;
+  border-top: 1px solid #ffffff29;
+}
+.dock .voice-fallback {
+  font-size: 12px;
+  line-height: 17px;
+  color: #c9c9cd;
+}
+.dock
+  .tool-row
+  :is(
+    .drawing-tools button[aria-pressed="true"],
+    .voice.recording,
+    .call-button[aria-pressed="true"],
+    .setting-trigger > button[aria-expanded="true"]
+  ) {
+  color: white;
+  background: #ffffff20;
+  box-shadow: inset 0 0 0 1px #ffffff78;
+}
+.dock
+  .tool-row
+  :is(
+    .drawing-tools button[aria-pressed="true"],
+    .voice.recording,
+    .call-button[aria-pressed="true"]
+  ):hover {
+  background: #ffffff38;
+}
+.dock .ingredient-chip,
+.dock .history-reference {
+  margin: 0 0 8px;
+  padding: 3px 4px 3px 10px;
+  line-height: 18px;
+  max-width: 100%;
+  border-radius: 11px;
+  background: #ffffff14;
+  color: #fafafa;
+}
+.dock .ingredient-chip span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock :is(.ingredient-chip, .history-reference) button {
+  --size: 28px;
+}
+.dock .ingredient-chip svg {
+  width: 15px;
+}
+.dock .setting-trigger {
+  display: flex;
+}
+.dock:has(.call-settings) {
+  z-index: 8;
+}
+.dock .call-settings {
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 232px;
+  background: #28282c;
+  border-radius: 17px;
+  font-size: 13px;
+  padding: 14px;
+  box-shadow: 0 6px 24px #0003;
+}
+.dock .cast-list {
+  margin: 7px 0 13px;
+}
+.dock .call-settings .cast-list button {
+  flex: 1;
+  --size: 32px;
+  border-radius: 10px;
+  color: #e5e5e9;
+}
+.dock .call-settings .cast-list button[aria-pressed="true"] {
+  background: #ffffff28;
+  box-shadow: inset 0 0 0 1px #ffffff78;
+  color: white;
+}
+.dock .call-settings :is(button, input):focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 2px;
+}
+.dock .call-settings output {
+  float: right;
+  color: #ceced4;
+  font-variant-numeric: tabular-nums;
+}
+.dock .call-settings input {
+  display: block;
+  height: 20px;
+  padding: 0;
+  margin: 6px 0 0;
+  accent-color: white;
+  cursor: pointer;
+}
+.working-tools {
+  min-width: min(255px, var(--shelf-room));
+  padding: 8px 10px 8px 18px;
   gap: 12px;
 }
-.dock.working .tools {
-  width: auto;
+.working-tools span {
+  flex: 1;
 }
-.dock.working .tool-row {
-  max-width: none;
+.dock .spinner {
+  animation: turn 900ms linear infinite;
 }
-.dock:is(.review, .done, [data-state="answer"]) .hint {
-  max-height: 60px;
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.receipt {
+  width: min(352px, var(--shelf-room));
+  padding: 10px 14px 12px;
+}
+.receipt-top {
+  margin: 0 -3px 2px 3px;
+}
+.receipt-top strong {
+  flex: 1;
+  font-weight: 540;
+}
+.dock .receipt-top button {
+  --size: 32px;
+  color: #ceced3;
+}
+.dock .receipt-top .end-call {
+  --size: 36px;
+  position: relative;
+  margin-right: 4px;
+}
+.dock .receipt-top .end-call svg {
+  position: absolute;
+  opacity: 0;
+  color: white;
+}
+.dock .end-call:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+.dock .end-call:is(:hover, :focus-visible) .call-orb {
+  opacity: 0.3;
+}
+.receipt-text {
   overflow: auto;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
-  width: calc(100% - 100px);
+  max-height: min(26dvh, 206px);
+  padding: 0 4px;
+  margin-bottom: 13px;
+  scrollbar-width: thin;
   user-select: text;
+  overflow-wrap: anywhere;
 }
-.dock .repair {
-  display: block;
+.dock .receipt-text:focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 1px;
+  border-radius: 5px;
+}
+.receipt-text p {
+  margin: 0;
+  line-height: 1.43;
+}
+.request-line,
+.repair {
+  color: #bdbdc4;
+  white-space: pre-wrap;
+}
+.request-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.receipt[data-typed] .request-line {
+  -webkit-line-clamp: 1;
+}
+.receipt-text .agent-line {
+  margin-top: 7px;
+  font-size: 14px;
+  font-weight: 470;
+}
+.receipt-text .repair {
+  margin-top: 7px;
   font-size: 12px;
-  color: #ffb6ac;
 }
-.dock:is(.review, .done, [data-state="answer"]) .tools {
-  margin-top: 4px;
-  height: 32px;
+.receipt-text ul {
+  font-size: 12px;
+  line-height: 17px;
+  padding: 9px 0 0;
+  margin: 9px 0 0;
+  border-top: 1px solid #ffffff22;
+  color: #dddde0;
 }
-.dock[data-state="answer"]:has(.pull) .hint {
-  padding: 0 35px 0 var(--opening-height);
+.receipt-text li {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+.receipt-text li + li {
+  margin-top: 3px;
+}
+.receipt-text li svg {
+  width: 14px;
+  height: 17px;
+  color: var(--shelf-muted);
+}
+.dock .more-actions {
+  padding: 0 5px;
+  font-size: 12px;
+  --size: 28px;
+}
+.receipt-actions {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.receipt-actions button {
+  background: #ffffff0c;
+  --size: 34px;
+  padding: 0 10px;
+}
+.receipt-actions .send {
+  margin-left: auto;
+}
+.receipt-actions .send kbd {
+  font-size: 11px;
+  min-width: 16px;
+  height: 16px;
+  color: inherit;
+  border-color: #0002;
+}
+.dock button.next-plan {
+  display: flex;
   width: 100%;
-  text-align: left;
+  --size: 28px;
+  margin-top: 7px;
+  color: var(--shelf-muted);
+  font-size: 12px;
 }
-
-/* Compact utility rows in a narrow window or beside an open library. */
-@container opening (max-width: 518px) {
-  .tool-row:has(.membership, .make-version) kbd {
-    display: none;
+.next-plan kbd {
+  color: inherit;
+  min-width: 16px;
+  height: 16px;
+  background: #ffffff0a;
+  border-color: #ffffff28;
+  font-size: 10px;
+}
+main .access {
+  left: var(--shelf-x);
+  translate: -50%;
+  top: auto;
+  right: auto;
+  bottom: calc(var(--canvas-inset) + 134px);
+  border-radius: 16px;
+}
+@media (max-height: 780px) {
+  .receipt[data-typed] {
+    padding-block: 7px 9px;
   }
-  .dock .tools button {
-    padding-inline: 4px;
-    gap: 4px;
+  .receipt[data-typed] .receipt-text {
+    margin-bottom: 9px;
+  }
+  .receipt[data-typed] .receipt-text ul {
+    margin-top: 6px;
+    padding-top: 6px;
   }
 }
-@container opening (max-width: 389px) {
-  .tool-row:has(.membership, .make-version) :is(.voice, .ink) span,
-  .tool-row:has(.membership, .make-version) .inspect span,
-  .dock:is(.review, .done, [data-state="answer"]) .tool-row kbd {
-    display: none;
-  }
-  .dock .tools.with-voice {
-    padding-inline: 20px;
-  }
-  .dock .with-voice .divider {
+@media (max-width: 1160px) {
+  .dock .home-tools .inspect kbd {
     display: none;
   }
 }
-@container opening (max-width: 340px) {
-  .tool-row:has(.inspect, .send) kbd {
-    display: none;
-  }
-  .dock:is(.review, .done) .tool-row svg {
+@media (max-width: 1000px) {
+  .dock .home-tools :is(.inspect, .membership, .make-version) span {
     display: none;
   }
 }
-@container opening (max-width: 284px) {
-  .tool-row:has(.inspect, .send) :is(.voice, .ink, .inspect) span {
-    display: none;
+@media (max-width: 825px) {
+  .dock .tool-row button {
+    --size: 32px;
+  }
+  .dock .drawing-tools {
+    gap: 1px;
+  }
+  .dock .plan-tools .divider {
+    margin: 0 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  main {
-    --opening-motion: 0ms;
+  .dock,
+  .dock * {
+    transition: none !important;
+    animation: none !important;
   }
-}
-
-/* A written answer already lives beside the question. Leave just the
-   recovery controls in the opening, with no second copy of the reply. */
-main:has(> .dock[data-written]:is(.review, .done)) {
-  --opening-height: 60px;
-  --opening-length: 310px;
 }

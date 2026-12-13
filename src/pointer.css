@@ -21,6 +21,8 @@ main :is(.canvas-pointer, .pointer-inverse) {
         .paper.plan,
         .surface .tile > [data-id],
         .surface .caption,
+        .library[data-planning] .library-item,
+        .library[data-planning] .library-item *,
         .history[data-planning] [data-history-entry],
         .history[data-planning] [data-history-entry] *
       ) {

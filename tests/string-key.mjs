@@ -12,15 +12,20 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(8000);
 page.setDefaultNavigationTimeout(60000);
 const errors = [],
-  plans = [];
+  plans = [],
+  actions = [];
 let locked = false;
 page.on("pageerror", (error) => errors.push(error.message));
 await page.route("**/api/studio", (route) => {
   const body = route.request().postDataJSON();
+  actions.push(body.action);
   const json = (data) => route.fulfill({ json: data });
   switch (body.action) {
     case "status":
-      return json({ access: locked ? "locked" : "open" });
+      return json({
+        access:
+          locked && !route.request().headers()["x-demo"] ? "locked" : "open",
+      });
     case "voiceSession":
     case "captionSession":
       return route.fulfill({ status: 502, json: { error: "Offline" } });
@@ -34,11 +39,6 @@ await page.route("**/api/studio", (route) => {
         changed: [],
         review: false,
         report: "Ready.",
-      });
-    case "speak":
-      return route.fulfill({
-        path: "public/take-0-1.mp3",
-        contentType: "audio/mpeg",
       });
     default:
       errors.push(body.action);
@@ -59,7 +59,9 @@ await page.addInitScript(() => {
         await audio.resume();
         const osc = audio.createOscillator();
         const out = audio.createMediaStreamDestination();
-        osc.connect(out);
+        const level = audio.createGain();
+        level.gain.value = window.silent ? 0 : 0.2;
+        osc.connect(level).connect(out);
         osc.start();
         osc.stop(audio.currentTime + 2);
         window.tracks.push(...out.stream.getTracks());
@@ -78,114 +80,210 @@ const ended = async () =>
   page.waitForFunction(() =>
     window.tracks.every((t) => t.readyState === "ended"),
   );
-const ready = () =>
-  page
-    .locator('.dock[data-state="ready"] .user-words')
-    .filter({ hasText: "Make this warmer." })
-    .waitFor();
+const recording = page.locator(".dock.plan .voice.recording");
+const tool = (name) =>
+  page.locator(".dock").getByRole("button", { name, exact: true });
+const count = (action) => actions.filter((a) => a === action).length;
 async function hold() {
-  await k.down("s");
-  await page.locator(".voice.recording").waitFor();
+  await k.down("/");
+  await recording.waitFor();
   await wait(390);
+}
+async function hide() {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+async function show() {
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
 }
 try {
   await page.goto(solaURL);
   await boardReady(page);
   await page.mouse.move(80, 140);
   await k.press("s");
-  await state("plan");
-  await k.press("s");
   await closed();
-  await wait(300);
   assert.equal(await requests(), 0);
-  await shot("shot2").click();
-  await shot("line2").click({ modifiers: ["Shift"] });
-  await shot("shot4").hover();
-  await hold();
-  await k.down("s"); // OS repeat
-  await page.locator('.strand[data-orbit="shot2 line2"]').waitFor();
-  await k.up("s");
-  await ready();
+
+  // A tap starts listening. A silent second tap puts the tool away without
+  // inventing a request or opening a voice session.
+  await page.evaluate(() => {
+    window.silent = true;
+  });
+  await k.press("/");
+  await recording.waitFor();
+  await wait(390);
+  await k.press("/");
+  await closed();
   await ended();
   assert.equal(await requests(), 1);
   assert.equal(plans.length, 0);
-  // Clearing a spoken selection frees the pointer but keeps its speech.
-  await page.mouse.click(80, 140);
-  await page.locator(".strand[data-orbit]").waitFor({ state: "detached" });
-  await k.press("Enter");
+  await page.evaluate(() => {
+    window.silent = false;
+  });
+
+  // OS repeat is neither another pickup nor another submission.
+  await shot("shot2").click();
+  await shot("line2").click({ modifiers: ["Shift"] });
+  await page.mouse.move(80, 140);
+  await hold();
+  await k.down("/");
+  await page.locator('.strand[data-orbit="shot2 line2"]').waitFor();
+  assert.equal(await requests(), 2);
+  assert.equal(plans.length, 0);
+  await k.up("/");
   await state("done");
+  await ended();
   assert.equal(plans.length, 1);
   assert.deepEqual(
     plans[0].marks.map((m) => m.through),
     [["shot2", "line2"]],
   );
   assert.match(plans[0].speech[0].text, /warmer/);
-  // Pick up during the confirmation, then discard an unspoken target.
-  await k.press("s");
-  await state("plan");
-  await shot("shot1").click({ force: true });
+
+  // From a receipt go straight into a new plan. Enter owns the submission
+  // if it lands first, and the subsequent release does nothing.
+  await k.down("/");
+  await recording.waitFor();
   await page.mouse.click(80, 140);
   await shot("shot3").click({ force: true });
+  await page.mouse.move(80, 140);
   await page.locator('.strand[data-orbit="shot3"]').waitFor();
-  await hold();
+  await wait(390);
   await k.press("Enter");
-  await k.up("s");
+  await k.up("/");
   await state("done");
+  await ended();
   assert.equal(plans.length, 2);
   assert.deepEqual(
     plans[1].marks.map((m) => m.through),
     [["shot3"]],
   );
-  await ended();
-  // Blur and Escape cannot strand a hot mic or submit a plan.
-  await k.press("s");
+  assert.equal(count("voiceSession"), 0);
+  assert.equal(count("speak"), 0);
+
+  // A permission dialog can temporarily blur a visible page. A lost key
+  // release must never submit a plan. Escape still cancels it.
   await hold();
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await ready();
-  await ended();
-  await k.up("s");
+  await k.up("/");
   await state("plan");
-  await k.press("s");
-  await closed();
-  await k.down("s");
   await k.press("Escape");
-  await wait(350);
-  await k.up("s");
   await closed();
-  assert.equal(await requests(), 3);
-  await page.evaluate(() => (window.defer = true));
-  await k.down("s");
+  await ended();
+  assert.equal(plans.length, 2);
+
+  // Hiding the tab releases all tracks and cancels the hold. Returning
+  // must not restart a mic or submit the words captured before hiding.
+  await hold();
+  const before = await requests();
+  await hide();
+  await ended();
+  await show();
+  await k.up("/");
+  await state("plan");
+  await tool("Turn on microphone").waitFor();
+  assert.equal(await requests(), before);
+  assert.equal(plans.length, 2);
+  await k.press("Escape");
+  await closed();
+  await tool("Start call").click();
+  await recording.waitFor();
+  await tool("End call").waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await ended();
+  await tool("Start call").waitFor();
+  await tool("Turn on microphone").waitFor();
+  await k.press("Escape");
+  await closed();
+
+  // Hanging up stops capture even if a permission response arrives later.
+  const beforeHangUp = await page.evaluate(() => {
+    window.defer = true;
+    window.allow = undefined;
+    return window.tracks.length;
+  });
+  await tool("Start call").click();
   await page.waitForFunction(() => !!window.allow);
-  await k.up("s");
+  await tool("End call").click();
+  await tool("Turn on microphone").waitFor();
   await page.evaluate(() => window.allow());
-  await page.waitForFunction(() => window.tracks.length === 4);
+  await page.waitForFunction(
+    (n) => window.tracks.length === n + 1,
+    beforeHangUp,
+  );
   await ended();
   await state("plan");
-  assert.equal(await page.locator(".recording").count(), 0);
   await k.press("Escape");
-  await page.evaluate(() => (window.deny = true));
-  await k.down("s");
-  await page.getByText(/Microphone unavailable/).waitFor();
-  await k.up("s");
-  await state("plan");
-  assert.equal(await requests(), 5);
-  await k.press("s");
   await closed();
+  assert.equal(plans.length, 2);
+
+  // Hiding while permission is pending must also release a late grant.
+  const n = await page.evaluate(() => {
+    window.allow = undefined;
+    window.defer = true;
+    return window.tracks.length;
+  });
+  await k.down("/");
+  await page.waitForFunction(() => !!window.allow);
+  await hide();
+  await k.up("/");
+  await show();
+  await page.evaluate(() => window.allow());
+  await page.waitForFunction((n) => window.tracks.length === n + 1, n);
+  await ended();
+  assert.equal(await recording.count(), 0);
+  await k.press("Escape");
+  await closed();
+
+  // A blocked microphone leaves annotation usable.
+  await page.evaluate(() => {
+    window.defer = false;
+    window.deny = true;
+  });
+  await k.press("/");
+  await page.getByText(/Microphone unavailable/).waitFor();
+  await state("plan");
+  await tool("Circle").click();
+  await page.locator('.paper.plan[data-tool="circle"]').waitFor();
+  await k.press("Escape");
+  await closed();
+
+  // Slash belongs to the field when entering a code. Unlocking a plan
+  // that has already switched to typing must leave the microphone off.
   locked = true;
   await page.reload();
   await boardReady(page);
   await shot("line1").click();
-  await k.down("s");
-  await page.locator(".access").waitFor();
-  await k.up("s");
-  await page.locator(".access input").fill("s");
-  await k.press("s");
-  assert.equal(await page.locator(".access input").inputValue(), "ss");
+  await k.press("/");
+  const code = page.getByLabel("Private demo code");
+  await tool("Unlock live tools").click();
+  await code.fill("test");
+  await code.press("/");
+  assert.equal(await code.inputValue(), "test/");
+  await code.press("Escape");
+  await code.waitFor({ state: "hidden" });
+  await k.press("a");
+  assert.equal(await page.getByLabel("Write on the board").inputValue(), "a");
+  await tool("Unlock live tools").click();
+  await code.fill("test-only");
+  await code.press("Enter");
+  await code.waitFor({ state: "hidden" });
+  await tool("Turn on microphone").waitFor();
   assert.equal(await requests(), 0);
   assert.equal(plans.length, 2);
+  assert.equal(count("listen"), 2);
+  assert.equal(count("speak"), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Tap, hold, repeats, protected targets, blank release, immediate pickup, blur, permission and locked demo passed.",
+    "Slash repeat, early Enter, blur, hidden pages, permission and quiet unlock passed.",
   );
 } finally {
   await browser.close();

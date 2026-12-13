@@ -8,7 +8,13 @@ import { GraphicEdit } from "./GraphicEdit";
 import { delivery, isStill, pictureLimit } from "./sources.mjs";
 import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowLeftRight,
   ArrowUp,
@@ -120,6 +126,7 @@ export function Inspector({
   board,
   resolve,
   creating = false,
+  inline = false,
   record,
   openShared,
   id,
@@ -128,7 +135,8 @@ export function Inspector({
   unlock,
 }: {
   creating?: boolean;
-  record?: (turn: HistoryCapture) => void;
+  inline?: boolean;
+  record?: (turn: HistoryCapture) => string | undefined;
   openShared: (ref: string) => void;
   locked: boolean;
   unlock: (code: string) => Promise<void>;
@@ -138,6 +146,7 @@ export function Inspector({
   close: (
     next?: Board,
     details?: Pick<AssetCard, "ref" | "name" | "description">,
+    entryKey?: string,
   ) => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null),
@@ -145,8 +154,11 @@ export function Inspector({
     preview = useRef<HTMLDivElement>(null),
     ground = useRef<HTMLDivElement>(null);
   const run = useRef<ReturnType<typeof turn> | null>(null),
+    expansion = useRef<Animation | null>(null),
+    tabbing = useRef(false),
     closing = useRef(false);
   const [draft, setDraft] = useState(board);
+  const draftEntry = useRef<string | undefined>(undefined);
   const [showCode, setShowCode] = useState(false);
   const [asking, setAsking] = useState(false);
   const [prompt, setPrompt] = useState("");
@@ -261,15 +273,57 @@ export function Inspector({
       setError("");
       setAnswer("");
     }
-    void mic.toggle();
+    if (mic.recording) {
+      void mic.finish().then((result) => {
+        if (result === "empty" && !closing.current)
+          setError("No speech detected. Try again or type your request.");
+      });
+    } else void mic.start();
   }
   const length = cut && cutTiming(draft, cut);
   const look = shot?.look ?? neutral;
-  const face = () => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
   function flip(back: boolean) {
     if (creating) return Promise.resolve();
+    const face = document.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    if (!face) return Promise.resolve();
+    if (inline) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        return Promise.resolve();
+      // Keep the same center even near a viewport edge, where the card
+      // might have more room to expand on one side than the other.
+      const from = face.getBoundingClientRect();
+      const to = modal.current!.getBoundingClientRect();
+      const x = from.left - to.left + (from.width - to.width) / 2;
+      const y = from.top - to.top + (from.height - to.height) / 2;
+      const dx = Math.max(0, (to.width - from.width) / 2);
+      const dy = Math.max(0, (to.height - from.height) / 2);
+      if (back && expansion.current) {
+        expansion.current.updatePlaybackRate(-1.4);
+        expansion.current.play();
+      } else {
+        expansion.current = panel.current!.animate(
+          [
+            {
+              opacity: 0,
+              transform: `translate(${x}px,${y}px)`,
+              clipPath: `inset(${dy}px ${dx}px round 15px)`,
+            },
+            {
+              opacity: 1,
+              transform: "translate(0,0)",
+              clipPath: "inset(-60px round 20px)",
+            },
+          ],
+          { duration: 230, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" },
+        );
+      }
+      return expansion.current.finished.then(
+        () => {},
+        () => {},
+      );
+    }
     run.current = turn(
-      face(),
+      face,
       panel.current!,
       preview.current!,
       ground.current!,
@@ -277,20 +331,43 @@ export function Inspector({
     );
     return run.current.finished;
   }
+  const outside = useEffectEvent((e: PointerEvent) => {
+    if (e.button !== 0 || modal.current?.contains(e.target as Node)) return;
+    exit(true);
+  });
+  // A disabled or blurred input may return focus to the document. The
+  // expanded card still owns close and cancel until focus goes elsewhere.
+  const fallback = useEffectEvent((e: KeyboardEvent) => {
+    if (e.target !== document.body || e.isComposing || e.repeat) return;
+    if (e.key !== "Escape" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape" && listening) mic.cancel();
+    else if (e.key === "Escape") exit();
+    else if (!asking && !listening) exit(true);
+  });
   useLayoutEffect(() => {
     const dialog = modal.current!;
-    dialog.showModal();
+    if (inline) {
+      dialog.show();
+      window.addEventListener("pointerdown", outside, { capture: true });
+      window.addEventListener("keydown", fallback, { capture: true });
+    } else dialog.showModal();
     panel.current?.focus({ preventScroll: true });
     void flip(false);
     return () => {
       pending.current?.abort();
       run.current?.cancel();
+      expansion.current?.cancel();
+      window.removeEventListener("pointerdown", outside, { capture: true });
+      window.removeEventListener("keydown", fallback, { capture: true });
       dialog.close();
     };
   }, []);
   function exit(save = false, open = false) {
     if (closing.current) return;
-    if (save && line && !line.text.trim()) return;
+    if (save && line && !line.text.trim())
+      return setError("Write a line first, or press Escape to cancel.");
     if (
       save &&
       graphic &&
@@ -318,16 +395,17 @@ export function Inspector({
     void flip(true).then(() => {
       const name = details.name.trim() || source?.name;
       const description = details.description.trim();
+      const changed =
+        save && (creating || JSON.stringify(next) !== JSON.stringify(board));
       close(
-        save && (creating || JSON.stringify(next) !== JSON.stringify(board))
-          ? next
-          : undefined,
+        changed ? next : undefined,
         save &&
           source &&
           name &&
           (source.name !== name || source.description !== description)
           ? { ref: source.ref, name, description }
           : undefined,
+        changed ? draftEntry.current : undefined,
       );
       if (open && asset) openShared(asset.ref);
     });
@@ -412,7 +490,7 @@ export function Inspector({
       );
       const result = await response.json();
       if (controller.signal.aborted) return;
-      record?.({
+      const entry = record?.({
         source: "inspector",
         board: draft,
         after: result.board,
@@ -429,11 +507,6 @@ export function Inspector({
             ? "clarifying"
             : "draft",
       });
-      if (spoken.current && result.report)
-        void player.playText(result.report.slice(0, 160)).catch(() => {
-          if (!controller.signal.aborted)
-            setError("Voice reply unavailable. " + result.report);
-        });
       const turn = exchange(
         direction,
         result.report,
@@ -452,6 +525,8 @@ export function Inspector({
         return setError(result.report || "Try another adjustment.");
       }
       change(result.board);
+      draftEntry.current = entry;
+      setAnswer(result.report);
       remember(turn);
       spoken.current = undefined;
       setPrompt("");
@@ -557,8 +632,9 @@ export function Inspector({
   return (
     <dialog
       ref={modal}
-      className="inspector"
+      className={inline ? "inspector inline-inspector" : "inspector"}
       aria-label={"Inspect " + describe(board, id)}
+      onPointerDownCapture={() => (tabbing.current = false)}
       onCancel={(e) => {
         e.preventDefault();
         exit();
@@ -566,6 +642,7 @@ export function Inspector({
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.nativeEvent.isComposing) return;
+        if (e.key === "Tab") tabbing.current = true;
         if (e.key === "Escape" && listening) {
           e.preventDefault();
           if (!e.repeat) mic.cancel();
@@ -581,9 +658,28 @@ export function Inspector({
         }
         if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
         const target = e.target as HTMLElement;
-        // The board chooses a card. Once inside, Space belongs to this
-        // preview. Native buttons, typing and form controls keep their keys.
-        if (e.key === " " && !listening && target === panel.current) {
+        const editing = target.closest(
+          "textarea, select, input:not([type=range]), [contenteditable]",
+        );
+        // An expanded card has a second Space tap. Keep native text input
+        // and buttons reached by Tab available to the keyboard.
+        if (
+          e.key === " " &&
+          !listening &&
+          inline &&
+          !editing &&
+          !(tabbing.current && target.closest("button,summary"))
+        ) {
+          e.preventDefault();
+          if (!e.repeat) exit(true);
+          return;
+        }
+        if (
+          e.key === " " &&
+          !listening &&
+          !inline &&
+          target === panel.current
+        ) {
           e.preventDefault();
           if (!e.repeat)
             panel.current
@@ -595,14 +691,9 @@ export function Inspector({
         if (e.key === "Enter" && listening && !target.closest("button")) {
           e.preventDefault();
           if (!e.repeat) voice(true);
-        } else if (
-          e.key.toLowerCase() === keys.voice &&
-          !(e.target as Element).matches(
-            "textarea, select, input:not([type=range]), [contenteditable]",
-          )
-        ) {
+        } else if (e.key.toLowerCase() === keys.voice && !editing) {
           e.preventDefault();
-          if (!e.repeat) voice();
+          if (!e.repeat) voice(listening);
         } else if (
           e.key === "Enter" &&
           !e.shiftKey &&
@@ -613,7 +704,7 @@ export function Inspector({
         }
       }}
     >
-      <div className="veil" ref={ground} onClick={() => exit()} />
+      {!inline && <div className="veil" ref={ground} onClick={() => exit()} />}
       <div
         ref={panel}
         tabIndex={-1}
@@ -635,7 +726,7 @@ export function Inspector({
         <div className="inspector-head">
           <span>
             {source
-              ? "Asset"
+              ? "Composition"
               : version
                 ? creating
                   ? "New version"
@@ -664,7 +755,7 @@ export function Inspector({
             <X />
           </button>
         </div>
-        <div inert={asking || listening}>
+        <div className="inspect-content" inert={asking || listening}>
           {source && content && (
             <AssetEdit
               asset={{ ...source, ...details }}
@@ -1256,8 +1347,7 @@ export function Inspector({
                   }
                   onChange={(e) => {
                     const text = e.target.value;
-                    // Keep the spoken confirmation after fixing a transcript.
-                    // Its old conversation no longer describes these words.
+                    // Preserve the take's timing after editing the words.
                     if (spoken.current) {
                       const { start, end } = spoken.current;
                       spoken.current = text.trim()
@@ -1281,14 +1371,17 @@ export function Inspector({
             </form>
           )}
           <span className="spacer" />
-          <button onClick={() => exit()}>Cancel</button>
+          {!inline && <button onClick={() => exit()}>Cancel</button>}
           <button
             className="dark"
+            aria-keyshortcuts={inline ? "Space" : undefined}
+            title={inline ? "Apply and minimize (Space)" : undefined}
             disabled={asking || listening || (!!line && !line.text.trim())}
             onClick={() => exit(true)}
           >
             <Check />
             {creating ? (version ? "Create version" : "Add graphic") : "Done"}
+            {inline && <kbd aria-hidden>Space</kbd>}
           </button>
         </div>
       </div>

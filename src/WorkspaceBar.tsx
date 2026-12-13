@@ -1,9 +1,5 @@
-import { useState } from "react";
 import {
-  ArrowLeft,
   AudioLines,
-  ChevronDown,
-  ChevronRight,
   Clapperboard,
   FileText,
   ImagePlus,
@@ -13,8 +9,6 @@ import {
   Plus,
   StickyNote,
   Type,
-  Pencil,
-  RotateCcw,
 } from "lucide-react";
 import type { useWorkspace } from "./useWorkspace";
 import { names, track } from "./sections";
@@ -25,31 +19,19 @@ export type Creator = {
   id?: string;
   include?: boolean;
 };
-type Props = {
-  workspace: ReturnType<typeof useWorkspace>;
-  idle: boolean;
-  selected: string;
-  select: (v: string) => void;
-  open: boolean;
-  toggle: () => void;
-  back: (i: number) => void;
-  edit: () => void;
-  restore: () => void;
-};
 export function Location({
   workspace,
-  selected,
-  select,
-  idle,
   open,
   toggle,
-  back,
   edit,
-  restore,
-}: Props) {
-  const { page, path, pages } = workspace;
-  const [armed, confirm] = useState(false);
-  const root = page.board.workspace;
+  idle,
+}: {
+  workspace: ReturnType<typeof useWorkspace>;
+  open: boolean;
+  toggle: () => void;
+  edit: () => void;
+  idle: boolean;
+}) {
   return (
     <>
       <button
@@ -59,80 +41,23 @@ export function Location({
         title="Assets"
         aria-expanded={open}
         aria-controls="asset-library"
-        disabled={!idle}
         onClick={toggle}
       >
         <PanelLeft />
         Assets
       </button>
-      <i className="divider" />
-      <nav className="trail" aria-label="Board location">
-        {!root && (
-          <>
-            <button
-              className="icon back"
-              aria-label="Back to parent board"
-              title="Back (Esc)"
-              disabled={!idle}
-              onClick={() => back(path.length - 2)}
-            >
-              <ArrowLeft />
-            </button>
-            {path.slice(0, -1).map((id, i) =>
-              i === 0 || i === path.length - 2 ? (
-                <div key={id} className="crumb">
-                  <button
-                    disabled={!idle}
-                    onClick={() => back(i)}
-                    title={pages[id].board.title}
-                  >
-                    {pages[id].board.title}
-                  </button>
-                  <ChevronRight />
-                </div>
-              ) : null,
-            )}
-          </>
-        )}
-        <div className="current-level">
-          <button
-            className="title"
-            title={page.board.title}
-            disabled={!idle}
-            aria-expanded={selected === "project"}
-            onClick={() => {
-              confirm(false);
-              select(selected === "project" ? "" : "project");
-            }}
-          >
-            <span>{page.board.title}</span>
-            <ChevronDown />
-          </button>
-          {selected === "project" && (
-            <div className="popover project">
-              <button onClick={edit}>
-                <Pencil />
-                {root ? "Rename workspace" : "Edit asset details"}
-              </button>
-              {!root && (
-                <button
-                  onClick={() => {
-                    if (workspace.current === "a1" || armed) restore();
-                    else confirm(true);
-                  }}
-                >
-                  <RotateCcw />
-                  {armed ? "Clear this board" : "Reset board"}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </nav>
+      <button
+        type="button"
+        className="project-title"
+        title="Rename project"
+        disabled={!idle}
+        onClick={edit}
+      >
+        {workspace.title}
+      </button>
     </>
   );
 }
-
 const cards = [
   ["note", "Note", StickyNote],
   ["text", "Text", Type],
@@ -170,17 +95,13 @@ export function AddMenu({
         onClick={toggle}
       >
         <Plus />
-        Add
-        <ChevronDown />
       </button>
       {show && (
         <div className="popover add-items">
-          {!board.workspace && (
-            <button onClick={() => create({ kind: "asset" })}>
-              <Clapperboard />
-              New asset
-            </button>
-          )}
+          <button onClick={() => create({ kind: "asset" })}>
+            <Clapperboard />
+            Composition
+          </button>
           <button onClick={photo}>
             <ImagePlus />
             Image
@@ -210,7 +131,7 @@ export function AddMenu({
                   onClick={() => section(kind)}
                 >
                   <Icon />
-                  {names[kind]} section
+                  {names[kind]} track
                 </button>
               );
             })}

@@ -28,10 +28,15 @@ try {
       });
     assert.equal(body.action, "direct");
     assert.equal(body.speech.length, 0);
+    assert.equal(body.marks.length, 1);
+    assert.equal(body.marks[0].kind, "link");
     requests.push(body);
     return route.fulfill({ json: await direct(body) });
   });
   page.setDefaultTimeout(8000);
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
   await page.goto(solaURL);
   await boardReady(page);
   const key = (k) => page.keyboard.press(k);
@@ -51,24 +56,18 @@ try {
     await page.mouse.up();
   };
   async function miss() {
-    await key("s");
+    await key("/");
     await page.locator(".paper.plan").waitFor();
     const before = await storage(),
       original = await row();
-    const [, two, three] = original;
-    const end = [
-      two.x + two.width + (three.x - two.x - two.width) * 0.32,
-      two.y + two.height / 2,
-    ];
+    const [, two] = original;
+    const end = [two.x + two.width + 8, two.y + two.height / 2];
     await drag(center(await card("shot1").boundingBox()), end);
     await key("Enter");
     await page.locator(".paper.review").waitFor();
     await page.locator(".repair").filter({ hasText: "Line 2" }).waitFor();
     assert.equal(requests.at(-1).marks[0].uncertain, true);
-    assert.equal(
-      await card("line2").locator(".assignment").textContent(),
-      "Shot 1, 2",
-    );
+    assert.equal(requests.at(-1).marks[0].to, "line2");
     assert.equal(await storage(), before);
     const after = await row();
     for (const [i, box] of after.entries())
@@ -95,8 +94,9 @@ try {
   assert.equal(requests.at(-1).marks[0].from, "shot1");
   assert.equal(requests.at(-1).marks[0].to, "line3");
   await persisted("line3");
-  // A confirmed correction is already saved and disappears on its own.
+  // A confirmed correction is saved before the receipt is dismissed.
   // The tentative pairing below must still wait for an explicit Keep.
+  await button("Back to tools").click();
   await page.locator(".paper.done").waitFor({ state: "hidden" });
   await button("Undo").click();
   await persisted("line1");

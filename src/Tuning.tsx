@@ -14,13 +14,14 @@ const settings = {
     shape: {
       type: "select",
       options: [
+        { value: "mic", label: "Microphone" },
         { value: "coil", label: "Coil" },
         { value: "loop", label: "Loop" },
         { value: "orbit", label: "Orbit" },
       ],
-      default: "coil",
+      default: "mic",
     },
-    diameter: [60, 44, 96, 1],
+    diameter: [46, 40, 64, 1],
     speed: [1, 0, 3, 0.05],
   },
   string: {
@@ -73,6 +74,7 @@ const settings = {
   },
   surface: {
     _collapsed: true,
+    timeline: false,
     systemCursor: false,
     radius: [15, 0, 36, 1],
     paper: "#fbfbfb",
@@ -110,7 +112,7 @@ export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
     },
   );
   return {
-    orb: { ...orb, shape: orb.shape as "coil" | "loop" | "orbit" },
+    orb: { ...orb, shape: orb.shape as "mic" | "coil" | "loop" | "orbit" },
     string,
     magnet,
     wrapping,

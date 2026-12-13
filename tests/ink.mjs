@@ -20,6 +20,9 @@ try {
   await page.route("**/api/studio", (route) =>
     route.fulfill({ json: { access: "open" } }),
   );
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
   await page.goto(solaURL);
   await boardReady(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -67,7 +70,8 @@ try {
   await checkCoil();
   const shot = await page.locator('[data-id="shot3"]').boundingBox();
   const row = Math.round(shot.y + shot.height * 0.45);
-  const y = 112;
+  // Test a band outside the preview and its rounded header.
+  const y = 95;
   await page.addStyleTag({
     content: `.surface {
     background:linear-gradient(90deg,#fafafa 25%,#808080 25% 50%,#222 50% 75%,#cf6d2b 75%) !important;
@@ -78,7 +82,7 @@ try {
     (await pixels(y))[1326].every((c) => c === 0),
     "black arrow",
   );
-  await page.keyboard.press("a");
+  await page.keyboard.press("/");
   for (const height of [y, row]) {
     await page.mouse.move(114, height);
     await page.mouse.down();

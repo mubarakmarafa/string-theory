@@ -129,7 +129,7 @@ export function referencedPlan(input) {
   const h = input.history;
   if (!h) return input;
   const plan = { ...input, previous: undefined };
-  if (h.part !== "target" || input.marks.length) return plan;
+  if (h.part !== "target" || input.marks.length || input.library) return plan;
   const id = h.targets[h.pointed]?.id;
   if (!id) return plan;
   return { ...plan, marks: [{ kind: "group", through: [id] }] };

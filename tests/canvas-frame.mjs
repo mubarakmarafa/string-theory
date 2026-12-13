@@ -15,6 +15,7 @@ try {
   await page.route("**/api/studio", (route) =>
     route.fulfill({ json: { access: "locked" } }),
   );
+  page.setDefaultTimeout(7000);
   await page.goto(solaURL);
   await boardReady(page);
   const surface = page.locator(".surface");
@@ -121,7 +122,7 @@ try {
   const still = await ink();
   await page.waitForTimeout(260);
   assert.deepEqual(await ink(), still);
-  await key("s");
+  await key("/");
   await page.mouse.move(row.x + 38, row.y - 100);
   await page.waitForTimeout(160);
   assert.equal(await page.locator(".shimmer").isVisible(), false);

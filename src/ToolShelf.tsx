@@ -1,0 +1,312 @@
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  ArrowUpRight,
+  Circle,
+  Pencil,
+  Square,
+  MessagesSquare,
+  Undo2,
+  X,
+  Check,
+  RotateCcw,
+} from "lucide-react";
+import { voices, type Phase } from "./model";
+import type { Tool } from "./annotation";
+
+// Animate the shell alone. Keeping the tools at their final coordinates
+// means a growing transcript can't steer a click onto a different control.
+export function ToolShelf({
+  phase,
+  state,
+  written,
+  avoid,
+  children,
+}: {
+  phase: Phase;
+  state: string;
+  written: boolean;
+  avoid?: string;
+  children: ReactNode;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const content = body.current!;
+    const dock = content.parentElement!;
+    const measure = () => {
+      dock.style.width = content.offsetWidth + "px";
+      dock.style.height = content.offsetHeight + "px";
+      // Leave the whole row reachable while the user is correcting a match.
+      // Measure the final content, independent of the shell's animation.
+      dock.style.removeProperty("--shelf-shift");
+      dock.style.removeProperty("--shelf-lift");
+      if (!avoid) return;
+      const target = document.querySelector(
+        `.surface [data-id="${CSS.escape(avoid)}"]`,
+      );
+      const row = (
+        target?.closest(".ct-row") ?? target
+      )?.getBoundingClientRect();
+      const bounds = target?.closest(".surface")?.getBoundingClientRect();
+      if (!row || !bounds) return;
+      const gap = 16,
+        width = content.offsetWidth,
+        height = content.offsetHeight;
+      const bottom = dock.getBoundingClientRect().bottom;
+      const center = (bounds.left + bounds.right) / 2;
+      if (
+        row.bottom + gap < bottom - height ||
+        row.right + gap < center - width / 2 ||
+        row.left - gap > center + width / 2
+      )
+        return;
+      const rightSpace = bounds.right - row.right,
+        leftSpace = row.left - bounds.left;
+      if (Math.max(leftSpace, rightSpace) >= width + gap * 2) {
+        const x =
+          rightSpace > leftSpace
+            ? row.right + gap + width / 2
+            : row.left - gap - width / 2;
+        dock.style.setProperty("--shelf-shift", x - center + "px");
+        dock.style.setProperty("--shelf-lift", "52px");
+      } else if (row.top - bounds.top > height + gap * 2) {
+        dock.style.setProperty("--shelf-lift", bottom - row.top + gap + "px");
+      } else {
+        const side = (row.left + row.right) / 2 < center ? 1 : -1;
+        dock.style.setProperty(
+          "--shelf-shift",
+          side * Math.max(0, (bounds.width - width) / 2 - gap) + "px",
+        );
+      }
+    };
+    measure();
+    // Updating the observed wrapper in its child's delivery callback can
+    // cause a second measurement in the same layout on narrower windows.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(content);
+    const surface = document.querySelector(".surface");
+    if (surface && avoid) observer.observe(surface);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [avoid]);
+  return (
+    <div
+      className={"dock " + phase}
+      role="group"
+      aria-label={phase === "idle" ? "Board tools" : "String tools"}
+      data-state={state}
+      data-written={written || undefined}
+    >
+      <div className="shelf-body" ref={body}>
+        <span className="dock-center" aria-hidden />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const tools = [
+  ["pen", "Freehand", Pencil],
+  ["circle", "Circle", Circle],
+  ["rectangle", "Rectangle", Square],
+  ["arrow", "Arrow", ArrowUpRight],
+] as const;
+export function DrawingTools({
+  tool,
+  choose,
+}: {
+  tool: Tool;
+  choose: (key: Tool) => void;
+}) {
+  return (
+    <div className="drawing-tools" role="group" aria-label="Annotation tools">
+      {tools.map(([key, name, Icon]) => (
+        <button
+          key={key}
+          aria-label={name}
+          title={name}
+          aria-pressed={tool === key}
+          onClick={() => choose(key)}
+        >
+          <Icon />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CallSettings({
+  voice,
+  select,
+  pace,
+  setPace,
+}: {
+  voice: number;
+  select: (id: number) => void;
+  pace: number;
+  setPace: (n: number) => void;
+}) {
+  return (
+    <div
+      className="popover call-settings"
+      role="group"
+      aria-label="Call settings"
+    >
+      <div className="setting-label">Reply voice</div>
+      <div className="cast-list">
+        {voices.map((v, i) => (
+          <button key={i} aria-pressed={i === voice} onClick={() => select(i)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <label>
+        Speaking pace <output>{Number(pace.toFixed(2))}×</output>
+        <input
+          type="range"
+          aria-label="Speaking pace"
+          min={0.75}
+          max={1.25}
+          step={0.05}
+          value={pace}
+          onChange={(e) => setPace(Number(e.target.value))}
+        />
+      </label>
+    </div>
+  );
+}
+
+export function Receipt({
+  phase,
+  summary,
+  reply,
+  typed,
+  canRevert,
+  hasProposal,
+  repair,
+  back,
+  keep,
+  correct,
+  revert,
+  redraw,
+  again,
+  openLog,
+  children,
+}: {
+  phase: "review" | "done";
+  summary?: { request: string; actions: string[] };
+  reply: string;
+  typed: boolean;
+  canRevert: boolean;
+  hasProposal: boolean;
+  repair?: string;
+  back: () => void;
+  keep: () => void;
+  correct: () => void;
+  revert: () => void;
+  redraw: () => void;
+  again: () => void;
+  openLog: () => void;
+  children?: ReactNode;
+}) {
+  const review = phase === "review";
+  const actions = summary?.actions.filter((row) => row !== reply) ?? [];
+  const title = review
+    ? hasProposal
+      ? "Check the edit"
+      : "One question"
+    : canRevert
+      ? "Edited"
+      : "Reply";
+  return (
+    <section
+      className="receipt"
+      data-typed={typed || undefined}
+      aria-label="Agent response"
+    >
+      <div className="receipt-top">
+        {children}
+        <strong>{title}</strong>
+        <button
+          aria-label="Open Convo log"
+          title="Open Convo log"
+          onClick={openLog}
+        >
+          <MessagesSquare />
+        </button>
+        <button
+          aria-label="Back to tools"
+          title="Back to tools (Esc)"
+          onClick={back}
+        >
+          <X />
+        </button>
+      </div>
+      <div className="receipt-text" aria-live="polite" tabIndex={0}>
+        <p className="request-line" title={summary?.request}>
+          {summary?.request}
+        </p>
+        {(!typed || !actions.length) && <p className="agent-line">{reply}</p>}
+        {actions.length > 0 && (
+          <ul>
+            {actions.slice(0, 3).map((action, i) => (
+              <li key={i}>
+                <Check />
+                {action}
+              </li>
+            ))}
+          </ul>
+        )}
+        {actions.length > 3 && (
+          <button className="more-actions" onClick={openLog}>
+            {actions.length - 3} more in Convo log
+          </button>
+        )}
+        {repair && <p className="repair">{repair}</p>}
+      </div>
+      <div className="receipt-actions">
+        {canRevert && (
+          <button onClick={revert} title="Undo this edit">
+            <Undo2 />
+            Undo edit
+          </button>
+        )}
+        {review && (
+          <button onClick={redraw}>
+            <RotateCcw />
+            Redraw
+          </button>
+        )}
+        <button
+          onClick={correct}
+          title={
+            typed ? "Edit your instruction" : "Return to the original marks"
+          }
+        >
+          {typed ? "Edit words" : "Correct"}
+        </button>
+        {hasProposal || canRevert ? (
+          <button className="send" onClick={keep}>
+            Keep
+            <Check />
+          </button>
+        ) : (
+          <button className="send" onClick={again}>
+            Continue
+            <kbd aria-hidden>/</kbd>
+          </button>
+        )}
+      </div>
+      {(hasProposal || canRevert) && (
+        <button className="next-plan" onClick={again}>
+          <kbd>/</kbd> Continue with the string
+        </button>
+      )}
+    </section>
+  );
+}

@@ -1,18 +1,22 @@
-import { useRef, useState, useEffect, useCallback } from "react";
 import {
-  type Board,
-  type MusicCard,
-  type Sound,
-  type Speech,
-  alignSpeech,
-} from "./model";
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+} from "react";
+import { type Board, type MusicCard, type Sound, type Speech } from "./model";
 import { composition, soloMusic, type Resolve } from "./composition";
 import { speechIntervals, type ReadInterval } from "./music";
 import { measuredRead, preparedSeconds } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
+import { microphone, type SpeechResult } from "./microphone";
+import { quiet, speechPace, type VoicePolicy } from "./conversation";
 import { VoiceMeter } from "./voiceWave";
 import { takeFile as prepared } from "./sources.mjs";
+
+export type { VoicePolicy } from "./conversation";
 
 export async function request(
   action: string,
@@ -40,6 +44,11 @@ type Take = { source: string | Blob; duration: number };
 // Cache the in-flight work too. Two shots can share a line, and stopping a
 // preview then starting the ad should only pay for a single reading.
 const takes = new Map<string, Promise<Take>>();
+// A review can reuse an auditioned line, but must never request a new take.
+export async function cachedRead(text: string, voice: number) {
+  return (await takes.get(voice + ":" + text))?.source;
+}
+
 function take(text: string, voice: number) {
   const key = voice + ":" + text;
   const cached = takes.get(key);
@@ -163,16 +172,22 @@ export function usePlayer(
   board: Board,
   notice: (s: string) => void,
   resolve?: Resolve,
+  policy: VoicePolicy = quiet,
 ) {
   const [media] = useState(() => new Audio());
   const [replyLevel] = useState(() => new VoiceMeter());
   const speaking = useRef(false);
+  const voice = useRef(policy);
+  const confirmation = useRef<AbortController | null>(null);
   const run = useRef(0),
     timer = useRef(0);
   const score = useRef<AbortController | null>(null);
   const clips = useRef(new Map<string, string>());
   const mix = useRef<Sound | undefined>(undefined);
   const transport = useRef<{ pause(): void } | null>(null);
+  const monitor = useRef<{ id: string; seconds: number; pause(): void } | null>(
+    null,
+  );
   const [preview, setPreview] = useState("");
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0),
@@ -182,6 +197,8 @@ export function usePlayer(
   const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
+    confirmation.current?.abort();
+    confirmation.current = null;
     score.current?.abort();
     score.current = null;
     mixer.current = null;
@@ -194,6 +211,14 @@ export function usePlayer(
     replyLevel.stop();
   }, [media, replyLevel]);
   useEffect(() => release, [release]);
+  useLayoutEffect(() => {
+    const previous = voice.current;
+    voice.current = policy;
+    if (!confirmation.current) return;
+    if (!policy.conversation || previous.voice !== policy.voice) release();
+    else
+      media.defaultPlaybackRate = media.playbackRate = speechPace(policy.pace);
+  }, [policy.conversation, policy.voice, policy.pace, media, release]);
   function stop() {
     release();
     setPlaying("");
@@ -244,19 +269,27 @@ export function usePlayer(
       }
     }
   }
-  async function playText(
-    text: string,
-    voice = 0,
-    preview = "reply",
-    sound?: Sound,
-  ) {
+  // A spoken answer belongs to an open call. Keep it out of the cache of
+  // user-authored recordings, and abort synthesis as soon as they hang up.
+  async function playText(text: string) {
+    if (!voice.current.conversation || !text.trim()) return;
+    if (confirmation.current) release();
+    const controller = new AbortController();
+    confirmation.current = controller;
     const id = run.current;
-    mix.current = sound;
     try {
-      const source = prepared(text, voice) ?? (await take(text, voice)).source;
-      if (id === run.current) await start(source, preview, mix.current);
+      const response = await request(
+        "speak",
+        { text, voice: voice.current.voice },
+        AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+      );
+      const source = await response.blob();
+      if (id === run.current && voice.current.conversation)
+        await start(source, "reply", { rate: speechPace(voice.current.pace) });
     } catch (error) {
-      if (id === run.current) throw error;
+      if (id !== run.current) return;
+      release();
+      throw error;
     }
   }
   function play(id: string, from = 0) {
@@ -277,7 +310,14 @@ export function usePlayer(
         board.cuts.find((c) => c.id === id);
       const line = board.lines.find((l) => l.id === (picture?.line ?? id));
       if (!line) return fail(Error("Assign a voice line to hear it here."));
-      playText(line.text, line.voice, id, line.sound).catch(fail);
+      mix.current = line.sound;
+      const preview = async () => {
+        const source =
+          prepared(line.text, line.voice) ??
+          (await take(line.text, line.voice)).source;
+        if (token === run.current) await start(source, id, mix.current);
+      };
+      preview().catch(fail);
       return;
     }
     // A linked card is an entry point into the same edit. Prepare all the
@@ -373,6 +413,7 @@ export function usePlayer(
     replyLevel,
     speaking,
     transport,
+    monitor,
     preview,
     previewClip,
     finishClip,
@@ -381,6 +422,7 @@ export function usePlayer(
 
 async function transcribe(
   blob: Blob,
+  signal: AbortSignal,
 ): Promise<{ text: string; words: { start: number; text: string }[] }> {
   const reader = new FileReader();
   const data = await new Promise<string>((ok, fail) => {
@@ -388,7 +430,13 @@ async function transcribe(
     reader.onerror = fail;
     reader.readAsDataURL(blob);
   });
-  return await (await request("listen", { data, type: blob.type })).json();
+  signal.throwIfAborted();
+  const response = await request(
+    "listen",
+    { data, type: blob.type },
+    AbortSignal.any([signal, AbortSignal.timeout(26000)]),
+  );
+  return response.json();
 }
 
 export function useSpeech(
@@ -396,10 +444,14 @@ export function useSpeech(
   onDiscard: (start: number) => void,
   notice: (s: string) => void,
   context: () => string,
+  policy?: VoicePolicy,
 ) {
-  const latest = useRef(context);
-  latest.current = context;
+  const latest = useRef({ onSegment, onDiscard, notice, context, policy });
+  latest.current = { onSegment, onDiscard, notice, context, policy };
   const live = useRef<ReturnType<typeof liveTake> | null>(null);
+  const input = useRef<ReturnType<typeof microphone> | null>(null);
+  const segment = useRef<Speech | null>(null);
+  const pending = useRef<Promise<SpeechResult> | null>(null);
   const [partial, setPartial] = useState(""),
     [answer, setAnswer] = useState(""),
     [delayed, setDelayed] = useState(false),
@@ -417,10 +469,11 @@ export function useSpeech(
   const [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false);
   const [level] = useState(() => new VoiceMeter());
-  const rec = useRef<MediaRecorder | null>(null),
-    segment = useRef<Speech | null>(null);
-  const pending = useRef<Promise<void> | null>(null),
-    generation = useRef(0);
+
+  useLayoutEffect(() => {
+    live.current?.configure(policy ?? quiet);
+  }, [policy?.conversation, policy?.pace, policy?.voice]);
+
   function focus(id: string, at: number) {
     const s = segment.current;
     if (!s || s.focus.at(-1)?.id === id) return;
@@ -431,138 +484,110 @@ export function useSpeech(
     const s = segment.current;
     if (s) s.focus = s.focus.filter((f) => f.id !== id);
   }
-  async function toggle() {
-    if (rec.current) {
-      if (rec.current.state === "recording") rec.current.stop();
-      return pending.current;
-    }
-    if (busy) return;
-    const epoch = ++generation.current;
-    pending.current = null;
-    setPartial("");
+  function clear() {
     setAnswer("");
+    setPartial("");
     setOffline(false);
     setDelayed(false);
-    setBusy(true);
-    let stream: MediaStream | undefined;
-    try {
-      const acquired = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
-      stream = acquired;
-      if (epoch !== generation.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      const recorder = new MediaRecorder(stream);
-      rec.current = recorder;
-      const s: Speech = { start: Date.now(), end: 0, text: "", focus: [] };
-      segment.current = s;
-      const parts: Blob[] = [];
-      recorder.ondataavailable = (e) => parts.push(e.data);
-      recorder.start();
-      level.start(stream);
-      const take = liveTake(
-        stream,
-        async (action, signal) => {
-          const response = await request(
-            action,
-            {},
-            AbortSignal.any([signal, AbortSignal.timeout(6500)]),
-          );
-          return response.json();
-        },
-        () => latest.current(),
-        setPartial,
-        setAnswer,
-        () => setOffline(true),
-        () => setDelayed(true),
-      );
-      live.current = take;
-      setRecording(true);
-      setBusy(false);
-      pending.current = new Promise<void>((resolve) => {
-        const timeout = setTimeout(() => {
-          if (recorder.state !== "inactive") recorder.stop();
-        }, 45000);
-        recorder.onstop = async () => {
-          clearTimeout(timeout);
-          acquired.getTracks().forEach((t) => t.stop());
-          if (epoch !== generation.current) return resolve();
-          level.stop();
-          rec.current = null;
-          setRecording(false);
-          setBusy(true);
-          setAnswer("");
-          s.end = Date.now();
-          try {
-            let result = await take.finish();
-            if (epoch !== generation.current) return;
-            if (!result)
-              result = await transcribe(
-                new Blob(parts, { type: recorder.mimeType }),
-              );
-            if (take.replies.length) s.replies = take.replies.slice(-6);
-            if (epoch === generation.current) {
-              s.text = result.text;
-              alignSpeech(s, result.words ?? []);
-              if (s.text) onSegment(s);
-              else notice("No speech detected. Try V again.");
-            }
-          } catch (e) {
-            if (epoch === generation.current) notice((e as Error).message);
-          } finally {
-            if (epoch === generation.current) {
-              live.current = null;
-              if (!s.text) onDiscard(s.start);
-              segment.current = null;
-              setBusy(false);
-            }
-            resolve();
-          }
-        };
-      });
-    } catch {
-      stream?.getTracks().forEach((t) => t.stop());
-      if (epoch !== generation.current) return;
-      level.stop();
-      rec.current = null;
-      segment.current = null;
-      setBusy(false);
-      setRecording(false);
-      notice("Microphone unavailable. Check browser permissions.");
-    }
   }
-  // This release belongs to one recording only. If permission arrives after
-  // key-up, toggle's generation check immediately closes the new stream.
-  function hold() {
-    if (rec.current || busy) return;
-    void toggle();
-    const owner = generation.current;
-    return () => {
-      if (owner !== generation.current) return;
-      if (rec.current?.state === "recording") rec.current.stop();
-      else if (!pending.current) cancel();
-    };
+  async function start() {
+    if (input.current) return;
+    clear();
+    setBusy(true);
+    const owner = microphone({
+      listen(stream, part) {
+        // Late events from a previous segment must never overwrite the
+        // next segment's captions or turn the voice indicator back on.
+        const current = () => segment.current === part;
+        if (!live.current) level.start(stream);
+        clear();
+        segment.current = part;
+        live.current = liveTake(
+          stream,
+          async (action, signal, voice) => {
+            const response = await request(
+              action,
+              { voice },
+              AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+            );
+            return response.json();
+          },
+          () => latest.current.context(),
+          (text) => current() && setPartial(text),
+          (text) => current() && setAnswer(text),
+          (lost) => current() && setOffline(lost),
+          () => current() && setDelayed(true),
+          latest.current.policy,
+        );
+        pending.current = owner.done;
+        setRecording(true);
+        setBusy(false);
+        return live.current;
+      },
+      pause: policy && (() => !speaking.current && level.current < 0.03),
+      stopped() {
+        level.stop();
+        live.current = null;
+        segment.current = null;
+        setRecording(false);
+        setAnswer("");
+      },
+      transcribe,
+      segment: (part) => latest.current.onSegment(part),
+      discard: (at) => latest.current.onDiscard(at),
+      notice: (message) => latest.current.notice(message),
+    });
+    input.current = owner;
+    void owner.done.then(() => {
+      if (input.current !== owner) return;
+      input.current = null;
+      pending.current = null;
+      setBusy(false);
+      clear();
+    });
+    await Promise.race([owner.start(), owner.done]);
   }
   function cancel() {
-    generation.current++;
-    live.current?.close();
-    live.current = null;
-    setAnswer("");
-    setPartial("");
-    level.stop();
-    if (rec.current?.state === "recording") rec.current.stop();
-    rec.current = null;
-    segment.current = null;
+    input.current?.cancel();
+    input.current = null;
     pending.current = null;
+    clear();
     setBusy(false);
-    setRecording(false);
   }
-  useEffect(() => () => cancel(), []);
+  function finish(): Promise<SpeechResult> {
+    if (!input.current) return Promise.resolve("empty");
+    setBusy(true);
+    return input.current.finish();
+  }
+  function toggle() {
+    return input.current ? finish() : start();
+  }
+  function hold() {
+    if (input.current) return;
+    void start();
+    const owner = input.current;
+    return () => {
+      if (owner === input.current) void finish();
+    };
+  }
+  useEffect(() => {
+    const stop = () => cancel();
+    const hidden = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", stop);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, []);
   return {
     recording,
     busy,
+    start,
+    finish,
     toggle,
     hold,
     focus,

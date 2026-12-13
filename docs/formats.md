@@ -1,5 +1,7 @@
 # The same cut, three frames
 
+*These captures show the earlier workspace. I now expand the version on [the same sheet](journal/README.md#where-do-the-controls-go) and open its framing controls in the composition header.*
+
 I wanted to see whether I could turn a wide spot into a vertical one with a few small decisions. The edit already works. Why should changing the shape of the frame mean making every editing decision again?
 
 ## Put a few words on the picture

@@ -1,9 +1,11 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { direct } from "../server/agent.mjs";
 import { boardReady, solaURL } from "./board-ready.mjs";
 
 const host = solaURL;
+const live = process.env.LIVE === "1";
 const save = process.env.SCREENSHOTS;
 const shots = save || "/tmp/string-checks";
 mkdirSync(shots, { recursive: true });
@@ -26,6 +28,8 @@ page.on("request", (req) => {
   )
     submitted.push(req.postDataJSON());
 });
+const key = (name) => page.keyboard.press(name);
+const button = (name) => page.getByRole("button", { name, exact: true });
 const wait = (ms) => page.waitForTimeout(ms);
 const show = async (name) => {
   await page.screenshot({ path: shots + "/" + name + ".png" });
@@ -40,7 +44,7 @@ const checkAssignment = async (shot, line, capture = false) => {
   await page.locator('[data-id="' + shot + '"]').click();
   const inspector = page.locator("dialog");
   assert.equal(await inspector.count(), 0);
-  await page.keyboard.press("Meta+i");
+  await key("Space");
   const assignment = inspector.getByLabel("Voiceover", { exact: true });
   assert.equal(await assignment.inputValue(), line);
   if (capture) {
@@ -70,7 +74,29 @@ const drag = async (a, b, bend = 0) => {
   await page.mouse.up();
 };
 try {
-  await page.goto(host);
+  page.setDefaultTimeout(8500);
+  // Gesture-only plans never need mic permission or hosted speech. Exercise
+  // the same local pairing rule as the server, including its near-miss path.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
+  if (!live)
+    await page.route("**/api/**", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.action === "status")
+        return route.fulfill({ json: { access: "open" } });
+      if (
+        body.action !== "direct" ||
+        body.speech.length ||
+        body.marks.length !== 1 ||
+        body.marks[0].kind !== "link"
+      ) {
+        errors.push("Unexpected API request " + body.action);
+        return route.abort();
+      }
+      return route.fulfill({ json: await direct(body) });
+    });
+  await page.goto(host, { timeout: 60000 });
   await page.waitForSelector(".strand[data-engine=rive]");
   // The idle drawing layer must leave the board visible from the first frame.
   const alpha = await page.locator(".strand").evaluate(async (canvas) => {
@@ -84,11 +110,13 @@ try {
     "GPU adapter available:",
     await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter())),
   );
-  if (process.env.DEMO_CODE) {
+  if (live && process.env.DEMO_CODE) {
+    await key("/");
     await page.locator(".unlock").click();
     await page.locator(".access input").fill(process.env.DEMO_CODE);
     await page.locator(".access input").press("Enter");
     await page.waitForSelector(".unlock", { state: "hidden" });
+    await key("Escape");
   }
   await boardReady(page);
   const strandFilter = () =>
@@ -104,8 +132,8 @@ try {
   await wait(650);
   await show("orbit");
   await page.keyboard.press("Escape");
-  await page.locator(".pull").click();
-  await page.mouse.move(760, 465, { steps: 12 });
+  await button("Pull string").click();
+  await page.mouse.move(210, 360, { steps: 12 });
   await wait(850);
   assert.equal(
     await strandFilter(),
@@ -125,7 +153,7 @@ try {
       const px = (i - 3) / 4;
       far = Math.max(
         far,
-        Math.hypot((px % width) - 760, Math.floor(px / width) - 465),
+        Math.hypot((px % width) - 210, Math.floor(px / width) - 360),
       );
     }
     return { ink, far };
@@ -139,8 +167,8 @@ try {
   await page.mouse.click(first.x, first.y);
   await page.waitForSelector(".strand[data-orbit=shot1]");
   assert.equal(await page.locator(".tag").count(), 0);
-  await page.keyboard.press("Backspace");
-  await drag(second, third, 32);
+  await key("Meta+z");
+  await drag(second, third);
   await wait(860);
   const links = page.locator(".field-link");
   const targets = () => page.locator(".hint").getAttribute("data-targets");
@@ -163,60 +191,81 @@ try {
   await links.waitFor();
   await drag(first, line2);
   assert.equal(await links.count(), 2);
-  await page.keyboard.press("Backspace");
+  await key("Meta+z");
   assert.equal(await links.count(), 1);
   await showLinks("Off");
   assert.equal(await links.count(), 0);
   assert.equal(await targets(), "shot2 line3");
   assert.equal(submitted.length, 0);
-  if (!process.env.LIVE) {
-    console.log("Pass LIVE=1 with configured keys to exercise paid calls.");
-    process.exitCode = 0;
-  } else {
-    await page.keyboard.press("Enter");
-    // A literal link can finish between two animation frames.
-    await page.waitForSelector(".paper.working, .paper.done");
-    if (await page.locator(".paper.working").isVisible()) await show("working");
-    await page.waitForSelector(".paper.done", { timeout: 27000 });
-    assert.equal(await page.locator(".tag").count(), 0);
-    await wait(180);
-    await show("readback");
-    await page.waitForSelector(".pull");
-    await page.waitForSelector(".strand[data-returning]");
-    await wait(240);
-    await show("return");
-    await page.waitForSelector(".strand[data-returning]", {
-      state: "detached",
-    });
-    await show("result");
-    assert.equal(submitted.length, 1);
-    await checkAssignment("shot2", "line3", true);
-    await page.keyboard.press("Escape");
-    await page.locator(".recall").click();
-    await page.keyboard.press("Backspace");
-    await drag(first, { x: (line2.x + third.x) / 2 - 3, y: line2.y }, -31);
-    await page.keyboard.press("Enter");
-    await page.waitForSelector(".paper.review", { timeout: 27000 });
-    await wait(530);
-    await show("wrong-result");
-    assert.equal(submitted.at(-1).marks[0].to, "line2");
-    await drag(line2, third);
-    await wait(250);
-    await show("recovery");
-    assert.equal(
-      await page.locator(".hint").getAttribute("data-targets"),
-      "shot1 line3",
-    );
-    await page.keyboard.press("Enter");
-    await page.waitForSelector(".paper.done", { timeout: 27000 });
-    await wait(300);
-    await show("corrected");
-    await page.waitForSelector(".pull");
-    await checkAssignment("shot1", "line3");
-    await page.locator('[aria-label="Undo"]').click();
-    await checkAssignment("shot1", "line1");
-  }
+  await key("Enter");
+  await page.waitForSelector(".paper.working, .paper.done");
+  if (await page.locator(".paper.working").isVisible()) await show("working");
+  await page.waitForSelector(".paper.done", { timeout: 27000 });
+  assert.equal(await page.locator(".tag").count(), 0);
+  await wait(180);
+  await show("readback");
+  await button("Back to tools").click();
+  await page.locator(".dock.idle").waitFor();
+  await page.locator(".strand[data-returning]").waitFor({ state: "attached" });
+  await wait(160);
+  await show("return");
+  await page.locator(".strand[data-returning]").waitFor({ state: "detached" });
+  await show("result");
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].marks[0].from, "shot2");
+  assert.equal(submitted[0].marks[0].to, "line3");
+  await checkAssignment("shot2", "line3", true);
+  // Restore the original voice lane before trying a deliberately uncertain link.
+  await button("Undo").click();
+  await checkAssignment("shot2", "line2");
+  await page.mouse.click(210, 360);
+  await key("/");
+  const two = await page.locator('[data-id="line2"]').boundingBox();
+  await drag(await at("shot1"), {
+    x: two.x + two.width + 8,
+    y: two.y + two.height / 2,
+  });
+  await key("/");
+  await page.waitForSelector(".paper.review", { timeout: 27000 });
+  await page.locator(".repair").filter({ hasText: "Line 2" }).waitFor();
+  await wait(360);
+  await show("wrong-result");
+  assert.equal(submitted.at(-1).marks[0].to, "line2");
+  assert.equal(submitted.at(-1).marks[0].uncertain, true);
+  await drag(await at("line2"), await at("line3"));
+  await page.locator('.hint[data-targets="shot1 line3"]').waitFor();
+  await wait(250);
+  await show("recovery");
+  await key("Enter");
+  await page.waitForSelector(".paper.done", { timeout: 27000 });
+  await wait(300);
+  await show("corrected");
+  await button("Back to tools").click();
+  await checkAssignment("shot1", "line3");
+  await button("Undo").click();
+  await checkAssignment("shot1", "line1");
+  await button("Redo").click();
+  await checkAssignment("shot1", "line3");
+  await button("Undo").click();
+  await page.mouse.click(210, 360);
+  // A handwritten instruction is still just a draft until it is sent.
+  await key("/");
+  await page.keyboard.type("Hold this beat.");
+  const input = page.getByLabel("Write on the board");
+  assert.equal(await input.inputValue(), "Hold this beat.");
+  await page.locator('[data-writer="user"] .handwriting-ink').waitFor();
+  await wait(540);
+  await show("writing");
+  await key("Escape");
+  await page.locator(".dock.idle").waitFor();
+  await page.locator('[data-writer="user"]').waitFor({ state: "hidden" });
+  assert.equal(submitted.length, 3);
+  assert.equal(await button("Redo").isEnabled(), true);
   assert.deepEqual(errors, []);
+  console.log(
+    "Pickup, pointing, links, recovery, undo and redo, and a written draft passed",
+    live ? "on the server" : "offline",
+  );
 } catch (e) {
   await show("failure");
   console.log(errors);

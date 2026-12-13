@@ -10,6 +10,7 @@ import {
 import {
   author,
   authoringTools,
+  libraryItem,
   readCatalog,
   authoringContext,
 } from "./authoring.mjs";
@@ -195,6 +196,7 @@ export function readString({ board, marks, speech }) {
   return {
     marks: marks.map((m) => ({
       kind: m.kind,
+      ...(m.shape && { shape: m.shape }),
       start: m.kind === "circle" ? undefined : target(m.from),
       end: m.kind === "circle" ? undefined : target(m.to),
       objects: m.through.map(target),
@@ -482,11 +484,34 @@ export function perform(input, calls) {
 }
 
 export async function direct(input, key) {
+  const library = libraryItem(input);
+  if (input.library !== undefined) {
+    if (!library || !input.speech.some((s) => s.text?.trim()))
+      return {
+        board: input.board,
+        changed: [],
+        review: true,
+        report: library
+          ? "What should I do with " + library.name + "?"
+          : "I can’t find that item in Assets. Point to it again.",
+      };
+    if (library.local) {
+      const selected = selectedIds(input.marks) ?? [];
+      if (!selected.includes(library.local))
+        input = {
+          ...input,
+          marks: [
+            ...input.marks,
+            { kind: "group", through: [...selected, library.local] },
+          ],
+        };
+    }
+  }
   input = referencedPlan(input);
   if (input.history) {
     const missing = input.history.targets[input.history.pointed]?.missing;
     const silent = !input.speech.some((s) => s.text?.trim());
-    if (silent || (missing && !input.marks.length))
+    if (silent || (missing && !input.marks.length && !library))
       return {
         board: input.board,
         changed: [],
@@ -519,8 +544,10 @@ export async function direct(input, key) {
     };
   }
   const creating =
-    spoken && !input.inspector && (input.brief || input.board.sections);
-  const catalog = creating ? readCatalog(input) : [];
+    spoken &&
+    !input.inspector &&
+    (input.brief || input.board.sections || library);
+  const catalog = creating ? readCatalog(input, library) : [];
   const scene = readBoard(
     input.board,
     input.layout,
@@ -529,6 +556,7 @@ export async function direct(input, key) {
   );
   const context = {
     ...reference(input, scene),
+    library,
     ...(creating && authoringContext(catalog)),
     string: readString(input),
   };

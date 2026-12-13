@@ -15,6 +15,7 @@ export function Photo({ image, look }: { image: number; look?: Look }) {
   return (
     <span
       className="photo"
+      data-image={image}
       data-source={image >= 4 ? "single" : undefined}
       style={{
         backgroundPosition:

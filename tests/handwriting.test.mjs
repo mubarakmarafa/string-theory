@@ -8,14 +8,7 @@ import {
   strokes,
   trace,
 } from "../src/handwritingMotion.ts";
-import {
-  column,
-  moveExchange,
-  overlap,
-  pin,
-  place,
-  project,
-} from "../src/handwritingPlace.ts";
+import { column, place } from "../src/handwritingPlace.ts";
 
 test("each letter, figure and punctuation mark has finite, ordered pen movements", () => {
   for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,;:!?%&")
@@ -170,108 +163,119 @@ test("the pen follows the caret when inserting into a repeated letter or word", 
 });
 
 const pane = { x: 260, y: 74, width: 704, height: 480 };
-test("a note holds its world position while zooming, panning or opening a drawer", () => {
-  const point = { x: 620, y: 260 };
-  const camera = { x: 350, y: 200, zoom: 0.5 };
-  const at = pin(point, pane, camera);
-  assert.deepEqual(project(at, pane, camera), { ...point, scale: 1 });
-  const next = project(at, { ...pane, x: 110 }, { x: 450, y: 190, zoom: 1.5 });
-  assert.deepEqual(next, { x: 590, y: 222, scale: 3 });
+const right = (r) => r.x + r.width;
+const bottom = (r) => r.y + r.height;
+const inside = (item, container) =>
+  item.x >= container.x &&
+  item.y >= container.y &&
+  right(item) <= right(container) &&
+  bottom(item) <= bottom(container);
+
+test("the first letter is beside the pointer, even on a full card", () => {
+  const point = { x: 480, y: 215 };
+  const { sheet, user, agent } = place(column(pane, point, []), point, leading);
+  assert.equal(sheet.x, point.x + 16);
+  assert.equal(user.y + 21, point.y);
+  assert.ok(inside(sheet, pane));
+  assert.ok(inside(user, sheet));
+  assert.equal(agent, undefined);
+  const edge = { x: 944, y: 215 };
+  const left = place(column(pane, edge, []), edge, leading);
+  assert.equal(right(left.sheet), edge.x - 16);
 });
 
-test("placement respects the pointer, the selected face, a previous note and the dock", () => {
-  const desired = { x: 490, y: 184, width: 278, height: 31 };
-  const other = { x: 472, y: 113, width: 303, height: 31 };
-  const face = { x: 470, y: 152, width: 277, height: 116 };
-  const dock = { x: 395, y: 471, width: 416, height: 66 };
-  assert.deepEqual(place(pane, desired, [], []), desired);
-  const placed = place(pane, desired, [], [face, other, dock]);
-  for (const obstacle of [face, other, dock])
-    assert.equal(overlap(placed, obstacle), 0);
-  assert.equal(placed.x, desired.x);
-  const reply = place(
-    pane,
-    { ...desired, y: placed.y + 40 },
-    [face],
-    [dock, placed],
+test("the reply grows from the same notepad without displacing the question", () => {
+  const point = { x: 442, y: 170 };
+  const area = column(pane, point, []);
+  const first = place(area, point, 2 * leading);
+  const both = place(area, point, 2 * leading, 3 * leading);
+  assert.deepEqual(first.user, both.user);
+  assert.equal(both.user.x, both.agent.x);
+  assert.ok(bottom(both.user) < both.agent.y);
+  assert.ok(inside(both.user, both.sheet));
+  assert.ok(inside(both.agent, both.sheet));
+  assert.ok(inside(both.sheet, pane));
+});
+
+test("a first letter low on the left of the film leaves the picture clear", () => {
+  const pane = { x: 16, y: 70, width: 1120, height: 634 };
+  const pointer = { x: 454, y: 418 };
+  const dock = { x: 400, y: 488, width: 352, height: 198 };
+  const film = { x: 385, y: 156, width: 380, height: 351 };
+  const before = place(column(pane, pointer, [], film), pointer, 2 * leading);
+  const after = place(
+    column(pane, pointer, [dock], film),
+    pointer,
+    2 * leading,
+    3 * leading,
   );
-  assert.equal(overlap(reply, placed), 0);
-  assert.equal(overlap(reply, dock), 0);
+  assert.equal(right(before.sheet), film.x - 16);
+  assert.equal(before.sheet.x, after.sheet.x);
+  assert.deepEqual(before.user, after.user);
 });
 
-test("writing stays in the visible pane even at its corners and on a narrow screen", () => {
-  for (const room of [pane, { x: 9, y: 40, width: 174, height: 245 }]) {
-    for (const x of [-30, 100, 700, 1900]) {
-      for (const y of [0, 540, 740]) {
-        const width = column(room, { x, y });
-        const note = place(room, { x, y, width, height: 140 }, [], []);
-        assert.ok(width > 0 && width < room.width);
-        assert.ok(note.x >= room.x && note.x + width <= room.x + room.width);
-        assert.ok(
-          note.y >= room.y && note.y + note.height <= room.y + room.height,
-        );
-      }
-    }
+test("writing at either end of the shot strip keeps its controls visible with a drawer open", () => {
+  const pane = { x: 16, y: 70, width: 816, height: 634 };
+  const film = { x: 288, y: 202, width: 267, height: 257 };
+  const tools = [{ x: 248, y: 537, width: 352, height: 149 }];
+  for (const x of [324, 520]) {
+    const pointer = { x, y: 379 };
+    const { sheet, agent } = place(
+      column(pane, pointer, tools, film),
+      pointer,
+      leading,
+      4 * leading,
+    );
+    assert.ok(right(sheet) <= film.x - 16 || sheet.x >= right(film) + 16);
+    assert.ok(sheet.width >= 230);
+    assert.ok(inside(sheet, pane));
+    assert.ok(inside(agent, sheet));
+    assert.ok(bottom(sheet) <= tools[0].y - 12);
+  }
+  const centre = { x: 420, y: 204 };
+  assert.equal(column(pane, centre, tools, film).x, centre.x + 16);
+});
+
+test("a growing toolbar leaves the question and answer together above it", () => {
+  const point = { x: 502, y: 505 };
+  for (const y of [460, 384, 300]) {
+    const toolbar = { x: 396, y, width: 440, height: 536 - y };
+    const area = column(pane, point, [toolbar]);
+    const { sheet, user, agent } = place(area, point, 8 * leading, 8 * leading);
+    assert.ok(bottom(sheet) <= toolbar.y - 12);
+    assert.ok(inside(sheet, pane));
+    assert.ok(inside(user, sheet));
+    assert.ok(inside(agent, sheet));
+    assert.ok(user.height >= leading && agent.height >= leading);
+    assert.ok(bottom(user) < agent.y);
   }
 });
 
-test("a busy row leaves room for the answer beside or directly below the request", () => {
-  const face = { x: 450, y: 198, width: 254, height: 190 };
-  const label = { x: 260, y: 171, width: 704, height: 23 };
-  const nextRow = { x: 260, y: 440, width: 704, height: 114 };
-  const first = place(
-    pane,
-    { x: 490, y: 303, width: 270, height: 31 },
-    [label, nextRow],
-    [face],
-    { reserve: true },
-  );
-  const reply = place(
-    pane,
-    { ...first, y: first.y + 40 },
-    [label, nextRow],
-    [face, first],
-    { after: first },
-  );
-  assert.equal(reply.x, first.x);
-  assert.equal(reply.y, first.y + 40);
-  for (const obstacle of [face, label, nextRow])
-    assert.equal(overlap(reply, obstacle), 0);
-
-  const row = { x: 390, y: 90, width: 220, height: 62 };
-  const adjacent = place(
-    pane,
-    { x: row.x, y: row.y + row.height + 9, width: 140, height: 62 },
-    [label],
-    [face, row],
-    { after: row },
-  );
-  assert.equal(adjacent.y, row.y);
-  assert.ok(adjacent.x > row.x + row.width);
+test("the pad uses the bottom of the sheet beside controls", () => {
+  const point = { x: 28, y: 640 };
+  const sheet = { x: 16, y: 70, width: 1240, height: 600 };
+  const dock = { x: 471, y: 472, width: 330, height: 182 };
+  const here = place(column(sheet, point, [dock]), point, leading);
+  assert.ok(here.user.y > dock.y);
+  assert.ok(inside(here.sheet, sheet));
 });
 
-test("a growing section leaves the writing and answer together beside the new rows", () => {
-  const pane = { x: 16, y: 70, width: 1408, height: 815 };
-  const request = { x: 392, y: 566, width: 364, height: 124 };
-  const reply = { x: 773, y: 566, width: 293, height: 94 };
-  const section = { x: 368, y: 110, width: 521, height: 604 };
-  const controls = { x: 541, y: 795, width: 323, height: 70 };
-  const earlier = { x: 946, y: 153, width: 291, height: 96 };
-  const [q, a] = moveExchange(
+test("both messages stay legible inside a resized sheet or open drawer", () => {
+  for (const room of [
     pane,
-    [request, reply],
-    [section, controls, earlier],
-  );
-  assert.equal(q.x, a.x);
-  assert.equal(a.y, q.y + q.height + 9);
-  for (const block of [section, controls, earlier])
-    for (const note of [q, a]) assert.equal(overlap(block, note, 4), 0);
-});
-
-test("a short pane can fit an answer to the right of the question", () => {
-  const room = { x: 0, y: 0, width: 710, height: 140 };
-  const line = { x: 70, y: 26, width: 250, height: 90 };
-  const [q, a] = moveExchange(room, [line, line], []);
-  assert.equal(overlap(q, a), 0);
-  assert.ok(a.x > q.x);
+    { x: 9, y: 40, width: 174, height: 245 },
+    { x: 16, y: 78, width: 318, height: 132 },
+  ]) {
+    for (const x of [-30, 100, 460, 620, 754, 1900]) {
+      for (const y of [0, 540, 740]) {
+        const area = column(room, { x, y }, []);
+        const { sheet, user, agent } = place(area, { x, y }, 248, 248);
+        assert.ok(inside(sheet, room));
+        assert.ok(inside(user, sheet));
+        assert.ok(inside(agent, sheet));
+        assert.ok(user.height >= leading && agent.height >= leading);
+        assert.ok(bottom(user) < agent.y);
+      }
+    }
+  }
 });

@@ -53,7 +53,7 @@ main > header {
   padding: 0 calc(var(--canvas-inset) + 8px);
   background: none;
   border: 0;
-  color: #f6f6f7;
+  color: var(--inverse-ink);
 }
 main > header .icon,
 main > header .title svg {
@@ -306,9 +306,30 @@ main.library-open.history-open .recall {
     --utility-bottom: calc(var(--canvas-inset) + 116px);
   }
 }
-main.history-open .strand.plan[data-in-history] {
-  clip-path: inset(
-    var(--canvas-top) var(--canvas-inset) var(--canvas-inset) var(--canvas-left)
-      round var(--canvas-radius)
-  );
+
+main > header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+}
+main > header .library-toggle {
+  justify-self: start;
+}
+main > header .history-toggle {
+  justify-self: end;
+}
+main > header button.project-title {
+  justify-self: center;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  font-weight: 520;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  padding: 0 12px;
+}
+main > header button.project-title:disabled {
+  opacity: 1;
 }

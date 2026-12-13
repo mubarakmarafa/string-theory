@@ -3,19 +3,13 @@ import { chromium } from "playwright";
 import { neutral } from "../src/model.ts";
 import { boardReady, solaURL } from "./board-ready.mjs";
 
-const browser = await chromium.launch({
-  channel: "chromium",
-  args: [
-    "--use-fake-device-for-media-stream",
-    "--use-fake-ui-for-media-stream",
-  ],
-});
+const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({
   viewport: { width: 1440, height: 900 },
   permissions: ["microphone"],
 });
 page.setDefaultTimeout(10000);
-const dialog = page.locator("dialog");
+const dialog = page.locator("dialog.inline-inspector[open]");
 const ask = dialog.getByLabel("Ask for a control");
 const start = dialog.getByRole("button", { name: "Start voice", exact: true });
 const stop = dialog.getByRole("button", { name: "Stop voice", exact: true });
@@ -25,6 +19,7 @@ const errors = [],
   replies = [],
   plans = [];
 let locked = false,
+  calls = 0,
   takes = 0,
   transcript = "Make it warmer.";
 page.on("pageerror", (error) => errors.push(error.message));
@@ -36,7 +31,7 @@ async function open(id) {
 async function record(button = false) {
   await start.waitFor();
   if (button) await start.click();
-  else await key("v");
+  else await key("/");
   await stop.waitFor();
   assert.equal(await stop.getAttribute("aria-pressed"), "true");
   assert.equal(await start.count(), 0);
@@ -74,10 +69,23 @@ try {
     window.tracks = [];
     window.micRequests = 0;
     const media = navigator.mediaDevices;
-    const open = media.getUserMedia.bind(media);
-    media.getUserMedia = async (options) => {
+    media.getUserMedia = async () => {
       window.micRequests++;
-      const stream = await open(options);
+      // The default fake device begins with silence. Use a repeatable
+      // signal so quiet-input suppression cannot bypass this fallback test.
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      tone.connect(destination);
+      tone.start();
+      const { stream } = destination;
+      const [track] = stream.getAudioTracks();
+      const stop = track.stop.bind(track);
+      track.stop = () => {
+        stop();
+        void context.close();
+      };
       window.tracks.push(...stream.getAudioTracks());
       return stream;
     };
@@ -87,6 +95,7 @@ try {
     const body = route.request().postDataJSON();
     if (body.action === "status")
       return route.fulfill({ json: { access: locked ? "locked" : "open" } });
+    if (body.action === "voiceSession") calls++;
     if (["voiceSession", "captionSession"].includes(body.action))
       return route.fulfill({ status: 502, json: { error: "Offline" } });
     if (body.action === "listen") {
@@ -113,15 +122,17 @@ try {
   await boardReady(page);
   await open("shot4");
   await ask.press("v");
-  assert.equal(await ask.inputValue(), "v");
+  await ask.press("Space");
+  await ask.press("/");
+  assert.equal(await ask.inputValue(), "v /");
   await ask.fill("");
   await dialog.locator(".inspector-head strong").click();
   await released(0);
 
-  // Stopping leaves an editable proposal. Only Enter applies the corrected ask.
+  // Stopping with the mic leaves an editable proposal for a correction.
   await record();
   assert.equal(plans.length, 0);
-  await key("v");
+  await stop.click();
   await review();
   await released(1);
   assert.equal(plans.length, 0);
@@ -132,7 +143,7 @@ try {
   sent("shot4", corrected);
   assert.equal(await ask.inputValue(), "");
 
-  // V should still work immediately after a typed follow-up. Esc drops this
+  // Slash still works immediately after a typed follow-up. Esc drops this
   // take without dismissing the inspector or discarding the previous edit.
   await record();
   await key("Escape");
@@ -152,8 +163,9 @@ try {
   const script = dialog.getByLabel("Script wording");
   const original = await script.inputValue();
   await script.fill("");
-  await script.press("v");
-  assert.equal(await script.inputValue(), "v");
+  await script.press("/");
+  await script.press("Space");
+  assert.equal(await script.inputValue(), "/ ");
   assert.match(
     await dialog.locator(".script-bar").last().innerText(),
     /\b1 word\b/i,
@@ -161,10 +173,10 @@ try {
   await script.fill(original);
   await released(2);
 
-  // Enter while recording waits for the last words, then submits exactly once.
+  // A second slash waits for the last words, then submits exactly once.
   transcript = "Slow this to ninety percent.";
   await record(true);
-  await key("Enter");
+  await key("/");
   await dialog.getByText("0.90× speed", { exact: true }).waitFor();
   await released(3);
   sent("line4", transcript);
@@ -198,9 +210,11 @@ try {
   locked = true;
   await page.reload();
   await boardReady(page);
-  await page.locator(".unlock").waitFor();
   await open("shot4");
-  await key("v");
+  await dialog
+    .getByRole("button", { name: "Unlock to ask for controls" })
+    .waitFor();
+  await key("/");
   await page.waitForTimeout(250);
   assert.equal(
     await dialog.locator('button[aria-label="Start voice"]:enabled').count(),
@@ -209,7 +223,8 @@ try {
   await released(0);
   assert.equal(takes, 4);
   assert.equal(plans.length, 3);
-  assert.ok(replies.includes("Adjusted."));
+  assert.deepEqual(replies, []);
+  assert.equal(calls, 0);
   assert.deepEqual(errors, []);
   console.log(
     "Inspector voice review, Enter, Escape, text editing and locked access passed.",

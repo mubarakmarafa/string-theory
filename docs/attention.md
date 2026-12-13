@@ -6,17 +6,17 @@ I kept coming back to one rule.
 
 > A free string follows your attention. An occupied string follows your decisions.
 
-[I separated pickup from selection](journal/README.md#when-i-just-want-to-move-a-card) after trying this. To repeat the examples below, pick up the string with **S** first. The captures show an earlier ink colour.
+[I separated pickup from selection](journal/README.md#when-i-just-want-to-move-a-card) after trying this. To repeat the examples below, pick up the string with **/** first. The captures show an earlier ink colour.
 
 ## Before a click
 
 Every card casts a deeper shadow on hover. A little light follows the pointer along its edge. I kept the card itself still so that its visible bounds and its hit area agree.
 
-With the string at home, that's the whole interaction. Pull it out with **S** and it starts tracing an open arc around whichever card I pause on. Moving on takes the loose end with me. I can pass over all eight cards without adding anything to a plan.
+With the string at home, that's the whole interaction. Pull it out with **/** and it starts tracing an open arc around whichever card I pause on. Moving on takes the loose end with me. I can pass over all eight cards without adding anything to a plan.
 
 ![A loose arc catches the top and right side of Citrus burst](attention/free-hover.png)
 
-Voice makes this distinction useful. If I'm pointing while talking, a pause on a card helps the agent place my words. If I select Line 2 and press **V**, I can look around while I talk. My selection still owns the instruction. **Enter** sends it.
+Voice makes this distinction useful. If I'm pointing while talking, a pause on a card helps the agent place my words. If I select Line 2 and press **/**, I can look around while I talk. My selection still owns the instruction. **Enter** sends it.
 
 ## How far can I pull?
 

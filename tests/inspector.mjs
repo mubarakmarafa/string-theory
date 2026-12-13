@@ -17,7 +17,7 @@ const page = await browser.newPage({
 });
 const card = (id) => page.locator('[data-id="' + id + '"]');
 const press = (key) => page.keyboard.press(key);
-const dialog = page.locator("dialog");
+const dialog = page.locator("dialog.inline-inspector[open]");
 const errors = [];
 page.setDefaultTimeout(15000);
 const transcript = "Join these two clips with a half-second J-cut.";
@@ -31,14 +31,14 @@ async function snap(name) {
   });
 }
 const show = async () => {
-  await press("Meta+i");
+  await press("Space");
   await dialog.waitFor();
-  await page.waitForTimeout(520);
+  assert.equal(await dialog.evaluate((el) => el.matches(":modal")), false);
+  assert.equal(await dialog.locator(".veil").count(), 0);
+  await page.waitForTimeout(260);
 };
 const leave = async (save = false) => {
-  if (save)
-    await dialog.getByRole("button", { name: "Done", exact: true }).click();
-  else await press("Escape");
+  await press(save ? "Space" : "Escape");
   await dialog.waitFor({ state: "detached" });
 };
 async function ask(text, label) {
@@ -46,9 +46,10 @@ async function ask(text, label) {
   await input.fill(text);
   await input.press("Enter");
   const control = dialog.getByRole("slider", { name: label });
-  await control.or(page.locator(".inspect-message")).first().waitFor();
+  const errors = dialog.locator(".inspect-message:not(.proposal)");
+  await control.or(errors).first().waitFor();
   assert.equal(
-    await page.locator(".inspect-message").count(),
+    await errors.count(),
     0,
     await page
       .locator(".inspect-message")
@@ -82,6 +83,13 @@ async function pictureRange(photo) {
 }
 let calls = 0;
 try {
+  await page.addInitScript(() => {
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (...args) {
+      start.apply(this, args);
+      window.testRecorder = this;
+    };
+  });
   if (process.env.DEMO_CODE)
     await page.addInitScript(
       (code) => sessionStorage.setItem("demo", code),
@@ -175,23 +183,19 @@ try {
     b = await card("shot3").boundingBox();
   const x = (a.x + b.x + b.width) / 2,
     y = a.y + a.height / 2;
-  await press("a");
-  await page.mouse.move(x, a.y - 14);
+  await press("/");
+  await page.waitForFunction(() => window.testRecorder?.state === "recording");
+  await page.mouse.move(x, a.y - 4);
   await page.mouse.down();
   for (let i = 1; i <= 72; i++) {
     const t = (Math.PI * 2 * i) / 72;
     await page.mouse.move(
-      x + (x - a.x + 15) * Math.sin(t),
-      y - (a.height / 2 + 14) * Math.cos(t),
+      x + (x - a.x + 5) * Math.sin(t),
+      y - (a.height / 2 + 4) * Math.cos(t),
     );
   }
   await page.mouse.up();
-  await press("a");
-  await press("v");
-  await page.locator(".recording").waitFor();
   await page.waitForTimeout(620);
-  await press("v");
-  await page.getByText(transcript, { exact: true }).waitFor();
   await snap("circle");
   assert.equal(calls, 1);
   await press("Enter");
@@ -201,9 +205,10 @@ try {
     1,
     (await page.locator(".hint,.toast").allTextContents()).join(" "),
   );
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
   await page.locator(".paper").waitFor({ state: "hidden" });
-  assert.equal(await page.locator(".assigned").count(), 0);
   await snap("joined");
+  await card("cut1").click();
   await show();
   assert.equal(await dialog.getByLabel("Sound cut").inputValue(), "-0.5");
   assert.deepEqual(await page.locator(".cut-sources > div").allTextContents(), [

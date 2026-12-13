@@ -1,0 +1,317 @@
+.reel {
+  /* Keep the main controls usable at fit, without scaling the plate. */
+  --reel-scale: clamp(1, 1 / var(--board-zoom), 2.25);
+  --reel-target: clamp(28px, 24px / var(--board-zoom), 64px);
+  --reel-label: calc(12px * var(--reel-scale));
+  height: 100%;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--card-radius) + 8px);
+  padding: 0 var(--shell-pad) var(--shell-pad);
+  box-shadow:
+    0 0 0 1px #13151c12,
+    0 2px 5px #1b1b2511,
+    0 10px 26px #1414180b;
+  background: #f1f1f2;
+  transition:
+    padding var(--board-travel),
+    border-radius var(--board-travel),
+    background 160ms ease,
+    box-shadow 180ms ease;
+}
+.reel[data-expanded] {
+  background: #fff;
+}
+.reel-tile:not(.dragged) .reel:hover,
+.reel-tile.focus .reel,
+.reel[data-drop] {
+  box-shadow:
+    0 0 0 1px #1b1b2328,
+    0 4px 9px #16161a12,
+    0 12px 25px #14141814;
+}
+.reel[data-drop] {
+  background: #f5f5f6;
+  outline: 2px solid #323235;
+  outline-offset: 3px;
+}
+.reel-tile:is(.picked, .dragged) .reel {
+  box-shadow:
+    0 0 0 1px #12121a38,
+    0 4px 9px #17171b19,
+    0 14px 30px #14141825;
+}
+.reel-face {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: none;
+  margin-bottom: 0;
+  transition: margin-bottom var(--board-travel);
+  cursor: grab;
+  border-radius: inherit;
+  user-select: none;
+}
+.reel-face:active {
+  cursor: grabbing;
+}
+.reel-face:focus-visible:not([data-pointer-focus]) {
+  outline: 2px solid #29292d;
+  outline-offset: 4px;
+}
+.reel-header {
+  height: var(--reel-bar);
+  transition: height var(--board-travel);
+  container-type: inline-size;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ws-secondary);
+  font-size: calc(11px * var(--reel-scale));
+  line-height: 1.2;
+}
+.reel-header strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ws-ink);
+  font-size: calc(14px * var(--reel-scale));
+  font-weight: 560;
+  letter-spacing: -0.025em;
+}
+.reel-header > span:not(.spacer) {
+  flex: none;
+  white-space: nowrap;
+}
+.reel-header svg,
+.reel-fill svg,
+.reel-empty svg {
+  width: calc(15px * var(--reel-scale));
+  height: auto;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+}
+.reel-header button,
+.reel-fill {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  width: var(--reel-target);
+  height: var(--reel-target);
+  color: var(--ws-secondary);
+  border-radius: 8px;
+  padding: 0;
+}
+.reel-header button {
+  /* Keep the hit target even when a drawer reduces the sheet's fit.
+     The face ends at the preview edge and the spare height grows up. */
+  margin-top: min(0px, var(--reel-bar) - var(--reel-target));
+}
+.reel-header .save-review[data-saving] {
+  width: auto;
+  min-width: 74px;
+  padding-inline: 9px;
+  margin-right: 8px;
+  gap: 6px;
+  color: var(--ws-ink);
+  background: #f3f3f5;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.reel-header button:not(:disabled):hover {
+  background: #16161d0c;
+  color: var(--ws-ink);
+}
+.reel-header button:focus-visible {
+  outline-offset: -2px;
+}
+.reel-header button + button {
+  margin-left: -8px;
+}
+.reel-header button:last-child {
+  margin-right: -5px;
+}
+.reel-screen {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--reel-screen);
+  transition:
+    height var(--board-travel),
+    border-radius var(--board-travel);
+  background: #202023;
+  color: var(--inverse-ink);
+  border-radius: var(--card-radius);
+}
+.reel[data-expanded] .reel-face {
+  margin-bottom: var(--tracks-gap);
+}
+/* Reveal each row only as the expanding shell makes room. Allow the
+   retiming bubble to extend past either end of the ruler during a drag. */
+.reel > .track-face:not([data-edit]) {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--tracks-gap);
+}
+.reel > .track-face[inert] {
+  opacity: 0;
+  transition: opacity 170ms ease-in;
+  overflow-clip-margin: 0;
+}
+.reel-picture {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+  container-type: size;
+}
+.reel-picture > .photo,
+.reel-picture > .frame-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.reel-picture > .photo[data-source="single"] {
+  background-size: cover;
+  background-position: center;
+}
+.reel-picture .composition-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.reel-picture .composition-picture :is(img, video) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reel:not([data-expanded]) {
+  border-radius: calc(var(--card-radius) + 6px);
+}
+.reel:not([data-expanded]) .reel-header {
+  gap: 5px;
+  font-size: min(20px, 11px * var(--reel-scale));
+}
+.reel:not([data-expanded]) .reel-header strong {
+  flex: 1;
+  font-size: min(var(--reel-label), max(1em, 7.5cqi));
+}
+.reel:not([data-expanded]) .reel-header .spacer {
+  display: none;
+}
+@container (width < 15em) {
+  .reel:not([data-expanded]) .reel-header > svg {
+    display: none;
+  }
+}
+@container (width < 12.5em) {
+  .reel:not([data-expanded]) .reel-header strong {
+    font-size: min(var(--reel-label), 9.4cqi);
+  }
+  .reel:not([data-expanded]) .reel-header > span:not(.spacer) {
+    display: none;
+  }
+}
+.reel:not([data-expanded]) .reel-screen {
+  border-radius: calc(var(--card-radius) - 3px);
+}
+.reel-transport {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: clamp(30px, 30px / var(--board-zoom), 64px);
+  padding: 0 max(12px, 0.65em);
+  z-index: 3;
+  color: var(--inverse-ink);
+  background: rgba(15, 15, 18, 0.68);
+  backdrop-filter: blur(12px);
+  border-radius: 99px;
+  font-size: var(--reel-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.reel .reel-transport:not(:disabled):is(:hover, :focus-visible) {
+  background: #111114e0;
+}
+.reel-screen[data-seconds] .reel-transport {
+  font-size: min(var(--reel-label), 7cqi);
+}
+.reel-transport svg {
+  width: 1em;
+  height: auto;
+}
+.reel-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #fff;
+  transform-origin: left;
+  z-index: 4;
+}
+.reel-empty {
+  position: absolute;
+  inset: 16%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  font-size: var(--reel-label);
+  line-height: 1.25;
+  color: #d1d1d5;
+}
+.reel-empty span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reel-fill {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  translate: -50% 0;
+  gap: 6px;
+  background: #ffffff19;
+  color: var(--inverse-ink);
+  width: auto;
+  padding: 0 14px;
+  font-size: var(--reel-label);
+}
+.reel .reel-fill:not(:disabled):is(:hover, :focus-visible) {
+  background: #fff3;
+}
+.reel :is(.reel-transport, .reel-fill):focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #111114ba;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel,
+  .reel-face,
+  .reel-header,
+  .reel-screen {
+    transition: none;
+  }
+}

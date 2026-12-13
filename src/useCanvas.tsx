@@ -47,7 +47,7 @@ type Gesture = {
 } & (
   | { kind: "pan" }
   | { kind: "section"; section: SectionKind }
-  | { kind: "marquee"; faces: Map<string, DOMRect> }
+  | { kind: "marquee"; faces: [string, DOMRect][] }
   | {
       kind: "move";
       id: string;
@@ -101,7 +101,7 @@ export function marqueeBox(start: Point, end: Point): Rect {
 
 export function marqueeSelection(
   box: Rect,
-  faces: ReadonlyMap<string, Rect>,
+  faces: Iterable<[string, Rect]>,
   previous: readonly string[] = [],
 ) {
   const hits = Array.from(faces)
@@ -115,7 +115,7 @@ export function marqueeSelection(
 }
 
 // Read layout at the start of a gesture only. Captions travel with their shot.
-function measure(pane: HTMLElement, camera: Camera) {
+function measure(pane: HTMLElement, camera: Camera, framing = false) {
   const screen = pane.getBoundingClientRect();
   function world(el: Element) {
     const b = el.getBoundingClientRect();
@@ -128,7 +128,23 @@ function measure(pane: HTMLElement, camera: Camera) {
   }
   const cards = Array.from(
     pane.querySelectorAll<HTMLElement>("[data-card]"),
-    (el) => ({ id: el.dataset.card!, ...world(el) }),
+    (el) => {
+      const id = el.dataset.card!;
+      // The very first frame of a fold can still show the old footprint.
+      // Frame the destination, but let a drag grab the visible pixels.
+      if (framing && el.classList.contains("reel-tile")) {
+        const { left, top, width, height } = el.style;
+        if (left && top && width && height)
+          return {
+            id,
+            x: parseFloat(left),
+            y: parseFloat(top),
+            width: parseFloat(width),
+            height: parseFloat(height),
+          };
+      }
+      return { id, ...world(el) };
+    },
   );
   const sections = Array.from(
     pane.querySelectorAll("[data-section], .board-brief"),
@@ -185,7 +201,7 @@ export function useCanvas({
     if (!pane) return;
     manual.current = false;
     beforeDrawer.current = null;
-    const { screen, cards, sections } = measure(pane, camera);
+    const { screen, cards, sections } = measure(pane, camera, true);
     if (!cards.length && !sections.length) {
       setView(home);
       return;
@@ -209,7 +225,7 @@ export function useCanvas({
   function revealSelection() {
     const pane = surface.current;
     if (!pane || !picked.length) return;
-    const { cards } = measure(pane, camera);
+    const { cards } = measure(pane, camera, true);
     const selected = cards.filter((card) => picked.includes(card.id));
     if (!selected.length) return;
     const box = bounds(selected);
@@ -414,7 +430,12 @@ export function useCanvas({
       )
         return;
       if (e.key === " ") {
-        if (keyboardButton && keyboardButton === target) return;
+        if (
+          keyboardButton &&
+          keyboardButton === target &&
+          !target?.hasAttribute("data-id")
+        )
+          return;
         if (space.current !== null || gesture.current) return;
         e.preventDefault();
         space.current = performance.now();
@@ -455,6 +476,7 @@ export function useCanvas({
     const target = e.target as Element;
     if (target.closest(".popover")) return;
     const pan = e.button === 1 || space.current !== null;
+    if (!pan && target.closest(".composition-tracks")) return;
     // Clicking a card already reached with Tab won't fire another focusin.
     const face = target.closest("[data-id]");
     if (!pan && face && face === document.activeElement)
@@ -486,11 +508,11 @@ export function useCanvas({
       gesture.current = { ...start, kind: "section", section };
     } else if (!id) {
       // Cache only the faces. A box grazing a caption doesn't select its shot.
-      const faces = new Map<string, DOMRect>();
+      const faces: [string, DOMRect][] = [];
       for (const el of e.currentTarget.querySelectorAll<HTMLElement>(
         "[data-id]",
       ))
-        faces.set(el.dataset.id!, el.getBoundingClientRect());
+        faces.push([el.dataset.id!, el.getBoundingClientRect()]);
       gesture.current = { ...start, kind: "marquee", faces };
     } else {
       const { cards } = measure(e.currentTarget, camera);
@@ -664,7 +686,8 @@ export function useCanvas({
     canvas: {
       view,
       layout: preview?.kind === "move" ? preview.layout : layout,
-      picked: enabled ? picked : [],
+      // A reply can restore its subject while the receipt still owns input.
+      picked,
       pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
       lift: preview?.kind === "move" ? preview : undefined,
@@ -680,19 +703,38 @@ export function useCanvas({
     toWorld,
     moving: preview?.kind === "move" ? preview : undefined,
     section: preview?.kind === "section" ? preview : undefined,
-    world: () =>
-      Object.fromEntries(
-        measure(surface.current!, camera).cards.map((c) => [
-          c.id,
-          [c.x, c.y, c.width, c.height],
-        ]),
-      ),
+    world: () => {
+      const pane = surface.current!;
+      const r = pane.getBoundingClientRect();
+      return Object.fromEntries(
+        Array.from(pane.querySelectorAll<HTMLElement>("[data-id]"), (el) => {
+          const b = el.getBoundingClientRect();
+          return [
+            el.dataset.id!,
+            [
+              (b.x - r.x - camera.x) / view.zoom,
+              (b.y - r.y - camera.y) / view.zoom,
+              b.width / view.zoom,
+              b.height / view.zoom,
+            ],
+          ];
+        }),
+      );
+    },
+    toClient: (p: Point) => {
+      const r = viewport();
+      return {
+        x: r.left + camera.x + p.x * camera.zoom,
+        y: r.top + camera.y + p.y * camera.zoom,
+      };
+    },
+    frameSelection: () => (manual.current ? revealSelection() : fit()),
     boardProps,
     picked: boardProps.canvas.picked,
     overlay,
     busy: !!preview || hand,
     togglePick,
-    restoreSelection: (members: string[]) => setPicked(members),
+    restoreSelection: (members: string[]) => setPicked([...new Set(members)]),
     clearSelection: () => setPicked([]),
   };
 }

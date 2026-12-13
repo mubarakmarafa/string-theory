@@ -27,6 +27,8 @@ const circle = `M0 -10
 
 const controls =
   "button:not([data-id]), input, select, textarea, a, [contenteditable], [data-handle], .popover, [role=slider]";
+const references =
+  ".library[data-planning] .library-item, .history[data-planning] [data-history-entry]";
 
 type Props = {
   pointing: boolean;
@@ -83,7 +85,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
         ? document.elementFromPoint(e.clientX, e.clientY)
         : target;
       if (
-        !hit?.closest(".history[data-planning] [data-history-entry]") &&
+        !hit?.closest(references) &&
         (!hit?.closest(".surface,.paper.plan") || hit.closest(controls))
       )
         return hide();

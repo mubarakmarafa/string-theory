@@ -10,6 +10,9 @@ const page = await browser.newPage({
 });
 const errors = [];
 const calls = [];
+const count = (action) => calls.filter((c) => c.action === action).length;
+const button = (name) =>
+  page.locator(".dock").getByRole("button", { name, exact: true });
 page.on("pageerror", (e) => errors.push(e.message));
 try {
   // Same recorder and analyser as a microphone, with a repeatable quiet / loud input.
@@ -18,6 +21,7 @@ try {
     window.meters = [];
     const capture = HTMLMediaElement.prototype.captureStream;
     HTMLMediaElement.prototype.captureStream = function () {
+      window.replyRate = this.playbackRate;
       window.reply = capture.call(this);
       return window.reply;
     };
@@ -41,29 +45,46 @@ try {
       return sink.stream;
     };
   });
-  await page.route("**/api/studio", (route) => {
-    const action = route.request().postDataJSON().action;
-    calls.push(action);
-    if (action === "direct")
-      return route.fulfill({
-        json: { report: "All set.", review: true, changed: [] },
-      });
-    if (action === "speak")
-      return route.fulfill({
-        path: "public/take-0-1.mp3",
-        contentType: "audio/mpeg",
-      });
-    return route.fulfill({
-      json: action === "status" ? { access: "open" } : { text: "This one." },
-    });
+  const url = "wss://example.invalid/voice";
+  await page.routeWebSocket(url, (socket) =>
+    socket.send(JSON.stringify({ type: "session.created" })),
+  );
+  await page.route("**/api/**", (route) => {
+    const { action, voice, board } = route.request().postDataJSON();
+    calls.push({ action, voice });
+    switch (action) {
+      case "status":
+        return route.fulfill({ json: { access: "open" } });
+      // Force transcription fallback without ever opening an external socket.
+      case "captionSession":
+        return route.fulfill({ json: {} });
+      case "voiceSession":
+        return route.fulfill({ json: { url, secret: "test" } });
+      case "listen":
+        return route.fulfill({ json: { text: "This one.", words: [] } });
+      case "direct":
+        return route.fulfill({
+          json: { board, report: "All set.", review: true, changed: [] },
+        });
+      case "speak":
+        return route.fulfill({
+          path: "public/take-0-1.mp3",
+          contentType: "audio/mpeg",
+        });
+      default:
+        errors.push("Unexpected action " + action);
+        return route.abort();
+    }
   });
   await page.goto(solaURL);
   await boardReady(page);
-  const card = await page.locator('[data-id="shot2"]').boundingBox();
-  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
-  await page.keyboard.press("s");
-  await page.keyboard.press("v");
-  await page.waitForSelector('.hint[data-marks="1"]');
+  const shot = page.locator('.composition-tracks [data-id="shot2"]');
+  await shot.click();
+  await page.mouse.move(45, 130);
+  await page.keyboard.press("/");
+  await button("Mute microphone").waitFor();
+  await page.locator('.strand[data-orbit="shot2"]').waitFor();
+  const card = await shot.boundingBox();
   await page.waitForTimeout(950);
   // Measure visible pixels on the long straight edges, ignoring the rounded corners.
   // Comparing position against the card keeps this independent of orbit timing.
@@ -112,8 +133,12 @@ try {
   const pause = await excursion();
   await volume(0.34);
   const resumed = await excursion();
-  await page.keyboard.press("v");
-  await page.waitForSelector(".recording", { state: "hidden" });
+  await button("Mute microphone").click();
+  await page
+    .locator(".dock .user-words")
+    .filter({ hasText: "This one." })
+    .waitFor();
+  await button("Turn on microphone").waitFor();
   await page.waitForTimeout(650);
   const released = await excursion();
   console.log({ quiet, loud, pause, resumed, released });
@@ -131,34 +156,64 @@ try {
     );
   assert.ok(await closed());
   await page.evaluate(() => window.input.ctx.close());
-  await page.keyboard.press("v");
-  await page.waitForSelector(".recording");
+  assert.equal(count("voiceSession"), 0);
+  assert.equal(count("speak"), 0);
+  assert.equal(count("direct"), 0);
+
+  // Hangup releases capture, including when a call began inside dictation.
+  // It keeps the words available to review without submitting them.
+  await button("Turn on microphone").click();
+  await button("Mute microphone").waitFor();
+  await button("Start call").click();
+  await volume(0.34);
+  await button("End call").click();
+  await button("Turn on microphone").waitFor();
+  await page.waitForFunction(() => !window.input.stream.active);
+  await page
+    .locator(".dock .user-words")
+    .filter({ hasText: "This one." })
+    .waitFor();
+  assert.equal(count("direct"), 0);
   await page.keyboard.press("Escape");
-  await page.waitForFunction(
-    () => window.meters.length === 4 && !window.input.stream.active,
-  );
+  await page.locator(".dock.idle").waitFor();
+  await page.waitForFunction(() => !window.input.stream.active);
   assert.ok(await closed());
   await page.evaluate(() => window.input.ctx.close());
-  // An interrupted spoken response must also release its captured copy.
-  await page.keyboard.press("s");
-  await page.mouse.click(card.x + 32, card.y + 32);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(
-    () => window.reply?.active && window.meters.length === 5,
-  );
+  assert.equal(count("captionSession"), 2);
+  assert.equal(count("direct"), 0);
+
+  // A call started from rest has the same controls. Changing the speaker
+  // starts a fresh voice session. Pace is local and does not reconnect.
+  await button("Start call").click();
+  await button("Mute microphone").waitFor();
+  await button("Voice settings").click();
+  await button("Leo").click();
+  const speed = page.getByRole("slider", { name: "Speaking pace" });
+  await speed.press("ArrowRight");
+  await speed.press("ArrowRight");
+  assert.equal(await speed.inputValue(), "1.1");
   await page.keyboard.press("Escape");
+  await button("End call").waitFor();
+  await volume(0.34);
+  await button("Send").click();
+  await page.locator(".dock.review").waitFor();
+  await page.waitForFunction(() => window.reply?.active);
+  assert.equal(await page.evaluate(() => window.replyRate), 1.1);
+  await button("End call").click();
   await page.waitForFunction(() => !window.reply.active);
   assert.ok(await closed());
-  assert.deepEqual(calls, [
-    "status",
-    "captionSession",
-    "voiceSession",
-    "listen",
-    "captionSession",
-    "voiceSession",
-    "direct",
-    "speak",
-  ]);
+  await page.evaluate(() => window.input.ctx.close());
+  assert.equal(count("captionSession"), 3);
+  assert.equal(count("listen"), 3);
+  assert.equal(count("direct"), 1);
+  assert.deepEqual(
+    calls.filter((c) => c.action === "voiceSession").map((c) => c.voice),
+    [0, 0, 1],
+  );
+  assert.deepEqual(
+    calls.filter((c) => c.action === "speak").map((c) => c.voice),
+    [1],
+  );
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -1,32 +1,25 @@
-import { boardReady, solaURL } from "./board-ready.mjs";
-import { chromium } from "playwright";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { stringFlow } from "./string-flow.mjs";
 
-const browser = await chromium.launch({ channel: "chromium" });
-const shots = process.env.SCREENSHOTS || "/tmp/string-wrap";
-mkdirSync(shots, { recursive: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-const errors = [],
-  requests = [];
-page.on("pageerror", (e) => errors.push(e.message));
-const key = (k) => page.keyboard.press(k);
-const card = (id) => page.locator('[data-id="' + id + '"]');
-const center = async (id) => {
-  const r = await card(id).boundingBox();
-  return [r.x + r.width / 2, r.y + r.height / 2];
-};
-const extend = async (id) => {
-  await page.keyboard.down("Shift");
-  await page.mouse.click(...(await center(id)));
-  await page.keyboard.up("Shift");
-};
+const {
+  browser,
+  page,
+  open,
+  button,
+  key,
+  card,
+  point,
+  picked,
+  snap,
+  plans,
+  errors,
+} = await stringFlow();
 const check = async (ids, name) => {
   await page.waitForSelector('.strand[data-orbit="' + ids.join(" ") + '"]', {
     timeout: 4000,
   });
   await page.waitForTimeout(1000);
-  await page.screenshot({ path: shots + "/" + name + ".png" });
+  await snap(name);
   // Check the ink itself reaches all four limits, even for separated cards.
   const rectangles = await Promise.all(ids.map((id) => card(id).boundingBox()));
   const ink = await page.locator(".strand").evaluate((c) => {
@@ -60,56 +53,33 @@ const check = async (ids, name) => {
   assert.equal(await page.locator(".tag,.field-link").count(), 0);
 };
 try {
-  await page.route("**/api/studio", (route) => {
-    const body = route.request().postDataJSON();
-    if (body.action === "status")
-      return route.fulfill({ json: { access: "open" } });
-    if (body.action === "direct") {
-      requests.push(body);
-      return route.fulfill({
-        json: {
-          review: true,
-          report: "What would you like to change?",
-          changed: [],
-        },
-      });
-    }
-    return route.fulfill({
-      path: "public/take-0-1.mp3",
-      contentType: "audio/mpeg",
-    });
-  });
-  await page.goto(solaURL);
-  await boardReady(page);
-  await page.evaluate(() => document.fonts.ready);
-  await card("shot2").click();
-  await extend("shot3");
+  await open();
+  await card("shot5").click();
+  await point("shot6", true);
+  await picked("shot5", "shot6");
   assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
-  await key("s");
-  await check(["shot2", "shot3"], "pair");
-  await extend("line3");
-  await check(["shot2", "shot3", "line3"], "corner");
-  assert.equal(await page.getByText("Use selection").count(), 0);
-  await extend("shot3");
-  await check(["shot2", "line3"], "diagonal");
-  await key("Escape");
-  await page.waitForSelector(".pull .ball");
-  await key("s");
-  await page.mouse.click(...(await center("shot1")));
-  await extend("shot3");
-  await check(["shot1", "shot3"], "around");
-  await extend("line3");
-  await key("Backspace");
-  assert.equal(requests.length, 0);
+  await key("/");
+  await check(["shot5", "shot6"], "pair");
+  await point("shot7", true);
+  await check(["shot5", "shot6", "shot7"], "column");
+  await point("shot6", true);
+  await check(["shot5", "shot7"], "around");
+  // A card physically inside the wrap is still excluded from the plan.
+  await point("line4", true);
+  await page.locator('.strand[data-orbit="shot5 shot7 line4"]').waitFor();
+  await button("Undo mark").click();
+  await page.locator('.strand[data-orbit="shot5 shot7"]').waitFor();
+  assert.equal(plans.length, 0);
   await key("Enter");
-  await page.waitForSelector(".paper.review");
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].marks.length, 1);
-  assert.equal(requests[0].marks[0].kind, "group");
-  assert.deepEqual(requests[0].marks[0].through, ["shot1", "shot3"]);
+  await page.locator(".paper.review").waitFor();
+  assert.equal(plans.length, 1);
+  assert.deepEqual(
+    plans[0].marks.map((m) => [m.kind, m.through]),
+    [["group", ["shot5", "shot7"]]],
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Rendered outlines cover selected cards and submit only the chosen members.",
+    "The strand wraps the selected edges and submits only intentional members.",
   );
 } finally {
   await browser.close();

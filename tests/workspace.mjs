@@ -1,71 +1,63 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { workspaceReady, solaURL } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
-const host = solaURL;
 const browser = await chromium.launch({ channel: "chromium" });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  reducedMotion: "reduce",
+});
 page.setDefaultTimeout(8000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 const button = (name, scope = page) =>
   scope.getByRole("button", { name, exact: true });
-const tile = (id) => page.locator(`[data-card="${id}"]`);
-const card = (id) => page.locator(`[data-id="${id}"]`);
-const section = (kind) => page.locator(`[data-section="${kind}"]`);
+const surface = page.locator(".surface");
+const tile = (id) => surface.locator(`[data-card="${id}"]`);
+const card = (id) => surface.locator(`[data-id="${id}"]`);
+const handle = (id) => card(id).locator(".reel-header strong");
+const transport = (id) => card(id).locator(".reel-transport");
+const tracks = surface.locator(".composition-tracks");
+const row = (kind) => tracks.locator(`[data-track-kind="${kind}"]`);
+const clips = (kind) => row(kind).locator(".ct-clip");
 const library = page.getByRole("complementary", { name: "Asset library" });
+const ingredient = (key) => library.locator(`[data-library-key="${key}"]`);
 const dialog = page.getByRole("dialog");
-const duration = async (seconds) =>
-  assert.equal(
-    await section("shots").locator(".duration").innerText(),
-    seconds + " sec",
-  );
-const member = async (id, kind) =>
-  assert.equal(await tile(id).getAttribute("data-member"), kind, id);
+const duration = (seconds) =>
+  tracks.locator(`.ct-ruler[aria-valuemax="${seconds}"]`).waitFor();
+const order = () =>
+  clips("shots").evaluateAll((els) => els.map((el) => el.dataset.id));
 const press = (key) => page.keyboard.press(key);
 
-async function location(name) {
-  await page.waitForFunction(
-    (name) =>
-      !document.documentElement.hasAttribute("data-travel") &&
-      document.querySelector(".trail .title")?.textContent === name,
-    name,
-  );
-}
-
-async function home() {
-  await button("Workspace").click();
-  await location("Workspace");
-}
-
-async function open(id, title) {
-  await card(id).dblclick();
-  await location(title);
-}
-
 async function create(name, id) {
-  await button("New asset").click();
+  await button("Add to board").click();
+  await button("Composition").click();
   await dialog.getByLabel("Name").fill(name);
-  await button("Create empty").click();
-  await page.locator(`[data-id="${id}"][aria-pressed="true"]`).waitFor();
+  await button("Create empty", dialog).click();
+  await surface
+    .locator(`.reel-face[data-id="${id}"][aria-pressed="true"]`)
+    .waitFor();
+}
+
+async function point(locator, x = 0.5, y = 0.5) {
+  const box = await locator.boundingBox();
+  assert.ok(box, String(locator));
+  return [box.x + box.width * x, box.y + box.height * y];
 }
 
 async function drag(from, to, beforeDrop) {
-  // Fit-to-board runs on the frame after a card changes sections.
   await from.hover();
-  const a = await from.boundingBox();
-  const x = a.x + a.width / 2,
-    y = a.y + a.height / 2;
+  const [x, y] = await point(from);
   const [endX, endY] = await to(x, y);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 12 });
-  await beforeDrop?.(endX, endY);
+  await beforeDrop?.();
   await page.mouse.up();
 }
 
 async function play(id, clip) {
-  await tile(id).locator(".asset-play").click();
+  await transport(id).click();
   await page.waitForFunction(
     (id) => {
       const video = document.querySelector(
@@ -86,10 +78,9 @@ async function play(id, clip) {
     await tile(id).locator("video").first().getAttribute("data-clip"),
     `/clip-${clip}.webm`,
   );
-  assert.match(
-    await tile(id).locator(".asset-play").getAttribute("aria-label"),
-    /^Stop /,
-  );
+  assert.match(await transport(id).getAttribute("aria-label"), /^Pause /);
+  await transport(id).click();
+  assert.match(await transport(id).getAttribute("aria-label"), /^Play /);
 }
 
 try {
@@ -100,224 +91,192 @@ try {
     errors.push("Unexpected studio request: " + action);
     return route.abort();
   });
-  await page.goto(host);
-  await workspaceReady(page);
+  await page.goto(solaURL);
+  await boardReady(page);
   const demo = await card("asset1").getAttribute("aria-label");
-  const edit = "First cut";
-  await location("Workspace");
-  assert.equal(await page.locator("[data-section]").count(), 0);
-  const origin = await card("asset1").boundingBox();
-  await drag(card("asset1"), (x, y) => [x + 88, y - 40]);
-  const moved = await card("asset1").boundingBox();
-  assert.ok(Math.abs(moved.x - origin.x - 88) < 1);
-  assert.ok(Math.abs(moved.y - origin.y + 40) < 1);
-  await play("asset1", 0);
-  await open("asset1", demo);
+  assert.equal(await page.locator(".project-title").innerText(), "Workspace");
   await duration(30);
-  assert.equal(await page.locator(".composition-picture").count(), 0);
-  await press("Escape");
-  await location("Workspace");
+  assert.equal(await clips("shots").count(), 4);
+  assert.equal(await clips("voice").count(), 4);
+  await handle("asset1").dblclick();
+  await tracks.waitFor({ state: "hidden" });
+  assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
+  await handle("asset1").hover();
+  const origin = await card("asset1").boundingBox();
+  await drag(handle("asset1"), (x, y) => [x + 88, y - 40]);
+  const moved = await card("asset1").boundingBox();
+  assert.ok(Math.abs(moved.x - origin.x - 88) < 2);
+  assert.ok(Math.abs(moved.y - origin.y + 40) < 2);
+  await play("asset1", 0);
 
-  await create(edit, "asset2");
-  assert.equal(await tile("asset2").locator(".asset-play").count(), 0);
-  await press("Enter");
-  await location(edit);
-  assert.equal(await button("Play entire edit").count(), 0);
-  assert.ok(await button("Undo").isDisabled());
-  assert.deepEqual(await page.locator(".section-name").allTextContents(), [
-    "Shots",
-    "Voiceover",
-  ]);
-
-  // A drop on bare canvas stays out of the program until moved into Shots.
-  await button("Assets").click();
-  const source = library.getByRole("group", { name: demo, exact: true });
-  await button("Add a copy of The grove", source).dragTo(
-    page.locator(".surface"),
-    {
-      targetPosition: { x: 150, y: 260 },
-    },
-  );
-  await member("shot1", null);
+  await create("First cut", "asset2");
+  assert.equal(await transport("asset2").count(), 0);
+  await press("Space");
   await duration(0);
-  assert.equal(await button("Play entire edit").count(), 0);
-  await drag(card("shot1"), async () => {
-    const box = await section("shots").boundingBox();
-    return [box.x + 80, box.y + 90];
+  await tracks.locator(".ct-empty").waitFor();
+  assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
+  assert.equal(await card("asset2").getAttribute("aria-expanded"), "true");
+
+  // A drop on the bare canvas stays loose until the editor moves it inside.
+  await button("Assets").click();
+  await ingredient("a1_shot1").dragTo(surface, {
+    targetPosition: { x: 44, y: 60 },
   });
-  await member("shot1", "shots");
+  await tile("shot1").waitFor();
+  await duration(0);
+  await button("Assets").click();
+  await library.waitFor({ state: "hidden" });
+  await drag(
+    card("shot1"),
+    () => point(tracks.locator(".ct-empty")),
+    () => surface.locator(".reel[data-drop]").waitFor(),
+  );
   await duration(8);
-  await button("Add a copy of Citrus burst", source).click();
-  await button("Add a copy of Line 1", source).dragTo(section("voice"));
-  await member("line1", "voice");
-  assert.equal(await card("line1").locator(".assignment").innerText(), "0:00");
+  assert.deepEqual(await order(), ["shot1"]);
+  assert.equal(await tile("shot1").count(), 0);
+
+  await button("Assets").click();
+  await ingredient("a1_shot3").click();
   await duration(15);
-  await button("Add to board").click();
-  await button("Music section").click();
-  await button("Add a copy of Orange blossom", library).click();
-  await member("music1", "music");
+  await ingredient("a1_line1").click();
+  await clips("voice").waitFor();
+  await ingredient("builtin_music0").click();
+  await clips("music").waitFor();
+  await button("Assets").click();
+  await library.waitFor({ state: "hidden" });
+  assert.equal(
+    await clips("music").getAttribute("aria-label"),
+    "Orange blossom",
+  );
+  assert.equal(await clips("voice").getAttribute("aria-label"), "Line 1");
+  assert.match(await card("line1").getAttribute("aria-description"), /0:00 – /);
   await duration(15);
 
-  const afterSecond = async () => {
-    const box = await card("shot2").boundingBox();
-    return [box.x + box.width * 0.8, box.y + box.height / 2];
-  };
-  // A preview reserves the new slot. Cancelling leaves both rows intact.
-  await drag(card("shot1"), afterSecond, async (x, y) => {
-    assert.equal(
-      await section("shots").locator(".insert-slot").innerText(),
-      "02",
-    );
-    const face = await card("shot1").boundingBox();
-    assert.ok(Math.abs(face.x + face.width / 2 - x) < 2);
-    assert.ok(Math.abs(face.y + face.height / 2 - y) < 2);
+  // A cancelled reorder should change neither the sequence nor the read.
+  const afterSecond = () => point(card("shot2"), 0.8);
+  await drag(card("shot1"), afterSecond, async () => {
+    await tracks.locator(".ct-insert").waitFor();
     await press("Escape");
   });
-  assert.equal(await page.locator(".insert-slot").count(), 0);
-  assert.equal(
-    await card("shot1").getAttribute("aria-label"),
-    "Shot 1 · The grove",
-  );
-  assert.equal(await card("line1").locator(".assignment").innerText(), "0:00");
+  assert.equal(await tracks.locator(".ct-insert").count(), 0);
+  assert.deepEqual(await order(), ["shot1", "shot2"]);
+  assert.match(await card("line1").getAttribute("aria-description"), /0:00 – /);
 
-  // Picture order drives both the visual sequence and its voice assignment.
+  // The read travels with its picture, including when that picture is lifted.
   await drag(card("shot1"), afterSecond);
-  assert.equal(
-    await card("shot2").getAttribute("aria-label"),
-    "Shot 1 · Citrus burst",
+  assert.deepEqual(await order(), ["shot2", "shot1"]);
+  assert.equal(await card("shot2").getAttribute("aria-label"), "Citrus burst");
+  assert.match(await card("line1").getAttribute("aria-description"), /0:07 – /);
+  await drag(
+    card("shot1"),
+    async (x) => [x, (await tracks.boundingBox()).y - 55],
+    () => tracks.locator(".ct-away").waitFor(),
   );
-  assert.equal(
-    await card("line1").locator(".assignment").innerText(),
-    "Shot 2",
-  );
-  await drag(card("shot1"), async (_, y) => [
-    (await section("shots").boundingBox()).x - 150,
-    y,
-  ]);
-  await member("shot1", null);
   await duration(7);
+  await tile("shot1").waitFor();
+  await tile("line1").waitFor();
   await press("Control+z");
-  await member("shot1", "shots");
   await duration(15);
+  assert.deepEqual(await order(), ["shot2", "shot1"]);
+  assert.equal(await tile("line1").count(), 0);
 
-  const handle = section("shots").locator(".row-label");
-  await handle.hover();
-  const group = [section("shots"), card("shot2"), card("shot1"), card("line1")];
+  // The preview, pictures, reads and music travel as one section.
+  const group = [
+    card("asset2"),
+    card("shot2"),
+    card("shot1"),
+    card("line1"),
+    card("music1"),
+  ];
   const positions = () => Promise.all(group.map((el) => el.boundingBox()));
+  await handle("asset2").hover();
   const before = await positions();
-  await drag(handle, (x, y) => [x + 60, y]);
+  await drag(handle("asset2"), (x, y) => [x + 35, y]);
   const after = await positions();
   for (let i = 0; i < group.length; i++)
-    assert.ok(
-      Math.abs(after[i].x - before[i].x - (i < 3 ? 60 : 0)) < 1,
-      "Only the Shots section should move",
-    );
+    assert.ok(Math.abs(after[i].x - before[i].x - 35) < 2, String(group[i]));
 
+  // Dropping the folded original onto the preview adds a live instance.
+  // Its original stays on the same canvas for further edits.
+  await drag(
+    handle("asset1"),
+    () => point(card("asset2").locator(".reel-picture")),
+    () => surface.locator(".reel[data-drop]").waitFor(),
+  );
+  await duration(45);
+  const instance = row("shots").locator('[data-id^="asset"]');
+  assert.equal(await instance.getAttribute("aria-label"), demo);
+  assert.notEqual(await instance.getAttribute("data-id"), "asset1");
+  assert.equal(await clips("shots").last().getAttribute("aria-label"), demo);
+  assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
+  await instance.dblclick();
+  await duration(30);
+  assert.equal(await card("asset1").getAttribute("aria-expanded"), "true");
+  assert.equal(await card("asset2").getAttribute("aria-expanded"), "false");
+
+  await card("shot1").click();
+  const aside = page.locator(".dock .membership");
+  assert.equal(await aside.innerText(), "Set aside");
+  assert.match(await aside.getAttribute("aria-description"), /Line 1/);
+  await aside.click();
+  await duration(22);
+  await tile("shot1").waitFor();
+  await tile("line1").waitFor();
+  assert.match(await transport("asset2").innerText(), /0:37$/);
+  await button("Undo").click();
+  await duration(30);
+  assert.match(await transport("asset2").innerText(), /0:45$/);
+  await button("Redo").click();
+  await duration(22);
+  assert.match(await transport("asset2").innerText(), /0:37$/);
+  await play("asset2", 2);
+
+  // A document remains independent from a second copy after reload.
   await button("Add to board").click();
   await button("Document").click();
   await dialog.getByLabel("Name").fill("Brief");
   await dialog
     .getByLabel("Document", { exact: true })
     .fill("Keep the ending quiet.");
-  await button("Add document").click();
-  await member("note1", null);
-  await duration(15);
-
-  // Link a whole asset ahead of the copies and edit it through the link.
-  await button("Link " + demo, source).dragTo(card("shot2"), {
-    targetPosition: { x: 24, y: 60 },
-  });
-  await member("asset1", "shots");
-  await duration(45);
-  assert.ok(await button(demo + " · Already on board", source).isDisabled());
-  await open("asset1", demo);
-  const ancestor = button(edit + " · Contains this board", library);
-  assert.ok(await ancestor.isDisabled());
-  assert.equal(await ancestor.getAttribute("draggable"), "false");
-  await card("shot1").click();
-  await button("Set aside").hover();
-  assert.match(
-    await button("Set aside").getAttribute("aria-description"),
-    /Line 1/,
-  );
-  assert.equal(
-    await page.locator(".companion").getAttribute("data-card"),
-    "line1",
-  );
-  await button("Set aside").click();
-  await duration(22);
-  await member("shot1", null);
-  await member("line1", null);
-  await button("Back to parent board").click();
-  await location(edit);
-  await duration(37);
-  await member("shot1", "shots");
-  assert.equal(await tile("asset1").locator(".asset-play").innerText(), "0:22");
-  // This board owns the link. Undo and redo must keep the child's newer edit.
-  await button("Undo").click();
-  assert.equal(await card("asset1").count(), 0);
-  await duration(15);
-  await button("Redo").click();
-  await duration(37);
-  await home();
-  assert.equal(await tile("asset2").locator(".asset-play").innerText(), "0:37");
-  await play("asset2", 1);
-  await tile("asset2").locator(".asset-play").click();
-
-  // A scratch document copies independently. Verify both versions after reload.
-  await button("Add a copy of Brief", library).click();
+  await button("Add document", dialog).click();
+  await tile("note1").waitFor();
+  await button("Assets").click();
+  await ingredient("home_note1").click();
+  await tile("note2").waitFor();
+  await button("Assets").click();
   await card("note1").dblclick();
-  await dialog
-    .getByLabel("Document", { exact: true })
-    .fill("Try another ending.");
-  await button("Save changes").click();
+  await dialog.getByLabel("Text").fill("Try another ending.");
+  await button("Done", dialog).click();
+  await dialog.waitFor({ state: "hidden" });
   await page.reload();
-  await workspaceReady(page);
+  await boardReady(page);
+  await duration(22);
   assert.equal(
     await card("note1").locator("p").innerText(),
     "Try another ending.",
   );
-  assert.equal(await tile("asset1").locator(".asset-play").innerText(), "0:22");
-  await open("asset2", edit);
-  await duration(37);
-  await member("music1", "music");
-  await member("line1", "voice");
   assert.equal(
-    await card("note1").locator("p").innerText(),
+    await card("note2").locator("p").innerText(),
     "Keep the ending quiet.",
   );
-
-  // Redo a link after the workspace has undone creation of the linked asset.
-  // Each history restores only its own card, both pointing to the same board.
-  await home();
-  await create("Alt ending", "asset3");
-  const ref = await card("asset3").getAttribute("data-ref");
-  assert.ok(ref);
-  await open("asset1", demo);
-  await button("Assets").click();
-  await button("Link Alt ending", library).click();
-  await member("asset1", "shots");
-  await button("Undo").click();
-  assert.equal(await card("asset1").count(), 0);
-  await home();
-  await button("Undo").click();
-  assert.equal(await card("asset3").count(), 0);
-  await open("asset1", demo);
-  await button("Redo").click();
-  assert.equal(await card("asset1").count(), 1, "Redo must restore the link");
-  assert.equal(await card("asset1").getAttribute("data-ref"), ref);
-  await member("asset1", "shots");
-  await open("asset1", "Alt ending");
-  await button("Add a copy of The coast", source).click();
-  await duration(8);
-  await home();
-  assert.equal(await card("asset3").count(), 0);
-  await button("Redo").click();
-  assert.equal(await card("asset3").getAttribute("data-ref"), ref);
-  assert.equal(await tile("asset3").locator(".asset-play").innerText(), "0:08");
+  await card("asset2").locator('[title="Expand (Space)"]').click();
+  await duration(37);
+  assert.equal(await instance.getAttribute("aria-label"), demo);
+  // The 30-second bed loops once underneath the 37-second edit.
+  assert.deepEqual(
+    await clips("music").evaluateAll((els) => els.map((el) => el.dataset.id)),
+    ["music1", "music1"],
+  );
+  assert.match(
+    await clips("music").last().getAttribute("aria-description"),
+    /0:30 – 0:37/,
+  );
+  assert.equal(await clips("voice").count(), 1);
+  await tile("shot1").waitFor();
+  await tile("line1").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Workspace playback, navigation, library copies and links, sections, undo and persistence passed.",
+    "Composition playback, scratch space, linked edits, tracks, library copies, undo and persistence passed.",
   );
 } catch (error) {
   console.error(errors, await page.locator(".toast").allTextContents());

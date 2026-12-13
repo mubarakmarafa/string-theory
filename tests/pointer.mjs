@@ -1,28 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
-import { chromium, webkit } from "playwright";
-import { boardReady, solaURL } from "./board-ready.mjs";
+import { stringFlow } from "./string-flow.mjs";
 
 const safari = process.env.BROWSER === "webkit";
-const browser = safari
-  ? await webkit.launch()
-  : await chromium.launch({ channel: "chromium" });
-const page = await browser.newPage({
-  viewport: { width: 1440, height: 900 },
-  deviceScaleFactor: 2,
-});
-const button = (name) => page.getByRole("button", { name, exact: true });
-const card = page.locator("[data-id=shot2]");
+const { browser, page, open, button, key, route, errors, snap } =
+  await stringFlow({ safari, scale: 2 });
+const card = page.locator(".surface [data-id=shot6]");
 const cursor = page.locator(".canvas-pointer");
-const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
-const save = async (name) => {
-  if (!process.env.SCREENSHOTS) return;
-  mkdirSync(process.env.SCREENSHOTS, { recursive: true });
-  await page.screenshot({
-    path: process.env.SCREENSHOTS + "/pointer-" + name + ".png",
-  });
-};
+const save = (name) => snap("pointer-" + name);
 
 async function point() {
   const box = await card.boundingBox();
@@ -106,11 +90,8 @@ async function native(at, tab = page) {
 }
 
 try {
-  const status = (route) => route.fulfill({ json: { access: "open" } });
   await page.clock.install();
-  await page.route("**/api/studio", status);
-  await page.goto(solaURL);
-  await boardReady(page);
+  await open();
   // Reverse the pickup halfway through. The leading edge should stay on
   // the same curve instead of restarting from either finished silhouette.
   const origin = await point();
@@ -125,7 +106,7 @@ try {
         .matrixTransform(path.getScreenCTM());
       return edge.y;
     });
-  await page.keyboard.press("s");
+  await key("/");
   await page.clock.runFor(64);
   const halfway = await leadingEdge();
   assert.ok(
@@ -158,7 +139,11 @@ try {
   );
   await page.clock.runFor(420);
   await aligned("circle", origin);
-  await page.mouse.move(720, 830);
+  const cancel = await button("Cancel").boundingBox();
+  await page.mouse.move(
+    cancel.x + cancel.width / 2,
+    cancel.y + cancel.height / 2,
+  );
   await cursor.waitFor({ state: "hidden" });
   await page.mouse.move(origin.x, origin.y);
   await page.clock.runFor(32);
@@ -173,19 +158,36 @@ try {
     let at = await point();
     await aligned("arrow", at);
     if (!zoom) await save("arrow");
-    await page.keyboard.press("s");
+    await key("/");
     await page.mouse.move(125, 145);
     at = await point();
     await aligned("circle", at);
     if (!zoom) await save("circle");
     await page.mouse.click(at.x, at.y);
-    await page.locator(".strand[data-orbit=shot2]").waitFor();
+    await page.locator(".strand[data-orbit=shot6]").waitFor();
     await aligned("arrow", at);
     if (!zoom) await save("held");
     await page.keyboard.press("Escape");
     await page.locator(".paper").waitFor({ state: "hidden" });
   }
   assert.equal(zooms.size, 3);
+  // An intentional point in the drawer keeps the same cursor and hotspot.
+  await button("Assets").click();
+  await page.locator(".library-item").first().waitFor();
+  await page.waitForFunction(() => !document.documentElement.dataset.drawer);
+  await key("/");
+  const ref = page.locator(".library[data-planning] .library-item").first();
+  await ref.hover();
+  const rect = await ref.boundingBox();
+  const reference = {
+    x: Math.round(rect.x + rect.width / 2),
+    y: Math.round(rect.y + rect.height / 2),
+  };
+  await page.mouse.move(reference.x, reference.y);
+  await aligned("circle", reference);
+  await key("Escape");
+  await button("Assets").click();
+  await page.waitForFunction(() => !document.documentElement.dataset.drawer);
   const at = await point();
   await page.keyboard.down("Space");
   await native(at);
@@ -219,7 +221,7 @@ try {
   await native(over);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await point();
-  await page.keyboard.press("s");
+  await key("/");
   await aligned("circle", over);
   await page.keyboard.press("Escape");
   if (!safari) {
@@ -234,11 +236,10 @@ try {
     .getByRole("radio", { name: "On" })
     .click();
   await native(await point());
-  await page.reload();
-  await boardReady(page);
+  await open();
   await native(await point());
   const touch = await browser.newPage({ hasTouch: true, isMobile: true });
-  await touch.route("**/api/studio", status);
+  await touch.route("**/api/studio", route);
   await touch.goto(page.url());
   await touch.locator(".surface").waitFor();
   assert.ok(

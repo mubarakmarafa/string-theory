@@ -1,6 +1,6 @@
 # When should the board write back?
 
-I wanted to be able to work in a room where talking would be awkward. Now I pick up the string, put the pointer near a card and start typing. The moment I write, I’m also asking for the answer in writing.
+I wanted to be able to work in a room where talking would be awkward. Now I pick up the string, put the pointer near a card and start typing. The moment I write, I’m also asking for the answer in writing. The clip below shows the first pass. Today the words live on a [temporary pad](journal/README.md#same-shot-try-minus-five).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="journal/media/write-back.png">
@@ -13,11 +13,11 @@ The first letter remembers the card under the pointer. A deliberate selection ta
 
 I took samples from [PenGPT](https://github.com/greydanus/pengpt), adjusted the centre lines by hand and worked out how adjacent letters join. The [letter shapes](../src/handwritingPaths.ts) have a fixed drawing order. I leave a word’s dots and crosses until the pen lifts. The Rive strand gives its moving tip to an SVG stroke, then picks up from the end. There’s no handwriting model download or separate call to generate the lettering.
 
-A native text field handles editing, selection, paste and composition. Longer passages and complex scripts use ordinary text. With reduced motion the ink appears in place. The words stay on their board when I pan, zoom or go inside another asset. I can dismiss a pair without losing its place in History. Both are local to this session.
+A native text field handles editing, selection, paste and composition. Longer passages and complex scripts use ordinary text. With reduced motion the ink appears in place. Typing pauses the microphone. I can add a line with **Shift + Enter** or send with **Enter**. Closing the tool puts the pad away. The Convo log keeps the exchange for the session.
 
-I only noticed what happens to saved ink when I asked for [five more pictures at once](journal/README.md#three-directions). The longer edit took up the space I’d been writing in. When a change covers a question or answer, the board looks for a free margin with room for both. It tries the question above the answer first. I left pan and zoom alone. [The browser check](../tests/written-reflow.mjs) tries three consecutive exchanges at three window sizes.
+I initially kept the writing on the canvas. When I asked for [five more pictures at once](journal/README.md#three-directions), the edit took up the space I’d been writing in. I tried finding a free margin for the answer. That often put the first word a long way from my hand. The pad now opens close to where I start typing. I let it cover loose material while keeping the toolbar in reach. [The browser check](../tests/written-reflow.mjs) repeats three exchanges at three window sizes.
 
-**Working defaults.** The first lowercase **A**, **V** or **S** gets a brief window to become a word. On its own it can still be a shortcut. If I want to type slowly, I can begin with a space over the canvas. Once I’m writing, the field owns those keys. **Escape** drops the current draft. The [browser exercise](../tests/written-history.mjs) also checks that a failed request leaves the words available to retry.
+The only shortcut I need to remember to start is **/**. I can type slowly from the very first letter. **Esc** drops the current draft. The [browser exercise](../tests/written-history.mjs) also checks that a failed request leaves the words available to retry.
 
 ## The earlier question
 

@@ -1,0 +1,331 @@
+.track-face {
+  --ct-gap: 6px;
+  --ct-radius: 8px;
+  --ct-ink: var(--control-ink);
+  --ct-type: clamp(12px, 10.5px / var(--board-zoom), 24px);
+  --ct-target: clamp(28px, 24px / var(--board-zoom), 40px);
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  color: var(--ct-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+.track-face[data-mode="timeline"] {
+  --ct-radius: 5px;
+}
+.ct-scale {
+  margin-left: var(--rail);
+  height: var(--ruler);
+}
+.ct-ruler {
+  position: relative;
+  /* Use some of the gap above the ruler, keeping the first row fixed. */
+  bottom: 8px;
+  height: calc(100% + 8px);
+  container-type: inline-size;
+  overflow: hidden;
+  cursor: ew-resize;
+  color: var(--muted);
+  font-size: var(--ct-type);
+  line-height: 1;
+  font-weight: 520;
+}
+.ct-ruler[aria-disabled="true"] {
+  cursor: default;
+}
+.ct-tick,
+.ct-end {
+  position: absolute;
+  bottom: 0;
+  height: calc(1em + 7px);
+  white-space: nowrap;
+}
+.ct-tick > span {
+  /* Only paint complete labels, with a digit of air before the next. */
+  opacity: sign(var(--room) - var(--clock) - 1ch);
+}
+.ct-tick::before,
+.ct-tick i,
+.ct-end::before {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  width: 1px;
+  height: 4px;
+  background: #bababc;
+}
+.ct-tick i {
+  height: 3px;
+  background: #d3d3d5;
+}
+.ct-end,
+.ct-end::before {
+  right: 0;
+}
+.ct-rows {
+  display: grid;
+  gap: var(--ct-gap);
+}
+.ct-row {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: 100%;
+  align-items: center;
+}
+.ct-label,
+.track-face .ct-add {
+  width: var(--ct-target);
+  height: min(100%, var(--ct-target));
+  margin-left: min(0px, var(--rail) - 4px - var(--ct-target));
+  color: var(--ws-secondary);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 7px;
+}
+.track-face .ct-add:focus-visible {
+  outline-offset: -2px;
+}
+.ct-label svg,
+.ct-add svg {
+  width: clamp(16px, 14px / var(--board-zoom), 26px);
+  height: auto;
+  grid-area: 1 / 1;
+}
+.ct-add svg:last-child,
+.ct-add:is(:hover, :focus-visible) svg:first-child {
+  visibility: hidden;
+}
+.ct-add:is(:hover, :focus-visible) svg:last-child {
+  visibility: visible;
+}
+.ct-lane,
+.track-face .ct-empty {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ct-radius);
+  background: #00000009;
+  cursor: ew-resize;
+}
+.track-face .ct-empty {
+  color: var(--ws-secondary);
+  font-size: var(--reel-label);
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px dashed #d4d4d5;
+  cursor: pointer;
+}
+.track-face .ct-clip,
+.track-face .ct-clip:not(:disabled):is(:active, :hover) {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0;
+  display: block;
+  min-width: 3px;
+  border-radius: var(--ct-radius);
+  cursor: grab;
+  transform: none;
+  background: transparent;
+  touch-action: none;
+}
+.ct-face {
+  position: absolute;
+  inset: 0 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #e7e7e9;
+  color: #424245;
+  border-radius: inherit;
+  pointer-events: none;
+  transition:
+    box-shadow 160ms ease-out,
+    opacity 160ms ease-out,
+    filter 160ms ease-out;
+}
+.ct-clip:first-child .ct-face {
+  left: 0;
+}
+.ct-clip:last-of-type .ct-face {
+  right: 0;
+}
+.ct-row[data-lane="shots"] .ct-face {
+  background: #1e1e20;
+  color: var(--inverse-ink);
+  font-size: var(--ct-type);
+}
+.track-face[data-mode="storyboard"] .ct-row[data-lane="shots"] .ct-face {
+  margin: 0 2px;
+}
+.track-face[data-mode="storyboard"]
+  .ct-row[data-lane="shots"]
+  .ct-clip:first-child
+  .ct-face {
+  margin-left: 0;
+}
+.track-face[data-mode="storyboard"]
+  .ct-row[data-lane="shots"]
+  .ct-clip:last-child
+  .ct-face {
+  margin-right: 0;
+}
+.ct-second {
+  position: absolute;
+  inset: 0 0 0 50%;
+  border-left: 1px solid #ffffff80;
+}
+.ct-length {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  color: var(--inverse-ink);
+  font-size: min(1em, 18cqi);
+  line-height: 1.25;
+  padding: 2px max(5px, 0.32em);
+  background: #111113b8;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.ct-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+  font-size: var(--ct-type);
+  line-height: 1.2;
+}
+.ct-face .library-wave {
+  width: calc(100% - 8px);
+  height: 24px;
+  color: var(--ws-secondary);
+}
+.ct-face .library-wave path {
+  stroke-width: 1.8;
+}
+.ct-row[data-lane="voice"] .ct-face {
+  background: #dddedf;
+}
+.ct-row[data-lane="voice"] .library-wave {
+  color: #3d3d41;
+}
+.ct-face .ct-warning {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  transform: translateY(-50%);
+  padding: 2px;
+  color: #603d08;
+  background: #fff0c9;
+  border-radius: 5px;
+  width: 20px;
+  height: 20px;
+}
+.ct-clip[data-warning] .ct-face {
+  background: #fff0c9;
+  color: #603d08;
+}
+.ct-clip[data-muted] .library-wave {
+  opacity: 0.4;
+}
+.ct-clip:is(:hover, [data-hover]) .ct-face {
+  filter: brightness(0.91);
+}
+.ct-clip[aria-current] .ct-face {
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 2.5px #75757a;
+}
+.ct-clip[aria-pressed="true"] .ct-face {
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 3.5px var(--ct-ink);
+}
+.ct-clip:is([aria-pressed="true"], [aria-current], :focus-visible) {
+  z-index: 1;
+}
+.ct-clip[data-moving] .ct-face {
+  opacity: 0.5;
+}
+.ct-playbar {
+  position: absolute;
+  inset: calc(var(--ruler) - 7px) 0 -2px var(--rail);
+  pointer-events: none;
+  z-index: 2;
+}
+.ct-playbar > i,
+.ct-insert {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ct-ink);
+  box-shadow: 0 0 0 1px #ffffffce;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.ct-playbar > i::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 10px;
+  height: 9px;
+  clip-path: polygon(0 0, 100% 0, 100% 48%, 50% 100%, 0 48%);
+  background: var(--ct-ink);
+}
+.ct-insert {
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  border-radius: 2px;
+  z-index: 3;
+}
+.ct-insert span,
+.ct-away {
+  pointer-events: none;
+  white-space: nowrap;
+  position: absolute;
+  font-style: normal;
+  top: -4px;
+  transform: translate(-50%, -100%);
+  padding: 4px 8px;
+  background: var(--ct-ink);
+  color: white;
+  border-radius: 7px;
+  box-shadow: var(--raised);
+}
+.ct-away {
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.track-face[data-edit] .ct-playbar {
+  opacity: 0.35;
+}
+.track-face[data-edit] .ct-clip:not(:disabled):active {
+  cursor: grabbing;
+}
+@container (width < 3.5em) {
+  .ct-length {
+    display: none;
+  }
+}
+@container (width < 24px) {
+  .ct-face .library-wave {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-face {
+    transition: none;
+  }
+}

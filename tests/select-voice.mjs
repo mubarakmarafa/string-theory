@@ -15,7 +15,14 @@ const page = await browser.newPage({
   permissions: ["microphone"],
 });
 page.setDefaultNavigationTimeout(60000);
+page.setDefaultTimeout(8000);
 const host = solaURL;
+const press = (key) => page.keyboard.press(key);
+const tool = (name) =>
+  page.locator(".dock").getByRole("button", { name, exact: true });
+const recording = page.locator(".dock.plan .recording");
+const selection = page.locator(".dock.plan [data-targets]");
+let timings = [];
 const card = (id) => page.locator('[data-id="' + id + '"]');
 const errors = [],
   plans = [];
@@ -45,22 +52,27 @@ async function directVoice(ids, name) {
   await page.waitForTimeout(860);
   await save(name + "-selected");
 
-  // Parking the pointer elsewhere before V is not a new pointing gesture.
+  // Parking the pointer elsewhere before pickup is not a new pointing gesture.
   await card("shot4").hover();
-  await page.keyboard.press("v");
-  await page.locator(".recording").waitFor({ timeout: 5000 });
+  await press("/");
+  await recording.waitFor();
   await page.waitForTimeout(700);
   assert.equal(await page.locator(".strand" + orbit).count(), 1);
-  assert.match(await page.locator(".user-words").innerText(), /when you stop/);
+  assert.equal(await selection.getAttribute("data-targets"), ids.join(" "));
   await save(name + "-listening");
-  await page.keyboard.press("v");
-  await page.getByText(transcript, { exact: true }).waitFor({ timeout: 5000 });
+  await tool("Mute microphone").click();
+  await page
+    .getByRole("textbox", { name: "Edit transcript" })
+    .filter({ hasText: transcript })
+    .waitFor();
   assert.equal(recordings, sent + 1);
   assert.equal(plans.length, sent);
   let expected = transcript;
   if (name === "single") {
     const field = page.getByRole("textbox", { name: "Edit transcript" });
     await field.fill("An accidental change");
+    await field.press("/");
+    assert.match(await field.textContent(), /\//);
     await field.press("Escape");
     assert.equal(await field.textContent(), transcript);
     await field.fill("Use a warmer ");
@@ -70,7 +82,7 @@ async function directVoice(ids, name) {
     assert.equal(await page.locator(".recording").count(), 0);
     assert.equal(plans.length, sent);
   }
-  await page.keyboard.press("Enter");
+  await press(name === "single" ? "Enter" : "/");
   await page.locator(".paper.review").waitFor({ timeout: 5000 });
   assert.equal(plans.length, sent + 1);
   const { marks, speech } = plans.at(-1);
@@ -101,11 +113,11 @@ try {
   await page.route("**/api/studio", (route) => {
     const body = route.request().postDataJSON();
     // If live access is interrupted, the local recording still submits once.
-    if (["voiceSession", "captionSession"].includes(body.action))
+    if (body.action === "captionSession")
       return route.fulfill({ status: 502, json: { error: "Service offline" } });
     if (body.action === "listen") {
       recordings++;
-      return route.fulfill({ json: { text: transcript } });
+      return route.fulfill({ json: { text: transcript, words: timings } });
     }
     if (body.action === "direct") {
       plans.push(body);
@@ -128,11 +140,10 @@ try {
         },
       });
     }
-    if (body.action === "speak")
-      return route.fulfill({
-        path: "public/take-0-1.mp3",
-        contentType: "audio/mpeg",
-      });
+    if (body.action !== "status") {
+      errors.push("Unexpected action " + body.action);
+      return route.abort();
+    }
     const access =
       locked && !route.request().headers()["x-demo"] ? "locked" : "open";
     return route.fulfill({ json: { access } });
@@ -140,14 +151,15 @@ try {
   await page.goto(host);
   await boardReady(page);
   await card("line1").click();
-  await page.keyboard.press("Meta+i");
+  await card("line1").press("Space");
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
   await editor.press("v");
   await editor.press("Shift+KeyV");
   assert.equal(await editor.inputValue(), "vV");
   await editor.press("a");
-  assert.equal(await editor.inputValue(), "vVa");
+  await editor.press("/");
+  assert.equal(await editor.inputValue(), "vVa/");
   assert.equal(await page.locator(".paper.annotating").count(), 0);
   assert.equal(await page.locator(".recording").count(), 0);
   assert.equal(await page.evaluate(() => window.micRequests), 0);
@@ -159,47 +171,89 @@ try {
   await boardReady(page);
   // Reverse DOM order to check the group preserves the user's sequence.
   await directVoice(["line3", "line2"], "group");
-  // Unlocking keeps the selection, but a blocked V cannot start a recording.
+  // A fresh hover while speaking contributes timed context alongside the
+  // original selection, without adding a second microphone or a Shift-click.
+  await page.reload();
+  await boardReady(page);
+  await card("line2").click();
+  await page.mouse.move(45, 130);
+  transcript = "Keep the read over this picture and that one.";
+  timings = [
+    { start: 0, text: "Keep the read over this picture " },
+    { start: 1.4, text: "and that one." },
+  ];
+  await press("/");
+  await recording.waitFor();
+  for (const id of ["shot1", "shot3"]) {
+    const box = await card(id).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator('.dock.plan [data-targets~="' + id + '"]').waitFor();
+  }
+  await page.waitForTimeout(800);
+  await press("Enter");
+  await page.locator(".dock.review").waitFor();
+  assert.equal(await page.evaluate(() => window.micRequests), 1);
+  const directed = plans.at(-1);
+  assert.deepEqual(
+    directed.speech[0].focus.map((f) => f.id),
+    ["shot1", "shot3"],
+  );
+  assert.deepEqual(
+    directed.marks.map((m) => [m.kind, m.through, m.speech]),
+    [
+      ["group", ["line2"], [transcript]],
+      ["hover", ["shot1"], ["Keep the read over this picture"]],
+      ["hover", ["shot3"], ["and that one."]],
+    ],
+  );
+  timings = [];
+
+  // A locked pickup keeps its target. Only granting access to the active
+  // request may start this microphone, and it must happen exactly once.
   locked = true;
   await page.reload();
   await boardReady(page);
-  await page.waitForSelector(".unlock");
   await card("line2").click();
-  await page.keyboard.press("v");
+  await press("/");
+  await tool("Unlock live tools").click();
   const code = page.getByLabel("Private demo code");
-  await code.waitFor({ timeout: 5000 });
+  await code.waitFor();
   assert.equal(await page.evaluate(() => window.micRequests), 0);
   await code.fill("test-only");
   await code.press("Enter");
-  await code.waitFor({ state: "hidden", timeout: 5000 });
-  await page.locator(".tools .voice").click({ timeout: 5000 });
-  await page.locator(".recording").waitFor({ timeout: 5000 });
+  await code.waitFor({ state: "hidden" });
+  await recording.waitFor();
   assert.equal(await page.evaluate(() => window.micRequests), 1);
-  await page.locator(".strand[data-orbit=line2]").waitFor({ timeout: 5000 });
-  await page.keyboard.press("Escape");
-  assert.equal(plans.length, 2);
-  assert.equal(recordings, 2);
-  // A factual question keeps its selected card, ready for a short follow-up.
+  await page.locator(".strand[data-orbit=line2]").waitFor();
+  await press("Escape");
+  assert.equal(plans.length, 3);
+  assert.equal(recordings, 3);
+
+  // A factual question keeps its selected card for a follow-up. Returning
+  // to the collapsed composition starts with that composition as context.
   locked = false;
   await page.reload();
   await boardReady(page);
   answer = true;
   async function ask(text) {
     transcript = text;
-    await page.keyboard.press("v");
-    await page.locator(".recording").waitFor();
-    await page.waitForTimeout(590);
-    await page.keyboard.press("v");
-    await page.locator(".user-words").filter({ hasText: text }).waitFor();
-    await page.keyboard.press("Enter");
-    await page.locator(".hint.answer").waitFor();
+    await press("/");
+    await recording.waitFor();
+    await page.waitForTimeout(700);
+    await press("/");
+    await page
+      .locator(".dock.done .request-line")
+      .filter({ hasText: text })
+      .waitFor();
+    assert.equal(
+      await page.locator(".dock.done .agent-line").innerText(),
+      "Leo is the deeper voice.",
+    );
+    assert.equal(await page.locator(".dock.done .end-call").count(), 0);
   }
   await card("line2").click();
   await ask("Which voice is deeper?");
   assert.equal(await card("line2").getAttribute("aria-pressed"), "true");
-  await page.locator(".strand[data-orbit]").waitFor({ state: "detached" });
-  assert.ok(!(await page.getByLabel("Undo", { exact: true }).isEnabled()));
-  assert.equal(await page.locator(".recall").count(), 0);
   await ask("What was the name again?");
   assert.deepEqual(plans.at(-1).previous, {
     request: "Which voice is deeper?",
@@ -207,15 +261,22 @@ try {
     focus: ["line2"],
     status: "answered",
   });
-  await page.getByRole("button", { name: "Back to parent board" }).click();
-  await card("asset1").waitFor();
-  await page.waitForFunction(() => !document.documentElement.dataset.travel);
+  await tool("Back to tools").click();
+  assert.equal(await tool("Undo").isEnabled(), false);
+  await page.locator('.reel-header button[aria-label^="Collapse"]').click();
+  await page
+    .locator('.reel-face[aria-expanded="false"][aria-pressed="true"]')
+    .waitFor();
+  await page.mouse.move(45, 130);
   await ask("How long is this spot?");
   assert.equal(plans.at(-1).previous, undefined);
-  assert.equal(plans.at(-1).marks.length, 0);
+  assert.deepEqual(
+    plans.at(-1).marks.map((m) => m.through),
+    [["asset1"]],
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Direct voice for singles and groups, Enter, text editing and locked access passed.",
+    "Selected and pointed speech, editable words, unlock and composition context passed.",
   );
 } finally {
   await browser.close();

@@ -1,0 +1,75 @@
+.inline-card {
+  position: fixed;
+  z-index: 18;
+}
+.surface:not([data-gesture]) .workspace-board .tile:not(.dragged) {
+  transition:
+    translate var(--board-travel),
+    transform var(--board-travel),
+    left var(--board-travel),
+    top var(--board-travel),
+    width var(--board-travel),
+    height var(--board-travel);
+}
+.inline-card .note-detail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 18px;
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 1px #12121618,
+    0 8px 14px #1212160c,
+    0 24px 68px #12121619;
+  border: none;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ws-ink);
+  outline: none;
+}
+.inline-card .note-detail[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.note-detail > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.note-detail > div button {
+  width: 34px;
+  padding: 0;
+}
+.note-detail > div svg {
+  width: 16px;
+}
+.note-detail input,
+.note-detail textarea {
+  border: 0;
+  background: #f5f5f6;
+  color: inherit;
+  box-shadow: none;
+  margin: 0;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font: inherit;
+}
+.note-detail input {
+  font-weight: 580;
+}
+.note-detail textarea {
+  flex: 1;
+  min-height: 60px;
+  resize: none;
+  font-weight: 430;
+}
+.note-detail .dark {
+  align-self: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface:not([data-gesture]) .workspace-board .tile:not(.dragged) {
+    transition: none;
+  }
+}

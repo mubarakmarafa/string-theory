@@ -1,0 +1,403 @@
+import {
+  Clapperboard,
+  ChevronDown,
+  ChevronUp,
+  AudioLines,
+  Play,
+  Pause,
+  LoaderCircle,
+  SlidersHorizontal,
+  Download,
+  X,
+  Plus,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CompositionTracks } from "./CompositionTracks";
+import { CompositionPicture } from "./CompositionPicture";
+import { Photo } from "./Photo";
+import { ArtworkStack } from "./Artwork";
+import { composition, type Resolve } from "./composition";
+import { coverShot } from "./workspace";
+import {
+  barHeight,
+  foldedSize,
+  frameMargin,
+  screenHeight,
+  tracksTop,
+} from "./surfaceLayout";
+import { type AssetCard, type Board, preciseTime } from "./model";
+import type { Player } from "./AssetFace";
+import { cropStyle } from "./frames.mjs";
+import { poster } from "./photos";
+import { lookStyle } from "./Photo";
+import type { ComponentProps, CSSProperties } from "react";
+import "./composition-section.css";
+
+export type TrackControls = Omit<
+  ComponentProps<typeof CompositionTracks>,
+  | "closing"
+  | "seconds"
+  | "seek"
+  | "reads"
+  | "playing"
+  | "board"
+  | "resolve"
+  | "picked"
+  | "inspect"
+  | "focus"
+  | "change"
+>;
+type Props = TrackControls & {
+  asset: AssetCard;
+  board: Board;
+  content: Board;
+  resolve: Resolve;
+  player: Player;
+  open: boolean;
+  picked: string[];
+  focus: string;
+  inspect: (id: string) => void;
+  change: (b: Board) => void;
+  details: (id: string) => void;
+};
+function coverFrame(board: Board, resolve: Resolve, asset: AssetCard) {
+  const { pictures, layers } = composition(board, resolve, asset.frame);
+  const cover = coverShot(board);
+  const picture = pictures.find((p) => p.shot === cover) ?? pictures[0];
+  if (!picture)
+    return (
+      <span className="reel-empty">
+        {asset.duration ? <AudioLines /> : <Clapperboard />}
+        {asset.description && <span>{asset.description}</span>}
+      </span>
+    );
+  return (
+    <>
+      {asset.frame ? (
+        <img
+          className="frame-poster"
+          draggable={false}
+          src={poster(picture.shot.image)}
+          alt=""
+          style={{
+            ...lookStyle(picture.shot.look),
+            ...cropStyle(picture.crop),
+          }}
+        />
+      ) : (
+        <Photo image={picture.shot.image} look={picture.shot.look} />
+      )}
+      <ArtworkStack
+        layers={layers}
+        seconds={(picture.start + picture.end) / 2}
+      />
+    </>
+  );
+}
+
+// Saving uses the same source edit and framing as this preview. Changing
+// which composition is open releases the encoder and its audio graph.
+function SaveReview({
+  content,
+  asset,
+  resolve,
+  notice,
+}: Pick<Props, "content" | "asset" | "resolve" | "notice">) {
+  const job = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<number>();
+  useEffect(() => () => job.current?.abort(), []);
+  const saving = progress !== undefined;
+  async function save() {
+    if (job.current) {
+      job.current.abort();
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    job.current = controller;
+    setProgress(0);
+    notice("Saving a review video. Keep this tab visible.");
+    try {
+      const { downloadReviewVideo } = await import("./reviewVideo");
+      signal.throwIfAborted();
+      await downloadReviewVideo(content, {
+        signal,
+        resolve,
+        frame: asset.frame,
+        title: asset.name,
+        onProgress: (fraction) => setProgress(Math.round(fraction * 100)),
+      });
+      notice("Video ready. Check your downloads.");
+    } catch (error) {
+      if (!signal.aborted)
+        notice(
+          error instanceof Error
+            ? error.message
+            : "Couldn’t save the video. Please try again.",
+        );
+    } finally {
+      job.current = null;
+      setProgress(undefined);
+    }
+  }
+  return (
+    <button
+      className="save-review"
+      data-saving={saving || undefined}
+      aria-label={saving ? "Cancel video export" : "Download review video"}
+      title={saving ? "Cancel video export" : "Download review video"}
+      onClick={() => {
+        if (job.current) notice("Video export cancelled.");
+        void save();
+      }}
+    >
+      {saving ? (
+        <>
+          <span>{progress}%</span>
+          <X />
+        </>
+      ) : (
+        <Download />
+      )}
+    </button>
+  );
+}
+
+export function CompositionSection({
+  asset,
+  board,
+  content,
+  resolve,
+  player,
+  open,
+  picked,
+  focus,
+  inspect,
+  details,
+  change,
+  ...tracks
+}: Props) {
+  const [cue, park] = useState<{ seconds: number; selecting: boolean }>();
+  // Keep the outgoing rows painted inside the shrinking frame. They lose
+  // their hit targets immediately, including when another film opens.
+  const section = useRef<HTMLDivElement>(null);
+  const [rows, showRows] = useState(open);
+  useLayoutEffect(() => {
+    if (open) return showRows(true);
+    if (!rows) return;
+    const fold = section.current?.parentElement
+      ?.getAnimations()
+      .find(
+        (a) => "transitionProperty" in a && a.transitionProperty === "height",
+      );
+    if (!fold) return showRows(false);
+    let current = true;
+    const retire = () => {
+      if (current) showRows(false);
+    };
+    void fold.finished.then(retire, retire);
+    return () => {
+      current = false;
+    };
+  }, [open, rows]);
+  const { name, id, duration } = asset;
+  const playing = player.playing === id || (open && player.playing === "board");
+  const t =
+    playing && !player.preparing
+      ? player.elapsed
+      : Math.min(duration, cue?.seconds ?? 0);
+  useEffect(() => park(undefined), [duration, asset.ref]);
+  function seek(seconds: number, selecting = false) {
+    if (playing) player.stop();
+    park({ seconds: Math.max(0, Math.min(duration, seconds)), selecting });
+  }
+  // Preserve the painted frame on pickup. A later instruction can refer
+  // to a ruler position even when the composition has already been paused.
+  useLayoutEffect(() => {
+    if (
+      !player.monitor ||
+      (!playing && (!cue || cue.selecting || player.playing)) ||
+      player.preparing
+    )
+      return;
+    const frame = { id: open ? "board" : id, seconds: t, pause: () => seek(t) };
+    player.monitor.current = frame;
+    return () => {
+      if (player.monitor.current === frame) player.monitor.current = null;
+    };
+  }, [
+    player.monitor,
+    player.playing,
+    player.preparing,
+    playing,
+    cue,
+    open,
+    id,
+    t,
+  ]);
+  function toggle() {
+    if (playing) {
+      seek(t);
+      return;
+    }
+    player.play(open ? "board" : id, t >= duration - 0.03 ? 0 : t);
+    park(undefined);
+  }
+  const mode = open ? "Collapse" : "Expand";
+  const format = asset.frame?.format ?? "16:9";
+  const inset = open ? frameMargin : 10;
+  const header = open ? barHeight : 44;
+  // Keep both endpoints explicit. Removing the tracks must not release
+  // their space to the picture while its parent is still folding.
+  const height = open
+    ? screenHeight
+    : foldedSize(asset).height - header - inset;
+  return (
+    <div
+      ref={section}
+      className="reel"
+      style={
+        {
+          "--shell-pad": inset + "px",
+          "--reel-bar": header + "px",
+          "--reel-screen": height + "px",
+          "--tracks-gap": tracksTop - barHeight - screenHeight + "px",
+        } as CSSProperties
+      }
+      data-expanded={open || undefined}
+      data-drop={!!tracks.drop || undefined}
+      data-format={format}
+    >
+      <div
+        className="reel-face"
+        role="button"
+        tabIndex={0}
+        data-id={id}
+        data-ref={asset.ref}
+        data-format={asset.frame?.format}
+        aria-pressed={picked.includes(id)}
+        aria-expanded={open}
+        aria-keyshortcuts="Space"
+        aria-label={name}
+        onClick={(e) => {
+          if (!e.detail && !(e.target as Element).closest("button"))
+            tracks.select(id, e.shiftKey);
+        }}
+        onDoubleClick={(e) => {
+          if (!e.shiftKey && !(e.target as Element).closest("button"))
+            inspect(id);
+        }}
+      >
+        <div className="reel-header">
+          <Clapperboard aria-hidden />
+          <strong title={name}>{asset.frame ? content.title : name}</strong>
+          {open && (
+            <span>
+              {asset.count === 1
+                ? "1 shot"
+                : asset.count
+                  ? asset.count + " shots"
+                  : "Composition"}
+            </span>
+          )}
+          <span className="spacer" />
+          {asset.frame && <span>{format}</span>}
+          {open && asset.count > 0 && duration > 0 && (
+            <SaveReview
+              content={content}
+              asset={asset}
+              resolve={resolve}
+              notice={tracks.notice}
+            />
+          )}
+          {open && (
+            <button
+              aria-label={"Composition settings for " + name}
+              title={asset.frame ? "Framing and layout" : "Composition details"}
+              onClick={() => details(id)}
+            >
+              <SlidersHorizontal />
+            </button>
+          )}
+          <button
+            aria-label={mode + " " + name}
+            title={mode + " (Space)"}
+            onClick={() => inspect(id)}
+          >
+            {open ? <ChevronUp /> : <ChevronDown />}
+          </button>
+        </div>
+        <div
+          className="reel-screen"
+          data-seconds={cue != null || playing ? t : undefined}
+        >
+          <div
+            className="reel-picture"
+            style={{ aspectRatio: format.replace(":", "/") }}
+          >
+            {duration > 0 &&
+            asset.count > 0 &&
+            (cue != null || (playing && !player.preparing)) ? (
+              <CompositionPicture
+                board={content}
+                frame={asset.frame}
+                seconds={Math.min(t, duration - 0.003)}
+                resolve={resolve}
+                clips={player.clips}
+                paused={!playing || player.preparing}
+                prime={playing}
+              />
+            ) : (
+              coverFrame(content, resolve, asset)
+            )}
+          </div>
+          {duration > 0 ? (
+            <button
+              className="reel-transport"
+              aria-label={(playing ? "Pause " : "Play ") + name}
+              title={playing ? "Pause" : "Play composition"}
+              onClick={toggle}
+            >
+              {playing && player.preparing ? (
+                <LoaderCircle className="cut-loading" />
+              ) : playing ? (
+                <Pause fill="currentColor" />
+              ) : (
+                <Play fill="currentColor" />
+              )}
+              {playing || cue != null ? preciseTime(t) + " / " : ""}
+              {preciseTime(duration)}
+            </button>
+          ) : open ? (
+            <button className="reel-fill" onClick={() => tracks.add?.("shots")}>
+              <Plus />
+              Add media
+            </button>
+          ) : null}
+          {!open && playing && (
+            <i
+              className="reel-progress"
+              style={{ transform: "scaleX(" + t / duration + ")" }}
+            />
+          )}
+        </div>
+      </div>
+      {(open || rows) && (
+        <CompositionTracks
+          {...tracks}
+          closing={!open}
+          board={open ? board : content}
+          resolve={resolve}
+          picked={picked}
+          focus={focus}
+          inspect={inspect}
+          change={change}
+          seconds={t}
+          seek={seek}
+          playing={playing}
+          reads={playing ? player.reads : undefined}
+        />
+      )}
+    </div>
+  );
+}

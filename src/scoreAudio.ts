@@ -42,6 +42,7 @@ function schedule(
   buffer: AudioBuffer,
   reads: ReadInterval[],
   from: number,
+  destination: AudioNode = clock.destination,
 ) {
   const { start, end, offset, volume, cross, envelope } = bed;
   const source = clock.createBufferSource(),
@@ -86,8 +87,8 @@ function schedule(
       ],
       at,
     );
-    level.connect(output).connect(clock.destination);
-  } else level.connect(clock.destination);
+    level.connect(output).connect(destination);
+  } else level.connect(destination);
   source.start(Math.max(0, origin + at), offset + at - start);
   source.stop(Math.max(0, origin + end));
   return update;
@@ -97,8 +98,9 @@ export async function prepareScore(
   beds: Bed[],
   signal: AbortSignal,
   clips: Map<string, string>,
+  output?: { clock: AudioContext; destination: AudioNode },
 ) {
-  if (!beds.length)
+  if (!beds.length && !output)
     return (_reads: ReadInterval[], from: number) => {
       const origin = performance.now();
       return {
@@ -106,8 +108,10 @@ export async function prepareScore(
         update: (_music: MusicCard) => {},
       };
     };
-  const clock = new AudioContext();
-  signal.addEventListener("abort", () => void clock.close(), { once: true });
+  // A recording supplies its own clock and routes the mix away from the speakers.
+  const clock = output?.clock ?? new AudioContext();
+  if (!output)
+    signal.addEventListener("abort", () => void clock.close(), { once: true });
   const buffers = new Map<string, AudioBuffer>();
   const loading = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
   const files = new Set(beds.map((b) => b.file));
@@ -167,6 +171,7 @@ export async function prepareScore(
         buffers.get(bed.file)!,
         reads,
         from,
+        output?.destination,
       );
       if (bed.music && !bed.scope)
         mixers.push((song) => {

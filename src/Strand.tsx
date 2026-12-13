@@ -8,7 +8,6 @@ import { strandInk } from "./strandInk";
 import { CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
-import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
 import { coil, stillOrbit, track, Traveller, tail } from "./thread";
@@ -21,8 +20,6 @@ type Props = {
   history: boolean;
   pen: { readonly current: Point | null };
   tune: Tuning;
-  marquee?: Rect;
-  annotating: boolean;
   pointing: boolean;
   pointerPaused: boolean;
   cursor: { current: Point | null };
@@ -68,10 +65,28 @@ export function Strand(props: Props) {
     // through a reply or a reversal without measuring the layout at rest.
     const dock = el.closest("main")!.querySelector<HTMLElement>(".dock")!;
     const sheet = el.closest("main")!.querySelector<HTMLElement>(".surface")!;
-    let paneRight = sheet.getBoundingClientRect().right;
+    let pane = sheet.getBoundingClientRect();
     let measureOpening = true;
+    // The shelf can slide underneath the last Rive frame between paints.
+    // Register the resting ink with its button on those intervening frames.
+    // This translation never applies to a travelling or picked-up strand.
+    let prepared: DOMRect | undefined;
+    let painted: DOMRect | undefined;
+    function registerOpening() {
+      const target =
+        painted && dock.querySelector(".pull")?.getBoundingClientRect();
+      if (!painted || !target) {
+        el.style.removeProperty("translate");
+        return;
+      }
+      const dx = target.x + (target.width - painted.width) / 2 - painted.x;
+      const dy = target.y + (target.height - painted.height) / 2 - painted.y;
+      el.style.translate =
+        Math.abs(dx) + Math.abs(dy) > 0.1 ? dx + "px " + dy + "px" : "";
+    }
     const opening = new ResizeObserver(() => {
       measureOpening = true;
+      if (painted) registerOpening();
     });
     opening.observe(dock);
     opening.observe(sheet);
@@ -86,7 +101,13 @@ export function Strand(props: Props) {
       stateMachine: "Draw",
       autoBind: true,
       layout: new Layout({ fit: Fit.Fill }),
-      onAdvance: ink.advance,
+      onAdvance() {
+        ink.advance();
+        if (painted !== prepared) {
+          painted = prepared;
+          registerOpening();
+        }
+      },
       onLoad() {
         resize();
         const vm = rive.viewModelInstance!;
@@ -113,10 +134,9 @@ export function Strand(props: Props) {
         let button: Element | null = null;
         let disc: DOMRect | undefined;
         let bounds = dock.getBoundingClientRect();
-        let lift = 0;
+        let lift = 0,
+          docked = 1;
         let route: ReturnType<typeof track> | undefined;
-        let box: ReturnType<typeof track> | undefined,
-          lastBox: Rect | undefined;
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
@@ -127,28 +147,6 @@ export function Strand(props: Props) {
           const state = latest.current;
           const { phase, marks, pointer, live, areas } = state;
           const boxes = areas.current;
-          if (state.marquee !== lastBox) {
-            dirty = true;
-            lastBox = state.marquee;
-            const r = lastBox;
-            box = r
-              ? track(
-                  new DOMRect(
-                    r.x,
-                    r.y,
-                    Math.max(1, r.width),
-                    Math.max(1, r.height),
-                  ),
-                  [],
-                  [],
-                  0,
-                  9,
-                  "marquee",
-                  true,
-                )
-              : undefined;
-            el.toggleAttribute("data-marquee", !!box);
-          }
           const { orb, string } = state.tune;
           const controls = [
             state.sidebar,
@@ -173,7 +171,7 @@ export function Strand(props: Props) {
           }
           if (measureOpening || dirty) {
             bounds = dock.getBoundingClientRect();
-            paneRight = sheet.getBoundingClientRect().right;
+            pane = sheet.getBoundingClientRect();
             measureOpening = false;
             if (phase === "idle") dirty = true;
           }
@@ -198,9 +196,9 @@ export function Strand(props: Props) {
             frozen.length = 0;
             if (phase === "idle") {
               button = dock.querySelector(".pull");
-              disc = dock
-                .querySelector(".dock-center")
-                ?.getBoundingClientRect();
+              disc = (
+                button ?? dock.querySelector(".dock-center")
+              )?.getBoundingClientRect();
               if (!button) lift = 0;
             }
           }
@@ -240,18 +238,20 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
-          const inHistory =
-            state.history &&
+          // Crossing either edge releases the visible wrap while keeping
+          // the selection itself intact. A side panel can supply context
+          // even when a card underneath it extends beyond the canvas.
+          const inPanel =
+            state.sidebar &&
             phase === "plan" &&
             !!pointerPoint &&
-            pointerPoint.x > paneRight;
-          if (inHistory !== el.hasAttribute("data-in-history"))
-            el.toggleAttribute("data-in-history", inHistory);
+            (pointerPoint.x < pane.left || pointerPoint.x > pane.right);
           const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.
           const p =
             pointerPoint &&
+            !inPanel &&
             !stroke &&
             phase === "plan" &&
             pointerPoint.x > bounds.left - clearance &&
@@ -262,10 +262,13 @@ export function Strand(props: Props) {
               : pointerPoint;
 
           // Only the annotation tool leaves freehand ink.
-          const preview = drawing && state.annotating ? stroke : null;
+          const preview = drawing ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
-            if (["point", "hover", "link", "group"].includes(mark.kind))
+            if (
+              ["point", "hover", "group"].includes(mark.kind) ||
+              (mark.kind === "link" && mark.shape !== "arrow")
+            )
               continue;
             const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
@@ -297,18 +300,18 @@ export function Strand(props: Props) {
           const target = marks.at(-1);
           const chosen =
             phase !== "idle" &&
+            !inPanel &&
             !state.pointing &&
             (target?.kind === "group" || target?.kind === "point")
               ? target.through
               : [];
-          const cursor = state.arranging ? null : state.cursor.current;
-          const over = cursor ? (hit(cursor, boxes) ?? "") : "";
+          const cursor =
+            state.arranging || inPanel ? null : state.cursor.current;
+          const over = cursor
+            ? (hit(cursor, boxes, 0, !chosen.length) ?? "")
+            : "";
           const free =
-            phase === "plan" &&
-            !box &&
-            !state.annotating &&
-            !drawing &&
-            !chosen.length;
+            phase === "plan" && !inPanel && !drawing && !chosen.length;
           const { hover, magnet: pull } = state.tune;
           if (!free) {
             entered = hovering = "";
@@ -320,8 +323,7 @@ export function Strand(props: Props) {
             if (t - changedAt >= (over ? hover.delay : hover.release))
               hovering = over;
           }
-          const anchored =
-            chosen.length > 0 && !drawing && !box && !state.annotating;
+          const anchored = chosen.length > 0 && !drawing;
           const attract = anchored && phase === "plan";
           const candidate =
             attract && over && !chosen.includes(over) ? over : "";
@@ -343,9 +345,11 @@ export function Strand(props: Props) {
                 ? [destination]
                 : [];
           const key = ids.join(" ");
-          const wrap = anchored || !!hovering;
+          const wrap = anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
+            hovering ? boxes.get(hovering)?.x : "",
+            hovering ? boxes.get(hovering)?.y : "",
             string.gap,
             string.rounding,
             string.tautness,
@@ -414,8 +418,6 @@ export function Strand(props: Props) {
             // The pen draws the stroke itself. Keep the traveller at its
             // moving endpoint so pickup and return share the same line.
             strand.follow(nib);
-          } else if (box) {
-            path = strand.enclose(box);
           } else if (phase === "idle" && disc && !route) {
             const center = {
               x: disc.x + disc.width / 2,
@@ -437,7 +439,7 @@ export function Strand(props: Props) {
             )
               strand.rest(path);
             else path = strand.home(t, path);
-          } else if (drawing && state.annotating) {
+          } else if (drawing) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
             if (reduced) {
@@ -464,12 +466,11 @@ export function Strand(props: Props) {
           if (strand.returning !== el.hasAttribute("data-returning"))
             el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
-          const atRest =
-            phase === "idle" && !strand.returning && !route && !box;
+          const atRest = phase === "idle" && !strand.returning && !route;
           if (path.length) {
             // Long wraps share a few adjacent Rive slots to keep tight turns
             // intact. Each slot ends exactly where the next one begins.
-            const extent = box?.length ?? (route?.wrap ? route.length : 0);
+            const extent = route?.wrap ? route.length : 0;
             const pieces = Math.min(
               tip - used + 1,
               Math.max(1, Math.ceil(extent / 720)),
@@ -520,13 +521,28 @@ export function Strand(props: Props) {
               t,
               energy,
             );
-            const width = atRest
+            let width = atRest
               ? 2.25 + lift * 0.4
               : busy
                 ? 3.3
-                : box || route?.wrap
+                : route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65;
+            if (orb.shape === "mic" && disc) {
+              // The small microphone needs a finer line. Let it thicken
+              // during pickup and slim down as it reaches the button again.
+              const tip = path.at(-1)!;
+              const home =
+                phase === "idle" &&
+                tip.x >= disc.left &&
+                tip.x <= disc.right &&
+                tip.y >= disc.top &&
+                tip.y <= disc.bottom;
+              const blend = reduced ? 1 : 1 - Math.exp(-dt / 68);
+              docked += (Number(home) - docked) * blend;
+              const fine = Math.min(1.65, disc.width / 33) + lift * 0.1;
+              width += (fine - width) * docked;
+            }
             for (let i = 0; i < pieces; i++) {
               const slot = i === pieces - 1 ? tip : used++;
               frozen[slot] = undefined;
@@ -549,6 +565,7 @@ export function Strand(props: Props) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
           }
+          prepared = atRest ? disc : undefined;
           ink.finish(atRest);
         }
         tick(performance.now());

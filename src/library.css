@@ -1,12 +1,12 @@
 /* The library shares the frame’s surface. Only the work sheet moves. */
 .library {
-  --muted: #afafb7;
+  --muted: var(--drawer-muted);
   --ws-focus: 0 0 0 1.5px #ffffff;
   --side: 22px;
   --enter: #ffffff11;
   --over: #ffffff1b;
   color-scheme: dark;
-  color: #f6f6f7;
+  color: var(--inverse-ink);
   width: var(--library-width);
   flex: none;
   display: flex;
@@ -300,11 +300,6 @@
   line-height: 15px;
   overflow-wrap: anywhere;
 }
-.library[data-view="list"] .library-excerpt {
-  -webkit-line-clamp: 2;
-  font-size: 9px;
-  line-height: 11px;
-}
 .library[data-view="list"] .library-item {
   padding-right: 32px;
 }
@@ -319,7 +314,7 @@
 .library[data-view="grid"] .library-items {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px 9px;
+  gap: 12px 10px;
 }
 .library[data-view="grid"] .library-entry[data-kind="asset"] {
   grid-column: 1 / -1;
@@ -330,7 +325,7 @@
   align-items: start;
   gap: 6px;
   height: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   background: none;
 }
 .library[data-view="grid"] .library-thumb {
@@ -436,6 +431,24 @@
   box-shadow:
     0 0 0 1.5px var(--back-surface),
     0 0 0 2.5px #e3e3eb;
+}
+.library[data-planning] .library-item,
+.library[data-planning] .library-item:not(:disabled):active {
+  cursor: pointer;
+}
+.library .library-item[aria-pressed="true"] .library-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--back-surface),
+    0 0 0 3px white;
+}
+.library .library-item[aria-pressed="true"] > svg {
+  color: #18181b;
+  background: white;
+  border-radius: 50%;
+  padding: 4px;
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.5px;
 }
 .library-empty {
   flex-direction: column;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { workspaceReady, solaURL } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const safari = process.env.BROWSER === "webkit";
 const browser = safari
@@ -16,29 +16,36 @@ const focused = (selector) =>
   page.waitForFunction((s) => document.activeElement?.matches(s), selector);
 const dialog = page.getByRole("dialog");
 const button = (name) => page.getByRole("button", { name, exact: true });
-const title = async (s) =>
+const project = page.locator(".project-title");
+const tracks = page.locator(".composition-tracks");
+const asset = card("asset1");
+const settings = asset.locator('[title="Composition details"]');
+const transport = asset.locator(".reel-transport");
+const title = (name) =>
   page.waitForFunction(
     (value) =>
-      !document.documentElement.dataset.travel &&
-      document.querySelector(".trail .title")?.textContent === value,
-    s,
+      document
+        .querySelector('.reel-face[data-id="asset1"]')
+        ?.getAttribute("aria-label") === value,
+    name,
   );
-const selected = () =>
-  page.locator(".surface [data-id][aria-pressed=true]").count();
-const seconds = () =>
-  dialog
-    .locator("[data-seconds]")
-    .first()
-    .evaluate((el) => +el.dataset.seconds);
+const second = () =>
+  asset.locator(".reel-screen").evaluate((el) => Number(el.dataset.seconds));
 const advanced = (from = 0) =>
   page.waitForFunction(
     (start) =>
-      Number(document.querySelector("dialog [data-seconds]")?.dataset.seconds) >
+      Number(document.querySelector(".reel-screen")?.dataset.seconds) >
       start + 0.16,
     from,
   );
+const selected = () =>
+  page.locator(".surface [data-id][aria-pressed=true]").count();
+async function enterComposition() {
+  await asset.locator(".reel-header strong").click();
+  await key("Enter");
+}
 async function quiet() {
-  assert.equal(await dialog.count(), 0);
+  await dialog.waitFor({ state: "detached" });
   assert.equal(await page.locator(".progress, .paper").count(), 0);
 }
 try {
@@ -48,58 +55,81 @@ try {
     return r.fulfill({ json: { access: "locked" } });
   });
   await page.goto(solaURL);
-  await workspaceReady(page);
-  const asset = card("asset1");
+  await boardReady(page);
   const original = await asset.getAttribute("aria-label");
-  await asset.click();
+  assert.equal(await project.innerText(), "Workspace");
+  await asset.locator(".reel-header strong").click();
   await key("Space");
-  await button("Play asset").waitFor();
-  assert.equal(await seconds(), 0);
-  assert.equal(await page.locator("[data-section]").count(), 0);
-  await key("Space");
+  await tracks.waitFor({ state: "hidden" });
+  assert.equal(await asset.getAttribute("aria-expanded"), "false");
+  await quiet();
+
+  // A collapsed composition still has a transport and resumes in place.
+  await transport.click();
   await advanced();
-  await key("Space");
-  await button("Play asset").waitFor();
-  const at = await seconds();
-  await key("Space");
+  await transport.click();
+  await button("Play " + original).waitFor();
+  const at = await second();
+  await transport.click();
   await advanced(at);
-  await key("Space");
-  await button("Play asset").waitFor();
-  await dialog.getByLabel("Asset position").press("End");
-  assert.ok((await seconds()) > 29);
+  await transport.click();
+  await asset.press("Space");
+  await tracks.waitFor();
+  await quiet();
+  // Fit must use the open section's final footprint on the first frame.
+  // A stale folded rectangle can leave the last row under the toolbar.
+  await page.waitForFunction(() => {
+    const section = document
+      .querySelector(".composition-tracks")
+      ?.getBoundingClientRect();
+    const shelf = document.querySelector(".dock")?.getBoundingClientRect();
+    return section && shelf && section.bottom < shelf.top;
+  });
+  await settings.click();
+  await dialog.getByLabel("Composition position").press("End");
+  assert.ok(
+    Number(await dialog.locator(".art-stage").getAttribute("data-seconds")) >
+      29,
+  );
   const brief = dialog.getByLabel("Brief");
   await brief.fill("A");
   await brief.press("End");
   await brief.press("Space");
-  await page.keyboard.type("soft voice");
-  assert.equal(await brief.inputValue(), "A soft voice");
+  await page.keyboard.type("soft / voice");
+  assert.equal(await brief.inputValue(), "A soft / voice");
   await dialog.getByLabel("Name", { exact: true }).fill("Evening light");
   await button("Done").click();
-  await button("Evening light").waitFor();
-  await key("Meta+z");
-  await button(original).waitFor();
-  await key("Meta+Shift+z");
-  await button("Evening light").waitFor();
-  await asset.click();
-  await key("Control+i");
-  assert.equal(await brief.inputValue(), "A soft voice");
-  await button("Open board").click();
   await title("Evening light");
-  await focused(".surface");
-  await key("Space");
+  await key("Meta+z");
+  await title(original);
+  await key("Meta+Shift+z");
+  await title("Evening light");
+  assert.equal(await project.innerText(), "Workspace");
+  await settings.click();
+  assert.equal(await brief.inputValue(), "A soft / voice");
+  await key("Escape");
   await quiet();
 
+  // The same shortcut reveals a single asset's controls without covering
+  // the rest of the sheet. A second press saves and returns to the track.
   await card("shot2").click();
+  assert.equal(await card("shot2").getAttribute("aria-pressed"), "true");
   await key("Space");
-  await dialog.locator(".clip-toggle").waitFor();
-  assert.equal(await page.locator(".progress").count(), 0);
+  await dialog.waitFor();
+  assert.match(await dialog.getAttribute("aria-label"), /First look/);
+  await button("Play First look").waitFor();
+  assert.equal(await dialog.evaluate((el) => el.matches(":modal")), false);
+  assert.equal(await tracks.isVisible(), true);
   await key("Space");
-  await advanced();
-  await key("Space");
-  await dialog.locator('[aria-label^="Resume "]').waitFor();
+  await quiet();
+  assert.equal(await selected(), 1);
+  await key("Control+i");
+  await dialog.waitFor();
   await key("Escape");
+  await quiet();
   assert.equal(await selected(), 1);
   await card("shot4").click({ modifiers: ["Shift"] });
+  await page.locator(".surface").focus();
   await key("Space");
   await quiet();
   assert.equal(await selected(), 2);
@@ -112,7 +142,7 @@ try {
   await key("Shift+Enter");
   assert.equal(await selected(), 2);
   await key("Meta+a");
-  assert.equal(await selected(), 8);
+  assert.equal(await selected(), 9);
   await key("Escape");
   await key("Space");
   await quiet();
@@ -135,14 +165,20 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await page.keyboard.up("Space");
   await quiet();
-  await key("s");
+  await key("/");
   await focused(".paper");
-  await key("s");
+  await key("/");
   await focused(".surface");
   await quiet();
 
+  await key("/");
+  await focused(".paper");
+  await key("Escape");
+  await quiet();
   await key("?");
   await focused(".guide button");
+  assert.match(await dialog.innerText(), /Listen and draw/);
+  assert.match(await dialog.innerText(), /Convo log/);
   await key(safari ? "Alt+Tab" : "Tab");
   await focused(".guide-columns");
   await page.setViewportSize({ width: 1024, height: 430 });
@@ -153,9 +189,12 @@ try {
   await key("?");
   await quiet();
   await key("Escape");
-  await title("Workspace");
-  await focused('[data-id="asset1"]');
-  await key("Enter");
+  assert.equal(await project.innerText(), "Workspace");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await enterComposition();
+  await tracks.waitFor({ state: "hidden" });
+  await enterComposition();
+  await tracks.waitFor();
   await title("Evening light");
   assert.deepEqual(errors, []);
   console.log(
