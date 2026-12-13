@@ -1,3 +1,4 @@
+import { validMix } from "../src/mixSpec.mjs";
 import { visibleCards } from "../src/grounding.mjs";
 
 // IDs are local to the board in this particular request. The library has
@@ -93,7 +94,7 @@ export function validScene(input) {
         typeof n.text === "string" &&
         n.text.length <= 8000,
     ) ||
-    !music.every((m) => [0, 1].includes(m.track) && finite(m.volume, 0, 1)) ||
+    !music.every((m) => [0, 1].includes(m.track) && validMix(m, voices)) ||
     !assets.every(
       (a) =>
         typeof a.ref === "string" &&

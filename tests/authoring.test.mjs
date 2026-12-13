@@ -381,3 +381,46 @@ test("reject dangling references and impossible memberships before directing", (
     }),
   );
 });
+
+test("the music inspector can adjust just the mix and follow particular readings", async (t) => {
+  const run = director(t),
+    board = scene();
+  board.music = [{ id: "music1", name: "Percussion", volume: 0.4, track: 0 }];
+  const input = {
+    ...turn(board, "Dip this by 9dB when the line plays", "music1"),
+    inspector: "music1",
+  };
+  const apply = (fields) =>
+    run(input, ["mix_music", { target: "music1", ...fields }]);
+  const { request, result } = await apply({
+    depth: 9,
+    release: 0.6,
+    lines: ["line7"],
+  });
+  assert.deepEqual(request.tools.map((t) => t.name).sort(), [
+    "mix_music",
+    "report",
+  ]);
+  assert.deepEqual(result.board.music[0].duck, {
+    depth: 9,
+    attack: 0.14,
+    release: 0.6,
+    lines: ["line7"],
+    floor: 0,
+  });
+  assert.equal(result.board.music[0].volume, 0.4);
+  assert.equal(board.music[0].duck, undefined);
+  for (const fields of [
+    { depth: -3 },
+    { lines: ["line2"] },
+    { release: 4 },
+    { attack: 0 },
+    { floor: 2 },
+    { fadeOut: 6 },
+  ]) {
+    rejected((await apply(fields)).result, board);
+  }
+  input.board = result.board;
+  const off = await apply({ depth: 0 });
+  assert.equal(off.result.board.music[0].duck, undefined);
+});

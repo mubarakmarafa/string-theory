@@ -53,6 +53,13 @@ const include = {
   description:
     "True to use in composition playback. False for a loose reference or experiment. Always false in the workspace.",
 };
+const duckDb = {
+  type: ["number", "null"],
+  minimum: 0,
+  maximum: 24,
+  description:
+    "When adding music, how many dB to lower it during speech. 9 if requested without a number. Otherwise null.",
+};
 const shot = {
   source: {
     type: ["string", "null"],
@@ -138,6 +145,7 @@ export function authoringTools(input, catalog, tool) {
             required: Object.keys(shot),
           },
         },
+        duckDb,
         music: {
           type: ["integer", "null"],
           enum: [0, 1, null],
@@ -175,7 +183,7 @@ export function authoringTools(input, catalog, tool) {
       tool(
         "reuse",
         "Bring items from the library onto this board. A whole asset links to its original. Other items become editable copies. Use alone.",
-        { ids: list(catalog.map((c) => c.id)), include },
+        { ids: list(catalog.map((c) => c.id)), include, duckDb },
       ),
     );
   const playable = visibleCards(input.board).filter(media);
@@ -237,6 +245,13 @@ export function author(input, calls, catalog) {
   const inScope = (id) => !selected || selected.includes(id);
   const library = new Map(catalog.map((entry) => [entry.id, entry]));
 
+  const { duckDb: reduction } = args;
+  if (
+    reduction != null &&
+    (!Number.isFinite(reduction) || reduction < 0 || reduction > 24)
+  )
+    return reply("How much should I lower the music, up to 24 dB?");
+  const dip = reduction != null ? { duckDb: reduction } : {};
   if (type === "compose") {
     const { name, description, shots, music } = args;
     if (
@@ -294,6 +309,7 @@ export function author(input, calls, catalog) {
       description: description.trim(),
       shots: clips,
       music,
+      ...(music !== null ? dip : {}),
     });
   }
 
@@ -334,11 +350,14 @@ export function author(input, calls, catalog) {
     const entries = ids.map((id) => library.get(id));
     if (entries.some((item) => !item))
       return reply("Which library item do you mean?");
+    if (reduction != null && !entries.some((e) => e.kind === "music"))
+      return reply("Which music should dip under the voice?");
     const title =
       entries.length === 1 ? entries[0].name : ids.length + " items";
     return reply("Added " + title + ".", {
       type,
       ids,
+      ...dip,
       include: !board.workspace && include,
     });
   }

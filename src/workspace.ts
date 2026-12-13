@@ -9,6 +9,7 @@ import {
   type NoteCard,
 } from "./model.ts";
 import type { LibraryEntry } from "./Library";
+import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
   centerSections,
@@ -52,6 +53,7 @@ export type Draft = {
     voice: number;
   }[];
   music: number | null;
+  duckDb?: number;
 };
 export type Writing = {
   type: "write";
@@ -65,7 +67,12 @@ export type Writing = {
 export type Direction =
   | Draft
   | Writing
-  | { type: "place" | "reuse"; ids: string[]; include: boolean };
+  | {
+      type: "place" | "reuse";
+      ids: string[];
+      include: boolean;
+      duckDb?: number;
+    };
 export type Change = {
   page: Page;
   created?: string;
@@ -491,8 +498,11 @@ function compose(
     });
     track(b, "shots")!.items.push(id);
   }
-  if (draft.music !== null)
+  if (draft.music !== null) {
     addTrack(b, "music").items.push(music(b, draft.music));
+    if (draft.duckDb)
+      b.music!.at(-1)!.duck = { ...initialDuck, depth: draft.duckDb };
+  }
   centerSections(b);
   const assets = (page.board.assets ??= []),
     id = nextId(assets, "asset");
@@ -570,6 +580,10 @@ export function author(
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
       ids.push(copyTo(pages, page, entry));
+      if (entry.kind === "music" && action.duckDb != null)
+        b.music!.at(-1)!.duck = action.duckDb
+          ? { ...initialDuck, depth: action.duckDb }
+          : undefined;
     }
   }
   if (drop) page = place(page, ids, drop);

@@ -10,7 +10,7 @@ export type ReadInterval = {
 };
 export type MusicSpan = { start: number; end: number; scope?: string };
 export type Level = { time: number; gain: number };
-export const initialDuck = { depth: 9, attack: 0.14, release: 0.48, floor: 0 };
+export { initialDuck } from "./mixSpec.mjs";
 
 // Treat short gaps between syllables as speech. Let a long pause breathe.
 // Audio is reduced to time ranges once, before playback, never per frame.

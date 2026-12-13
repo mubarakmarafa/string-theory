@@ -170,6 +170,9 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       ...card(bed, "music"),
       track: bed.track,
       volume: bed.volume,
+      duck: bed.duck,
+      fadeIn: bed.fadeIn,
+      fadeOut: bed.fadeOut,
     })),
     shots: board.shots
       .filter((s) => !s.hidden)
