@@ -54,6 +54,8 @@ try {
   await page.goto(solaURL);
   await boardReady(page);
   const home = await disc();
+  assert.equal(home.width, 45);
+  assert.equal(home.height, 45);
   await open();
   await save("tuning");
   await button("Orb").click();
@@ -105,6 +107,7 @@ try {
   await page.locator(".strand[data-orbit=shot1]").waitFor();
   await button("Tune").click();
   await button("String").click();
+  assert.equal(await slider("Stroke").getAttribute("aria-valuenow"), "1.25");
   await slider("Light").press("Home");
   assert.equal(
     await page

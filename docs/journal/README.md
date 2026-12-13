@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#the-first-pixel)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-point-at-an-edit)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -158,6 +158,8 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 ## 13 December 2026
 
 [Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five) · [The first pixel](#the-first-pixel)
+
+[Room to open](#room-to-open) · [Drawing the microphone](#drawing-the-microphone) · [Pointing into the drawers](#can-i-point-at-an-edit) · [Watch all three gestures](media/on-the-board.mp4)
 
 ### Going inside the ad
 
@@ -698,4 +700,79 @@ The control keeps its cursor until I let go, even if I cross a loose card. If I 
 
 I used the round outlined set from [Central Icons](https://iconists.co/central) for the controls, with a corner radius of 2 and a 1.5 stroke. The microphone in the opening is still a drawing. I like that I can follow the end of its cable all the way out onto the paper.
 
-[Repeat the gesture and cursor checks](../testing.md#follow-the-loose-end) · [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
+### Room to open
+
+> i dont want the fade away or treating the item like a modal
+
+I opened **The hug** to compare its colour with the film. The preview slid out of the way, so I panned to bring it back. The picture and sliders stayed stuck to the window. I measured the move. The board went 80 pixels left and 70 up. The open card moved zero.
+
+| The controls stayed here when I panned | A note opens on its own paper now |
+| --- | --- |
+| ![The old inspector covers the top of the film while the other material has moved underneath it.](media/fixed-controls.webp) | ![First pass opens as a yellow sheet. The hug moves a little to its right and the portrait cut stays below.](media/note-on-paper.webp) |
+
+I want **Space** to give me a larger version of the thing I’m looking at. I tried finding the nearest empty spot for each neighbour. Sometimes a shot crossed to the other side of the one I was opening. It felt as if I’d changed the order of the cut.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/room-to-open.webp">
+  <img src="media/room-to-open.gif" alt="The hug expands, pushing the film right and After dark down. A pan carries every item together. The shot folds back under the pointer.">
+</picture>
+
+Now **After dark** uses the space below it first. If it needs more, it nudges **Play it back** down too. The film moves sideways with its sound and pictures together. I can pan with the controls open and the card travels the same 80 pixels left and 70 up as everything else.
+
+Folding the card releases the space. If I move a neighbour myself, that move sticks. I can undo a colour adjustment and leave the move alone.
+
+I’m trying 400 ms to open and about 276 ms to fold. A crowded edge can push a neighbour out of view. I’ve left the camera where I put it so I can decide whether to follow.
+
+### Drawing the microphone
+
+The icon I liked came in three strokes. The hard part was getting from the cradle to the capsule without introducing a little diagonal slash. I tried six joins. Doubling back up the stand lets me hide the join right down the middle.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/mic-gesture.webp">
+  <img src="media/mic-gesture.gif" width="448" alt="A single white line traces a microphone, sweeps over the top of its circle and draws the microphone again. Undo and Redo face one another.">
+</picture>
+
+I set the opening to **45 px**, the **Stroke** control to **1.25** and turned Redo upright. I’m trying a six-second loop. The mic holds for 4.35 seconds so there’s time to read it. The right tip then sweeps over the top to start the next pass on the left.
+
+Pick it up in the middle of that sweep. The last visible tip is where the string leaves. On **Esc** the returning strand draws the whole mic back in. With reduced motion it waits fully drawn.
+
+### Can I point at an edit?
+
+> is there any way for the string to also encircle the items in the library as well as the lines or objects in the convo log as well?
+
+“Do that to this one.” I’d already selected **After dark**. I could see **The hug** in the log, the words I’d used and the adjustment itself. When all three were under one heading, which part of “that” was I giving the agent?
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/asset-visit.webp">
+  <img src="media/drawer-gesture.gif" alt="The string circles Play it back, then visits my request, the thumbnail of The hug, the agent’s reply and the colour adjustment in the log.">
+</picture>
+
+*Both edges of the same recording with the middle cropped out. [See the whole board](media/asset-visit.webp) or pause on [the shot in Assets](media/library-gesture.webp) and [the earlier thumbnail](media/log-gesture.webp).*
+
+I gave each part its own edge. With the string out, a short hover starts the wrap. Clicking or resting there for 420 ms finishes it. Scrolling keeps the line with the item I chose. The rows passing under my hand stay out of the plan.
+
+When I cross back onto the board the string finds **After dark** again. The plan can carry one library item and one part of the log along with that selection. I’m still trying the pause length. It should leave me enough time to skim the replies.
+
+[Watch the 29-second recording](media/on-the-board.mp4) · [Repeat the checks](../testing.md#follow-the-loose-end)
+
+*I used a scripted reply and silent microphone for the recording. The board, pointer and string ran in the browser.*
+
+#### The right line around the wrong answer
+
+I ran the gesture again with the live agent. I asked it to tell me which shot I’d selected, which one I was pointing at in Assets and which edit I meant in the log. It knew all three names. It also thought I’d selected two shots.
+
+| The first answer | The same question after the fix |
+| --- | --- |
+| ![Only After dark appears under Selected. The agent calls both After dark and Play it back selected.](media/two-selections.webp) | ![The answer identifies After dark as the selection, Play it back as the source and warmth 14 on The hug as the edit.](media/one-selection.webp) |
+
+I’d put the source and the selection together so the editor could use both. That extra group had slipped into the list of things I’d actually marked. Now the agent sees my original gestures. I give the editing tools a separate list of the cards they can use.
+
+I pointed at the earlier thumbnail and asked it to match the warmth. Only **After dark** changed. Then I tried a different direction on a fresh board.
+
+> Join my selected shot and the one I pointed to in Assets, in that order. Make a new clip with a straight cut.
+
+![Cut 1 is a loose 5.5-second clip above the film. The original shots stay in their column and the film still runs for 13 seconds.](media/library-cut.webp)
+
+There are two shots called **Play it back** in Assets. The one I pointed to runs 2.25 seconds. I got the 3.25 seconds of **After dark** first, then those 2.25 seconds. **Undo** took just the new cut off the board.
+
+[Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

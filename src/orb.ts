@@ -1,54 +1,83 @@
 import { knots } from "./budget.mjs";
-import { sample, type Point } from "./model.ts";
+import { mix, type Point } from "./model.ts";
 
 const turn = 2 * Math.PI;
 
-// One stroke around the capsule, through its cradle and out at the cable.
-// Keep the two passes up the right arm coincident as the tip pays out.
-function microphone(center: Point, radius: number, beat: number, lift: number) {
-  const elbow = -5.7 + 0.65 * Math.sin(beat - 0.8);
-  const rim = -1.65 - 1.32 * Math.sin(beat) - 2.25 * lift;
-  const cable = 2.2 + 2.45 * Math.cos(beat) + 3.1 * lift;
-  const angle = 0.035 + 0.045 * Math.sin(beat - 1.9) - 0.115 * lift;
-  const cos = (radius / 15.4) * Math.cos(angle),
-    sin = (radius / 15.4) * Math.sin(angle);
-  const point = (x: number, y: number) => ({
-    x: center.x + x * cos - y * sin,
-    y: center.y + x * sin + y * cos,
-  });
-  let x = -4,
-    y = -2;
-  const path = [point(x, y)];
+// The capsule and cradle follow the round microphone. One strand goes
+// down the stand, up around the capsule and back along the same stem.
+// Its two ends are the tips of the cradle.
+function microphoneRoute() {
+  const points: Point[] = [{ x: 5, y: 14.375 }];
   function curve(
-    steps: number,
-    ax: number,
-    ay: number,
-    bx: number,
-    by: number,
-    endX: number,
-    endY: number,
+    n: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    x: number,
+    y: number,
   ) {
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps,
+    const start = points.at(-1)!;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n,
         s = 1 - t;
-      const at = (a: number, b: number, c: number, d: number) =>
-        a * s * s * s + 3 * b * s * s * t + 3 * c * s * t * t + d * t * t * t;
-      path.push(point(at(x, ax, bx, endX), at(y, ay, by, endY)));
+      const at = (p: number, q: number, r: number, u: number) =>
+        s * s * s * p + 3 * s * s * t * q + 3 * s * t * t * r + t * t * t * u;
+      points.push({ x: at(start.x, a, c, x), y: at(start.y, b, d, y) });
     }
-    x = endX;
-    y = endY;
   }
-  curve(9, -4, -5, -4.6, -11, 0, -11);
-  curve(9, 4.6, -11, 4, -5, 4, -2);
-  curve(9, 4, 3.5, -4, 3.5, -4, -2);
-  curve(6, -4, elbow, -8.5, elbow, -8.5, -1);
-  curve(7, -8.5, 3, -5, 6, 0, 6);
-  curve(8, 5, 6, 8.5, 3, 8.5, rim);
-  // Double the furthest point to keep a round cap on this tight bend.
-  path.push(path.at(-1)!);
-  curve(8, 8.5, 3, 5, 6, 0, 6);
-  curve(6, 0, 9, -0.4, 11.2, cable, 11.2);
-  return path.length === knots ? path : sample(path, knots);
+  function line(n: number, x: number, y: number) {
+    const start = points.at(-1)!;
+    for (let i = 1; i <= n; i++) points.push(mix(start, { x, y }, i / n));
+  }
+  curve(9, 6.36458, 16.8349, 8.98811, 18.5, 12, 18.5);
+  line(3, 12, 21);
+  points.push(points.at(-1)!);
+  line(7, 12, 14.5);
+  curve(6, 9.79086, 14.5, 8, 12.7091, 8, 10.5);
+  line(3, 8, 7);
+  curve(6, 8, 4.79086, 9.79086, 3, 12, 3);
+  curve(6, 14.2091, 3, 16, 4.79086, 16, 7);
+  line(3, 16, 10.5);
+  curve(6, 16, 12.7091, 14.2091, 14.5, 12, 14.5);
+  line(4, 12, 18.5);
+  curve(9, 15.0122, 18.5, 17.6351, 16.8358, 19, 14.375);
+  const glyph = points.slice();
+  // The right tip continues along its tangent, over the top, back to
+  // the left tip. A moving window on this path never needs a pen lift.
+  curve(20, 22.95, 7.25, 19.7, -0.75, 12, -0.75);
+  curve(20, 4.3, -0.75, 1.05, 7.25, 5, 14.375);
+  const lap = points.length - 1;
+  points.push(...glyph.slice(1));
+  return { points, lap, end: glyph.length - 1 };
+}
+const mic = microphoneRoute();
+
+function microphone(
+  center: Point,
+  radius: number,
+  seconds: number,
+  lift: number,
+) {
+  const { points, lap, end } = mic;
+  const t = (seconds % 6) - 4.35;
+  const ease = (time: number) => {
+    const u = Math.max(0, Math.min(1, time));
+    return u * u * (3 - 2 * u);
+  };
+  // Let the back leave first. A short arc stays in sight between passes.
+  const back = lap * ease(t / 1.16);
+  const front = end + lap * ease((t - 0.23) / 1.42);
+  const scale = (radius / 12.55) * (1 + 0.045 * lift);
+  return Array.from({ length: knots }, (_, i) => {
+    const k = back + ((front - back) * i) / (knots - 1);
+    const j = Math.min(points.length - 2, Math.floor(k));
+    const p = mix(points[j], points[j + 1], k - j);
+    return {
+      x: center.x + (p.x - 12) * scale,
+      y: center.y + (p.y - 12) * scale - 0.32 * lift,
+    };
+  });
 }
 
 // Slightly uneven turns keep the outer end easy to follow as it pays out.
@@ -102,7 +131,7 @@ export function variant(
   lift: number,
 ): Point[] {
   const beat = (seconds * turn) / 6;
-  if (shape === "mic") return microphone(center, radius, beat, lift);
+  if (shape === "mic") return microphone(center, radius, seconds, lift);
   const draw = shape === "loop" ? loop(beat, lift) : orbit(beat, lift);
   return Array.from({ length: knots }, (_, i) => {
     const p = draw(i / (knots - 1));

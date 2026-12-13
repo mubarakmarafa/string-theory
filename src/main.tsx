@@ -20,6 +20,7 @@ import {
   X,
 } from "./icons";
 import "@fontsource-variable/inter";
+import type { Rect } from "./align";
 import { useCanvas, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
 import { surfaceLayout } from "./surfaceLayout";
@@ -32,7 +33,9 @@ import {
 } from "./Tuning";
 import { KeyboardGuide } from "./KeyboardGuide";
 import { Inspector } from "./Inspector";
-import { InlineCard, NoteDetails } from "./InlineCard";
+import { InlineCard, NoteDetails, type CardEditor } from "./InlineCard";
+import { openInPlace, spreadCards, type Opening } from "./cardRoom";
+import { referenceButton } from "./drawerRim";
 import { Board } from "./Board";
 import { Field } from "./Field";
 import { Strand } from "./Strand";
@@ -325,7 +328,41 @@ function Studio({
   const [phase, setPhase] = useState<Phase>("idle"),
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
-  const [inspecting, inspectId] = useState("");
+  const editor = useRef<CardEditor>(null);
+  const [inspection, inspectId] = useState<
+    | string
+    | (Opening & {
+        from: Rect;
+        revision?: number;
+        closing?: boolean;
+        placed?: string[];
+      })
+  >("");
+  const inspecting =
+    typeof inspection === "string" ? inspection : inspection.id;
+  const opening = typeof inspection === "string" ? undefined : inspection;
+  const inline =
+    opening &&
+    phase === "idle" &&
+    rects[inspecting] &&
+    Boolean(opening.side) === !!sectionOf(board, inspecting)
+      ? opening
+      : undefined;
+  const shown = useMemo(() => {
+    if (!inline || inline.closing) return layout;
+    return spreadCards(
+      layout,
+      rects,
+      Object.keys(page.layout),
+      inline,
+      source?.id,
+      inline.placed,
+    );
+  }, [inline, layout, rects, page.layout, source?.id]);
+  // A deleted card or a closed composition takes its controls with it.
+  useLayoutEffect(() => {
+    if (opening && !inline) inspectId("");
+  }, [opening, inline]);
   const [editingWords, setEditingWords] = useState(false);
   const [typed, setTyped] = useState("");
   const [writtenReply, setWrittenReply] = useState(false);
@@ -351,6 +388,7 @@ function Studio({
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
   const cursor = useRef<Point | null>(null);
+  const drawer = useRef<HTMLButtonElement | null>(null);
   const shift = useRef(false);
   useEffect(() => {
     let last: Point | null = null,
@@ -362,6 +400,10 @@ function Studio({
     const trace = (event: PointerEvent) => {
       last = point(event);
       locate(event.target as Element);
+      // Scrolling and layout changes fire pointerover under a still hand.
+      // Only an actual gesture should change which reference we follow.
+      if (event.type !== "pointerover")
+        drawer.current = referenceButton(event.target as Element);
       if (event.type === "pointermove") shift.current = event.shiftKey;
     };
     const modifier = (e: KeyboardEvent) => {
@@ -376,10 +418,12 @@ function Studio({
     const leave = () => {
       last = null;
       cursor.current = null;
+      drawer.current = null;
       shift.current = false;
       setFocus("");
     };
     window.addEventListener("pointermove", trace, true);
+    window.addEventListener("pointerdown", trace, true);
     window.addEventListener("pointerover", trace, true);
     window.addEventListener("keydown", modifier, true);
     window.addEventListener("keyup", modifier, true);
@@ -388,6 +432,7 @@ function Studio({
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", trace, true);
+      window.removeEventListener("pointerdown", trace, true);
       window.removeEventListener("pointerover", trace, true);
       window.removeEventListener("keydown", modifier, true);
       window.removeEventListener("keyup", modifier, true);
@@ -443,14 +488,19 @@ function Studio({
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
   const canvas = useCanvas({
-    layout,
+    layout: shown,
     page: current,
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
-      const destination = !ids.includes(source?.id ?? "")
-        ? dropAt(commonKind(ids), at)
-        : undefined;
+      const destination = dropTarget(ids, at);
       moveCards(ids, destination, onDropLayout(page, layout, next, ids), at);
+      if (inline && !inline.closing && !destination)
+        inspectId({
+          ...inline,
+          placed: ids.includes(inline.id)
+            ? undefined
+            : [...new Set([...(inline.placed ?? []), ...ids])],
+        });
     },
     enabled: idle,
     select,
@@ -458,7 +508,8 @@ function Studio({
       if (selected) return;
       const id = cardTarget();
       // The hand cursor stays up until this event has finished.
-      if (id) openCard(id, "inspect");
+      if (id) openCard(id);
+      else if (inline && !inline.closing) editor.current?.finish(true);
     },
   });
   const { zoom } = canvas.camera;
@@ -496,6 +547,12 @@ function Studio({
     if (line && p.y >= line.getBoundingClientRect().top)
       return trackDrop(line, p.x, kind);
     return { kind, index: track(board, kind)?.items.length ?? 0 };
+  }
+  function dropTarget(ids: string[], at?: Point) {
+    // Moving a set of open controls by its title is a positioning gesture.
+    if (ids.includes(source?.id ?? "") || (inline && ids.includes(inline.id)))
+      return;
+    return dropAt(commonKind(ids), at);
   }
   function moveCards(
     ids: string[],
@@ -536,14 +593,19 @@ function Studio({
     }
   }
   const moving = canvas.moving;
-  const target = moving
-    ? moving.ids.includes(source?.id ?? "")
-      ? undefined
-      : dropAt(commonKind(moving.ids), moving.at)
-    : external;
-  const inModal = !!(inspecting || creator || selected === "help");
+  const target = moving ? dropTarget(moving.ids, moving.at) : external;
+  const inModal = !!(
+    (inspecting && !opening) ||
+    creator ||
+    selected === "help"
+  );
   const editingNote = board.notes?.find((c) => c.id === inspecting);
-  const inline = !!inspecting && !newCard && !inspecting.startsWith("asset");
+  function foldCard() {
+    inspectId(inline ? { ...inline, closing: true } : "");
+  }
+  function finishEditing() {
+    return !inline || inline.closing || editor.current?.finish(true);
+  }
   function expand(id?: string) {
     player.stop();
     setError("");
@@ -575,6 +637,7 @@ function Studio({
     }
   }, [showOriginal]);
   function create(form: Creator) {
+    if (!finishEditing()) return;
     player.stop();
     select("");
     setCreator(form);
@@ -584,13 +647,13 @@ function Studio({
     showLibrary(true);
   }
   function createVersion() {
-    if (!chosen) return;
+    if (!chosen || !finishEditing()) return;
     player.stop();
     select("");
     try {
       const format = versionChoices(board, chosen)[0];
       if (!format) return notice("All formats are on this board.");
-      const next = versions(pages, current, chosen.id, [format]);
+      const next = versions(workspace.latest(), current, chosen.id, [format]);
       setNewCard(next);
       inspectId(next.created!);
     } catch (error) {
@@ -598,10 +661,11 @@ function Studio({
     }
   }
   function createGraphic() {
+    if (!finishEditing()) return;
     player.stop();
     select("");
     try {
-      const next = addGraphic(page, canvas.picked);
+      const next = addGraphic(workspace.latest().home, canvas.picked);
       setNewCard(next);
       inspectId(next.created!);
     } catch (error) {
@@ -823,9 +887,19 @@ function Studio({
     );
   }
   function activate(id: string) {
-    if (idle && !canvas.busy && id) openCard(id, "open");
+    if (idle && !canvas.busy && id) openCard(id);
   }
-  function openCard(id: string, action: "inspect" | "open") {
+  function openCard(id: string) {
+    if (!finishEditing()) return;
+    if (inline?.id === id) {
+      if (inline.closing)
+        inspectId({
+          ...inline,
+          closing: false,
+          revision: (inline.revision ?? 0) + 1,
+        });
+      return;
+    }
     player.stop();
     select("");
     canvas.boardProps.canvas.pick(id);
@@ -842,7 +916,28 @@ function Studio({
       if (original) return expand(original.id);
     }
 
-    inspectId(id);
+    const face = rects[id];
+    if (!face) return;
+    const pane = canvas.viewport();
+    const corner = canvas.toWorld({ x: pane.left + 18, y: pane.top + 18 });
+    const view = {
+      ...corner,
+      width: Math.max(160, pane.width - 36) / zoom,
+      height: Math.max(120, pane.height - 112) / zoom,
+    };
+    const host = source && sectionOf(board, id) ? rects[source.id] : undefined;
+    // A selected picture excludes its caption. Capture its actual edge,
+    // including any movement while switching straight to another card.
+    const el = canvas.surfaceProps.ref.current?.querySelector<HTMLElement>(
+      `[data-id="${CSS.escape(id)}"]`,
+    );
+    const r = (
+      el?.querySelector(".inline-content") ?? el
+    )?.getBoundingClientRect();
+    const from = r
+      ? { ...canvas.toWorld(r), width: r.width / zoom, height: r.height / zoom }
+      : face;
+    inspectId({ ...openInPlace(id, face, view, zoom, host), from });
   }
   const extending = useRef(false);
   const markList = useRef(marks);
@@ -1141,6 +1236,7 @@ function Studio({
     select("");
   }
   function start(p?: Point, carry = true, usePlayback = true, talking = false) {
+    if (!finishEditing()) return;
     reset();
     setError("");
     saved.current = null;
@@ -1280,6 +1376,7 @@ function Studio({
     const excerpt = historyOpen ? historyPick(el) : undefined;
     const key = library ? libraryPick(el) : undefined;
     if (!excerpt && !key) return false;
+    drawer.current = referenceButton(el);
     live.current = null;
     setFocus("");
     if (excerpt) pickHistory(excerpt);
@@ -1812,7 +1909,10 @@ function Studio({
           e.preventDefault();
           reset();
         } else if (canvas.busy) return;
-        else if (player.playing || player.preview) {
+        else if (inline && !inline.closing) {
+          e.preventDefault();
+          editor.current?.finish(false);
+        } else if (player.playing || player.preview) {
           e.preventDefault();
           player.stop();
         } else if (!hasSelection && !canvas.busy) {
@@ -1832,7 +1932,7 @@ function Studio({
       ) {
         e.preventDefault();
         const id = cardTarget();
-        if (id) openCard(id, "inspect");
+        if (id) openCard(id);
         return;
       }
       if (
@@ -2110,6 +2210,58 @@ function Studio({
     setMarks(marks.filter((m) => m !== mark));
   }
   const undoMark = () => removeMark(marks.at(-1));
+  const controls =
+    inspecting &&
+    (!opening || inline) &&
+    (editingNote ? (
+      <NoteDetails
+        key={inline?.revision}
+        ref={editor}
+        note={editingNote}
+        save={(n) => {
+          foldCard();
+          replace({
+            ...board,
+            notes: board.notes?.map((c) => (c.id === n.id ? n : c)),
+          });
+        }}
+        cancel={foldCard}
+      />
+    ) : (
+      <Inspector
+        key={inline?.revision}
+        ref={editor}
+        inline={!!inline}
+        resolve={resolve}
+        id={inspecting}
+        record={log.record}
+        openShared={setShowOriginal}
+        creating={!!newCard}
+        board={newCard?.page.board ?? board}
+        locked={access !== "open"}
+        unlock={unlock}
+        close={(next, details, entryKey) => {
+          foldCard();
+          setNewCard(undefined);
+          if (details) {
+            if (workspace.updateDetails(details)) restore(page);
+          } else if (next && newCard) {
+            const added = { ...newCard.page, board: next };
+            if (newCard.created?.startsWith("asset"))
+              floatCard(added, newCard.created);
+            stage({ ...newCard, page: added });
+          } else if (next) replace(next);
+          if (next && entryKey)
+            log.promote(entryKey, {
+              board,
+              after: next,
+              changed: [inspecting],
+              transaction: workspace.lastTransaction.current?.toString(),
+              scope: board.title,
+            });
+        }}
+      />
+    ));
   return (
     <main
       className={[library && "library-open", historyOpen && "history-open"]
@@ -2117,8 +2269,19 @@ function Studio({
         .join(" ")}
       style={tuningStyle(tune)}
       onDragEnd={() => setExternal(undefined)}
+      onFocusCapture={(event) => {
+        if (event.target.matches(":focus-visible:not(.paper)"))
+          drawer.current = referenceButton(event.target);
+      }}
       onPlayCapture={player.preview ? player.stopReply : undefined}
       onPointerDown={(e) => {
+        if (
+          inline &&
+          !inline.closing &&
+          (e.target as HTMLElement).closest(".inline-card") &&
+          !canvas.busy
+        )
+          canvas.boardProps.canvas.pick(inline.id);
         if (!(e.target as HTMLElement).closest("button,.popover,.script-card"))
           select("");
       }}
@@ -2220,7 +2383,7 @@ function Studio({
         >
           <Field
             selection={moving ? "" : canvas.picked.join(" ")}
-            layout={layout}
+            layout={shown}
             theme={tune.surface.radius + tune.surface.paper}
             camera={canvas.camera}
             working={working ? activeIds : []}
@@ -2244,6 +2407,8 @@ function Studio({
               key={current}
               board={board}
               expanded={source?.id}
+              detail={inline?.id}
+              folding={inline?.closing}
               rects={rects}
               tracks={{
                 timeline: tune.surface.timeline,
@@ -2258,6 +2423,7 @@ function Studio({
                 drop: target,
               }}
               details={(id) => {
+                if (!finishEditing()) return;
                 player.stop();
                 inspectId(id);
               }}
@@ -2270,7 +2436,21 @@ function Studio({
               focus={focus}
               canvas={canvas.boardProps.canvas}
               changed={changed}
-            />
+            >
+              {inline && (
+                <InlineCard
+                  key={inline.id}
+                  open={inline}
+                  from={inline.from}
+                  face={rects[inline.id]}
+                  at={canvas.boardProps.canvas.layout[inline.id]}
+                  closing={!!inline.closing}
+                  onFold={() => inspectId("")}
+                >
+                  {controls}
+                </InlineCard>
+              )}
+            </Board>
           </div>
           {canvas.overlay}
           {boardPlaying && (
@@ -2320,6 +2500,7 @@ function Studio({
       />
       <Strand
         pen={pen}
+        drawer={drawer}
         pointing={planning && !anchored}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}
@@ -2389,55 +2570,7 @@ function Studio({
           }}
         />
       )}
-      {inspecting && (
-        <InlineCard id={inline ? inspecting : undefined} small={!!editingNote}>
-          {editingNote ? (
-            <NoteDetails
-              note={editingNote}
-              save={(n) => {
-                inspectId("");
-                replace({
-                  ...board,
-                  notes: board.notes?.map((c) => (c.id === n.id ? n : c)),
-                });
-              }}
-              cancel={() => inspectId("")}
-            />
-          ) : (
-            <Inspector
-              inline={inline}
-              resolve={resolve}
-              id={inspecting}
-              record={log.record}
-              openShared={setShowOriginal}
-              creating={!!newCard}
-              board={newCard?.page.board ?? board}
-              locked={access !== "open"}
-              unlock={unlock}
-              close={(next, details, entryKey) => {
-                inspectId("");
-                setNewCard(undefined);
-                if (details) {
-                  if (workspace.updateDetails(details)) restore(page);
-                } else if (next && newCard) {
-                  const added = { ...newCard.page, board: next };
-                  if (newCard.created?.startsWith("asset"))
-                    floatCard(added, newCard.created);
-                  stage({ ...newCard, page: added });
-                } else if (next) replace(next);
-                if (next && entryKey)
-                  log.promote(entryKey, {
-                    board,
-                    after: next,
-                    changed: [inspecting],
-                    transaction: workspace.lastTransaction.current?.toString(),
-                    scope: board.title,
-                  });
-              }}
-            />
-          )}
-        </InlineCard>
-      )}
+      {!inline && controls}
       <div className="zoom floating">
         <button
           aria-label="Zoom out"
@@ -2549,12 +2682,18 @@ function Studio({
                       ? source?.id === chosen.id
                         ? "Collapse"
                         : "Expand"
-                      : "Inspect"
+                      : inline?.id === one
+                        ? "Collapse"
+                        : "Inspect"
                   }
                   title={
-                    chosen ? "Toggle composition (Space)" : "Inspect (Space)"
+                    chosen
+                      ? "Toggle composition (Space)"
+                      : inline?.id === one
+                        ? "Apply and collapse (Space)"
+                        : "Inspect (Space)"
                   }
-                  onClick={() => openCard(canvas.picked[0], "inspect")}
+                  onClick={() => openCard(canvas.picked[0])}
                   aria-keyshortcuts="Space Meta+I Control+I"
                 >
                   <Sliders />
@@ -2563,7 +2702,9 @@ function Studio({
                       ? source?.id === chosen.id
                         ? "Collapse"
                         : "Expand"
-                      : "Inspect"}
+                      : inline?.id === one
+                        ? "Collapse"
+                        : "Inspect"}
                   </span>
                   <kbd>Space</kbd>
                 </button>

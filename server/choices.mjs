@@ -147,7 +147,7 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
     if (canJoin && name === "join") {
       const id = nextCutId(board.cuts);
       const action = pair
-        ? "Join the selected shots in order. Sound offset in seconds, negative for early (J), positive for late (L), zero for straight."
+        ? `Join ${pair[0]} followed by ${pair[1]}. Sound offset in seconds, negative for early (J), positive for late (L), zero for straight.`
         : description;
       return tool(
         name,

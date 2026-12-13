@@ -1,4 +1,10 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { motion, useSpring, useTransform } from "motion/react";
 import "./pointer.css";
 
@@ -32,19 +38,30 @@ const references =
 
 type Props = {
   pointing: boolean;
+  planning: boolean;
   paused: boolean;
   system: boolean;
   children: ReactNode;
 };
 
-export function CanvasPointer({ pointing, paused, system, children }: Props) {
+export function CanvasPointer({
+  pointing,
+  planning,
+  paused,
+  system,
+  children,
+}: Props) {
+  const [overReference, onReference] = useState(false);
+  // A held selection uses the arrow on paper. When the strand visits a
+  // reference, the inverted point stays visible against the dark drawer.
+  const dot = pointing || (planning && overReference);
   const ref = useRef<SVGSVGElement>(null);
   const inverseRef = useRef<SVGSVGElement>(null);
   const mouse = useRef<{ x: number; y: number } | null>(null);
   const draggingControl = useRef(false);
   const pathId = useId();
   const waitingForCanvas = useRef(false);
-  const shape = useSpring(pointing ? 1 : 0, {
+  const shape = useSpring(dot ? 1 : 0, {
     // Critically damped. A quick re-pickup keeps its velocity.
     stiffness: 1024,
     damping: 64,
@@ -57,16 +74,16 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
   const black = useTransform(shape, [0.18, 1], [1, 0]);
   const white = useTransform(shape, [0, 0.18], [0, 1]);
   useLayoutEffect(() => {
-    const next = pointing ? 1 : 0;
+    const next = dot ? 1 : 0;
     const instant =
       system || matchMedia("(prefers-reduced-motion: reduce)").matches;
     // A click can leave the mouse parked over the controls. Save this
     // pickup for the first visible frame, then let the shape persist.
     waitingForCanvas.current =
-      pointing && !instant && !ref.current?.hasAttribute("data-present");
+      dot && !instant && !ref.current?.hasAttribute("data-present");
     if (instant) shape.jump(next);
     else if (!waitingForCanvas.current) shape.set(next);
-  }, [shape, pointing, system]);
+  }, [shape, dot, system]);
   useLayoutEffect(() => {
     const pointer = ref.current;
     const inverse = inverseRef.current;
@@ -79,6 +96,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
     let lastHit: Element | null = null;
     const hide = () => {
       lastHit = null;
+      onReference(false);
       mouse.current = null;
       pointer.removeAttribute("data-present");
     };
@@ -90,8 +108,10 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       // on entry, never on every sample of an uninterrupted move.
       if (hit !== lastHit) {
         lastHit = hit;
+        const reference = hit.closest(references);
+        onReference(!!reference);
         const eligible =
-          hit.closest(references) ||
+          reference ||
           (hit.closest(".surface,.paper.plan") && !hit.closest(controls));
         pointer.toggleAttribute("data-present", !!eligible);
         if (eligible && getComputedStyle(hit).cursor !== "none")
@@ -158,7 +178,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       options,
     );
     return () => events.abort();
-  }, [shape, system, pointing, paused]);
+  }, [shape, system, pointing, planning, paused]);
   const viewport = {
     viewBox: "-12 -12 34 34",
     "aria-hidden": true,
@@ -183,7 +203,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
           {...viewport}
           ref={ref}
           className="canvas-pointer"
-          data-shape={pointing ? "circle" : "arrow"}
+          data-shape={dot ? "circle" : "arrow"}
           data-paused={paused || undefined}
           fill="black"
         >

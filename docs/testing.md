@@ -20,6 +20,8 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Find an interaction | [studio](../tests/studio.mjs) · [board-keys](../tests/board-keys.mjs) · [tuning](../tests/tuning.mjs) | Pick up the string, open Help from the keyboard and adjust a value in a closed group. |
 | Work on one surface | [workspace](../tests/workspace.mjs) · [workspace-authoring](../tests/workspace-authoring.mjs) · [campaign](../tests/campaign.mjs) | Start blank, borrow shots, fold a composition, edit another, restore an import and play three cuts. Measure the centre during a fold. |
 | Move between the sheet and a drawer | [canvas](../tests/canvas.mjs) · [canvas-frame](../tests/canvas-frame.mjs) · [surface-library](../tests/surface-library.mjs) | Pan, resize, reveal Assets, switch to list view and place an auditioned item. |
+| Borrow a reference | [drawer-strand](../tests/drawer-strand.mjs) | Keep a clip selected, scroll an asset, then point to the words, thumbnail, reply and edit in a log entry. Check all four edges of the rendered strand and the IDs in the outgoing request. |
+| Make room for controls | [card-expansion](../tests/card-expansion.mjs) · [card geometry](../tests/card-room.test.mjs) | Tap Space, pan, zoom, move a neighbour, then keep or discard the draft. Reverse the motion halfway through a fold. Repeat with a clip on a track. |
 | Select or draw | [marquee](../tests/marquee.mjs) · [selection](../tests/selection.mjs) · [wrap](../tests/wrap.mjs) · [attention](../tests/attention.mjs) | Compare a reverse selection box with a drawn rectangle. Check which names survive Shift-click, hover, enclosure and a close miss. |
 | Read the strand | [ink](../tests/ink.mjs) · [pointer](../tests/pointer.mjs) · [shimmer](../tests/shimmer.mjs) · [aperture](../tests/aperture.mjs) · [voice-wave](../tests/voice-wave.mjs) | Measure the rendered ink, the pointer silhouettes and the pulse with a test tone. Check the shelf during a transition. |
 | Send or cancel | [string-key](../tests/string-key.mjs) · [select-voice](../tests/select-voice.mjs) · [pointing](../tests/pointing.mjs) · [microphone](../tests/microphone.mjs) | Release a held slash, interrupt a take, switch tabs and simulate permission arriving after cancellation. |
@@ -31,6 +33,10 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
 ## Follow the loose end
+
+For the [recorded drawer gesture](journal/README.md#can-i-point-at-an-edit), run `node tests/drawer-strand.mjs`. Repeat with `BROWSER=webkit MOTION=reduce`. A scripted reply gives both browsers the same quote and thumbnail. The check reads the rendered pixels and captures the next request before it leaves the browser. In a separate pass, pull the string directly onto a library item and press **Esc**. No request should go out.
+
+Run `node tests/card-expansion.mjs` for the [Space gesture](journal/README.md#room-to-open). The browser measures the whole card, then compares the saved layout before and after a pan. A manual move and a slider edit should undo separately. The [geometry checks](../tests/card-room.test.mjs) run with `npm test`.
 
 Run `node tests/free-strand.mjs` and `node tests/pointer.mjs`. Repeat both with `BROWSER=webkit`. The [first check](../tests/free-strand.mjs) moves the pointer one pixel, waits 96 ms and reads the ink on the Rive canvas separately from the dot. Then it presses during a fast pass. The mark should start at the press. The [motion tests](../tests/strand-motion.test.mjs) also follow both ends around a bend and measure how much string stays visible when the hand doubles back.
 
@@ -53,6 +59,8 @@ I repeated these directions on the [single surface](journal/README.md#one-surfac
 | Circle **Mina listens** and type “Set the warmth here to 15.” | Only that shot changes. The pad answers in writing. |
 | Point at its thumbnail in **Convo log** and type “Same shot. Try minus 5 instead.” | The first shot reaches −5 with no fresh mark on the film. **Undo edit** brings back 15. |
 | Point at **Stay for dinner** in **Assets** and ask for a separate reference. | A folded version appears beside the current edit. **Ten more minutes** stays expanded. |
+| Set **The hug** to warmth 14. Select **After dark**, press **/**, then pause over **Play it back** in Assets and the colour change in Convo log. Ask which shot is selected, which is the source and what changed earlier. | The answer names just **After dark** as selected. **Play it back** is the source. The earlier edit changed **The hug**. [Compare the live replies](journal/README.md#the-right-line-around-the-wrong-answer). |
+| On a fresh board, select **After dark** and reference the 2.25-second **Play it back** in Assets. Ask for a straight cut in that order. | The new clip lasts 5.5 seconds. The composition keeps its four shots. **Undo** removes only the new clip. |
 | Select **Mina listens**, start a call and ask “Which shot is selected right now?” | The voice names the shot. Hanging up stops the microphone. Nothing has been edited. |
 | Select **First pass**, Shift-click **Jo laughs** and ask for half a second more with the audio left in place. | The shot grows from 3.25 to 3.75 seconds. All sixteen cards keep their positions. Open the log and undo the trim. |
 | Ask how to send the cut to a friend. | The reply points to **Download review video**. The board is unchanged. |

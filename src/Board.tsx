@@ -7,7 +7,12 @@ import {
   Sliders,
   Stop,
 } from "./icons";
-import { type CSSProperties, useLayoutEffect, useRef } from "react";
+import {
+  type ReactNode,
+  type CSSProperties,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
 import { type Board as Scene, type SectionKind, preciseTime } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
@@ -120,6 +125,9 @@ function ClipFace({
 }
 
 export function Board({
+  children,
+  detail,
+  folding,
   board,
   expanded,
   rects,
@@ -136,6 +144,9 @@ export function Board({
   companion,
 }: {
   board: Scene;
+  children?: ReactNode;
+  detail?: string;
+  folding?: boolean;
   expanded?: string;
   rects: Record<string, Rect>;
   tracks: TrackControls;
@@ -198,6 +209,7 @@ export function Board({
     return {
       className,
       "data-card": id,
+      "data-opening": detail ? (folding ? "closing" : "open") : undefined,
       "data-member": section?.kind,
       style: {
         width,
@@ -242,7 +254,8 @@ export function Board({
       {player.playing === id ? <Stop size={12} /> : <Play size={12} />}
     </button>
   );
-  const loose = ({ id }: { id: string }) => !sectionOf(board, id);
+  const loose = ({ id }: { id: string }) =>
+    id !== detail && !sectionOf(board, id);
   const picture = (asset: Scene["shots"][number] | Scene["cuts"][number]) => {
     const { id, name } = asset,
       index = sequence.indexOf(id);
@@ -401,6 +414,7 @@ export function Board({
           </div>
         ))}
       </div>
+      {children}
     </div>
   );
 }

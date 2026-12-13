@@ -9,7 +9,8 @@ import { delivery, isStill, pictureLimit } from "./sources.mjs";
 import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import {
-  useEffectEvent,
+  type Ref,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -53,6 +54,8 @@ import { readBoard, frameAt } from "./grounding.mjs";
 import { ReadTiming } from "./ReadTiming";
 import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
+import type { CardEditor } from "./InlineCard";
+import { applyDraft } from "./editLedger";
 import { turn } from "./turn";
 import { CutPlayer, useCardPreview } from "./CutPlayer";
 import { cutTiming, shotDuration, program } from "./timing.mjs";
@@ -123,6 +126,7 @@ function playbackSummary(line: Board["lines"][number]) {
 }
 
 export function Inspector({
+  ref,
   board,
   resolve,
   creating = false,
@@ -134,6 +138,7 @@ export function Inspector({
   locked,
   unlock,
 }: {
+  ref?: Ref<CardEditor>;
   creating?: boolean;
   inline?: boolean;
   record?: (turn: HistoryCapture) => string | undefined;
@@ -154,9 +159,9 @@ export function Inspector({
     preview = useRef<HTMLDivElement>(null),
     ground = useRef<HTMLDivElement>(null);
   const run = useRef<ReturnType<typeof turn> | null>(null),
-    expansion = useRef<Animation | null>(null),
     tabbing = useRef(false),
     closing = useRef(false);
+  const originalBoard = useRef(board).current;
   const [draft, setDraft] = useState(board);
   const draftEntry = useRef<string | undefined>(undefined);
   const [showCode, setShowCode] = useState(false);
@@ -286,42 +291,6 @@ export function Inspector({
     if (creating) return Promise.resolve();
     const face = document.querySelector<HTMLElement>(`[data-id="${id}"]`);
     if (!face) return Promise.resolve();
-    if (inline) {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
-        return Promise.resolve();
-      // Keep the same center even near a viewport edge, where the card
-      // might have more room to expand on one side than the other.
-      const from = face.getBoundingClientRect();
-      const to = modal.current!.getBoundingClientRect();
-      const x = from.left - to.left + (from.width - to.width) / 2;
-      const y = from.top - to.top + (from.height - to.height) / 2;
-      const dx = Math.max(0, (to.width - from.width) / 2);
-      const dy = Math.max(0, (to.height - from.height) / 2);
-      if (back && expansion.current) {
-        expansion.current.updatePlaybackRate(-1.4);
-        expansion.current.play();
-      } else {
-        expansion.current = panel.current!.animate(
-          [
-            {
-              opacity: 0,
-              transform: `translate(${x}px,${y}px)`,
-              clipPath: `inset(${dy}px ${dx}px round 15px)`,
-            },
-            {
-              opacity: 1,
-              transform: "translate(0,0)",
-              clipPath: "inset(-60px round 20px)",
-            },
-          ],
-          { duration: 230, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" },
-        );
-      }
-      return expansion.current.finished.then(
-        () => {},
-        () => {},
-      );
-    }
     run.current = turn(
       face,
       panel.current!,
@@ -331,41 +300,22 @@ export function Inspector({
     );
     return run.current.finished;
   }
-  const outside = useEffectEvent((e: PointerEvent) => {
-    if (e.button !== 0 || modal.current?.contains(e.target as Node)) return;
-    exit(true);
-  });
-  // A disabled or blurred input may return focus to the document. The
-  // expanded card still owns close and cancel until focus goes elsewhere.
-  const fallback = useEffectEvent((e: KeyboardEvent) => {
-    if (e.target !== document.body || e.isComposing || e.repeat) return;
-    if (e.key !== "Escape" && e.key !== " ") return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === "Escape" && listening) mic.cancel();
-    else if (e.key === "Escape") exit();
-    else if (!asking && !listening) exit(true);
-  });
   useLayoutEffect(() => {
     const dialog = modal.current!;
-    if (inline) {
-      dialog.show();
-      window.addEventListener("pointerdown", outside, { capture: true });
-      window.addEventListener("keydown", fallback, { capture: true });
-    } else dialog.showModal();
+    if (!inline) dialog.showModal();
     panel.current?.focus({ preventScroll: true });
-    void flip(false);
+    if (!inline) void flip(false);
     return () => {
       pending.current?.abort();
       run.current?.cancel();
-      expansion.current?.cancel();
-      window.removeEventListener("pointerdown", outside, { capture: true });
-      window.removeEventListener("keydown", fallback, { capture: true });
-      dialog.close();
+      if (!inline) dialog.close();
     };
   }, []);
+  useImperativeHandle(ref, () => ({
+    finish: (keep) => exit(keep) === true,
+  }));
   function exit(save = false, open = false) {
-    if (closing.current) return;
+    if (closing.current || (save && (asking || listening))) return;
     if (save && line && !line.text.trim())
       return setError("Write a line first, or press Escape to cancel.");
     if (
@@ -380,11 +330,7 @@ export function Inspector({
       return setError("Choose a picture in the cut or reduce the offset.");
     if (save && graphic && !validGraphic(graphic, draft))
       return setError("Write a few words or choose a shape.");
-    closing.current = true;
-    mic.cancel();
-    pending.current?.abort();
-    player.stop();
-    const next = line
+    const edited = line
       ? {
           ...draft,
           lines: draft.lines.map((l) =>
@@ -392,7 +338,17 @@ export function Inspector({
           ),
         }
       : draft;
-    void flip(true).then(() => {
+    const next =
+      save && inline ? applyDraft(originalBoard, edited, board) : edited;
+    if (!next)
+      return setError(
+        "This card changed on the board. Press Escape and open it again.",
+      );
+    closing.current = true;
+    mic.cancel();
+    pending.current?.abort();
+    player.stop();
+    const finish = () => {
       const name = details.name.trim() || source?.name;
       const description = details.description.trim();
       const changed =
@@ -408,7 +364,10 @@ export function Inspector({
         changed ? draftEntry.current : undefined,
       );
       if (open && asset) openShared(asset.ref);
-    });
+    };
+    if (inline) finish();
+    else void flip(true).then(finish);
+    return true;
   }
   function change(next: Board) {
     setCompare(false);
@@ -632,6 +591,7 @@ export function Inspector({
   return (
     <dialog
       ref={modal}
+      open={inline || undefined}
       className={inline ? "inspector inline-inspector" : "inspector"}
       aria-label={"Inspect " + describe(board, id)}
       onPointerDownCapture={() => (tabbing.current = false)}
@@ -640,6 +600,25 @@ export function Inspector({
         exit();
       }}
       onKeyDown={(e) => {
+        const target = e.target as HTMLElement;
+        const editing = target.closest(
+          "textarea, select, input:not([type=range]), [contenteditable]",
+        );
+        // Let the board distinguish a Space tap from Space + drag, including
+        // the first gesture after opening a card or adjusting a dial.
+        if (
+          inline &&
+          !editing &&
+          !e.nativeEvent.isComposing &&
+          ((e.key === "Escape" &&
+            e.currentTarget.closest(".surface[data-gesture]")) ||
+            e.key.toLowerCase() === "f" ||
+            (e.key === " " &&
+              !asking &&
+              !listening &&
+              !(tabbing.current && target.closest("button,summary"))))
+        )
+          return;
         e.stopPropagation();
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Tab") tabbing.current = true;
@@ -657,23 +636,6 @@ export function Inspector({
           return;
         }
         if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
-        const target = e.target as HTMLElement;
-        const editing = target.closest(
-          "textarea, select, input:not([type=range]), [contenteditable]",
-        );
-        // An expanded card has a second Space tap. Keep native text input
-        // and buttons reached by Tab available to the keyboard.
-        if (
-          e.key === " " &&
-          !listening &&
-          inline &&
-          !editing &&
-          !(tabbing.current && target.closest("button,summary"))
-        ) {
-          e.preventDefault();
-          if (!e.repeat) exit(true);
-          return;
-        }
         if (
           e.key === " " &&
           !listening &&

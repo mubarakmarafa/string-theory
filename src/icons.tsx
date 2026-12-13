@@ -751,7 +751,7 @@ export const Plus = icon(
 
 export const Redo = icon(
   "ArrowRedoDown",
-  <>
+  <g transform="translate(0 24) scale(1 -1)">
     <path
       d="M17.75 19L21.0429 15.7071C21.4334 15.3166 21.4334 14.6834 21.0429 14.2929L17.75 11"
       stroke="currentColor"
@@ -764,7 +764,7 @@ export const Redo = icon(
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-  </>,
+  </g>,
 );
 
 export const Reset = icon(

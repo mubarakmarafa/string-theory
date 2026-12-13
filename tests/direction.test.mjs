@@ -152,6 +152,17 @@ test("live guidance matches the canvas, the toolbar and an explicit Assets refer
   assert.deepEqual(JSON.parse(local.slice(local.indexOf("{"))).focus, [
     { id: "line2", name: "Line 2" },
   ]);
+  const mixed = dialogue({
+    ...readBoard(turn().board),
+    library: { ...library, local: "line2" },
+    gestures: [{ kind: "group", through: ["shot1"] }],
+  });
+  const view = JSON.parse(mixed.slice(mixed.indexOf("{")));
+  assert.deepEqual(
+    view.focus.map((item) => item.id),
+    ["shot1"],
+  );
+  assert.equal(view.library.local, "line2");
 });
 
 test("shape hints survive the named gesture summary without changing target identity", () => {

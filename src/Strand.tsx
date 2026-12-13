@@ -8,6 +8,7 @@ import { strandInk } from "./strandInk";
 import { CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
+import { drawerRim } from "./drawerRim";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
 import { coil, stillOrbit, track, Traveller, tail } from "./thread";
@@ -19,6 +20,7 @@ type Props = {
   sidebar: boolean;
   history: boolean;
   pen: { readonly current: Point | null };
+  drawer: { readonly current: HTMLButtonElement | null };
   tune: Tuning;
   pointing: boolean;
   pointerPaused: boolean;
@@ -46,6 +48,7 @@ export function Strand(props: Props) {
   useEffect(() => {
     const el = canvas.current!;
     const ink = strandInk(el, masks.current!);
+    const reference = drawerRim();
     let raf = 0,
       last = 0,
       prev: Phase = "idle",
@@ -190,7 +193,14 @@ export function Strand(props: Props) {
           )
             return;
           last = t;
-          if (!reduced) seconds += (dt * orb.speed) / 1000;
+          // On return the incoming end draws the whole microphone. Only
+          // start its idle loop once that end has reached the other arm.
+          if (
+            orb.shape === "mic" &&
+            (phase !== "idle" || strand.returning || reduced || !orb.speed)
+          )
+            seconds = 0;
+          else if (!reduced) seconds += (dt * orb.speed) / 1000;
           if (dirty) {
             frozen.length = 0;
             if (phase === "idle") {
@@ -237,14 +247,28 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
-          // Crossing either edge releases the visible wrap while keeping
-          // the selection itself intact. A side panel can supply context
-          // even when a card underneath it extends beyond the canvas.
-          const inPanel =
+          // Borrow the strand for this row without changing any marks.
+          // The original selection takes it back on re-entry to the board.
+          const row = state.drawer.current;
+          const pointingAtRow =
             state.sidebar &&
             phase === "plan" &&
-            !!pointerPoint &&
-            (pointerPoint.x < pane.left || pointerPoint.x > pane.right);
+            !stroke &&
+            !state.pen.current &&
+            row?.isConnected &&
+            !row.disabled;
+          const rim = reference(
+            pointingAtRow ? row : null,
+            t,
+            state.tune.hover.delay,
+            string.gap,
+          );
+          const inPanel =
+            pointingAtRow ||
+            (state.sidebar &&
+              phase === "plan" &&
+              !!pointerPoint &&
+              (pointerPoint.x < pane.left || pointerPoint.x > pane.right));
           const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.
@@ -343,46 +367,53 @@ export function Strand(props: Props) {
               : destination
                 ? [destination]
                 : [];
-          const key = ids.join(" ");
-          const wrap = anchored || !!hovering || (review && !!destination);
+          const key = rim?.key ?? ids.join(" ");
+          const hint = rim && !rim.picked ? key : hovering;
+          const wrap =
+            !!rim || anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
-            hovering ? boxes.get(hovering)?.x : "",
-            hovering ? boxes.get(hovering)?.y : "",
+            rim?.rect.x ?? (hovering ? boxes.get(hovering)?.x : ""),
+            rim?.rect.y ?? (hovering ? boxes.get(hovering)?.y : ""),
+            rim?.rect.width,
+            rim?.rect.height,
+            rim?.gap,
             string.gap,
             string.rounding,
             string.tautness,
             string.opening,
             wrap,
           ].join(":");
-          if ((el.dataset.hover ?? "") !== hovering) {
-            if (hovering) el.dataset.hover = hovering;
+          if ((el.dataset.hover ?? "") !== hint) {
+            if (hint) el.dataset.hover = hint;
             else delete el.dataset.hover;
           }
           if (routeKey !== geometry || boxes !== routeBoxes) {
             routeKey = geometry;
             routeBoxes = boxes;
-            const faces = ids
-              .map((k) => boxes.get(k))
-              .filter((r): r is DOMRect => !!r);
-            const avoid = Array.from(boxes)
-              .filter(([id]) => !ids.includes(id))
-              .map(([, r]) => r);
+            const faces = rim
+              ? [rim.rect]
+              : ids.map((k) => boxes.get(k)).filter((r): r is DOMRect => !!r);
+            const avoid = rim
+              ? []
+              : Array.from(boxes)
+                  .filter(([id]) => !ids.includes(id))
+                  .map(([, r]) => r);
             route = faces.length
               ? track(
                   faces[0],
                   faces.slice(1),
                   avoid,
-                  string.gap,
-                  string.rounding,
+                  rim?.gap ?? string.gap,
+                  rim ? Math.min(rim.radius, string.rounding) : string.rounding,
                   key,
                   wrap,
                   string.tautness,
-                  string.opening,
+                  rim ? Math.min(22, string.opening) : string.opening,
                 )
               : undefined;
           }
-          const orbit = route && !hovering ? key : "";
+          const orbit = route && !hint ? key : "";
           if (
             outline &&
             attract &&
@@ -410,7 +441,7 @@ export function Strand(props: Props) {
             if (orbit) el.dataset.orbit = orbit;
             else delete el.dataset.orbit;
           }
-          const coverage = hovering ? hover.coverage : 1;
+          const coverage = hint ? hover.coverage : 1;
           let path: Point[] = [];
           const nib = state.pen.current;
           if (nib) {
@@ -437,7 +468,12 @@ export function Strand(props: Props) {
               document.documentElement.dataset.drawer
             )
               strand.rest(path);
-            else path = strand.home(t, path);
+            else
+              path = strand.home(
+                t,
+                path,
+                orb.shape === "mic" ? 440 : undefined,
+              );
           } else if (drawing) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
@@ -575,6 +611,7 @@ export function Strand(props: Props) {
       },
     });
     return () => {
+      reference(null, 0, 0, 0);
       window.removeEventListener("resize", resize);
       motion.removeEventListener("change", changeMotion);
       opening.disconnect();
@@ -601,6 +638,7 @@ export function Strand(props: Props) {
       </div>
       <CanvasPointer
         pointing={props.pointing}
+        planning={props.phase === "plan"}
         paused={props.pointerPaused}
         system={props.tune.surface.systemCursor}
       >
