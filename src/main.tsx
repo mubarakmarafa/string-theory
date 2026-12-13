@@ -408,17 +408,27 @@ function Studio() {
       sections: board.sections?.filter((s) => s.kind !== kind),
     });
   }
+  // Frame new material before the next key event. Space can open a new
+  // asset immediately, and entering saves the view we will return to.
+  const staged = useRef<{ board: string; focus?: string } | null>(null);
+  useLayoutEffect(() => {
+    const pending = staged.current;
+    staged.current = null;
+    if (pending?.board !== current) return;
+    canvas.fit();
+    if (pending.focus)
+      document
+        .querySelector<HTMLElement>(`[data-id="${pending.focus}"]`)
+        ?.focus({ preventScroll: true });
+  }, [page]);
   function stage(change: Change) {
     if (!save(change.page, change.child)) return;
     if (change.hint) notice(change.hint);
     if (change.created) canvas.boardProps.canvas.pick(change.created);
-    requestAnimationFrame(() => {
-      canvas.fit();
-      if (creator?.kind === "asset" && change.created)
-        document
-          .querySelector<HTMLElement>(`[data-id="${change.created}"]`)
-          ?.focus({ preventScroll: true });
-    });
+    staged.current = {
+      board: current,
+      focus: creator?.kind === "asset" ? change.created : undefined,
+    };
   }
   async function createItem(
     name: string,

@@ -140,7 +140,7 @@ export function useCanvas({
   const gesture = useRef<Gesture | null>(null);
   const space = useRef<number | null>(null);
   const blockClick = useRef(false);
-  const views = useRef(new Map<string, Camera>());
+  const views = useRef(new Map<string, { view: Camera; center: Point }>());
   const prior = useRef(page);
   const tap = useEffectEvent(() => onSpaceTap?.());
 
@@ -216,13 +216,19 @@ export function useCanvas({
     if (!page || !center.x) return;
     const old = prior.current;
     if (old && page !== old) {
-      views.current.set(old, view);
+      views.current.set(old, { view, center });
       prior.current = page;
       cancel();
       setPicked([]);
       const stored = views.current.get(page);
-      if (stored) {
-        setView(stored);
+      // Opening the library on a child board can narrow its parent.
+      // Restore the exact view only when it still has the same space.
+      if (
+        stored &&
+        stored.center.x === center.x &&
+        stored.center.y === center.y
+      ) {
+        setView(stored.view);
         return;
       }
     }

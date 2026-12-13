@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { author, readCatalog } from "../server/authoring.mjs";
 import { validScene } from "../server/scene.mjs";
 import { workspaceReady } from "./board-ready.mjs";
 
 // Exercise cancellation and recovery in the real dialog. The only simulated
 // decision is the set of takes in the draft, so this never spends a live call.
-const browser = await chromium.launch({ channel: "chromium" });
+const browser =
+  process.env.BROWSER === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "chromium" });
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 760 },
@@ -132,6 +135,25 @@ try {
   assert.equal(await page.locator("#asset-query").inputValue(), "");
   await page.keyboard.press("Escape");
   await page.locator(".library").waitFor({ state: "hidden" });
+
+  // Open a newly selected card at once. Returning with the library still
+  // open must leave all three cards in reach on a small desktop.
+  await button("New asset").click();
+  await dialog.getByLabel("Name").fill("Voice study");
+  await button("Create empty").click();
+  await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
+  await page.keyboard.press("Space");
+  await page.locator('[data-section="voice"]').waitFor();
+  await button("Assets").click();
+  await button("Add a copy of Line 1").first().click();
+  await page.locator('[data-member="voice"]').waitFor();
+  await button("Workspace").click();
+  assert.equal(await button("Play Voice study").innerText(), "0:08");
+  const area = await page.locator(".surface").boundingBox();
+  for (const id of ["asset1", "asset2", "asset3"]) {
+    const box = await card(id).boundingBox();
+    assert.ok(box.x >= area.x && box.x + box.width <= area.x + area.width, id);
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Draft cancellation, retry, brief, navigation, section title, import and library search passed.",
