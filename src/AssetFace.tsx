@@ -4,6 +4,7 @@ import {
   FileText,
   LoaderCircle,
   Music2,
+  Layers,
   Play,
   Square,
   StickyNote,
@@ -16,9 +17,12 @@ import {
   type Board,
   type NoteCard,
   type MusicCard,
+  type Graphic,
   time,
   preciseTime,
 } from "./model";
+import { Artwork, ArtworkStack } from "./Artwork";
+import { composition } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
 import { coverShot } from "./workspace";
@@ -48,6 +52,53 @@ function face(id: string, { picked, inspect, click }: Props) {
         inspect(id);
     },
   };
+}
+
+export function GraphicFace({
+  graphic: g,
+  board,
+  ...props
+}: Props & { graphic: Graphic; board: Board }) {
+  const names = g.over.map(
+    (id) =>
+      [...board.shots, ...board.cuts, ...(board.assets ?? [])].find(
+        (c) => c.id === id,
+      )?.name,
+  );
+  const label =
+    names.length > 1 ? names.length + " shots" : (names[0] ?? "All shots");
+  return (
+    <div {...face(g.id, props)} aria-label={g.name} className="art-card">
+      <span className="art-mat">
+        <span className="artwork-stack">
+          <Artwork graphic={g} />
+        </span>
+      </span>
+      <span className="art-meta">
+        <Layers />
+        <b>{g.name}</b>
+        <small>
+          {track(board, "graphics")?.items.includes(g.id) ? label : "Graphic"}
+        </small>
+      </span>
+    </div>
+  );
+}
+
+function CoverArt({
+  board,
+  resolve,
+}: {
+  board: Board;
+  resolve: (id: string) => Board | undefined;
+}) {
+  const { layers, pictures } = composition(board, resolve);
+  const cover = coverShot(board);
+  const frame = pictures.find((p) => p.shot === cover) ?? pictures[0];
+  if (!frame) return null;
+  return (
+    <ArtworkStack layers={layers} seconds={(frame.start + frame.end) / 2} />
+  );
 }
 
 export function AssetFace({
@@ -104,6 +155,10 @@ export function AssetFace({
               {brief && <p>{brief}</p>}
             </div>
           )}
+          {!live &&
+            (!!content.graphics?.length || !!content.assets?.length) && (
+              <CoverArt board={content} resolve={resolve} />
+            )}
           {live && !player.preparing && (
             <CompositionPicture
               board={active ? board : content}

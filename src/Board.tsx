@@ -19,7 +19,7 @@ import {
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
-import { AssetFace, MusicFace, WrittenFace } from "./AssetFace";
+import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
 import { useClip } from "./CutPlayer";
 import peaks from "./peaks.json";
@@ -406,6 +406,11 @@ export function Board({
       {board.notes?.map((note) => (
         <div {...tile(note.id)} key={note.id}>
           <WrittenFace note={note} {...props(note.id)} />
+        </div>
+      ))}
+      {board.graphics?.map((graphic) => (
+        <div {...tile(graphic.id)} key={graphic.id}>
+          <GraphicFace graphic={graphic} board={board} {...props(graphic.id)} />
         </div>
       ))}
       {board.music?.map((music) => (

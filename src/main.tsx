@@ -59,6 +59,7 @@ import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { useWorkspace } from "./useWorkspace";
 import {
   starter,
+  addGraphic,
   author,
   catalog,
   applyEdit,
@@ -201,6 +202,7 @@ function Studio() {
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
+  const [creatingGraphic, setCreatingGraphic] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
@@ -378,7 +380,19 @@ function Studio() {
     select("");
     showLibrary(true);
   }
+  function createGraphic() {
+    player.stop();
+    select("");
+    try {
+      const next = addGraphic(page, canvas.picked);
+      setCreatingGraphic(next);
+      inspectId(next.created!);
+    } catch (error) {
+      notice((error as Error).message);
+    }
+  }
   function addTo(kind: SectionKind) {
+    if (kind === "graphics") return createGraphic();
     if (kind === "voice") create({ kind: "line", include: true });
     else openLibrary();
   }
@@ -1386,6 +1400,7 @@ function Studio() {
           idle={idle}
           create={create}
           section={addSection}
+          graphic={createGraphic}
         />
         {board.workspace ? (
           <button
@@ -1606,12 +1621,19 @@ function Studio() {
         <Inspector
           resolve={resolve}
           id={inspecting}
-          board={board}
+          creating={!!creatingGraphic}
+          board={creatingGraphic?.page.board ?? board}
           locked={access !== "open"}
           unlock={unlock}
           close={(next) => {
             inspectId("");
-            if (next) replace(next);
+            setCreatingGraphic(undefined);
+            if (next && creatingGraphic)
+              stage({
+                ...creatingGraphic,
+                page: { ...creatingGraphic.page, board: next },
+              });
+            else if (next) replace(next);
           }}
         />
       )}
