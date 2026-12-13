@@ -457,3 +457,16 @@ main:has(.inspector[open]) .strand {
 .inspector .inspector-panel:focus {
   outline: none;
 }
+
+.swap-strip {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  padding: 4px;
+  margin: -4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.asset-foot {
+  white-space: nowrap;
+}

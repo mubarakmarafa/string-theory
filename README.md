@@ -2,13 +2,25 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the illustrated design notes](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Step inside an asset](docs/workspace.md) · [Explore the inspector](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
 
-![A single strand gathers two shots after a box selection](docs/direct/marquee-selection.png)
+![A thirty-second commercial and a shorter cut side by side](docs/workspace/versions.png)
+
+## Play it here or open it up
+
+The first card holds a 30-second spot for Sola, a fictional orange soda. Click the duration to play it right there. **Double-click** its picture or select it and press **Space** to step inside. The same canvas now shows what went into the ad.
+
+Try selecting **First look** and choosing **Set aside**. Play the ad again. The shot and its read are still on the canvas, and the cut is seven seconds shorter. Put the shot back in **Shots** or press **⌘ Z**. Click **Workspace** to return to the playable card.
+
+- **New asset** starts another board. Start empty or describe a cut and choose **Draft with agent**. Try “Open in the grove, cut to the bubbles and finish on the coast. Five seconds each, completely silent.”
+- **Assets** opens the library at either level. Drag a shot into a section to include it, or onto open space to keep it nearby. Individual ingredients become editable copies. A whole composition stays linked to its original.
+- **Add** makes a note, text card, voice line or document. Import plain text or Markdown. Move a section by its header and double-click its title to rename it.
+
+The workspace saves in this browser on this site. A live agent turn can send the current board, including written material, and a catalog of available ingredients to the server. Keep private material out of the demo.
 
 ## Point, speak, send
 
-The board holds a 30-second spot for Sola, a fictional orange soda. Play it once to hear which lines go with which pictures. Select a card and press **⌘ I** or **Ctrl I** to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
+Open the summer spot and play it once to hear which lines go with which pictures. Select a card and press **⌘ I** or **Ctrl I** to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
 1. Click **Line 2**. The string wraps it. Shift-click to add or remove a card, or drag from empty space to stretch the string into a box. Release and it settles around the cards the box touched.
 2. Press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Press **V** again to stop, or leave the microphone open until you send. [See the conversation in the toolbar](docs/voice.md).
@@ -16,13 +28,13 @@ The board holds a 30-second spot for Sola, a fictional orange soda. Play it once
 
 To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
-While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving a shot keeps its place in the ad.
+While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving an entire section keeps its order. Reordering shots changes the ad.
 
 Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The strand stretches towards the picture and thins. Release Shift to let it spring back or Shift-click to draw around both cards. [See the tips in motion, frame by frame](docs/attention.md).
 
 Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site. **Surface → Dot Links** brings back the experimental dotted paths between paired cards. They start off.
 
-**S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. The project title opens the reset control.
+**S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. Inside an asset, its title opens the reset control. With the selection and other controls clear, **Esc** goes up one board.
 
 ## Watch a clip on the canvas
 
@@ -32,17 +44,17 @@ Click the small **▶** beside the duration to play a shot or a joined clip with
 
 Selecting a shot leaves the next one in reach. Double-click or press **⌘ I** to turn it over. A shot has a picture and a voiceover assignment. A line has words and a speaker. Try asking the agent for “one Golden Hour slider that adds warmth and softens contrast.” Drag the new slider and hold the result up against the original. **Done** saves that visit as one edit. **Esc** discards it.
 
-With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands above the shots. Play the whole clip on the board or flip it over and choose **Preview cut** to start near the transition. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
+With live tools on, Shift-click two shots in order, or press **A** and circle them. Press **V**, say “Join these clips with a half-second J-cut,” and press **Enter**. A separate cut lands in the scratch space. Play the whole clip on the board or flip it over and choose **Preview cut** to start near the transition. Listen for the next sound before the picture changes. Ask for a crossfade in the field below the preview. [See the whole sequence](docs/inspector.md).
 
 ![A cut with an audio transition and a follow-up control](docs/inspector/crossfade.png)
 
-Try “keep two seconds before the cut and three after.” The card becomes a five-second teaser. The full ad stays thirty seconds. Ask for a one-second fade at the start and a two-second fade at the end to get those controls behind the clip.
+Try “keep two seconds before the cut and three after.” The card becomes a five-second teaser. The ad stays thirty seconds until you add the teaser to Shots. Ask for a one-second fade at the start and a two-second fade at the end to get those controls behind the clip.
 
 I can use **V** in the inspector too. Stop to edit the transcript or press **Enter** while speaking. The agent works on the open draft. **Done** commits it to the board. Try “give me a switch called Deadpan that changes this line to ‘Orange.’ Keep the original when it’s off.” Both versions use the same speaker and mix. [See how the switch and the other edits held up](docs/creative-workflows.md).
 
 ## Try a miss
 
-Start with a fresh board. Press **S**, drag from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
+Open the original summer spot. Press **S**, drag from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
 
 The agent uses the snapped line. Because the pointer landed outside the card, the string changes colour and stays. The bottom bar names the match. **Drag from Line 2 onto Line 3** and hit Enter again. That first change is rolled back before the new one is applied. You can also redraw or give a spoken correction.
 
@@ -56,11 +68,13 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 
 | Operation | What it contributes |
 | --- | --- |
-| Read board | Names, measured bounds and neighbors, prepared shot descriptions, timings, assignments, takes and controls |
+| Read board | Board title, section membership and order, names, measured bounds, neighbors, shot descriptions, timings, assignments, takes and controls |
 | Read playhead | Derive the picture, source time and audible track from the playing card and elapsed seconds |
 | Read string | Ordered marks, named endpoints, speech segments, separate replies and timed focus |
 | Assign, swap, rewrite, cast | Change a pairing, exchange pictures, edit one line or switch a voice |
-| Move, tidy | Move selected cards or align lines beneath their assigned pictures without changing timing |
+| Compose | Start a separate cut from a brief or from selected source material |
+| Write, reuse, place | Add written material, borrow from the library, or move something into or out of playback |
+| Move, tidy | Move selected cards or put lines back beneath their assigned pictures |
 | Mix voice | Set a line’s pace, level or starting point, keeping the words and speaker |
 | Alternate take, handoff | Compare two readings or replace the shared phrase between consecutive spoken cues |
 | Join, edit cut | Create a two-shot cut, adjust its sound timing, trim either side or fade its outer edges |
@@ -93,6 +107,8 @@ For live calls, supply environment variables to the **server process** before st
 Use HTTPS or loopback for the microphone. After unlocking, the browser asks the server for short-lived access to two WebSockets. It streams 24 kHz mono audio for captions and conversation. Both connections can incur charges while the microphone is open. A take ends after 45 seconds. The browser keeps a temporary recording in memory and uploads it for transcription only if the caption stream fails. If the speech service denies transcription permission, the server retries with the model provider. The board and prepared playback work without any live services.
 
 - `npm test` checks geometry, tool behavior and rollback without network calls.
+- `node tests/workspace.mjs` visits a blank board, borrows and edits material, plays a nested cut and checks history after navigating and reloading. It uses the running app with paid actions blocked.
+- `node tests/workspace-authoring.mjs` checks cancelling and retrying a draft, renaming a section, importing a document and finding it in the library. It uses a fixed model response. With Playwright WebKit installed, set `BROWSER=webkit` to check the same flow with that engine.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
 - `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
@@ -108,7 +124,9 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 
 ## What I prepared
 
-I prepared four motion clips from the stills, sound beds and two sets of spoken takes ahead of time. Play ad prepares the assigned takes, checks that they fit and walks through the four shots with voiceover on a fixed clock. A long read prompts for shorter words or a faster pace. Joined cards preview their own picture and sound edits, leaving that sequence intact. There is no file export or live image generation. The agent, transcription, readback, revised speech, gesture handling and undo run live. Changes last for this page session.
+I prepared four motion clips from stills, their location sound, two original instrumental tracks and two sets of spoken takes. A draft uses this footage. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. A long read prompts for shorter words or a faster pace. The agent, transcription, readback, revised speech, gesture handling and undo run live.
+
+There is no file export, live image or video generation, account sync or collaboration. Boards survive a reload through local storage. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
 
 The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the disc, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
 

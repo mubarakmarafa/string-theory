@@ -1,4 +1,4 @@
-import { selectedIds, voiceScope } from "./scope.mjs";
+import { addressedIds, voiceScope } from "./scope.mjs";
 
 const properties = {
   target: { type: "string", description: "The selected shot or line ID." },
@@ -38,18 +38,13 @@ export const wordingTool = {
 // A switch belongs to one voice line. Looking at a shot is enough to
 // address its own voice, but not a voice shared by several shots.
 export function wordingTarget(input) {
-  const ids = input.inspector
-    ? [input.inspector]
-    : (selectedIds(input.marks) ?? [
-        ...new Set(
-          input.marks
-            .filter((m) => m.kind === "hover")
-            .flatMap((m) => m.through),
-        ),
-      ]);
-  if (ids.length !== 1) return;
+  const ids = input.inspector ? [input.inspector] : addressedIds(input.marks);
+  if (ids?.length !== 1) return;
   const [id] = ids;
-  if ([...input.board.shots, ...input.board.lines].some((v) => v.id === id))
+  if (
+    input.board.lines.some((l) => l.id === id) ||
+    input.board.shots.some((s) => !s.hidden && s.id === id && s.line)
+  )
     return id;
 }
 

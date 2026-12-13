@@ -1,6 +1,7 @@
-const shotIds = ["shot1", "shot2", "shot3", "shot4"];
+import { visibleCards } from "../src/grounding.mjs";
+
 const cutIds = ["cut1", "cut2", "cut3", "cut4"];
-const shot = { type: ["string", "null"], enum: [...shotIds, null] };
+const shot = { type: ["string", "null"] };
 
 export const joinTool = {
   type: "function",
@@ -41,11 +42,7 @@ function aboveBoard(board, layout, offsets, width) {
   const gap = 24;
   let top = Infinity,
     z = 0;
-  for (const { id } of [
-    ...board.shots,
-    ...board.lines,
-    ...(board.cuts ?? []),
-  ]) {
+  for (const { id } of visibleCards(board)) {
     const box = layout[id];
     const prior = offsets[id];
     if (prior) {
@@ -66,7 +63,7 @@ function aboveBoard(board, layout, offsets, width) {
     }
     if (!measured(box)) return;
     top = Math.min(top, box[1]);
-    if (shotIds.includes(id))
+    if (board.shots.some((s) => s.id === id))
       top = Math.min(top, box[1] - (prior?.y ?? 0) - 44);
   }
   const y = top - gap - height;
@@ -120,11 +117,13 @@ export function joinClips(
   const id = cutIds.find((k) => !cuts.some((c) => c.id === k));
   if (!id || cuts.length >= cutIds.length)
     return ask("There are four joined clips. Which one should I adjust?");
-  const shots = new Map(board.shots.map((s) => [s.id, s]));
+  const shots = new Map(
+    board.shots.filter((s) => !s.hidden).map((s) => [s.id, s]),
+  );
   let pair = [first, second];
   if (
     first === second ||
-    !pair.every((k) => shotIds.includes(k) && shots.has(k)) ||
+    !pair.every((k) => shots.has(k)) ||
     picks.some(
       (m) =>
         m.through.length !== 2 || !pair.every((k) => m.through.includes(k)),

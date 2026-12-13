@@ -104,26 +104,43 @@ try {
   await shiftClick(card("line2").locator(".mini-play"));
   await picked("shot2", "line2");
   assert.equal(await page.locator(".playing").count(), 0);
+  // Move both cards clear of the ordered sections before testing free movement.
+  const [startX, startY] = await center("line2");
+  const voice = await page.locator("[data-section=voice]").boundingBox();
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(voice.x + voice.width + 40, startY, { steps: 12 });
+  await page.mouse.up();
+  await card("line2").hover();
+  await picked("shot2", "line2");
+  assert.equal(await page.locator(".loose.picked").count(), 2);
   const [x, y] = await center("line2");
-  const before = await center("shot2");
+  const loose = await center("shot2");
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 37, y - 34, { steps: 8 });
   await page.mouse.up();
   const shot = await center("shot2"),
     line = await center("line2");
-  assert.ok(shot[0] > before[0] + 20);
-  assert.equal(shot[0] - before[0], line[0] - x);
-  assert.equal(shot[1] - before[1], line[1] - y);
+  assert.ok(shot[0] > loose[0] + 20);
+  assert.ok(shot[1] < loose[1] - 20);
+  // Fitting the scratch cards can leave the two rows on fractional pixels.
+  assert.ok(Math.abs(shot[0] - loose[0] - (line[0] - x)) < 0.001);
+  assert.ok(Math.abs(shot[1] - loose[1] - (line[1] - y)) < 0.001);
   await page.mouse.click(50, 150);
   await picked();
   await page.keyboard.press("Meta+z");
+  assert.deepEqual(await center("shot2"), loose);
+  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("f");
 
   // The existing selection survives an additive box and a cancelled drag.
   await card("line1").click();
+  const before = await center("shot2");
   const box = await card("shot2").boundingBox();
+  const row = await page.locator("[data-section=shots]").boundingBox();
   await page.keyboard.down("Shift");
-  await page.mouse.move(box.x - 6, box.y - 12);
+  await page.mouse.move(box.x - 6, row.y - 12);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width + 60, box.y + 35, { steps: 6 });
   await page.mouse.up();

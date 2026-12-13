@@ -1,4 +1,5 @@
 import { selectedIds } from "./scope.mjs";
+import { program } from "../src/timing.mjs";
 
 const properties = {
   side: {
@@ -95,8 +96,10 @@ function candidates(input) {
     return [];
   const ids = selectedIds(input.marks ?? []);
   if (input.inspector || ids?.length !== 1) return [];
-  const { lines, shots } = input.board;
-  const cues = shots.map((s) => lines.find((l) => l.id === s.line));
+  const { lines } = input.board;
+  const cues = program(input.board).cues.map((s) =>
+    lines.find((l) => l.id === s.line),
+  );
   const at = cues.findIndex((l) => l?.id === ids[0]);
   if (at < 0) return [];
   return [
@@ -160,7 +163,8 @@ export function editHandoff(input, args) {
   const { board } = input;
   const [{ parts, phrase }] = matches;
   const ids = parts.map(([line]) => line.id);
-  if (ids.some((id) => board.shots.filter((s) => s.line === id).length !== 1))
+  const { cues } = program(board);
+  if (ids.some((id) => cues.filter((s) => s.line === id).length !== 1))
     return ask(
       "That line plays more than once. Which take should have its own words?",
     );

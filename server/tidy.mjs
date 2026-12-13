@@ -1,9 +1,11 @@
+import { visibleCards, voiceTargets } from "../src/grounding.mjs";
+
 export const tidyTool = {
   type: "function",
   function: {
     name: "tidy",
     description:
-      "Line up voice cards in a row under their assigned pictures. Give all and only the selected line IDs, or the named lines if there is no selection. Leave the pictures, wording and assignments alone.",
+      "Line up voice cards under their assigned pictures. In a composition, restore them to their matching slots in Voiceover, including loose cards. Give all and only the selected line IDs, or the named lines if there is no selection. Leave pictures, wording and assignments alone.",
     strict: true,
     parameters: {
       type: "object",
@@ -33,12 +35,60 @@ const measured = (box) =>
   box[2] > 0 &&
   box[3] > 0;
 
+function summary(changed, byId) {
+  if (!changed.length) return "Those voice cards are already lined up.";
+  const names = new Intl.ListFormat("en").format(
+    changed.map((id) => byId.get(id).name),
+  );
+  return "Aligned " + names + " with the assigned pictures.";
+}
+
+// Sections own their slots. A loose card's old coordinates cannot put it
+// back in the row, and a normal drop could change an explicit voice link.
+function tidySection(board, ids, byId) {
+  const shots = board.sections.find((s) => s.kind === "shots");
+  const voice = board.sections.find((s) => s.kind === "voice");
+  if (!shots || !voice || !close(voice.x, shots.x) || voice.y <= shots.y)
+    return ask("Can you place Voiceover directly below Shots first?");
+
+  const pictures = new Map(voiceTargets(board).map((p) => [p.id, p]));
+  const order = shots.items.map((id) => pictures.get(id)?.line);
+  const fixed = voice.items.filter((id) => !ids.includes(id));
+  const slots = new Array(fixed.length + ids.length);
+  const changed = [];
+  for (const id of ids) {
+    const index = order.indexOf(id);
+    if (index < 0 || order.lastIndexOf(id) !== index)
+      return ask(
+        "Which picture in Shots should " + byId.get(id).name + " sit under?",
+      );
+    if (index >= slots.length)
+      return ask(
+        "That would leave a gap in Voiceover. Which earlier lines should I include?",
+      );
+    slots[index] = id;
+    if (voice.items[index] !== id) changed.push(id);
+  }
+  // Preserve the relative order of every unselected member. Never pull
+  // another line in from scratch just to fill an empty column.
+  for (let i = 0; i < slots.length; i++) slots[i] ??= fixed.shift();
+  return {
+    board: {
+      ...board,
+      sections: board.sections.map((s) =>
+        s === voice ? { ...s, items: slots } : s,
+      ),
+    },
+    changed,
+    report: summary(changed, byId),
+  };
+}
+
 export function tidyCards(
   { board, layout = {}, offsets = {}, marks = [] },
   args,
 ) {
-  const { lines, shots, cuts = [] } = board;
-  const cards = [...lines, ...shots, ...cuts];
+  const { lines } = board;
   const byId = new Map(lines.map((line) => [line.id, line]));
   const ids = args?.ids;
   if (
@@ -61,6 +111,10 @@ export function tidyCards(
   )
     return ask("Which selected lines should I put under their pictures?");
 
+  if (board.sections && !board.workspace) return tidySection(board, ids, byId);
+
+  const shots = voiceTargets(board);
+  const cards = visibleCards(board);
   if (
     new Set(cards.map(({ id }) => id)).size !== cards.length ||
     cards.some(({ id }) => !measured(layout?.[id])) ||
@@ -145,14 +199,5 @@ export function tidyCards(
     next[id] = { x: close(x, 0) ? 0 : x, y: close(y, 0) ? 0 : y, z };
     changed.push(id);
   }
-  const names = new Intl.ListFormat("en").format(
-    changed.map((id) => byId.get(id).name),
-  );
-  return {
-    offsets: next,
-    changed,
-    report: changed.length
-      ? "Aligned " + names + " with the assigned pictures."
-      : "Those voice cards are already lined up.",
-  };
+  return { offsets: next, changed, report: summary(changed, byId) };
 }

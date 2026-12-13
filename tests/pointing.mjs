@@ -347,19 +347,22 @@ try {
   // earliest words when the pointer returns to their card.
   await page.reload();
   await boardReady(page);
+  // The saved cut changes the fitted camera when the board reopens.
+  const reopenedPicture = await center("shot2"),
+    reopenedLine = await center("line3");
   transcript = explanation;
-  await page.mouse.move(...picture);
+  await page.mouse.move(...reopenedPicture);
   await key("s");
   await key("v");
   await page.locator(".recording").waitFor();
   await page.locator('.hint[data-marks="1"]').waitFor();
-  await page.mouse.move(...line);
+  await page.mouse.move(...reopenedLine);
   await page.locator('.hint[data-marks="2"]').waitFor();
   await wait(1200);
   await key("v");
   await words.locator("mark").waitFor();
   await words.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await page.mouse.move(...picture);
+  await page.mouse.move(...reopenedPicture);
   await words.locator("mark", { hasText: /^Use this one$/ }).waitFor();
   assert.equal(await words.textContent(), explanation);
   assert.equal(

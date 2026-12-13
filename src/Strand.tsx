@@ -14,6 +14,7 @@ import { coil, track, Traveller, tail } from "./thread";
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  sidebar: boolean;
   tune: Tuning;
   picked: string[];
   marquee?: Rect;
@@ -123,6 +124,7 @@ export function Strand(props: Props) {
           const { orb, string } = state.tune;
           const picked = state.picked.join(" ");
           const controls = [
+            state.sidebar,
             orb.diameter,
             orb.shape,
             orb.speed,
@@ -361,7 +363,10 @@ export function Strand(props: Props) {
               orb.shape === "coil"
                 ? coil(center, radius, seconds, lift)
                 : variant(orb.shape, center, radius, seconds, lift);
-            if (reduced) strand.rest(path);
+            // A selection belongs to its board. During navigation, the
+            // destination starts with the string already at the dock.
+            if (reduced || document.documentElement.dataset.travel)
+              strand.rest(path);
             else path = strand.home(t, path);
           } else if (drawing && state.annotating) {
             strand.follow(stroke.points.at(-1)!);

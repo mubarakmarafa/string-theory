@@ -1,3 +1,5 @@
+import { visibleCards } from "../src/grounding.mjs";
+
 const sides = ["left", "right", "above", "below"];
 const nudge = { type: "integer", minimum: -2000, maximum: 2000 };
 const gap = { type: "integer", minimum: 0, maximum: 500 };
@@ -21,7 +23,7 @@ export const moveTool = {
   function: {
     name: "move",
     description:
-      "Move board cards together without changing the ad. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
+      "Move board cards together. Cards can snap into or out of playback sections. Within one section, left and right mean insert before and after the anchor in section order. Nudge loose cards for fine adjustments. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
     strict: true,
     parameters: {
       type: "object",
@@ -70,7 +72,7 @@ export function moveCards(
   { board, marks = [], layout = {}, offsets = {} },
   args,
 ) {
-  const cards = [...board.shots, ...board.lines, ...(board.cuts ?? [])];
+  const cards = visibleCards(board);
   const names = new Map(cards.map(({ id, name }) => [id, name]));
   const known = (id) => validId(id) && names.has(id);
   const { ids, relation, anchor, dx, dy, gap: space } = args ?? {};
@@ -99,11 +101,29 @@ export function moveCards(
   )
     return ask("How far should I move them?");
 
+  const subject =
+    ids.length > 2
+      ? ids.length + " cards"
+      : ids.map((id) => names.get(id)).join(" and ");
   let delta = { dx, dy };
   let destination;
   if (relation === "nudge") {
     if (anchor !== null || space !== 0 || (!dx && !dy))
       return ask("Which direction should I move them?");
+    if (
+      ids.some((id) => {
+        const b = layout[id];
+        return (
+          board.sections?.some((s) => s.items.includes(id)) &&
+          measured(b) &&
+          Math.abs(dx) < b[2] / 2 &&
+          Math.abs(dy) < b[3] / 2
+        );
+      })
+    )
+      return ask(
+        "That move stays in the same slot. Move the section or set the card aside?",
+      );
     destination = [
       dx && Math.abs(dx) + (dx > 0 ? " right" : " left"),
       dy && Math.abs(dy) + (dy > 0 ? " down" : " up"),
@@ -121,6 +141,32 @@ export function moveCards(
       return ask(
         "Which card should stay in place, and on which side should the others go?",
       );
+    // A neighbor in the same section is a slot, not an empty rectangle.
+    // A pixel offset to the left of the first card would drop the moved
+    // shot outside the section and silently shorten the composition.
+    const row = board.sections?.find(
+      (s) =>
+        s.items.includes(anchor) && ids.every((id) => s.items.includes(id)),
+    );
+    if (row && (relation === "left" || relation === "right")) {
+      const items = row.items.filter((id) => !ids.includes(id));
+      const group = row.items.filter((id) => ids.includes(id));
+      const index = items.indexOf(anchor) + Number(relation === "right");
+      items.splice(index, 0, ...group);
+      if (items.every((id, i) => id === row.items[i]))
+        return { changed: [], report: "Those cards are already there." };
+      const side = relation === "left" ? " before " : " after ";
+      return {
+        board: {
+          ...board,
+          sections: board.sections.map((s) =>
+            s === row ? { ...s, items } : s,
+          ),
+        },
+        changed: group,
+        report: "Moved " + subject + side + names.get(anchor) + ".",
+      };
+    }
     const boxes = ids.map((id) => layout[id]);
     if (!boxes.every(measured) || !measured(layout[anchor]))
       return ask("I couldn't locate those cards. Can you select them again?");
@@ -165,10 +211,6 @@ export function moveCards(
       return ask("Can you pick a closer spot?");
     next[id] = { x, y, z };
   }
-  const subject =
-    ids.length > 2
-      ? ids.length + " cards"
-      : ids.map((id) => names.get(id)).join(" and ");
   return {
     offsets: next,
     changed: ids,

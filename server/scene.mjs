@@ -1,0 +1,141 @@
+import { visibleCards } from "../src/grounding.mjs";
+
+// IDs are local to the board in this particular request. The library has
+// separate keys. Neither can grant access to another board on the server.
+function group(cards, prefix, limit) {
+  return (
+    Array.isArray(cards) &&
+    cards.length <= limit &&
+    new Set(cards.map((c) => c?.id)).size === cards.length &&
+    cards.every((card) => {
+      if (typeof card?.id !== "string" || typeof card.name !== "string")
+        return false;
+      const n = Number(card.id.slice(prefix.length));
+      return (
+        Number.isInteger(n) && n > 0 && n <= limit && card.id === prefix + n
+      );
+    })
+  );
+}
+
+const finite = (value, min, max) =>
+  Number.isFinite(value) && value >= min && value <= max;
+
+export function validScene(input) {
+  const { board, speech, marks, catalog = [] } = input;
+  if (
+    !board ||
+    !Array.isArray(marks) ||
+    marks.length > 9 ||
+    !Array.isArray(speech) ||
+    !speech.every(
+      (s) =>
+        typeof s?.text === "string" &&
+        (s.focus === undefined || Array.isArray(s.focus)),
+    ) ||
+    !Array.isArray(catalog) ||
+    catalog.length > 96 ||
+    (input.brief && input.inspector)
+  )
+    return false;
+  const {
+    shots,
+    lines,
+    cuts = [],
+    notes = [],
+    music = [],
+    assets = [],
+    sections = [],
+  } = board;
+  if (
+    !group(shots, "shot", 32) ||
+    !group(lines, "line", 32) ||
+    !group(cuts, "cut", 4) ||
+    !group(notes, "note", 32) ||
+    !group(music, "music", 16) ||
+    !group(assets, "asset", 32)
+  )
+    return false;
+
+  const pictures = new Set(shots.map((s) => s.id));
+  const voices = new Set(lines.map((l) => l.id));
+  const hasLine = ({ line }) =>
+    line === undefined || line === "" || voices.has(line);
+  if (
+    !shots.every(
+      (s) =>
+        (s.sourceMuted === undefined || typeof s.sourceMuted === "boolean") &&
+        Number.isInteger(s.image) &&
+        finite(s.image, 0, 3) &&
+        (s.duration === undefined ||
+          (s.duration > 0 && finite(s.duration, 0, 8))) &&
+        hasLine(s),
+    ) ||
+    !cuts.every(
+      (c) =>
+        hasLine(c) &&
+        pictures.has(c.first) &&
+        pictures.has(c.second) &&
+        c.first !== c.second &&
+        finite(c.offset, -1.5, 1.5),
+    ) ||
+    !lines.every(
+      (l) =>
+        typeof l.text === "string" &&
+        l.text.length <= 120 &&
+        [0, 1].includes(l.voice),
+    ) ||
+    !notes.every(
+      (n) =>
+        ["text", "document", "note"].includes(n.kind) &&
+        typeof n.text === "string" &&
+        n.text.length <= 8000,
+    ) ||
+    !music.every((m) => [0, 1].includes(m.track) && finite(m.volume, 0, 1)) ||
+    !assets.every(
+      (a) =>
+        typeof a.ref === "string" &&
+        Number.isFinite(a.duration) &&
+        a.duration >= 0,
+    )
+  )
+    return false;
+
+  const visible = new Set(visibleCards(board).map((c) => c.id));
+  if (
+    !Array.isArray(sections) ||
+    sections.length > 3 ||
+    (board.workspace && (!board.sections || sections.length)) ||
+    new Set(sections.map((s) => s?.kind)).size !== sections.length
+  )
+    return false;
+  for (const section of sections) {
+    const { items, kind } = section ?? {};
+    if (
+      !["shots", "voice", "music"].includes(kind) ||
+      !Array.isArray(items) ||
+      new Set(items).size !== items.length ||
+      !items.every(
+        (id) =>
+          visible.has(id) &&
+          (kind === "shots"
+            ? /^(shot|cut|asset)/.test(id)
+            : kind === "voice"
+              ? voices.has(id)
+              : id.startsWith("music")),
+      )
+    )
+      return false;
+  }
+  return (
+    (!input.inspector || visible.has(input.inspector)) &&
+    marks.every(
+      (m) =>
+        typeof m?.kind === "string" &&
+        Array.isArray(m.through) &&
+        m.through.every((id) => visible.has(id)) &&
+        (!m.from || visible.has(m.from)) &&
+        (!m.to || visible.has(m.to)),
+    )
+  );
+}

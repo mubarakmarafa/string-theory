@@ -1,0 +1,623 @@
+import {
+  initial,
+  objects,
+  time,
+  voices,
+  type AssetCard,
+  type Board,
+  type Point,
+  type NoteCard,
+} from "./model.ts";
+import type { LibraryEntry } from "./Library";
+import { program, cutTiming, shotDuration } from "./timing.mjs";
+import {
+  centerSections,
+  copyPage,
+  emptyPage,
+  addTrack,
+  track,
+  place,
+  floatCard,
+  enroll,
+  positions,
+  reconcile,
+  sectionOf,
+  sizeOf,
+  accepts,
+  findDrop,
+  type Drop,
+  type Page,
+} from "./sections.ts";
+
+export type Workspace = Record<string, Page>;
+type Ingredient = LibraryEntry & {
+  groupId: string;
+  source?: string;
+  sourceMuted?: boolean;
+  duration?: number;
+  order?: number;
+  line?: string;
+  track?: number;
+};
+export type Draft = {
+  type: "compose";
+  name: string;
+  description: string;
+  shots: {
+    source: string | null;
+    image: number;
+    duration: number;
+    words: string;
+    sourceMuted?: boolean;
+    voice: number;
+  }[];
+  music: number | null;
+};
+export type Writing = {
+  type: "write";
+  kind: NoteCard["kind"] | "line";
+  id: string | null;
+  name: string;
+  text: string;
+  voice: number;
+  include: boolean;
+};
+export type Direction =
+  | Draft
+  | Writing
+  | { type: "place" | "reuse"; ids: string[]; include: boolean };
+export type Change = {
+  page: Page;
+  created?: string;
+  changed: string[];
+  hint?: string;
+  child?: { ref: string; page: Page };
+};
+export const home = "home";
+export const musicNames = ["Orange blossom", "Evening light"];
+export const storageKey = "studio.workspace.1";
+
+function nextId(list: { id: string }[], prefix: string, limit = 32) {
+  for (let i = 1; i <= limit; i++)
+    if (!list.some((o) => o.id === prefix + i)) return prefix + i;
+  throw Error(
+    "This board has reached its limit for these cards. Try a new asset.",
+  );
+}
+
+export function starter() {
+  const demo = emptyPage(
+    "Sola — Summer spot",
+    "A 30-second spot for sparkling blood orange soda, from the grove to the coast.",
+  );
+  demo.board.cover = "shot4";
+  demo.board.shots = initial.shots.map((s) => ({
+    ...s,
+    duration: shotDuration(initial, s.id),
+  }));
+  demo.board.lines = initial.lines.map((l) => ({ ...l, original: l.text }));
+  track(demo.board, "shots")!.items = demo.board.shots.map((s) => s.id);
+  track(demo.board, "voice")!.items = demo.board.lines.map((l) => l.id);
+  centerSections(demo.board);
+  const root = emptyPage("Workspace", "", true);
+  const pages = { home: root, a1: demo };
+  root.board.assets = [assetInfo("a1", demo, "asset1")];
+  floatCard(root, "asset1");
+  return pages as Workspace;
+}
+
+export function coverShot(board: Board) {
+  const shots = (track(board, "shots")?.items ?? []).flatMap((id) => {
+    const cut = board.cuts.find((c) => c.id === id);
+    return board.shots.filter((s) => s.id === (cut?.first ?? id));
+  });
+  return shots.find((s) => s.id === board.cover) ?? shots[0];
+}
+
+function assetInfo(ref: string, page: Page, id: string): AssetCard {
+  const { board, description } = page;
+  const { cues, duration } = program(board);
+  const items = track(board, "shots")?.items ?? [];
+  return {
+    ref,
+    id,
+    name: board.title!,
+    description,
+    duration,
+    count: items.length,
+    voice:
+      cues.some((c) => !!c.line) ||
+      !!board.assets?.some((a) => a.voice && items.includes(a.id)),
+    cover:
+      coverShot(board)?.image ??
+      board.assets?.find((a) => items.includes(a.id))?.cover ??
+      -1,
+  };
+}
+
+// Refresh only the small description on each link. The contents live once,
+// so a second appearance of a composition never becomes a stale duplicate.
+export function refresh(pages: Workspace): Workspace {
+  const next = { ...pages },
+    seen = new Set<string>(),
+    active = new Set<string>();
+  function visit(ref: string): Page {
+    const page = next[ref];
+    if (!page || active.has(ref))
+      throw Error("That link would lead back to the same board.");
+    if (seen.has(ref)) return page;
+    active.add(ref);
+    let changed = false;
+    const assets = page.board.assets?.map((a) => {
+      const current = assetInfo(a.ref, visit(a.ref), a.id);
+      if (JSON.stringify(a) === JSON.stringify(current)) return a;
+      changed = true;
+      return current;
+    });
+    active.delete(ref);
+    seen.add(ref);
+    if (changed) next[ref] = { ...page, board: { ...page.board, assets } };
+    return next[ref];
+  }
+  for (const id in next) visit(id);
+  return next;
+}
+
+export function loadWorkspace(): Workspace {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const pages = JSON.parse(raw) as Workspace;
+      if (
+        pages.home.board.workspace &&
+        Object.values(pages).every(
+          (p) => p.layout && p.board.sections && p.board.assets,
+        )
+      )
+        return refresh(pages);
+    }
+  } catch {
+    /* Browsers can disallow storage. The in-memory board still works. */
+  }
+  return starter();
+}
+
+// A board may occur in several places. Never let the user paste one of
+// its ancestors back into it, even via a different route through the library.
+export function wouldLoop(pages: Workspace, current: string, source: string) {
+  const seen = new Set<string>();
+  function visits(id: string): boolean {
+    if (id === current) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return !!pages[id]?.board.assets?.some((a) => visits(a.ref));
+  }
+  return visits(source);
+}
+export function contents(pages: Workspace, current: string): Ingredient[] {
+  const items: Ingredient[] = [];
+  for (const [ref, page] of Object.entries(pages)) {
+    const { board } = page;
+    const group = board.title!;
+    const info = assetInfo(ref, page, "");
+    if (ref !== home && ref !== current) {
+      const cyclic = wouldLoop(pages, current, ref);
+      const present = pages[current].board.assets?.some((a) => a.ref === ref);
+      items.push({
+        key: ref + "_board",
+        group,
+        groupId: ref,
+        kind: "asset",
+        name: group,
+        detail:
+          "Whole asset · " + (info.duration ? time(info.duration) : "Empty"),
+        duration: info.duration,
+        disabled: cyclic
+          ? "Contains this board"
+          : present
+            ? "Already on board"
+            : undefined,
+        image: info.cover,
+        look: coverShot(board)?.look,
+      });
+    }
+    const { cues } = program(board);
+    for (const shot of board.shots.filter((s) => !s.hidden)) {
+      const duration = shotDuration(board, shot.id);
+      const index = cues.findIndex((c) => c.id === shot.id);
+      items.push({
+        key: ref + "_" + shot.id,
+        group,
+        groupId: ref,
+        kind: "shot",
+        source: shot.id,
+        name: shot.name,
+        detail: "Shot · " + time(duration),
+        image: shot.image,
+        look: shot.look,
+        sourceMuted: shot.sourceMuted,
+        duration,
+        order: index < 0 ? undefined : index + 1,
+        line: board.lines.find((l) => l.id === cues[index]?.line)?.text,
+      });
+    }
+    for (const cut of board.cuts) {
+      const s = board.shots.find((s) => s.id === cut.first);
+      const duration = cutTiming(board, cut).end;
+      items.push({
+        key: ref + "_" + cut.id,
+        group,
+        groupId: ref,
+        kind: "cut",
+        source: cut.id,
+        name: cut.name,
+        detail: "Joined clip · " + time(duration),
+        image: s?.image,
+        look: s?.look,
+        duration,
+      });
+    }
+    for (const line of board.lines)
+      items.push({
+        key: ref + "_" + line.id,
+        group,
+        groupId: ref,
+        kind: "line",
+        source: line.id,
+        name: line.name,
+        detail: voices[line.voice] + " · " + line.text,
+        text: line.text,
+      });
+    for (const note of board.notes ?? [])
+      items.push({
+        key: ref + "_" + note.id,
+        group,
+        groupId: ref,
+        kind: note.kind,
+        source: note.id,
+        name: note.name,
+        detail: note.text,
+        text: note.text,
+      });
+    for (const m of board.music ?? [])
+      items.push({
+        key: ref + "_" + m.id,
+        group,
+        groupId: ref,
+        kind: "music",
+        source: m.id,
+        name: m.name,
+        track: m.track,
+        detail: "Music · " + Math.round(m.volume * 100) + "%",
+      });
+  }
+  musicNames.forEach((name, i) =>
+    items.push({
+      key: "builtin_music" + i,
+      kind: "music",
+      name,
+      group: "Sounds",
+      groupId: "builtin",
+      track: i,
+      detail: (i ? "Soft keys" : "Bright percussion") + " · 0:30",
+      duration: 30,
+    }),
+  );
+  // Keep source footage available even if every instance of a shot was removed.
+  initial.shots.forEach((s) => {
+    if (!items.some((o) => o.kind === "shot" && o.image === s.image)) {
+      const duration = shotDuration(initial, s.id);
+      items.push({
+        key: "builtin_" + s.id,
+        kind: "shot",
+        name: s.name,
+        group: "Footage",
+        groupId: "builtin",
+        source: s.id,
+        image: s.image,
+        duration,
+        detail: "Shot · " + time(duration),
+      });
+    }
+  });
+  return items;
+}
+
+export function catalog(items: Ingredient[], selected: string[] = []) {
+  const focus = new Set(selected);
+  // Keep the request bounded even on a large workspace. The running order
+  // of a selected asset is more useful than an older board’s loose variants.
+  const priority = (item: Ingredient) => {
+    if (item.groupId === "builtin") return 0;
+    if (focus.has(item.groupId) && item.order !== undefined) return 1;
+    if (focus.has(item.groupId)) return 2;
+    return item.kind === "asset" ? 3 : 4;
+  };
+  return items
+    .filter(
+      (i) =>
+        !i.disabled ||
+        (i.kind === "asset" && i.disabled === "Already on board"),
+    )
+    .toSorted((a, b) => priority(a) - priority(b))
+    .slice(0, 96)
+    .map(
+      ({
+        key,
+        group,
+        groupId,
+        name,
+        kind,
+        track,
+        image,
+        duration,
+        order,
+        sourceMuted,
+        line,
+        text,
+      }) => ({
+        id: key,
+        board: group,
+        groupId,
+        name,
+        kind,
+        track,
+        image,
+        duration,
+        order,
+        sourceMuted,
+        line,
+        text: kind === "line" ? text : undefined,
+      }),
+    );
+}
+
+function music(board: Board, track: number) {
+  const all = (board.music ??= []),
+    id = nextId(all, "music", 16);
+  all.push({ id, name: musicNames[track], track, volume: 0.28 });
+  return id;
+}
+function ingredient(pages: Workspace, entry: Ingredient) {
+  return entry.groupId === "builtin" ? initial : pages[entry.groupId].board;
+}
+function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
+  if (entry.disabled) throw Error(entry.disabled);
+  const b = page.board;
+  if (entry.kind === "asset") {
+    const all = (b.assets ??= []),
+      id = nextId(all, "asset");
+    if (all.some((a) => a.ref === entry.groupId))
+      throw Error("That asset is already on this board.");
+    all.push(assetInfo(entry.groupId, pages[entry.groupId], id));
+    return id;
+  }
+  if (!entry.source && entry.kind === "music") return music(b, entry.track!);
+  const source = ingredient(pages, entry);
+  function copyShot(from: string, hidden = false) {
+    const shot = source.shots.find((s) => s.id === from)!;
+    const id = nextId(b.shots, "shot");
+    b.shots.push({
+      ...shot,
+      id,
+      line: "",
+      duration: shotDuration(source, from),
+      hidden,
+    });
+    return id;
+  }
+  const old = entry.source!;
+  if (entry.kind === "shot") return copyShot(old);
+  if (entry.kind === "cut") {
+    const cut = source.cuts.find((c) => c.id === old)!;
+    const id = nextId(b.cuts, "cut", 4);
+    b.cuts.push({
+      ...cut,
+      id,
+      first: copyShot(cut.first, true),
+      second: copyShot(cut.second, true),
+      line: "",
+    });
+    return id;
+  }
+  if (entry.kind === "line") {
+    const l = source.lines.find((l) => l.id === old)!;
+    const id = nextId(b.lines, "line");
+    b.lines.push({ ...l, id, original: l.text, name: "Line " + id.slice(4) });
+    return id;
+  }
+  if (entry.kind === "music") {
+    const id = music(b, entry.track!);
+    b.music!.at(-1)!.volume = source.music!.find((c) => c.id === old)!.volume;
+    return id;
+  }
+  const notes = (b.notes ??= []),
+    id = nextId(notes, "note");
+  notes.push({ ...source.notes!.find((c) => c.id === old)!, id });
+  return id;
+}
+
+function compose(
+  pages: Workspace,
+  current: string,
+  draft: Draft,
+  library: Ingredient[],
+): Change {
+  const page = copyPage(pages[current]);
+  // A removed document can still be present in another board's redo history.
+  const ref = "a" + crypto.randomUUID().slice(0, 12).replace("-", "");
+  const child = emptyPage(
+    draft.name.trim() || "Untitled asset",
+    draft.description.trim(),
+  );
+  const b = child.board;
+  for (const part of draft.shots) {
+    const entry = library.find((e) => e.key === part.source);
+    const src = entry ? ingredient(pages, entry) : page.board;
+    const shot =
+      src.shots.find((s) => s.id === (entry?.source ?? part.source)) ??
+      initial.shots[part.image];
+    const id = nextId(b.shots, "shot");
+    let line = "";
+    if (part.words.trim()) {
+      line = nextId(b.lines, "line");
+      b.lines.push({
+        ...initial.lines[0],
+        id: line,
+        name: "Line " + line.slice(4),
+        text: part.words,
+        original: part.words,
+        voice: part.voice,
+      });
+      track(b, "voice")!.items.push(line);
+    }
+    b.shots.push({
+      ...shot,
+      id,
+      duration: part.duration,
+      line,
+      hidden: false,
+      sourceMuted: part.sourceMuted ?? shot.sourceMuted,
+    });
+    track(b, "shots")!.items.push(id);
+  }
+  if (draft.music !== null)
+    addTrack(b, "music").items.push(music(b, draft.music));
+  centerSections(b);
+  const assets = (page.board.assets ??= []),
+    id = nextId(assets, "asset");
+  assets.push(assetInfo(ref, child, id));
+  floatCard(page, id);
+  return { page, created: id, changed: [id], child: { ref, page: child } };
+}
+
+// Creating a fifth read is useful even when all four shots have a voice.
+// Keep it available and tell the editor how to choose a replacement.
+export function voiceHint(board: Board, ids: string[]) {
+  if (
+    board.workspace ||
+    !ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id))
+  )
+    return;
+  return track(board, "voice")?.items.length
+    ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
+    : "That take is in scratch. Add a shot or a cut to give it a place to play.";
+}
+
+export function author(
+  pages: Workspace,
+  current: string,
+  action: Direction,
+  library: Ingredient[],
+  at?: Point,
+  drop?: Drop,
+): Change {
+  if (action.type === "compose")
+    return compose(pages, current, action, library);
+  let page = copyPage(pages[current]);
+  const b = page.board;
+  if (action.type === "place") {
+    const next = enroll(page, action.ids, action.include);
+    return {
+      page: next,
+      changed: action.ids,
+      hint: action.include ? voiceHint(next.board, action.ids) : undefined,
+    };
+  }
+  const ids: string[] = [];
+  if (action.type === "write") {
+    if (action.kind === "line") {
+      const id = nextId(b.lines, "line");
+      b.lines.push({
+        ...initial.lines[0],
+        id,
+        name: action.name || "Line " + id.slice(4),
+        text: action.text,
+        original: action.text,
+        voice: action.voice,
+      });
+      ids.push(id);
+    } else {
+      const list = (b.notes ??= []),
+        id = action.id ?? nextId(list, "note");
+      const n: NoteCard = {
+        kind: action.kind,
+        id,
+        name:
+          action.name ||
+          { note: "Note", text: "Text", document: "Document" }[action.kind],
+        text: action.text,
+      };
+      if (action.id) {
+        b.notes = list.map((c) => (c.id === id ? n : c));
+        return { page, changed: [id] };
+      }
+      list.push(n);
+      ids.push(id);
+    }
+  } else {
+    for (const key of action.ids) {
+      const entry = library.find((e) => e.key === key);
+      if (!entry) throw Error("That item is no longer in the library.");
+      ids.push(copyTo(pages, page, entry));
+    }
+  }
+  if (drop) page = place(page, ids, drop);
+  else if (action.include && !b.workspace) page = enroll(page, ids, true);
+  else for (const id of ids) floatCard(page, id, at);
+  return {
+    page,
+    changed: ids,
+    created: ids[0],
+    hint: action.include || drop ? voiceHint(page.board, ids) : undefined,
+  };
+}
+
+export function removeCards(current: Page, ids: string[]) {
+  const page = copyPage(current);
+  const b = page.board;
+  const keep = ({ id }: { id: string }) => !ids.includes(id);
+  b.cuts = b.cuts.filter(keep);
+  const required = new Set(b.cuts.flatMap((c) => [c.first, c.second]));
+  b.shots = b.shots
+    .filter((s) => required.has(s.id) || (!s.hidden && keep(s)))
+    .map((s) => (keep(s) ? s : { ...s, hidden: true }));
+  for (const s of [...b.shots, ...b.cuts])
+    if (s.line && ids.includes(s.line)) s.line = "";
+  b.lines = b.lines.filter(keep);
+  b.notes = b.notes?.filter(keep);
+  b.music = b.music?.filter(keep);
+  b.assets = b.assets?.filter(keep);
+  return reconcile(page, current.board);
+}
+
+// Agent moves use exactly the same world coordinates as the cards.
+// Drop the returned positions through the same placement rules as a drag.
+export function applyEdit(
+  page: Page,
+  board: Board,
+  offsets?: Page["layout"],
+): Page {
+  const next = reconcile({ ...page, board }, page.board);
+  if (!offsets) return next;
+  const original = positions(page);
+  const moved = objects(board).filter(({ id }) => {
+    const p = offsets[id],
+      old = original[id];
+    return (
+      p &&
+      (!old || Math.abs(old.x - p.x) > 0.01 || Math.abs(old.y - p.y) > 0.01)
+    );
+  });
+  let result = next;
+  for (const { id } of moved) {
+    const p = offsets[id];
+    const { width, height } = sizeOf(id, !!sectionOf(board, id));
+    const destination = findDrop(result.board, accepts(id), {
+      x: p.x + width / 2,
+      y: p.y + height / 2,
+    });
+    result = place(result, [id], destination, offsets);
+  }
+  return result;
+}

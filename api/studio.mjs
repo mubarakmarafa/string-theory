@@ -1,5 +1,6 @@
 import { timingSafeEqual, createHash } from "node:crypto";
 import { direct } from "../server/agent.mjs";
+import { validScene } from "../server/scene.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest();
 const ids = ["EXAVITQu4vr4xnSDxMaL", "JBFqnCBsd6RMkjVDRZzb"];
@@ -53,13 +54,10 @@ export default async function studio(req, res) {
     if (action === "direct") {
       if (
         !env.AGENT_KEY ||
-        JSON.stringify(body).length > 256000 ||
+        JSON.stringify(body).length > 768000 ||
         JSON.stringify(body, (k, v) => (k === "samples" ? undefined : v))
-          .length > 48000 ||
-        (body.board?.cuts?.length ?? 0) > 4 ||
-        body.board?.shots.length !== 4 ||
-        body.board?.lines.length !== 4 ||
-        body.marks.length > 9
+          .length > 128000 ||
+        !validScene(body)
       )
         return json(res, 400, { error: "Check your plan and agent settings." });
       return json(res, 200, await direct(body, env.AGENT_KEY));

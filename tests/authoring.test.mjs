@@ -1,0 +1,382 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { direct, perform, readString } from "../server/agent.mjs";
+import { validScene } from "../server/scene.mjs";
+import { readBoard, frameAt } from "../src/grounding.mjs";
+import { initial } from "../src/model.ts";
+
+// Simulate only the director response. The request, choice of grounded
+// tools and validation of the returned proposal all run as in a live turn.
+function director(t) {
+  const requests = [];
+  let actions;
+  t.mock.method(globalThis, "fetch", async (_, { body }) => {
+    const query = JSON.parse(body);
+    requests.push({ ...query, input: JSON.parse(query.input) });
+    return Response.json({
+      status: "completed",
+      output: actions.map(([name, args]) => ({
+        type: "function_call",
+        name,
+        arguments: JSON.stringify(args),
+      })),
+    });
+  });
+  return async (input, ...calls) => {
+    actions = calls;
+    assert.ok(validScene(input));
+    const result = await direct(input, "test");
+    return { result, request: requests.at(-1) };
+  };
+}
+
+const workspace = () => ({
+  title: "Projects",
+  workspace: true,
+  shots: [],
+  lines: [],
+  cuts: [],
+  sections: [],
+  assets: [],
+  notes: [],
+  music: [],
+});
+const scene = () => ({
+  ...workspace(),
+  title: "Short version",
+  workspace: false,
+  shots: [
+    { ...initial.shots[0], id: "shot9", duration: 4, line: "line7" },
+    { ...initial.shots[1], id: "shot15", duration: 6, line: "" },
+  ],
+  lines: [{ ...initial.lines[0], id: "line7" }],
+  sections: [
+    { kind: "shots", name: "Shots", items: ["shot15", "shot9"] },
+    { kind: "voice", name: "Voiceover", items: ["line7"] },
+  ],
+});
+const turn = (board, text, ...through) => ({
+  board,
+  marks: through.length ? [{ kind: "group", through }] : [],
+  speech: text ? [{ text, focus: [] }] : [],
+});
+const draft = {
+  name: "Night spot",
+  description: "A short silent cut.",
+  shots: [],
+  music: null,
+};
+const picture = {
+  source: null,
+  image: 0,
+  duration: 8,
+  words: "",
+  voice: 0,
+  sourceMuted: true,
+};
+const catalog = [
+  { id: "a1_board", name: "Summer", kind: "asset", groupId: "a1" },
+  {
+    id: "a1_shot1",
+    name: "Opening",
+    kind: "shot",
+    groupId: "a1",
+    order: 1,
+    image: 0,
+  },
+  {
+    id: "a2_shot1",
+    name: "Opening",
+    kind: "shot",
+    groupId: "a2",
+    order: 1,
+    image: 0,
+  },
+  { id: "builtin_music0", name: "Blossom", kind: "music", track: 0 },
+];
+const proposed = (r) => {
+  assert.equal(r.review, false);
+  assert.deepEqual(r.changed, []);
+  assert.ok(r.authoring);
+  return r.authoring;
+};
+const rejected = (r, board) => {
+  assert.equal(r.review, true);
+  assert.deepEqual(r.changed, []);
+  assert.equal(r.authoring, undefined);
+  assert.deepEqual(r.board, board);
+};
+
+test("a brief on a blank board can create an empty asset or a timed treatment", async (t) => {
+  const run = director(t);
+  const input = { ...turn(workspace(), "Create a blank project"), brief: true };
+  const { request, result } = await run(input, ["compose", draft]);
+  assert.deepEqual(request.tools.map((a) => a.name).sort(), [
+    "compose",
+    "report",
+  ]);
+  assert.equal(request.parallel_tool_calls, false);
+  assert.equal(request.input.board.level, "workspace");
+  assert.deepEqual(proposed(result), { type: "compose", ...draft });
+  const shots = [
+    picture,
+    { ...picture, duration: 7, image: 1, words: "It's time." },
+  ];
+  const timed = await run(
+    { ...turn(workspace(), "Make a 15s commercial"), brief: true },
+    ["compose", { ...draft, shots }],
+  );
+  assert.match(timed.result.report, /15s/);
+  assert.deepEqual(proposed(timed.result).shots, shots);
+  const invalid = await run(input, [
+    "compose",
+    { ...draft, shots: [{ ...picture, duration: 15 }] },
+  ]);
+  rejected(invalid.result, input.board);
+});
+
+test("a new version uses the selected asset's shots, never a matching ID from elsewhere", async (t) => {
+  const run = director(t),
+    board = workspace();
+  board.assets.push({
+    id: "asset1",
+    ref: "a1",
+    name: "Summer",
+    duration: 30,
+    count: 1,
+  });
+  const loose = {
+    id: "a1_shot2",
+    name: "Outtake",
+    kind: "shot",
+    groupId: "a1",
+    image: 0,
+  };
+  const input = {
+    ...turn(board, "Make a shorter version", "asset1"),
+    catalog: [...catalog, loose],
+  };
+  const make = (source, image = 0) =>
+    run(input, [
+      "compose",
+      { ...draft, shots: [{ ...picture, source, image }] },
+    ]);
+  const { request, result } = await make("a1_shot1");
+  const schema = request.tools.find((a) => a.name === "compose").parameters;
+  assert.deepEqual(schema.properties.shots.items.properties.source.enum, [
+    "a1_shot1",
+    null,
+  ]);
+  assert.equal(request.input.string.marks[0].objects[0].name, "Summer");
+  assert.equal(request.input.board.assets[0].groupId, "a1");
+  assert.equal(proposed(result).shots[0].source, "a1_shot1");
+  assert.equal(proposed((await make(null)).result).shots[0].source, "a1_shot1");
+  for (const key of ["a2_shot1", "a1_shot2", "shot1", "a1_board"])
+    rejected((await make(key)).result, board);
+  rejected((await make("a1_shot1", 3)).result, board);
+  assert.equal(board.assets.length, 1);
+});
+
+test("a document stays a short preview until addressed, and edits stay on that card", async (t) => {
+  const run = director(t),
+    board = workspace();
+  const note = {
+    id: "note6",
+    kind: "document",
+    name: "Brief",
+    text: "word ".repeat(300),
+  };
+  board.notes.push(note, { ...note, id: "note9" });
+  const edit = { ...note, text: "New brief", voice: 0, include: true };
+  const write = (id, ...ids) =>
+    run(turn(board, "Replace the brief", ...ids), [
+      "write_card",
+      { ...edit, id },
+    ]);
+  const { request, result } = await write("note6", "note6");
+  assert.equal(request.input.board.notes[0].text, note.text);
+  assert.equal(request.input.board.notes[1].text.length, 320);
+  assert.equal(request.input.board.notes[1].truncated, true);
+  assert.deepEqual(proposed(result), {
+    ...edit,
+    type: "write",
+    include: false,
+  });
+  rejected((await write("note6", "note9")).result, board);
+  rejected((await write("note6")).result, board);
+  assert.equal(proposed((await write(null)).result).id, null);
+});
+
+test("library keys are distinct from local IDs, and only local media can enter a section", async (t) => {
+  const run = director(t),
+    board = scene();
+  const add = { ids: ["a1_shot1", "builtin_music0"], include: true };
+  const reuse = ["reuse", add];
+  const input = { ...turn(board, "Bring those two in"), catalog };
+  assert.deepEqual(proposed((await run(input, reuse)).result), {
+    ...add,
+    type: "reuse",
+  });
+  const outer = { ...turn(workspace(), "Bring those two in"), catalog };
+  assert.equal(proposed((await run(outer, reuse)).result).include, false);
+  rejected(
+    (await run(input, ["reuse", { ...add, ids: ["shot9"] }])).result,
+    board,
+  );
+  const move = (id) => ["place", { ids: [id], include: false }];
+  const selected = turn(board, "Keep this one outside the edit", "shot9");
+  const { result } = await run(selected, move("shot9"));
+  assert.deepEqual(proposed(result), {
+    type: "place",
+    ids: ["shot9"],
+    include: false,
+  });
+  rejected((await run(selected, move("shot15"))).result, board);
+  rejected((await run(input, reuse, move("shot9"))).result, board);
+});
+
+test("section order, a silent shot and a restored voice link survive sparse IDs", () => {
+  const board = scene();
+  board.sections[1].items = [];
+  const input = turn(board, "");
+  input.marks = [
+    { kind: "link", from: "line7", to: "shot9", through: ["line7", "shot9"] },
+  ];
+  assert.equal(readString(input).marks[0].end.name, board.shots[0].name);
+  const before = readBoard(board);
+  assert.equal(before.duration, 10);
+  assert.deepEqual(before.shots[0].cue, [6, 10]);
+  assert.deepEqual(before.lines[0].usedBy, []);
+  assert.equal(frameAt(board, { id: "board", seconds: 2 }).sound, "shot15");
+  const edited = perform(input, [
+    { name: "assign", args: { line: "line7", shot: "shot9" } },
+  ]);
+  assert.equal(edited.review, false);
+  assert.deepEqual(readBoard(edited.board).lines[0].usedBy, ["shot9"]);
+  assert.equal(
+    frameAt(edited.board, { id: "board", seconds: 8 }).sound,
+    "line7",
+  );
+  assert.deepEqual(board.sections[1].items, []);
+});
+
+test("copied shots can join, then take a voice as a placed cut", async (t) => {
+  const run = director(t),
+    board = scene();
+  const input = {
+    ...turn(board, "Join these two", "shot15", "shot9"),
+    world: { shot15: [0, 0, 180, 100], shot9: [200, 0, 180, 100] },
+  };
+  const { result } = await run(input, ["join", { offset: 0.3 }]);
+  assert.equal(result.created, "cut1");
+  const cut = result.board.cuts[0];
+  assert.equal(cut.first, "shot15");
+  assert.equal(cut.second, "shot9");
+  const placed = structuredClone(result.board);
+  placed.sections[0].items = ["cut1"];
+  for (const s of placed.shots) s.hidden = true;
+  const edit = turn(placed, "Use this line here", "cut1", "line7");
+  const { result: linked, request } = await run(edit, [
+    "assign",
+    { shot: "cut1", line: "line7" },
+  ]);
+  assert.deepEqual(request.input.board.shots, []);
+  assert.equal(request.input.board.cuts[0].sources.length, 2);
+  assert.deepEqual(readBoard(linked.board).cuts[0].voiceoverLines, ["line7"]);
+  const frame = frameAt(linked.board, { id: "board", seconds: 6.1 });
+  assert.equal(frame.cue, "cut1");
+  assert.equal(frame.picture, "shot9");
+  assert.equal(frame.sound, "shot15");
+  assert.equal(frame.voice, "line7");
+  assert.equal(frameAt(placed, { id: "shot9", seconds: 1 }), undefined);
+  assert.equal(validScene(turn(placed, "Move this", "shot15")), false);
+  const { result: graded } = await run(
+    {
+      ...turn(linked.board, "Warm up this frame", "cut1"),
+      playhead: { id: "board", seconds: 6.1 },
+    },
+    [
+      "grade",
+      {
+        shot: "frame",
+        name: "Amber",
+        controls: [{ key: "warmth", value: 25 }],
+      },
+    ],
+  );
+  assert.deepEqual(graded.changed, ["cut1"]);
+  assert.equal(
+    graded.board.shots.find((s) => s.id === "shot9").look.warmth,
+    25,
+  );
+  assert.equal(readBoard(graded.board).cuts[0].sources[1].look.name, "Amber");
+});
+
+test("music volume is local, bounded and reversible with the rest of a turn", async (t) => {
+  const board = scene(),
+    run = director(t);
+  board.music = [
+    { id: "music3", name: "Bed", track: 0, volume: 0.7 },
+    { id: "music4", name: "Alt", track: 1, volume: 1 },
+  ];
+  const input = turn(board, "Set this bed to 40 percent", "music3");
+  const gain = (target, volume) => ["mix_music", { target, volume }];
+  const { result } = await run(input, gain("music3", 0.4));
+  assert.deepEqual(result.changed, ["music3"]);
+  assert.equal(result.board.music[0].volume, 0.4);
+  assert.equal(board.music[0].volume, 0.7);
+  rejected((await run(input, gain("music3", 1.5))).result, board);
+  rejected(
+    (await run(input, gain("music3", 0.5), gain("music4", 0.4))).result,
+    board,
+  );
+});
+
+test("inspecting a picture exposes no library, placement or authoring tools", async (t) => {
+  const run = director(t);
+  const input = {
+    ...turn(scene(), "Add an adjustment", "shot15"),
+    inspector: "shot15",
+    catalog,
+  };
+  const { request } = await run(input, [
+    "report",
+    { question: "Which setting?" },
+  ]);
+  assert.equal(request.input.catalog, undefined);
+  assert.deepEqual(request.tools.map((a) => a.name).sort(), [
+    "control",
+    "grade",
+    "report",
+  ]);
+});
+
+test("reject dangling references and impossible memberships before directing", () => {
+  const invalid = (change) => {
+    const board = scene();
+    change(board);
+    assert.equal(validScene(turn(board, "Review")), false);
+  };
+  invalid((b) => (b.shots[1].line = "line8"));
+  invalid((b) => (b.lines[0].id = "line0"));
+  invalid((b) => b.sections[0].items.push("line7"));
+  invalid((b) => b.sections[0].items.push("shot9"));
+  invalid((b) => b.sections[1].items.push("line8"));
+  invalid((b) =>
+    b.notes.push({
+      id: "note1",
+      kind: "note",
+      name: "Draft",
+      text: "a".repeat(8001),
+    }),
+  );
+  invalid((b) =>
+    b.cuts.push({
+      id: "cut1",
+      name: "Edit",
+      first: "shot9",
+      second: "shot8",
+      offset: 0,
+    }),
+  );
+});

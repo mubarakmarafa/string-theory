@@ -1,31 +1,26 @@
 import {
   AudioLines,
-  Check,
-  ChevronDown,
-  Clapperboard,
-  Clock3,
   Ellipsis,
   Pause,
   Film,
   LoaderCircle,
   Play,
   SlidersHorizontal,
+  Square,
 } from "lucide-react";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import type { BoardCanvas } from "./useCanvas";
-import { type Board as Scene, timings, voices, lines, time } from "./model";
-import { Motion } from "./Photo";
+import { type CSSProperties, useLayoutEffect, useRef } from "react";
+import type { BoardCanvas, Layout } from "./useCanvas";
+import { type Board as Scene, type SectionKind, lines, time } from "./model";
+import { CompositionPicture } from "./CompositionPicture";
+import { program } from "./timing.mjs";
+import { SectionFrame } from "./SectionFrame";
+import { AssetFace, MusicFace, WrittenFace } from "./AssetFace";
+import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
 import { useClip } from "./CutPlayer";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
 
 const envelopes: Record<string, number[]> = peaks;
-function assignment(board: Scene, id: string, index: number) {
-  const shots = board.shots.flatMap((s, i) => (s.line === id ? [i] : []));
-  if (shots.length === 1 && shots[0] === index) return time(timings[index]);
-  return shots.length ? "Shot " + shots.map((i) => i + 1).join(", ") : "Unused";
-}
-
 // The planning layer intercepts pointer events. Follow its existing hit test
 // so overlapping cards still have a single lit edge, even at a different zoom.
 function useEdgeLight(focus: string) {
@@ -65,31 +60,12 @@ function useEdgeLight(focus: string) {
   return board;
 }
 
-function VoiceMenu({
-  view,
-  children,
-}: {
-  view: BoardCanvas["view"];
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="popover cast"
-      style={{
-        transform: "scale(" + 1 / view.zoom + ")",
-        transformOrigin: "top right",
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 function ClipFace({
   board,
   asset,
   player,
   active = false,
+  resolve,
   picked,
   click,
   inspect,
@@ -98,6 +74,7 @@ function ClipFace({
   asset: Scene["shots"][number] | Scene["cuts"][number];
   player: ReturnType<typeof usePlayer>;
   active?: boolean;
+  resolve: (ref: string) => Scene | undefined;
   picked: boolean;
   click: (id: string, detail: number) => void;
   inspect: (id: string) => void;
@@ -121,7 +98,11 @@ function ClipFace({
         aria-pressed={picked}
         aria-label={
           "image" in asset
-            ? "Shot " + (board.shots.indexOf(asset) + 1) + " · " + name
+            ? (sectionOf(board, id)
+                ? "Shot " +
+                  (sectionOf(board, id)!.items.indexOf(id) + 1) +
+                  " · "
+                : "") + name
             : name
         }
         onClick={(e) => click(id, e.detail)}
@@ -130,8 +111,13 @@ function ClipFace({
         }}
       >
         {picture}
-        {active && "image" in asset && (
-          <Motion image={asset.image} look={asset.look} />
+        {active && (
+          <CompositionPicture
+            board={board}
+            seconds={player.elapsed}
+            resolve={resolve}
+            clips={player.clips}
+          />
         )}
         {enabled && (
           <span className="clip-progress">
@@ -163,6 +149,7 @@ function ClipFace({
 
 export function Board({
   board,
+  brief,
   change,
   inspect,
   selected,
@@ -171,46 +158,97 @@ export function Board({
   focus,
   canvas,
   changed,
+  resolve,
+  drop,
+  proposed,
+  companion,
+  add,
+  remove,
 }: {
   board: Scene;
+  brief?: string;
   inspect: (id: string) => void;
-  change: (b: Scene) => void;
+  change: (board: Scene) => void;
   selected: string;
   select: (id: string) => void;
   player: ReturnType<typeof usePlayer>;
   focus: string;
   canvas: BoardCanvas;
   changed: string[];
+  resolve: (ref: string) => Scene | undefined;
+  drop?: Drop & { reserved?: number };
+  proposed?: { board: Scene; layout: Layout };
+  companion?: string;
+  add: (kind: SectionKind) => void;
+  remove: (kind: SectionKind) => void;
 }) {
   const light = useEdgeLight(focus);
+  const shown = proposed?.board ?? board;
+  const { cues, duration } = program(shown);
   const active =
     player.playing === "board" && !player.preparing
-      ? timings.findLastIndex((t) => t <= player.elapsed)
-      : -1;
+      ? (proposed ? program(board).cues : cues).find(
+          (c) => player.elapsed >= c.start && player.elapsed < c.end,
+        )
+      : undefined;
+  const { view, layout, picked, dragging } = canvas;
+  const first = brief && board.sections?.toSorted((a, b) => a.y - b.y)[0];
+  const sequence = track(shown, "shots")?.items ?? [];
+  const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
     if (detail === 0) canvas.pick(id);
     select("");
   }
-  const { view, layout, picked, dragging } = canvas;
-  function tile(id: string, i: number) {
-    const p = layout[id];
+  function props(id: string) {
+    return { inspect, click, picked: picked.includes(id) };
+  }
+  function tile(id: string, kind = "") {
+    const moving = dragging && picked.includes(id);
+    const p = proposed?.layout[id] ?? layout[id];
+    const section = sectionOf(board, id);
+    const size = sizeOf(id, !!section);
+    // Put the tile in the provisional slot but keep its face under the
+    // cursor. Releasing it animates that offset back to zero.
+    const lift = moving && proposed && canvas.lift;
+    const scale = (0.68 * sizeOf(id, true).width) / size.width;
+    const offset = lift &&
+      p &&
+      layout[id] && {
+        x: lift.at.x + (layout[id].x - lift.grip.x) * scale - p.x,
+        y: lift.at.y + (layout[id].y - lift.grip.y) * scale - p.y,
+      };
     const className = [
       "tile",
+      kind,
+      section ? "placed" : "loose",
       picked.includes(id) ? (dragging ? "picked dragged" : "picked") : "",
       focus === id ? "focus" : "",
+      companion === id ? "companion" : "",
       changed.includes(id) ? "changed" : "",
-      active >= 0 && active === i ? "current" : "",
+      active?.id === id || active?.line === id ? "current" : "",
     ]
       .filter(Boolean)
       .join(" ");
     return {
       className,
       "data-card": id,
+      "data-member": section?.kind,
       style: {
-        transform: p ? `translate3d(${p.x}px, ${p.y}px, 0)` : undefined,
-        zIndex: p?.z ?? 0,
-      },
+        ...size,
+        "--pickup": offset && `${offset.x}px ${offset.y}px`,
+        "--pickup-scale": offset && scale,
+        transform: p ? "translate3d(" + p.x + "px," + p.y + "px,0)" : undefined,
+        zIndex: (p?.z ?? 0) + 1,
+      } as CSSProperties,
     };
+  }
+  function assignment(id: string) {
+    const matches = cues.flatMap((c, i) => (c.line === id ? [i] : []));
+    if (!voice.includes(id)) return "";
+    if (!matches.length) return "Unused";
+    if (matches.length === 1 && matches[0] === voice.indexOf(id))
+      return time(cues[matches[0]].start);
+    return "Shot " + matches.map((i) => i + 1).join(", ");
   }
   const play = (id: string) => (
     <button
@@ -222,142 +260,147 @@ export function Board({
       }}
     >
       {player.playing === id ? (
-        <Pause size={12} fill="currentColor" />
+        <Square size={12} fill="currentColor" />
       ) : (
         <Play size={12} fill="currentColor" />
       )}
     </button>
   );
+  const picture = (asset: Scene["shots"][number] | Scene["cuts"][number]) => {
+    const { id, name } = asset,
+      index = sequence.indexOf(id);
+    const linked = asset.line && board.lines.find((l) => l.id === asset.line);
+    return (
+      <div key={id} {...tile(id, "image" in asset ? "" : "joined")}>
+        <ClipFace
+          board={board}
+          asset={asset}
+          player={player}
+          active={active?.id === id}
+          resolve={resolve}
+          {...props(id)}
+        />
+        <div className="caption">
+          {index >= 0 ? (
+            <span>{String(index + 1).padStart(2, "0")}</span>
+          ) : (
+            <Film />
+          )}
+          <span className="clip-name" title={name}>
+            {name}
+          </span>
+          {linked &&
+            asset.line !== voice[index] &&
+            voice.includes(linked.id) && (
+              <button
+                className="assigned"
+                onClick={() => player.play(id)}
+                title="Hear the assigned line"
+              >
+                {player.playing === id ? (
+                  <Square fill="currentColor" />
+                ) : (
+                  <AudioLines />
+                )}
+                {linked.name}
+              </button>
+            )}
+          <span className="spacer" />
+          <button
+            className="icon tiny"
+            onClick={() => inspect(id)}
+            title="Inspect (⌘I)"
+            aria-label={"Inspect " + name}
+          >
+            {"first" in asset || asset.look ? (
+              <SlidersHorizontal />
+            ) : (
+              <Ellipsis />
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  };
   return (
     <div
+      className="board workspace-board"
       ref={light}
-      className="board"
-      style={{
-        transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`,
-      }}
+      data-compact={view.zoom < 0.9 || undefined}
+      style={
+        {
+          "--board-zoom": view.zoom,
+          transform:
+            "translate3d(" +
+            view.x +
+            "px," +
+            view.y +
+            "px,0) scale(" +
+            view.zoom +
+            ")",
+        } as CSSProperties
+      }
     >
-      {board.cuts.map((cut) => {
-        const props = tile(cut.id, -1);
-        return (
-          <div key={cut.id} {...props} className={props.className + " joined"}>
-            <ClipFace
-              board={board}
-              asset={cut}
-              player={player}
-              picked={picked.includes(cut.id)}
-              click={click}
-              inspect={inspect}
-            />
-            <div className="caption">
-              <Film />
-              {cut.name}
-              <span className="spacer" />
-              <button
-                className="icon tiny"
-                title="Inspect (⌘I)"
-                aria-label={"Inspect " + cut.name}
-                onClick={() => inspect(cut.id)}
-              >
-                <SlidersHorizontal />
-              </button>
-            </div>
-          </div>
-        );
-      })}
-      <div className="row-label">
-        <Clapperboard />
-        Shots<span className="count">4</span>
-        <span className="spacer" />
-        <span className="duration">
-          <Clock3 />
-          30 sec
-        </span>
-      </div>
-      <div className="grid shots">
-        {board.shots.map((shot, i) => (
-          <div {...tile(shot.id, i)} key={shot.id}>
-            <ClipFace
-              board={board}
-              asset={shot}
-              player={player}
-              active={active === i}
-              picked={picked.includes(shot.id)}
-              click={click}
-              inspect={inspect}
-            />
-            <div className="caption">
-              <span>0{i + 1}</span>
-              {shot.name}
-              {shot.line !== board.lines[i].id && (
-                <button
-                  className="assigned"
-                  onClick={() => player.play(shot.id)}
-                  title="Hear the assigned line"
-                >
-                  {player.playing === shot.id ? <Pause /> : <AudioLines />}
-                  {board.lines.find((l) => l.id === shot.line)?.name}
-                </button>
-              )}
-              <span className="spacer" />
-              <button
-                className="icon tiny"
-                onClick={() => inspect(shot.id)}
-                title="Inspect (⌘I)"
-                aria-label={"Inspect " + shot.name}
-              >
-                {shot.look ? <SlidersHorizontal /> : <Ellipsis />}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="row-label script">
-        <AudioLines />
-        Voiceover<span className="count">4</span>
-        <span className="spacer" />
-        <button
-          className="voice-picker"
-          onClick={() => select(selected === "cast" ? "" : "cast")}
+      {brief && (
+        <div
+          className="board-brief"
+          style={{
+            left: first ? first.x + sectionBox(first).width / 2 : 0,
+            top: first ? first.y - 24 : 0,
+          }}
         >
-          <i className="swatch" />
-          {board.lines.every((l) => l.voice === board.lines[0].voice)
-            ? voices[board.lines[0].voice]
-            : "Mixed voices"}
-          <ChevronDown />
-        </button>
-        {selected === "cast" && (
-          <VoiceMenu view={view}>
-            {voices.map((voice, i) => (
-              <button
-                key={voice}
-                onClick={() => {
-                  select("");
-                  change({
-                    ...board,
-                    lines: board.lines.map((l) => ({ ...l, voice: i })),
-                  });
-                }}
-              >
-                <i className={"swatch v" + i} />
-                {voice}
-                <small>{i ? "Deep" : "Warm"}</small>
-                {board.lines.every((l) => l.voice === i) && <Check />}
-              </button>
-            ))}
-          </VoiceMenu>
-        )}
+          {brief}
+        </div>
+      )}
+      {shown.sections?.map((s) => (
+        <SectionFrame
+          key={s.id}
+          board={board}
+          section={s}
+          duration={duration}
+          change={change}
+          selected={selected}
+          select={select}
+          zoom={view.zoom}
+          drop={drop}
+          add={add}
+          remove={remove}
+        />
+      ))}
+      {board.assets?.map((asset) => {
+        const content = resolve(asset.ref);
+        return content ? (
+          <div {...tile(asset.id, "asset-tile")} key={asset.id}>
+            <AssetFace
+              asset={asset}
+              content={content}
+              player={player}
+              compact={sequence.includes(asset.id)}
+              active={active?.id === asset.id}
+              board={board}
+              resolve={resolve}
+              {...props(asset.id)}
+            />
+          </div>
+        ) : null;
+      })}
+      <div className="shots">
+        {board.shots.filter((s) => !s.hidden).map(picture)}
       </div>
-      <div className="grid lines">
-        {board.lines.map((line, i) => (
-          <div
-            {...tile(
-              line.id,
-              board.shots.findIndex(
-                (s, j) => j === active && s.line === line.id,
-              ),
-            )}
-            key={line.id}
-          >
+      {board.cuts.map(picture)}
+      {board.notes?.map((note) => (
+        <div {...tile(note.id)} key={note.id}>
+          <WrittenFace note={note} {...props(note.id)} />
+        </div>
+      ))}
+      {board.music?.map((music) => (
+        <div {...tile(music.id)} key={music.id}>
+          <MusicFace music={music} play={play(music.id)} {...props(music.id)} />
+        </div>
+      ))}
+      <div className="lines">
+        {board.lines.map((line) => (
+          <div {...tile(line.id)} key={line.id}>
             <div
               className="script-card"
               data-id={line.id}
@@ -376,11 +419,9 @@ export function Board({
             >
               <div className="meta">
                 {play(line.id)}
-                {line.name}
+                <span className="line-name">{line.name}</span>
                 <span className="spacer" />
-                <span className="assignment">
-                  {assignment(board, line.id, i)}
-                </span>
+                <span className="assignment">{assignment(line.id)}</span>
               </div>
               <p>{line.text}</p>
               <span

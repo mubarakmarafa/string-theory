@@ -1,3 +1,4 @@
+import { boardReady } from "./board-ready.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -21,7 +22,7 @@ try {
     };
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   await page.locator(".preview").click();
   await page.waitForSelector(".progress");
   await page.screenshot({ path: "/tmp/playback.png" });

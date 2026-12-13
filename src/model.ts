@@ -1,3 +1,5 @@
+import { visibleCards as objects } from "./grounding.mjs";
+
 export type Point = { x: number; y: number };
 export type Mark = {
   points: Point[];
@@ -65,7 +67,36 @@ export type Cut = CutMix & {
   second: string;
   dials?: Control<Partial<CutMix>>[];
 };
-export const initial = {
+export type SectionKind = "shots" | "voice" | "music";
+export type Section = Point & {
+  id: string;
+  kind: SectionKind;
+  name: string;
+  items: string[];
+};
+export type NoteCard = {
+  id: string;
+  kind: "note" | "text" | "document";
+  name: string;
+  text: string;
+};
+export type MusicCard = {
+  id: string;
+  name: string;
+  track: number;
+  volume: number;
+};
+export type AssetCard = {
+  id: string;
+  name: string;
+  ref: string;
+  description: string;
+  duration: number;
+  count: number;
+  voice: boolean;
+  cover: number;
+};
+const prepared = {
   cuts: [] as Cut[],
   shots: names.map((name, i) => ({
     id: "shot" + (i + 1),
@@ -87,18 +118,31 @@ export const initial = {
     dials: undefined as Control<Sound>[] | undefined,
   })),
 };
-export type Board = typeof initial;
+export type Board = {
+  shots: ((typeof prepared.shots)[number] & {
+    duration?: number;
+    hidden?: boolean;
+    sourceMuted?: boolean;
+  })[];
+  lines: ((typeof prepared.lines)[number] & { original?: string })[];
+  cuts: (Cut & { line?: string })[];
+  title?: string;
+  workspace?: boolean;
+  cover?: string;
+  assets?: AssetCard[];
+  sections?: Section[];
+  notes?: NoteCard[];
+  music?: MusicCard[];
+};
+export const initial: Board = prepared;
+export { objects };
 export function describe(board: Board, id: string) {
-  return (
-    [...board.shots, ...board.lines, ...(board.cuts ?? [])].find(
-      (o) => o.id === id,
-    )?.name ?? ""
-  );
+  return objects(board).find((o) => o.id === id)?.name ?? "";
 }
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 export const time = (t: number) =>
-  "0:" + String(Math.floor(t)).padStart(2, "0");
+  Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0");
 export const mix = (a: Point, b: Point, k: number) => ({
   x: a.x + (b.x - a.x) * k,
   y: a.y + (b.y - a.y) * k,

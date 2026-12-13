@@ -8,24 +8,34 @@ import {
   type MouseEvent as ReactMouse,
 } from "react";
 import { align, type Guide, type Rect } from "./align";
-import type { Point } from "./model";
+import type { Point, SectionKind } from "./model";
 import "./canvas.css";
 
-// Each tile starts at a responsive grid slot. An edit stores only the
-// distance from that slot, so changes to the camera never change the ad.
+// World coordinates share one origin across loose cards and section slots.
 export type Layout = Record<string, Point & { z: number }>;
-type Camera = Point & { zoom: number };
+export type Camera = Point & { zoom: number };
 type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
-  commit: (next: Layout) => void;
+  commit: (next: Layout, ids: string[], at: Point) => void;
+  moveSection?: (kind: SectionKind, delta: Point) => void;
+  page?: string;
+  sidebar: boolean;
   enabled: boolean;
   select: (id: string) => void;
   onSpaceTap?: () => void;
 };
 type Preview =
   | { kind: "pan" }
-  | { kind: "move"; layout: Layout; guides: Guide[] }
+  | {
+      kind: "move";
+      layout: Layout;
+      guides: Guide[];
+      at: Point;
+      ids: string[];
+      grip: Point;
+    }
+  | { kind: "section"; section: SectionKind; delta: Point }
   | { kind: "marquee"; box: Rect };
 type Gesture = {
   pointer: number;
@@ -36,8 +46,16 @@ type Gesture = {
   active: boolean;
 } & (
   | { kind: "pan" }
+  | { kind: "section"; section: SectionKind }
   | { kind: "marquee"; faces: Map<string, DOMRect> }
-  | { kind: "move"; id: string; moving: Card[]; others: Card[]; bounds: Rect }
+  | {
+      kind: "move";
+      id: string;
+      origin: Point;
+      moving: Card[];
+      others: Card[];
+      bounds: Rect;
+    }
 );
 
 const home: Camera = { x: 0, y: 0, zoom: 1 };
@@ -112,7 +130,11 @@ function measure(pane: HTMLElement, camera: Camera) {
     pane.querySelectorAll<HTMLElement>("[data-card]"),
     (el) => ({ id: el.dataset.card!, ...world(el) }),
   );
-  return { cards, screen, board: world(pane.querySelector(".board")!) };
+  const sections = Array.from(
+    pane.querySelectorAll("[data-section], .board-brief"),
+    world,
+  );
+  return { cards, screen, sections };
 }
 
 export function useCanvas({
@@ -121,6 +143,9 @@ export function useCanvas({
   enabled,
   select,
   onSpaceTap,
+  moveSection,
+  page,
+  sidebar,
 }: Options) {
   const surface = useRef<HTMLElement>(null);
   const [center, setCenter] = useState({ x: 0, y: 0 });
@@ -131,6 +156,8 @@ export function useCanvas({
   const gesture = useRef<Gesture | null>(null);
   const space = useRef<number | null>(null);
   const blockClick = useRef(false);
+  const views = useRef(new Map<string, { view: Camera; center: Point }>());
+  const prior = useRef(page);
   const tap = useEffectEvent(() => onSpaceTap?.());
 
   // World (0, 0) is the centre of the original board. Camera translation is
@@ -145,16 +172,16 @@ export function useCanvas({
   function fit() {
     const pane = surface.current;
     if (!pane) return;
-    const { screen, cards, board } = measure(pane, camera);
-    const all = bounds([board, ...cards]);
-    const dockTop =
-      document.querySelector(".dock")?.getBoundingClientRect().top ??
-      screen.bottom;
-    const height =
-      2 * Math.min(center.y - 20, dockTop - screen.top - center.y - 16);
+    const { screen, cards, sections } = measure(pane, camera);
+    if (!cards.length && !sections.length) {
+      setView(home);
+      return;
+    }
+    const all = bounds([...sections, ...cards]);
+    const height = Math.max(180, screen.height - 164);
     const zoom = Math.min(
       1,
-      (screen.width - 64) / all.width,
+      (screen.width - 100) / all.width,
       height / all.height,
     );
     const z = scale(zoom);
@@ -165,6 +192,13 @@ export function useCanvas({
     });
   }
   const fitFromKeyboard = useEffectEvent(fit);
+  function toWorld(p: Point) {
+    const box = surface.current!.getBoundingClientRect();
+    return {
+      x: (p.x - box.x - camera.x) / camera.zoom,
+      y: (p.y - box.y - camera.y) / camera.zoom,
+    };
+  }
   function cancel() {
     const g = gesture.current;
     if (g) {
@@ -188,11 +222,35 @@ export function useCanvas({
       });
       if (gesture.current) cancel();
     }
+    // Fit before the drawer transition captures its destination.
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, []);
+  }, [sidebar]);
+
+  useLayoutEffect(() => {
+    if (!page || !center.x) return;
+    const old = prior.current;
+    if (old && page !== old) {
+      views.current.set(old, { view, center });
+      prior.current = page;
+      cancel();
+      setPicked([]);
+      const stored = views.current.get(page);
+      // Opening the library on a child board can narrow its parent.
+      // Restore the exact view only when it still has the same space.
+      if (
+        stored &&
+        stored.center.x === center.x &&
+        stored.center.y === center.y
+      ) {
+        setView(stored.view);
+        return;
+      }
+    }
+    fit();
+  }, [page, center.x, center.y]);
 
   useEffect(() => {
     if (!enabled) {
@@ -297,6 +355,8 @@ export function useCanvas({
     if (!pan && face && face === document.activeElement)
       face.setAttribute("data-pointer-focus", "");
     const id = target.closest<HTMLElement>("[data-card]")?.dataset.card;
+    const section = target.closest<HTMLElement>("[data-handle]")?.dataset
+      .handle as SectionKind | undefined;
     if (
       !pan &&
       !(id && e.shiftKey) &&
@@ -317,6 +377,8 @@ export function useCanvas({
     };
     if (pan) {
       gesture.current = { ...start, kind: "pan" };
+    } else if (section && moveSection) {
+      gesture.current = { ...start, kind: "section", section };
     } else if (!id) {
       // Cache only the faces. A box grazing a caption doesn't select its shot.
       const faces = new Map<string, DOMRect>();
@@ -335,6 +397,7 @@ export function useCanvas({
         ...start,
         kind: "move",
         id,
+        origin: toWorld(here(e)),
         moving,
         others: cards.filter((c) => !ids.includes(c.id)),
         bounds: bounds(moving),
@@ -357,6 +420,14 @@ export function useCanvas({
     if (g.kind === "pan") {
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy });
       setPreview({ kind: "pan" });
+      return;
+    }
+    if (g.kind === "section") {
+      setPreview({
+        kind: "section",
+        section: g.section,
+        delta: { x: dx / view.zoom, y: dy / view.zoom },
+      });
       return;
     }
     if (g.kind === "marquee") {
@@ -398,7 +469,16 @@ export function useCanvas({
         z: ++z,
       };
     }
-    setPreview({ kind: "move", layout: next, guides: snap.guides });
+    // Describe the press in the moving group's coordinates. The lifted
+    // preview can shrink about this point without changing hit testing.
+    setPreview({
+      kind: "move",
+      layout: next,
+      guides: snap.guides,
+      at: toWorld(here(e)),
+      grip: { x: g.origin.x + dx + snap.dx, y: g.origin.y + dy + snap.dy },
+      ids: g.moving.map((c) => c.id),
+    });
     return next;
   }
   function finish(e: ReactPointer<HTMLElement>) {
@@ -408,7 +488,17 @@ export function useCanvas({
     gesture.current = null;
     setPreview(null);
     blockClick.current = g.active || g.kind === "pan" || g.additive;
-    if (next) commit(next);
+    if (next && g.kind === "move")
+      commit(
+        next,
+        g.moving.map((c) => c.id),
+        toWorld(here(e)),
+      );
+    if (g.active && g.kind === "section")
+      moveSection?.(g.section, {
+        x: (e.clientX - g.start.x) / view.zoom,
+        y: (e.clientY - g.start.y) / view.zoom,
+      });
     if (!g.active && g.kind !== "pan") {
       const id = g.kind === "move" ? g.id : undefined;
       if (g.additive && id) {
@@ -455,6 +545,7 @@ export function useCanvas({
       picked: enabled ? picked : [],
       pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
+      lift: preview?.kind === "move" ? preview : undefined,
     },
   };
   return {
@@ -462,6 +553,9 @@ export function useCanvas({
     camera,
     zoomBy,
     fit,
+    toWorld,
+    moving: preview?.kind === "move" ? preview : undefined,
+    section: preview?.kind === "section" ? preview : undefined,
     world: () =>
       Object.fromEntries(
         measure(surface.current!, camera).cards.map((c) => [
