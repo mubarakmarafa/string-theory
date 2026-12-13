@@ -1057,6 +1057,7 @@ function Studio({
           dialogue(
             {
               ...view,
+              expanded: source?.id,
               previous: history ? undefined : lastTurn.current,
               history,
               library,
@@ -1073,7 +1074,7 @@ function Studio({
             undefined,
           ),
       ),
-    [board],
+    [board, source?.id],
   );
   const mic = useSpeech(
     (s) => {
@@ -1636,6 +1637,7 @@ function Studio({
         "direct",
         {
           board,
+          expanded: source?.id,
           previous:
             segments.length && !log.payload ? lastTurn.current : undefined,
           history: log.payload,
@@ -1762,8 +1764,9 @@ function Studio({
         }
         result.created = change.created;
         result.changed = change.changed;
-        result.board = change.page.board;
-        staged.current = { board: current };
+        result.board = workspace.latest().home.board;
+        if (change.assembly) turn.assembly = change.assembly;
+        else staged.current = { board: current };
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.

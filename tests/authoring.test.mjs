@@ -612,3 +612,97 @@ test("the music inspector can adjust just the mix and follow particular readings
   const off = await apply({ depth: 0 });
   assert.equal(off.result.board.music[0].duck, undefined);
 });
+
+test("a point after two shots supplies the destination, even with all tracks folded", async (t) => {
+  const run = director(t);
+  const board = scene();
+  board.workspace = true;
+  board.sections = [];
+  board.assets = ["a1", "a2"].map((ref, i) => ({
+    id: "asset" + (i + 1),
+    ref,
+    name: "New clip",
+    duration: 0,
+    count: 0,
+  }));
+  const input = turn(
+    board,
+    "Make a clip with this one and this one. Assemble it in here.",
+  );
+  const hover = (id, at) => ({
+    kind: "hover",
+    to: id,
+    from: id,
+    through: [id],
+    at,
+    end: at,
+  });
+  input.marks = [
+    hover("shot15", 1200),
+    hover("shot9", 5980),
+    hover("asset2", 8110),
+  ];
+  const args = { destination: "asset2", ids: ["shot15", "shot9"] };
+  const { request, result } = await run(input, ["assemble", args]);
+  assert.deepEqual(proposed(result), { type: "assemble", ...args });
+  const offered = request.tools.find((t) => t.name === "assemble").parameters
+    .properties;
+  assert.deepEqual(offered.destination.enum, ["asset2"]);
+  assert.deepEqual(offered.ids.items.enum.sort(), args.ids.toSorted());
+  assert.equal(request.input.board.level, "workspace");
+  assert.deepEqual(
+    request.input.string.marks.map((m) => m.end.id),
+    [...args.ids, "asset2"],
+  );
+  assert.match(request.instructions, /assemble/);
+  for (const invalid of [
+    { ...args, destination: "asset1" },
+    { ...args, ids: ["asset2"] },
+    { ...args, ids: ["line7"] },
+    { ...args, ids: ["shot9", "shot9"] },
+    { ...args, ids: ["missing"] },
+    { ...args, ids: [] },
+  ])
+    rejected((await run(input, ["assemble", invalid])).result, board);
+  const select = turn(board, "Use these two in here", ...args.ids);
+  select.marks.push(input.marks.at(-1));
+  assert.deepEqual(
+    proposed((await run(select, ["assemble", args])).result).ids,
+    args.ids,
+  );
+  const unclear = turn(board, "Put those in New clip", ...args.ids);
+  const ask = await run(unclear, [
+    "report",
+    { purpose: "clarify", message: "Which New clip?" },
+  ]);
+  assert.ok(!ask.request.tools.some((t) => t.name === "assemble"));
+  rejected(ask.result, board);
+  assert.equal(validScene({ ...input, expanded: "asset2" }), false);
+});
+
+test("an Assets source and a voice point can both go into a different composition", async (t) => {
+  const run = director(t);
+  const pages = initialSurface(starter());
+  const create = author(pages, "home", { ...draft, type: "compose" }, []);
+  const next = saveSurface(pages, create.page, create.child);
+  const board = next.home.board;
+  const input = {
+    ...turn(board, "Use that one from Assets then this one in here."),
+    expanded: "asset1",
+    marks: ["shot2", create.created].map((id) => ({
+      kind: "hover",
+      through: [id],
+      to: id,
+    })),
+    library: "a1_shot1",
+    catalog: shelf(contents(next, "home"), [], "a1_shot1"),
+  };
+  const args = { destination: create.created, ids: ["shot1", "shot2"] };
+  const { request, result } = await run(input, ["assemble", args]);
+  assert.equal(request.input.expanded, "asset1");
+  assert.equal(request.input.selection, undefined);
+  assert.deepEqual(proposed(result), { type: "assemble", ...args });
+  for (const ids of [["shot2"], ["shot1", "shot3"]])
+    rejected((await run(input, ["assemble", { ...args, ids }])).result, board);
+  assert.equal(validScene({ ...input, expanded: "asset14" }), false);
+});

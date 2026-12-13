@@ -182,6 +182,58 @@ const list = (ids) => ({
 });
 const media = (card) => !card.id.startsWith("note");
 
+// A destination can be pointed out after a selection. Keep that gesture
+// distinct from the clips to put in it, even when both are called "this".
+function assemblyScope(input, catalog) {
+  const { board, marks } = input;
+  const picked = catalog.find((c) => c.id === input.library);
+  const focus = new Set(addressedIds(marks));
+  const pointed = marks
+    .filter((m) => m.kind === "hover")
+    .flatMap((m) => m.through);
+  const assets = board.assets ?? [];
+  const destinations = assets.filter(
+    (a) => focus.has(a.id) || pointed.includes(a.id),
+  );
+  const words = input.speech
+    .map((s) => s.text)
+    .join(" ")
+    .toLowerCase();
+  const candidates = destinations.length
+    ? destinations
+    : assets.filter(
+        (a) =>
+          a.name &&
+          words.includes(a.name.toLowerCase()) &&
+          assets.every(
+            (b) =>
+              a.id === b.id || a.name.toLowerCase() !== b.name.toLowerCase(),
+          ),
+      );
+  const sources = visibleCards(board).filter(media);
+  // A selected composition may be the only explicit mark. Hovering over
+  // footage then names the inputs. Otherwise keep the selection's scope.
+  if (![...focus].some((id) => id !== picked?.local && !id.startsWith("asset")))
+    for (const id of pointed) focus.add(id);
+  const hasSources = [...focus].some((id) => !id.startsWith("asset"));
+  const choices = sources.filter(
+    (s) =>
+      (!hasSources || focus.has(s.id)) &&
+      (candidates.length !== 1 || s.ref !== candidates[0].ref),
+  );
+  if (
+    picked &&
+    !picked.local &&
+    ["shot", "cut", "line", "music", "graphic", "asset"].includes(picked.kind)
+  )
+    choices.push(picked);
+  return {
+    destinations: candidates,
+    sources: choices,
+    picked: picked?.local ?? picked?.id,
+  };
+}
+
 // Two assets can both have a shot1. When an asset is selected, bind the
 // decision to its library group. An unselected lookup stays read-only.
 function footageFor(input, catalog) {
@@ -264,6 +316,25 @@ export function authoringTools(input, catalog, tool) {
     ),
   ];
   if (input.brief) return actions;
+  const assembly = assemblyScope(input, catalog);
+  if (assembly.destinations.length && assembly.sources.length)
+    actions.push(
+      tool(
+        "assemble",
+        "Append existing media in order inside a specific composition, even when collapsed. Keeps the originals and existing edit. Use alone.",
+        {
+          destination: {
+            ...text,
+            enum: assembly.destinations.map((a) => a.id),
+          },
+          ids: {
+            ...list(assembly.sources.map((s) => s.id)),
+            description:
+              "Source IDs in playback order. Exclude the destination.",
+          },
+        },
+      ),
+    );
   const version = versionTool(input, tool);
   if (version) actions.push(version);
   actions.push(
@@ -386,7 +457,14 @@ const validVoice = (value) => Number.isInteger(value) && !!cast[value];
 export function author(input, calls, catalog) {
   if (
     !calls.some((c) =>
-      ["compose", "versions", "write_card", "reuse", "place"].includes(c.name),
+      [
+        "compose",
+        "assemble",
+        "versions",
+        "write_card",
+        "reuse",
+        "place",
+      ].includes(c.name),
     )
   )
     return;
@@ -413,6 +491,41 @@ export function author(input, calls, catalog) {
   if (type === "versions") {
     const proposal = proposeVersions(input, args);
     return reply(proposal.report, proposal.authoring);
+  }
+  if (type === "assemble") {
+    const scope = assemblyScope(input, catalog);
+    const target = scope.destinations.find((a) => a.id === args.destination);
+    if (!target) return reply("Which composition should I add these to?");
+    if (
+      !validIds(args.ids) ||
+      (scope.picked &&
+        scope.picked !== target.id &&
+        !args.ids.includes(scope.picked))
+    )
+      return reply("Which cards should go in " + target.name + "?");
+    const cards = args.ids.map((id) => scope.sources.find((s) => s.id === id));
+    if (
+      cards.some(
+        (s) =>
+          !s ||
+          s.id === target.id ||
+          s.ref === target.ref ||
+          (s.kind === "asset" && s.groupId === target.ref),
+      )
+    )
+      return reply("Which other cards should go in " + target.name + "?");
+    const allShots = cards.every(
+      (c) => c.kind === "shot" || c.id.startsWith("shot"),
+    );
+    const subject =
+      cards.length === 1
+        ? cards[0].name
+        : cards.length + (allShots ? " shots" : " items");
+    return reply("Added " + subject + " to " + target.name + ".", {
+      type,
+      destination: target.id,
+      ids: args.ids,
+    });
   }
   const { duckDb: reduction } = args;
   if (

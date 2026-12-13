@@ -140,6 +140,8 @@ export function validScene(input) {
 
   const visible = new Set(visibleCards(board).map((c) => c.id));
   if (
+    (input.expanded !== undefined &&
+      (board.workspace || !assets.some((a) => a.id === input.expanded))) ||
     !Array.isArray(sections) ||
     sections.length > 4 ||
     (board.workspace && (!board.sections || sections.length)) ||

@@ -564,6 +564,9 @@ export async function direct(request, key) {
   );
   const context = {
     ...reference(gestures, scene),
+    ...(creating &&
+      !input.brief &&
+      input.expanded && { expanded: input.expanded }),
     library,
     ...(creating && authoringContext(catalog)),
     string: readString(gestures),

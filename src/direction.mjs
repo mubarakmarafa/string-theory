@@ -1,6 +1,6 @@
 // Keep live guidance and the editing turn in sync.
 export const studio = [
-  "One canvas holds loose cards and compositions (assets). At most one composition is expanded, with its preview and tracks together. Level workspace means all collapsed. Only track members play. A collapsed composition can play inside another.",
+  "One canvas holds loose cards and compositions (assets). At most one composition shows its tracks. Level workspace means all are collapsed. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
   "Versions share the edit and sound with local crops and graphic placement. A recut is independent. Use existing footage, photos, music and sounds. Users can import images. New spoken takes are possible. No live picture, footage or music generation.",
 ].join(" ");

@@ -11,6 +11,7 @@ import { shotDuration } from "./timing.mjs";
 import { isEffect } from "./tracks.mjs";
 
 export type EditEvidence = {
+  assembly?: { destination: string; names: string[] };
   board?: Board;
   after?: Board;
   changed?: string[];
@@ -27,6 +28,7 @@ const same = (a: unknown, b: unknown) =>
 // Describe only the effects that survived a turn. A proposed tool call can
 // be rejected, or a later step can reverse it before anything is committed.
 export function changes({
+  assembly,
   board,
   after,
   changed,
@@ -39,6 +41,12 @@ export function changes({
   const result = new Map(visibleCards(next).map((c) => [c.id, c]));
   const describe = (id: string) =>
     before.get(id)?.name || result.get(id)?.name || "the card";
+  if (assembly && after && result.has(assembly.destination)) {
+    const { names, destination } = assembly;
+    const items =
+      names.length < 4 ? names.join(" → ") : names.length + " cards";
+    return ["Added " + items + " to " + describe(destination)];
+  }
   const actions: string[] = [];
   const placed = new Set<string>();
   function list(ids: string[]) {
