@@ -248,3 +248,39 @@ test("a silent picture stays silent even without a replacement voice or music", 
   b.shots[1].sourceMuted = true;
   assert.equal(composition(b).beds.length, 0);
 });
+
+test("reused cuts keep each hidden source's mute through J- and L-cuts", () => {
+  const b = board(["cut1", "shot3"], ["line3"]);
+  const [first, second] = b.shots;
+  first.hidden = second.hidden = true;
+  const cut = {
+    id: "cut1",
+    first: first.id,
+    second: second.id,
+    before: 3,
+    after: 5,
+    fade: 0.5,
+    fadeIn: 1,
+    fadeOut: 2,
+  };
+  b.cuts.push(cut);
+  for (const offset of [-0.75, 0.75]) {
+    cut.offset = offset;
+    first.sourceMuted = second.sourceMuted = false;
+    const [outgoing, incoming] = composition(b).beds;
+    first.sourceMuted = true;
+    assert.deepEqual(composition(b).beds, [incoming]);
+    first.sourceMuted = false;
+    second.sourceMuted = true;
+    assert.deepEqual(composition(b).beds, [outgoing]);
+    first.sourceMuted = true;
+    const silent = composition(b);
+    assert.deepEqual(silent.beds, []);
+    assert.deepEqual(
+      silent.pictures.map((p) => p.start),
+      [0, 3, 8],
+    );
+    assert.equal(silent.voices[0].start, 8);
+    assert.equal(silent.duration, 15);
+  }
+});

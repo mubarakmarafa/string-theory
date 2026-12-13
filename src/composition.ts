@@ -101,7 +101,7 @@ export function composition(board: Board, resolve?: Resolve) {
       const to = split + Math.min(handle, cut.offset + half);
       const shape = envelope(start, end, cut.fadeIn, cut.fadeOut);
       const volume = cut.volume ?? 1;
-      if (to > start)
+      if (!first.sourceMuted && to > start)
         beds.push({
           file: file(first),
           start,
@@ -111,7 +111,7 @@ export function composition(board: Board, resolve?: Resolve) {
           cross: { from, to, incoming: false },
           envelope: shape,
         });
-      if (from < end)
+      if (!second.sourceMuted && from < end)
         beds.push({
           file: file(second),
           start: Math.max(start, from),

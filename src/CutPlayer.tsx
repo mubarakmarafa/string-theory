@@ -15,6 +15,7 @@ const clamp = (n: number, min: number, max: number) =>
 // Schedule sound on a single audio clock, independent of the frame rate.
 function transport(
   videos: HTMLVideoElement[],
+  muted: boolean[],
   { start, split, end }: Timing,
   settings: CutMix,
   paint: (time: number) => void,
@@ -24,7 +25,7 @@ function transport(
   const offsets = [handle + start, handle - split];
   const controller = new AbortController();
   let ctx: AudioContext | undefined;
-  let buffers: Promise<AudioBuffer[]> | undefined;
+  let buffers: Promise<(AudioBuffer | undefined)[]> | undefined;
   let sources: AudioBufferSourceNode[] = [];
   let gains: GainNode[] = [];
   let master: GainNode | undefined;
@@ -170,10 +171,13 @@ function transport(
     try {
       const clock = (ctx ??= new AudioContext());
       const resumed = clock.resume();
+      // Preserve the original source slots. Muting the first clip must not
+      // turn the second clip into the outgoing side of a J- or L-cut.
       buffers ??= Promise.all(
-        clips.map(async (clip) =>
-          clock.decodeAudioData(await (await clip).arrayBuffer()),
-        ),
+        clips.map(async (clip, i) => {
+          const blob = await clip;
+          if (!muted[i]) return clock.decodeAudioData(await blob.arrayBuffer());
+        }),
       );
       const [audio] = await Promise.all([buffers, resumed]);
       if (token !== version) return;
@@ -185,6 +189,7 @@ function transport(
       gains = audio.map(() => clock.createGain());
       schedule();
       sources = audio.flatMap((buffer, i) => {
+        if (!buffer) return [];
         const local = at + offsets[i];
         if (local >= buffer.duration) return [];
         const node = clock.createBufferSource();
@@ -209,7 +214,7 @@ function transport(
     }
   }
   function seek(value: number) {
-    if (sources.length) return void play(value);
+    if (gains.length) return void play(value);
     at = value;
     picture(false);
   }
@@ -239,7 +244,6 @@ function transport(
 
 type Shot = Board["shots"][number];
 const straight: CutMix = { offset: 0 };
-const silent: CutMix = { offset: 0, volume: 0 };
 
 // Only the inspector or the active canvas card owns a transport. Idle cards
 // use the opening picture without fetching video or creating an audio clock.
@@ -266,7 +270,7 @@ export function useClip(
   const { start, split, end }: Timing = cut
     ? cutTiming(board, cut)
     : { start: 0, split: duration, end: duration };
-  const settings = cut ?? (first.sourceMuted ? silent : straight);
+  const settings = cut ?? straight;
   const enabled = !inline || inline.preview === asset.id;
   const at = enabled ? Math.min(position, end) : 0;
   const autoPlay = !!inline;
@@ -275,7 +279,15 @@ export function useClip(
     if (enabled) inline?.finishClip(message);
   });
   const create = useEffectEvent((videos: HTMLVideoElement[]) =>
-    transport(videos, { start, split, end }, settings, paint, status, finish),
+    transport(
+      videos,
+      clips.map((shot) => !!shot.sourceMuted),
+      { start, split, end },
+      settings,
+      paint,
+      status,
+      finish,
+    ),
   );
   useEffect(() => {
     if (!enabled) return;
@@ -290,7 +302,16 @@ export function useClip(
       p.dispose();
       paint(0);
     };
-  }, [enabled, first.image, second?.image, asset.id, autoPlay, active]);
+  }, [
+    enabled,
+    first.image,
+    second?.image,
+    first.sourceMuted,
+    second?.sourceMuted,
+    asset.id,
+    autoPlay,
+    active,
+  ]);
   useEffect(
     () => player.current?.mix(settings, { start, split, end }),
     [settings, start, split, end],
