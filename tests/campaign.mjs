@@ -86,7 +86,43 @@ try {
   assert.match(await card("note3").innerText(), /Daisy Bell/);
   assert.equal(await card("asset3").count(), 0);
   await snap("sisters-board");
-  await button("Play Ten more minutes").click();
+  await card("shot5").click();
+  await page.keyboard.press("Space");
+  const strip = page.locator(".swap-strip");
+  await strip.waitFor();
+  await page.waitForFunction(() => {
+    const r = document.querySelector(".swap-strip")?.getBoundingClientRect();
+    if (!r?.width) return false;
+    const items = [...document.querySelectorAll(".swap-strip .swap")].map(
+      (item) => item.getBoundingClientRect(),
+    );
+    const fullyVisible = items.filter(
+      (b) => b.left >= r.left && b.right <= r.right,
+    );
+    return (
+      fullyVisible.length >= 4 &&
+      !items.some((b) => b.left < r.right - 1 && b.right > r.right + 1)
+    );
+  });
+  await page.keyboard.press("Escape");
+  await strip.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  const playAll = button("Play Ten more minutes");
+  await playAll.hover();
+  // Even over a white frame the hover state must separate the icon and
+  // clock from their backing. Allow the theme and opacity to vary.
+  await page.waitForFunction(() => {
+    const pill = document.querySelector(".reel[data-expanded] .reel-transport");
+    if (!pill?.matches(":hover")) return false;
+    const css = getComputedStyle(pill);
+    const rgb = (s) => s.match(/[\d.]+/g).map(Number);
+    const [r, g, b, a = 1] = rgb(css.backgroundColor);
+    const foreground = rgb(css.color);
+    return [r, g, b].every(
+      (value, i) => foreground[i] - (value * a + 255 * (1 - a)) > 120,
+    );
+  });
+  await playAll.click();
   for (const id of [15, 6, 16, 8]) {
     await page.waitForFunction((i) => {
       const v = document.querySelector(

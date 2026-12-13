@@ -6,6 +6,8 @@
   transition:
     translate var(--board-travel),
     transform var(--board-travel),
+    left var(--board-travel),
+    top var(--board-travel),
     width var(--board-travel),
     height var(--board-travel);
 }

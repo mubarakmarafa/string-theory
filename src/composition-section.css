@@ -1,14 +1,3 @@
-.workspace-board .reel-tile {
-  transition:
-    left var(--board-travel),
-    top var(--board-travel),
-    width var(--board-travel),
-    height var(--board-travel);
-}
-.workspace-board .reel-tile.dragged,
-.surface[data-gesture="move"] .tile {
-  transition: none;
-}
 .reel {
   /* Keep the main controls usable at fit, without scaling the plate. */
   --reel-scale: clamp(1, 1 / var(--board-zoom), 2.25);
@@ -314,7 +303,6 @@
   box-shadow: 0 0 0 5px #111114ba;
 }
 @media (prefers-reduced-motion: reduce) {
-  .workspace-board .reel-tile,
   .reel,
   .reel-face,
   .reel-header,

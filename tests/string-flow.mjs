@@ -98,7 +98,7 @@ export async function stringFlow({
     if (demo === "sola") await boardReady(page);
     else {
       await workspaceReady(page);
-      await page.locator('.composition-tracks [data-id]').waitFor();
+      await page.locator(".composition-tracks [data-id]").first().waitFor();
     }
   }
   const button = (name) => page.getByRole("button", { name, exact: true });
