@@ -2,9 +2,9 @@
 
 “Use this line over that shot.”
 
-I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
+I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-does-space-take-me)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#the-chair-is-the-point)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -395,3 +395,33 @@ I went through the same 24 steps twice after the first recording. The first revi
 I’m still watching how easy it is to recognise two selected cards without the loop, especially in a crowded group.
 
 [What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)
+
+### The chair is the point
+
+> “They’ve tinkered, they’ve created some assets, they’ve brought some stuff in, and they’re mid-work.”
+
+Almost every decision on the soda board had already been made. That made it easy to show a change. It made it surprisingly hard to show how I’d decide what to do next.
+
+I tried starting on day two. The latest script is called *Bowl · script 03*. The film stops at twelve seconds, well before the punchline. The tall crop and the feed crop are little edits with their own sources. I wanted room to disagree about the story before tying all three versions to one cut.
+
+![A note about the scrape, a script, three playable edits, two loose shots, music, copy and a still of the ring.](media/alder-board.png)
+
+The product is a ring. Press and hold to save a sound. I tried writing about how that works, but the story I liked was a friend dropping off an empty bowl, insisting she couldn't stay. Someone pulls out her usual chair. That’s the sound worth keeping. On the way out, the bowl is full.
+
+I started with stills so I could check the sleeves, the hand, the bowl and the evening light before making moving shots. I kept the grain fine. The scene needs to feel like a memory and the ring still has to read in a close-up. I tried the dialogue both ways round. One reading of “bowl” disappeared into the guitar. Swapping the voices made the word clearer in the mix.
+
+![Inside the film, the first four shots are in sequence. Two lines, the ending, room sound and two graphics are waiting nearby.](media/alder-rough.png)
+
+Then I asked for the laugh, the full bowl, the window and the ring, with the memory over the laugh and the last joke over the bowl. I got thirty seconds and lost the moment the whole film was about. The next two lines had filled the two empty places in the voice track. One of those places was the sound of the chair.
+
+I changed what a placement can say. A read can name the picture where it starts, even if there’s a gap before that picture. If the placement would displace another read, the board asks first.
+
+I tried “Bring the chair scrape back at fourteen seconds, much softer this time. Leave the first scrape where it is.” The board gave me another sound card. I pressed play. Nothing. It was sitting outside the edit. I gave the repeat its own level and start time inside the mix. I can move it without touching the first one.
+
+![One possible thirty-second cut. The quiet third and fourth shots survive. Chair on oak appears twice, at 86% and 30%.](media/alder-finished.png)
+
+I left the wordmark loose. Turning it over lets me scrub with it in place before I commit. I can try it over the chair, decide it’s too soon and take it out of the running simply by closing the preview.
+
+![The back of the wordmark shows it over the chair and offers Add to Graphics.](media/alder-wordmark.png)
+
+For now the board opens on that twelve-second decision. I put **Reset to blank** and **Resume last edit** in Tune so I can also try starting with my own photos. Refresh brings the materials back. This is a working default. The question I still have is how much of the scratch work it takes to make the next move obvious without choosing it for someone.

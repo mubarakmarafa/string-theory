@@ -4,25 +4,28 @@ I want to point at a picture, move to a sentence and say “use this one.” By 
 
 [Try the desktop board](https://string-theory-psi.vercel.app) · [Read the design journal](docs/journal/README.md) · [Step inside an asset](docs/workspace.md) · [Explore the inspector](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
 
-![The coast is selected inside a 30-second spot. The library is open behind the canvas, with the shot controls in the opening below.](docs/journal/media/library.png)
+![The first twelve seconds, two social edits, the third script and a handful of ideas for the ending.](docs/journal/media/alder-board.png)
 
 Two moments from the journal are [the second strand that turned out to be a focus ring](docs/journal/README.md#what-happens-when-my-hand-moves-on) and [the menu that covered the next thing I wanted to select](docs/journal/README.md#what-should-one-click-do).
 
 ## Play it here or open it up
 
-The first card holds a 30-second spot for Sola, a fictional orange soda. Click the duration to play it right there. Select it and tap **Space** to inspect the edit, scrub through it or change its brief. **Double-click** its picture or press **Enter** to step inside. The same canvas now shows what went into the ad.
+The board opens a couple of days into **One more chair**, a launch film for a fictional memory ring. A friend drops by to return a bowl. The wearer holds the ring to save the sound of a chair being pulled out for her. Most of the decisions are still on the table.
 
-Try selecting **First look** and choosing **Set aside**. Play the ad again. The shot and its read are still on the canvas, and the cut is seven seconds shorter. Put the shot back in **Shots** or press **⌘ Z**. Click **Workspace** to return to the playable card.
+Click **0:12** on the wide card. Listen to the pause after “you said you couldn’t stay.” Tap **Space** with the card selected to inspect it. **Double-click** the picture or press **Enter** to step inside.
 
-- **New asset** starts another board. Start empty or describe a cut and choose **Draft with agent**. Try “Open in the grove, cut to the bubbles and finish on the coast. Five seconds each, completely silent.”
+Try dragging **The long table** to the end of **Shots**. The edit grows by six seconds. **Mina · Memory** can go over that picture. Leave **Chair on oak** where it was and ask for a softer repeat at fourteen seconds. The loose wordmark and vignette each have a preview on the back. [See what happened when I tried to finish it](docs/journal/README.md#the-chair-is-the-point).
+
+- **New asset** starts another board. Start empty or describe a cut and choose **Draft with agent**. Try “Open on Last light, cut to The long table and finish on Silver on linen. No dialogue.”
 - **Assets** slides the canvas aside at either level. Browse thumbnails or switch to the list and audition a take. Drag a shot into a section to include it, or onto open space to keep it nearby. Individual ingredients become editable copies. A whole composition stays linked to its original.
-- **Add** makes a note, text card, voice line, graphic or document. Import plain text or Markdown. Move a section by its header and double-click its title to rename it.
+- **Add** makes a note, text card, voice line, graphic or document. Drop photos onto the canvas or use **Add → Image**. Import plain text or Markdown. Move a section by its header and double-click its title to rename it.
+- **Tune → Workspace → Reset to blank** clears the canvas. Refresh for a fresh launch board. **Resume last edit** opens the last workspace you changed on this site, including work you started from scratch. Making a new edit replaces that one saved copy. **Open Sola** leads to the original example, which saves separately.
 
-The workspace saves in this browser on this site. A live agent turn can send the current board, including written material, and a catalog of available ingredients to the server. Keep private material out of the demo.
+Imported photos stay in the browser. A live turn can send the board, including written material, object names and available ingredients, to the server. Keep private material out of the demo.
 
 ## Point, speak, send
 
-Open the summer spot and play it once to hear which lines go with which pictures. Select one card and tap **Space** to make a local change. **⌘ I** and **Ctrl I** also work. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
+The following walkthroughs use [the original summer spot](https://string-theory-psi.vercel.app/?workspace=sola). Open the wide card and play it once to hear which lines go with which pictures. Select one card and tap **Space** to make a local change. **⌘ I** and **Ctrl I** also work. Those controls and the prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
 1. Click **Line 2**. The card lifts and the dots under it darken. Shift-click to add or remove a card, or drag from empty space to gather a group. The string stays home until you ask for it.
 2. Hold **S** or press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Release **S** or press **V** again to stop. Click into the transcript to fix a word, or leave the mic open and send as you speak. [See a correction in the pill](docs/journal/README.md#one-number).
@@ -138,6 +141,7 @@ For live calls, supply environment variables to the **server process** before st
 Use HTTPS or loopback for the microphone. After unlocking, the browser asks the server for short-lived access to two WebSockets. It streams 24 kHz mono audio for captions and conversation. Both connections can incur charges while the microphone is open. A take ends after 45 seconds. The browser keeps a temporary recording in memory and uploads it for transcription only if the caption stream fails. If the speech service denies transcription permission, the server retries with the model provider. The board and prepared playback work without any live services.
 
 - `npm test` checks geometry, tool behavior and rollback without network calls.
+- `node tests/campaign.mjs` plays all three launch cuts, checks cue timing, places two overlays, starts blank, imports two photos and restores them. Set `BROWSER=webkit` for a second engine.
 - `node tests/workspace.mjs` visits a blank board, borrows and edits material, plays a nested cut and checks history after navigating and reloading. It uses the running app with paid actions blocked.
 - `node tests/workspace-authoring.mjs` checks cancelling and retrying a draft, renaming a section, importing a document and finding it in the library. It uses a fixed model response. With Playwright WebKit installed, set `BROWSER=webkit` to check the same flow with that engine.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
@@ -160,9 +164,9 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 
 ## What I prepared
 
-I prepared four motion clips from stills, their location sound, two original instrumental tracks and two sets of spoken takes. A draft uses this footage. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. If a read runs out of room, the player shows the measured length and the time available. The agent, transcription, readback, revised speech, gesture handling and undo run live.
+I prepared ten moving shots from reference stills for the ring, eight dialogue takes, two scores and three individual sounds. The earlier soda spot has four motion clips, its own music and two casts. The location sounds were assembled with the pictures. A draft draws from this material. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. If a read runs out of room, the player shows the measured length and the time available. The agent, transcription, readback, revised speech, gesture handling and undo run live.
 
-There is no file export, live image or video generation, account sync or collaboration. Boards survive a reload through local storage. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
+There is no file export, live image or video generation, account sync or collaboration. The launch example resets on reload. The last edit lives in local storage and imported pictures in IndexedDB. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
 
 The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the circle, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
 
