@@ -4,17 +4,19 @@ I want to point at a picture, move to a sentence and say “use this one.” By 
 
 [Try the desktop board](https://string-theory-psi.vercel.app) · [Read the design journal](docs/journal/README.md) · [Step inside an asset](docs/workspace.md) · [Explore the inspector](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
 
-![The first twelve seconds, two social edits, the third script and a handful of ideas for the ending.](docs/journal/media/alder-board.png)
+![A loose script, the first thirteen seconds of Ten more minutes, two social edits, a music audition and the ring beside a teaspoon.](docs/journal/media/sisters-board.png)
 
 Two moments from the journal are [the second strand that turned out to be a focus ring](docs/journal/README.md#what-happens-when-my-hand-moves-on) and [the menu that covered the next thing I wanted to select](docs/journal/README.md#what-should-one-click-do).
 
 ## Play it here or open it up
 
-The board opens a couple of days into **One more chair**, a launch film for a fictional memory ring. A friend drops by to return a bowl. The wearer holds the ring to save the sound of a chair being pulled out for her. Most of the decisions are still on the table.
+The board opens a couple of days into **Ten more minutes**, a launch film for a fictional ring that keeps a spoken journal. It’s the sisters’ last dinner before Jo moves away. Mina presses a thumb against her ring just as Jo starts laughing.
 
-Click **0:12** on the wide card. Listen to the pause after “you said you couldn’t stay.” Tap **Space** with the card selected to inspect it. **Double-click** the picture or press **Enter** to step inside.
+Click **0:13** on the wide card. Listen for the little second laugh. Select the card and tap **Space** to inspect it. **Double-click** the picture or press **Enter** to step inside.
 
-Try dragging **The long table** to the end of **Shots**. The edit grows by six seconds. **Mina · Memory** can go over that picture. Leave **Chair on oak** where it was and ask for a softer repeat at fourteen seconds. The loose wordmark and vignette each have a preview on the back. [See what happened when I tried to finish it](docs/journal/README.md#the-chair-is-the-point).
+Drag **The hug** to the end of **Shots**. Play the cut again. The hug adds two and a half seconds. Undo puts it back beside the edit. The loose journal recordings, the quieter replay, the wordmark and the vignette stay out until you give them a place.
+
+With live tools available, [try three directions that finish the film](docs/journal/README.md#three-directions). I kept [the first attempt](docs/journal/README.md#the-chair-is-the-point) in the journal too.
 
 - **New asset** starts another board. Start empty or describe a cut and choose **Draft with agent**. Try “Open on Last light, cut to The long table and finish on Silver on linen. No dialogue.”
 - **Assets** slides the canvas aside at either level. Browse thumbnails or switch to the list and audition a take. Drag a shot into a section to include it, or onto open space to keep it nearby. Individual ingredients become editable copies. A whole composition stays linked to its original.
@@ -61,9 +63,9 @@ Click the small **▶** beside the duration to play a shot or a joined clip with
 
 ## Give the voice room
 
-Try making three short shots with one sentence. A read starts on its assigned picture and can carry through the next cuts. Turn over the voice card to choose where it begins and how far it can run. The player measures the recording before starting.
+Try making three short shots with one sentence. A read starts on its assigned picture and can carry through the next cuts. Turn over the voice card and choose **Start on** and **Finish by**. **Delay** waits before playing the first word. Start trim removes sound from the beginning of the take. For a prepared read, the inspector can tell you how much room you have before you press play.
 
-Open **Assets**, add **Evening light**, then double-click its music card. Switch on **Duck under voice** and press **Play mix**. Drag the dip or set a different recovery time while listening. [See the timing, a deliberate overrun and a mix for just one line](docs/mix.md).
+In the summer spot, open **Assets**, add **Evening light** and tap **Space** on its music card. Switch on **Duck under voice** and press **Play mix**. Drag the dip or set a different recovery time while listening. [See the timing, a deliberate overrun and a mix for just one line](docs/mix.md).
 
 ## Fit the same edit into another frame
 
@@ -147,7 +149,7 @@ For live calls, supply environment variables to the **server process** before st
 Use HTTPS or loopback for the microphone. After unlocking, the browser asks the server for short-lived access to two WebSockets. It streams 24 kHz mono audio for captions and conversation. Both connections can incur charges while the microphone is open. A take ends after 45 seconds. The browser keeps a temporary recording in memory and uploads it for transcription only if the caption stream fails. If the speech service denies transcription permission, the server retries with the model provider. The board and prepared playback work without any live services.
 
 - `npm test` checks geometry, tool behavior and rollback without network calls.
-- `node tests/campaign.mjs` plays all three launch cuts, checks cue timing, places two overlays, starts blank, imports two photos and restores them. Set `BROWSER=webkit` for a second engine.
+- `node tests/campaign.mjs` plays all three launch cuts, checks cue and voice timing, places two overlays, starts blank, imports two photos and restores them. `node tests/written-reflow.mjs` takes the rough cut from four shots to nine with three written requests and checks that the exchanges stay clear of the cards at three window sizes. Both use controlled responses and accept `BROWSER=webkit`.
 - `node tests/workspace.mjs` visits a blank board, borrows and edits material, plays a nested cut and checks history after navigating and reloading. It uses the running app with paid actions blocked.
 - `node tests/workspace-authoring.mjs` checks cancelling and retrying a draft, renaming a section, importing a document and finding it in the library. It uses a fixed model response. With Playwright WebKit installed, set `BROWSER=webkit` to check the same flow with that engine.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
@@ -171,7 +173,9 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 
 ## What I prepared
 
-I prepared ten moving shots from reference stills for the ring, eight dialogue takes, two scores and three individual sounds. The earlier soda spot has four motion clips, its own music and two casts. The location sounds were assembled with the pictures. A draft draws from this material. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. If a read runs out of room, the player shows the measured length and the time available. The agent, transcription, readback, revised speech, gesture handling and undo run live.
+I prepared the ring footage from reference stills, recorded both parts of the five-line script in two voices and made a separate sound card for the quieter replay of Jo’s laugh. The [piano arrangement](docs/journal/README.md#which-sound-would-i-keep) comes in two lengths. The earlier soda spot has four motion clips, its own music and two casts.
+
+Playback follows the current section order, durations, sound edits, linked assets and voice assignments. For prepared reads, the board and the agent share the decoded lengths of the recordings. Run `node motion/peaks.mjs` with FFmpeg installed to rebuild those lengths and the waveforms after changing the audio. The player measures newly spoken lines before playback. The agent, transcription, readback, revised speech, gesture handling and undo run live.
 
 There is no file export, live image or video generation, account sync or collaboration. The launch example resets on reload. The last edit lives in local storage and imported pictures in IndexedDB. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
 

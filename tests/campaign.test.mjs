@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { campaign } from "../src/campaign.ts";
 import { composition } from "../src/composition.ts";
-import { program, voiceWindows } from "../src/timing.mjs";
+import {
+  program,
+  voiceWindows,
+  preparedSeconds,
+  measuredRead,
+} from "../src/timing.mjs";
 import { readBoard, visibleCards } from "../src/grounding.mjs";
 import {
   pictures,
@@ -11,6 +16,7 @@ import {
   takeFile,
   recordedTake,
   dinner,
+  sisters,
 } from "../src/sources.mjs";
 import { trackNames } from "../src/tracks.mjs";
 import {
@@ -75,7 +81,7 @@ test("the launch workspace is made of ordinary, independently editable pages", (
   assert.deepEqual(
     sample.home.board.assets.map((a) => [a.frame?.format, a.duration]),
     [
-      [undefined, 12],
+      [undefined, 13],
       ["9:16", 6],
       ["4:5", 7],
     ],
@@ -84,17 +90,25 @@ test("the launch workspace is made of ordinary, independently editable pages", (
   const cut = composition(board);
   assert.deepEqual(
     cut.pictures.map((p) => p.shot.image),
-    [4, 5, 6, 7],
+    [15, 6, 16, 8],
   );
   assert.deepEqual(
     cut.beds.map((b) => [b.music.track, b.start]),
     [
-      [2, 0],
-      [5, 8.62],
-      [4, 9.32],
+      [7, 0],
+      [5, 4.72],
+      [8, 6.84],
     ],
   );
   assert.equal(cut.layers.length, 0);
+  assert.equal(cut.beds[0].volume, 0.23);
+  assert.equal(cut.beds[0].music.duck, undefined);
+  assert.deepEqual(
+    cut.voices.map((v) => v.start),
+    [0.5, 3.75],
+  );
+  assert.equal(board.shots.find((s) => s.id === board.cover).name, "Jo laughs");
+  assert.equal(board.music.find((m) => m.track === 9).at, 21.2);
   board.shots[0].duration = 1;
   assert.equal(campaign().film.board.shots[0].duration, 3.75);
   assert.equal(starter().a1.board.shots[0].duration, 8);
@@ -108,7 +122,7 @@ test("both casts have prepared reads, and no photo asks for a video file", () =>
     if (!isStill(id)) exists("/clip-" + id + ".webm");
   }
   for (const id of trackNames.keys()) exists("/music-" + id + ".mp3");
-  for (const text of dinner)
+  for (const text of [...dinner, ...sisters])
     for (const voice of [0, 2]) {
       exists(takeFile(text, voice));
       assert.ok(peaks[recordedTake(text, voice)].length);
@@ -122,11 +136,12 @@ test("both casts have prepared reads, and no photo asks for a video file", () =>
 });
 
 const ending = {
-  ids: ["shot5", "shot6", "shot7", "shot8", "line3", "line4"],
+  ids: ["shot5", "shot6", "shot7", "shot8", "shot9", "line3", "line4", "line5"],
   include: true,
   reads: [
-    { line: "line3", first: "shot5", through: null },
-    { line: "line4", first: "shot6", through: null },
+    { line: "line3", first: "shot5", through: "shot6", delay: 1.55 },
+    { line: "line4", first: "shot7", through: null, delay: 0.16 },
+    { line: "line5", first: "shot8", through: null, delay: 3.47 },
   ],
 };
 const place = (board, args, ids = []) =>
@@ -136,6 +151,7 @@ function finish() {
   const input = structuredClone(pages);
   const proposal = place(pages.film.board, ending);
   const result = author(pages, "film", proposal.authoring, []);
+  assert.equal(result.hint, undefined);
   assert.deepEqual(pages, input);
   return refresh({ ...pages, film: result.page });
 }
@@ -152,16 +168,45 @@ test("a request to finish a rough cut preserves intentional silence and names th
       undefined,
       undefined,
       "line3",
-      "line4",
       undefined,
+      "line4",
+      "line5",
       undefined,
     ],
   );
   assert.deepEqual(
     voiceWindows(board).map((w) => w.start),
-    [0, 3.75, 12, 18],
+    [0.5, 3.75, 14.55, 18.91, 24.47],
   );
+  for (const cue of composition(board).voices) {
+    const length = preparedSeconds(cue.line);
+    assert.ok(length > 0);
+    const played = measuredRead(cue, length);
+    assert.ok(played.end <= cue.end);
+  }
   checkLayout(pages.film);
+});
+
+test("a recorded journal entry can miss by a fraction of a second", () => {
+  const pages = campaign();
+  const { board } = pages.film;
+  const entry = board.lines[2];
+  assert.equal(readBoard(board).lines[2].readSeconds, 4.04);
+  assert.equal(preparedSeconds({ ...entry, voice: 2 }), 3.85);
+  assert.equal(
+    preparedSeconds({ ...entry, sound: { start: 0.04, rate: 1.25 } }),
+    3.2,
+  );
+  assert.equal(
+    preparedSeconds({ ...entry, text: "Another Sunday." }),
+    undefined,
+  );
+  board.shots[5].duration = 3;
+  const result = author(pages, "film", place(board, ending).authoring, []);
+  assert.match(result.hint, /Sunday needs 4.04s. Only 3.95s available/);
+  assert.match(result.hint, /Delay to 1.46s/);
+  assert.equal(result.page.board.shots[4].voiceDelay, 1.55);
+  assert.equal(board.shots[4].voiceDelay, undefined);
 });
 
 test("a disputed picture or an out-of-scope read cannot leave a half-finished edit", () => {
@@ -173,6 +218,7 @@ test("a disputed picture or an out-of-scope read cannot leave a half-finished ed
     { ...ending, reads: [{ ...first, line: "line9" }] },
     { ...ending, reads: [{ ...first, through: "note1" }] },
     { ...ending, reads: [null] },
+    { ...ending, reads: [{ ...first, delay: -0.01 }] },
     { ...ending, include: false },
   ])
     assert.equal(place(pages.film.board, args).review, true);
@@ -200,16 +246,16 @@ test("a quieter repeat shares the sound, never the timing or gain", () => {
   assert.deepEqual(posted.changed, ["music5"]);
   assert.deepEqual(
     composition(next.board)
-      .beds.filter((b) => b.music?.track === 4)
+      .beds.filter((b) => b.music?.track === 8)
       .map((b) => [b.start, b.volume]),
     [
-      [9.32, 0.86],
+      [6.84, 0.89],
       [14, 0.3],
     ],
   );
   assert.equal(board.music.length, 4);
   checkLayout(next);
-  for (const change of [{ target: "music1" }, { at: 9.32 }, { at: null }])
+  for (const change of [{ target: "music1" }, { at: 6.84 }, { at: null }])
     assert.equal(mixMusic(input, { ...repeat, ...change }).review, true);
   assert.equal(
     mixMusic({ ...input, inspector: "music3" }, repeat).review,
@@ -284,9 +330,9 @@ test("local stills keep their source through section placement, copies and recut
 
 test("deleting the last instance leaves raw footage on the right shelf", () => {
   const pages = campaign();
-  pages.film = removeCards(pages.film, ["shot6"]);
+  pages.film = removeCards(pages.film, ["shot5"]);
   const items = contents(pages, "film");
-  const raw = items.find((o) => o.groupId === "builtin" && o.image === 10);
+  const raw = items.find((o) => o.groupId === "builtin" && o.image === 5);
   assert.ok(raw);
   const { page } = author(
     pages,
@@ -294,7 +340,7 @@ test("deleting the last instance leaves raw footage on the right shelf", () => {
     { type: "reuse", ids: [raw.key], include: false },
     items,
   );
-  assert.equal(page.board.shots.at(-1).image, 10);
+  assert.equal(page.board.shots.at(-1).image, 5);
   assert.equal(
     items.some((o) => o.kind === "shot" && o.image < 4),
     false,

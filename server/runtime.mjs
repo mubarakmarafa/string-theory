@@ -1,3 +1,4 @@
+import { placementProblem } from "../src/timing.mjs";
 import { reframeTool, reframe } from "./framing.mjs";
 import { graphicTool, editGraphic } from "./graphics.mjs";
 import { handoffTool, editHandoff } from "./handoff.mjs";
@@ -343,12 +344,16 @@ export async function runPlan(input, calls, perform) {
     reports.push(result.report);
   }
   if (tentative) reports.push(base.report);
+  const issue = placementProblem(
+    current.board,
+    extras.filter((c) => c.name === "place_read").map((c) => c.args.target),
+  );
   return {
     board: current.board,
     offsets: current.offsets,
     changed: [...changed],
     created,
-    report: reports.join(" "),
-    review: Boolean(tentative),
+    report: issue || reports.join(" "),
+    review: Boolean(tentative || issue),
   };
 }

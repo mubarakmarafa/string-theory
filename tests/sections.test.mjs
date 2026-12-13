@@ -198,3 +198,32 @@ test("an explicit voice drop replaces the read in that slot and preserves the ol
   ]);
   assert.ok(replaced.layout.line3);
 });
+
+test("a section cannot push a card on top of a later one or rearrange a hand-made stack", () => {
+  const page = setup();
+  const box = sectionBox(track(page.board, "shots"));
+  const right = box.x + box.width + 1500;
+  for (const [index, dx] of [-40, 260, 280].entries()) {
+    const id = "note" + (index + 1);
+    page.board.notes.push({
+      id,
+      kind: "note",
+      name: "Scene " + index,
+      text: "Take " + index,
+    });
+    page.layout[id] = { x: right + dx, y: box.y + 40, z: index + 2 };
+  }
+  const next = moveSection(page, "shots", { x: 1500, y: 0 });
+  assert.deepEqual(next.layout.note2, page.layout.note2);
+  assert.deepEqual(next.layout.note3, page.layout.note3);
+  const a = next.layout.note1;
+  assert.equal(a.z, 2);
+  for (const b of [next.layout.note2, next.layout.note3]) {
+    assert.ok(
+      a.x + 270 <= b.x ||
+        b.x + 270 <= a.x ||
+        a.y + 184 <= b.y ||
+        b.y + 184 <= a.y,
+    );
+  }
+});

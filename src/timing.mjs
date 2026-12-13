@@ -1,5 +1,6 @@
 import { cueStart, isEffect, trackLength } from "./tracks.mjs";
-import { pictures } from "./sources.mjs";
+import { pictures, recordedTake } from "./sources.mjs";
+import durations from "./take-seconds.json" with { type: "json" };
 
 // Original unsectioned boards used a fixed four-slot clock. Copies carry a
 // duration, so changing a picture or moving its card keeps its running time.
@@ -136,11 +137,15 @@ export function voiceWindows(board, cues = program(board).cues) {
     // A removed end or one moved before the start can't reserve more
     // pictures. Putting that end back restores the chosen range.
     const stop = limit ? Math.min(last, Math.max(index, explicit)) : last;
+    // A pause belongs to this pairing. A later trim may use up the
+    // available room, but it must never push this read over the next one.
+    const delay = Math.min(anchor?.voiceDelay ?? 0, cues[stop].end - cue.start);
     return [
       {
         id: cue.id,
         line: cue.line,
-        start: cue.start,
+        start: Math.min(cues[stop].end, cue.start + delay),
+        ...(delay && { delay }),
         end: cues[stop].end,
         index,
         stop,
@@ -154,22 +159,60 @@ export function takeLength(duration, sound) {
   return (duration - (sound?.start ?? 0)) / (sound?.rate ?? 1);
 }
 
-export function measuredRead(read, duration) {
+// Only a recorded take has a known running time. Changing the words
+// removes that estimate until a new take is decoded in the player.
+export function preparedSeconds(line) {
+  if (!line || typeof line.text !== "string") return;
+  const key = recordedTake(line.text, line.voice);
+  if (!key) return;
+  const duration = durations[key];
+  if (duration === undefined) return;
+  return Math.max(0, takeLength(duration, line.sound));
+}
+
+export function readProblem(read, length = preparedSeconds(read.line)) {
   const { line, start, end } = read;
-  const length = takeLength(duration, line.sound);
+  if (length === undefined) return;
   if (!(length > 0) || !Number.isFinite(length))
-    throw Error(line.name + " starts past the end. Reduce the trim.");
+    return line.name + " starts past the end. Reduce the trim.";
   if (length > end - start + 1e-6) {
     const needed = Math.ceil(length * 100) / 100;
     const available = +(end - start).toFixed(3);
-    throw Error(
+    const latest =
+      Math.floor((end - start + (read.delay ?? 0) - length + 1e-6) * 100) / 100;
+    const fix =
+      read.delay && latest >= 0
+        ? latest
+          ? "Set Delay to " + latest + "s or less."
+          : "Set Delay to zero."
+        : "Shorten the read, move the next line or extend the cut.";
+    return (
       line.name +
-        " needs " +
-        needed +
-        "s. Only " +
-        available +
-        "s available. Shorten the read, move the next line or extend the cut.",
+      " needs " +
+      needed +
+      "s. Only " +
+      available +
+      "s available. " +
+      fix
     );
   }
-  return { ...read, end: Math.min(end, start + length) };
+}
+
+// Report only the reads being placed. A draft elsewhere may already be
+// waiting for more room, and shouldn't interrupt an unrelated edit.
+export function placementProblem(board, ids) {
+  if (!ids.length) return;
+  for (const window of voiceWindows(board)) {
+    if (!ids.includes(window.line) && !ids.includes(window.id)) continue;
+    const line = board.lines.find((l) => l.id === window.line);
+    const issue = readProblem({ ...window, line });
+    if (issue) return issue;
+  }
+}
+
+export function measuredRead(read, duration) {
+  const length = takeLength(duration, read.line.sound);
+  const issue = readProblem(read, length);
+  if (issue) throw Error(issue);
+  return { ...read, end: Math.min(read.end, read.start + length) };
 }

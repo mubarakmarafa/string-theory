@@ -102,3 +102,40 @@ export function place(
   }
   return result;
 }
+
+// When a section grows, try to keep the exchange intact in the nearest
+// free margin. On a narrow board there may only be room for separate lines.
+export function moveExchange(
+  pane: Rect,
+  pair: readonly Rect[],
+  blocked: readonly Rect[],
+  sections: readonly Rect[] = [],
+): Rect[] {
+  const [question, answer] = pair;
+  const width = Math.max(...pair.map((r) => r.width));
+  const height = question.height + (answer ? answer.height + 9 : 0);
+  const group = place(pane, { ...question, width, height }, sections, blocked);
+  if (
+    group.width === width &&
+    group.height === height &&
+    !blocked.some((r) => overlap(group, r, 4))
+  ) {
+    return pair.map((r, i) => ({
+      ...r,
+      x: group.x,
+      y: group.y + (i ? question.height + 9 : 0),
+    }));
+  }
+  const first = place(pane, question, sections, blocked);
+  if (!answer) return [first];
+  return [
+    first,
+    place(
+      pane,
+      { ...answer, x: first.x, y: bottom(first) + 9 },
+      sections,
+      [...blocked, first],
+      { after: first },
+    ),
+  ];
+}

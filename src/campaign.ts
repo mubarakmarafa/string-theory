@@ -5,8 +5,7 @@ import {
   type Framing,
   type NoteCard,
 } from "./model.ts";
-import { dinner } from "./sources.mjs";
-import { initialDuck } from "./mixSpec.mjs";
+import { sisters } from "./sources.mjs";
 import { newGraphic } from "./graphics.mjs";
 import { trackNames } from "./tracks.mjs";
 import { addTrack, centerSections, emptyPage, type Page } from "./sections.ts";
@@ -58,55 +57,68 @@ function writing(
 
 function roughCut() {
   const cut = emptyPage(
-    "One more chair",
-    "30s launch film for Alder Ring. Jo drops in to return a bowl. Mina presses and holds the ring to save the scrape of Jo’s usual chair. Keep the conversation outside the hold. We still need an ending.",
+    "Ten more minutes",
+    "30s launch film for Alder Ring. It’s the sisters’ last dinner before Jo moves to Lisbon. Mina presses and holds her ring to save Jo’s laugh. Later, in the quiet kitchen, we hear Mina’s voice note and the same laugh again. Still looking for the ending.",
   );
   const b = cut.board;
-  b.lines = dinner.map((text, i) => ({
+  b.lines = sisters.map((text, i) => ({
     ...initial.lines[0],
     id: "line" + (i + 1),
     voice: i === 0 ? 2 : 0,
     text,
     original: text,
-    name: ["Jo · Doorstep", "Mina · Welcome", "Mina · Memory", "Mina · Aside"][
-      i
-    ],
+    name: [
+      "Jo · Ten minutes",
+      "Mina · Three hours",
+      "Mina · Sunday",
+      "Mina · Every day",
+      "Mina · This bit",
+    ][i],
   }));
   addTrack(b, "voice").items.push("line1", "line2");
-  picture(b, 4, 3.75, "line1");
-  b.cover = picture(b, 5, 3, "line2");
-  picture(b, 6, 2.25);
-  picture(b, 7, 3);
-  // Leave the two inserts quiet enough to hear the little pulse and the wood.
+  picture(b, 15, 3.75, "line1");
+  b.shots[0].voiceDelay = 0.5;
+  picture(b, 6, 3.5, "line2");
+  b.cover = picture(b, 16, 3.25);
+  picture(b, 8, 2.5);
   b.shots[2].sourceMuted = true;
   b.shots[3].sourceMuted = true;
+
+  // The piano can stay at one quiet level, even under the laugh.
   const music = addTrack(b, "music");
   music.items.push(
-    sound(b, 2, 0.31),
-    sound(b, 5, 0.9, 8.62),
-    sound(b, 4, 0.86, 9.32),
+    sound(b, 7, 0.23),
+    sound(b, 5, 0.45, 4.72),
+    sound(b, 8, 0.89, 6.84),
   );
-  b.music![0].duck = { ...initialDuck };
-  b.music![0].fadeOut = 0.5;
+  b.music![0].fadeOut = 0.45;
   centerSections(b);
 
-  // Auditions just beyond the ends of their rows. The room and the last
-  // two lines should only be heard once someone chooses a home for them.
-  put(cut, "line3", 52, -49);
-  put(cut, "line4", 346, -30);
-  put(cut, sound(b, 6, 0.55, 12), 344, 207);
-  put(cut, picture(b, 8), 675, -332);
-  put(cut, picture(b, 10), 977, -359);
-  put(cut, picture(b, 11), 658, -74);
-  put(cut, picture(b, 13), 964, -109);
+  // The journal and the second listen are still on the table. Rehearse
+  // trims on the loose clips without adding them to the film.
+  put(cut, "line3", 41, -49);
+  put(cut, "line4", 336, -33);
+  put(cut, "line5", 642, -54);
+  put(cut, sound(b, 9, 0.48, 21.2), 344, 207);
+  function audition(image: number, duration: number, x: number, y: number) {
+    const id = picture(b, image);
+    b.shots.at(-1)!.duration = duration;
+    put(cut, id, x, y);
+  }
+  audition(5, 2.5, 657, -364);
+  audition(11, 3.25, 968, -389);
+  audition(17, 2.25, 1260, -352);
+  audition(18, 5.25, 950, -108);
+  audition(13, 3.75, 1276, -85);
 
   const logo = {
     ...newGraphic(b),
     style: "wordmark" as const,
     name: "Alder wordmark",
     text: "",
-    x: 50,
-    y: 50,
+    // Keep the small ring readable below the spoon.
+    x: 93,
+    y: 8,
     edge: "end" as const,
     duration: 2.5,
     fade: 0.28,
@@ -120,42 +132,43 @@ function roughCut() {
     opacity: 42,
   };
   b.graphics.push(shade);
-  put(cut, logo.id, 683, 183);
-  put(cut, shade.id, 982, 152);
+  put(cut, logo.id, 659, 170);
+  put(cut, shade.id, 972, 145);
   return cut;
 }
 
 function studies() {
   const vertical = emptyPage(
-    "The sound",
-    "Six seconds for Shorts. Can we understand the gesture without a line of copy?",
+    "The second laugh",
+    "Six seconds for Shorts. Is the little catch in Jo’s laugh enough to tell the story?",
   );
   const hands = vertical.board;
   hands.cover = picture(hands, 6, 2.5);
-  picture(hands, 7, 3.5);
+  picture(hands, 16, 3.5);
   hands.shots.forEach((s) => (s.sourceMuted = true));
-  addTrack(hands, "music").items.push(sound(hands, 4, 0.9, 2.83));
+  addTrack(hands, "music").items.push(sound(hands, 8, 0.89, 2.14));
   centerSections(hands);
   writing(
     vertical,
     "text",
     "Caption test",
-    "That little scrape your chair makes.",
+    "I know that laugh anywhere.",
     368,
     -162,
   );
-  put(vertical, picture(hands, 12), 352, 57);
+  put(vertical, picture(hands, 17), 352, 57);
+  put(vertical, sound(hands, 10, 0.23), -621, 49);
   writing(
     vertical,
     "document",
-    "Felt pads · script 01",
-    "Mina   Hang on a sec. Will you do that again?\nJo   What, pull the chair out?\nMina   Yeah. I want to save that sound.\nJo   You’re the one who told me to put felt on the feet.",
+    "Airport · script 01",
+    "Mina   Are you at the gate?\nJo   Yeah. Why?\nMina   You left your keys again.\nJo   I was hoping you’d keep those.",
     -621,
     -181,
   );
   const feed = emptyPage(
     "Stay for dinner",
-    "Feed edit. Try opening on the food and let the laugh carry across the cut. Still needs a last frame.",
+    "Feed edit. Open on the food. Try the quicker piano take. Still needs a last frame.",
   );
   const table = feed.board;
   table.cover = picture(table, 9, 2.5);
@@ -166,8 +179,8 @@ function studies() {
   writing(
     feed,
     "document",
-    "Elbows · script 02",
-    "Mina   My mum always said you can get one more round a table.\nJo   Your mum had a much bigger table.\nMina   Fair enough. Budge up a bit.\nJo   Hang on, my sleeve’s in your soup.",
+    "Tomatoes · script 02",
+    "Jo   You’ll come and visit?\nMina   Every weekend.\nJo   That’s a lot of flights.\nMina   You said they had good tomatoes.",
     -618,
     -105,
   );
@@ -200,7 +213,7 @@ export function campaign(): Workspace {
     format: "9:16",
     crops: {
       shot1: { x: 64, y: 50, zoom: 100 },
-      shot2: { x: 48, y: 50, zoom: 100 },
+      shot2: { x: 54, y: 50, zoom: 100 },
     },
     placements: {},
   });
@@ -216,20 +229,25 @@ export function campaign(): Workspace {
     home,
     "note",
     "Film · 30s",
-    "Save the sound of someone staying.\n\nHold on the chair. Bring the scrape back under the laugh?",
+    "Her laugh. Then the little one right at the end.\n\nCan we bring it back when Mina’s alone?",
     -762,
     -284,
   );
   writing(
     home,
     "document",
-    "Bowl · script 03",
-    dinner.map((line, i) => (i ? "Mina" : "Jo") + "   " + line).join("\n\n"),
+    "Sunday · script 03",
+    sisters
+      .map(
+        (line, i) =>
+          (i === 0 ? "Jo" : i === 1 ? "Mina" : "Journal") + "   " + line,
+      )
+      .join("\n\n"),
     -747,
     -62,
   );
   put(home, picture(home.board, 12), -773, 155);
-  put(home, picture(home.board, 11), -426, 91);
+  put(home, picture(home.board, 18), -426, 91);
   put(home, sound(home.board, 3, 0.3), -429, 333);
   writing(
     home,

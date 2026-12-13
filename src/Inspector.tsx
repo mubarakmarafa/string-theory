@@ -5,7 +5,7 @@ import { AssetEdit } from "./AssetEdit";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
-import { isStill, pictureLimit } from "./sources.mjs";
+import { delivery, isStill, pictureLimit } from "./sources.mjs";
 import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1036,7 +1036,11 @@ export function Inspector({
                       aria-label="Voiceover"
                       value={shot.line}
                       onChange={(e) =>
-                        editShot({ line: e.target.value, voiceEnd: undefined })
+                        editShot({
+                          line: e.target.value,
+                          voiceEnd: undefined,
+                          voiceDelay: undefined,
+                        })
                       }
                     >
                       <option value="">No voiceover</option>
@@ -1065,7 +1069,11 @@ export function Inspector({
                   <button
                     className="text-button"
                     onClick={() =>
-                      editShot({ line: defaultVoice.id, voiceEnd: undefined })
+                      editShot({
+                        line: defaultVoice.id,
+                        voiceEnd: undefined,
+                        voiceDelay: undefined,
+                      })
                     }
                   >
                     Restore {defaultVoice.name}
@@ -1118,7 +1126,7 @@ export function Inspector({
                   >
                     {voices.map((v, j) => (
                       <option key={v} value={j}>
-                        {v} · {j ? "Deep" : "Warm"}
+                        {v} · {delivery[j]}
                       </option>
                     ))}
                   </select>

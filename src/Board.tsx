@@ -11,7 +11,7 @@ import { type CSSProperties, useLayoutEffect, useRef } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
 import { type Board as Scene, type SectionKind, preciseTime } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
-import { program } from "./timing.mjs";
+import { program, voiceWindows } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
 import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
@@ -223,12 +223,19 @@ export function Board({
       } as CSSProperties,
     };
   }
+  const entrances = new Map(
+    voiceWindows(shown, cues).map((w) => [w.id, w.start]),
+  );
   function assignment(id: string) {
     const matches = cues.flatMap((c, i) => (c.line === id ? [i] : []));
     if (!voice.includes(id)) return "";
     if (!matches.length) return "Unused";
-    if (matches.length === 1 && matches[0] === voice.indexOf(id))
-      return preciseTime(cues[matches[0]].start);
+    if (matches.length === 1) {
+      const cue = cues[matches[0]];
+      const start = entrances.get(cue.id) ?? cue.start;
+      if (matches[0] === voice.indexOf(id) || start !== cue.start)
+        return preciseTime(start);
+    }
     return "Shot " + matches.map((i) => i + 1).join(", ");
   }
   const play = (id: string) => (

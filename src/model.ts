@@ -62,6 +62,7 @@ export type Cut = CutMix & {
   first: string;
   second: string;
   voiceEnd?: string;
+  voiceDelay?: number;
   dials?: Control<Partial<CutMix>>[];
 };
 export type Graphic = Point & {
@@ -154,6 +155,7 @@ export type Board = {
     hidden?: boolean;
     sourceMuted?: boolean;
     voiceEnd?: string;
+    voiceDelay?: number;
   })[];
   lines: ((typeof prepared.lines)[number] & { original?: string })[];
   cuts: (Cut & { line?: string })[];

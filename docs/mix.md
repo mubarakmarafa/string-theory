@@ -18,6 +18,12 @@ I tried a tighter cut next. Three shots of a second and a half each still worked
 
 **Automatic** is my starting default. A read can use the space up to the next assigned read, a linked composition or the end. A repeated assignment still means separate performances. One read does not replace another. Each line is still a short recording with a 120-character limit.
 
+### Waiting for the first word
+
+On the dinner board, listen to the first half second before Jo speaks. Select **Jo · Ten minutes**, tap **Space** and try **0.9** in **Delay**. The recording needs another quarter second. I can fix it there, before closing the inspector. [See the two timings side by side](journal/README.md#ninety-milliseconds).
+
+The delay belongs to the recording’s use on that shot. Moving the picture keeps it. Replacing the read clears it. A start trim belongs to the recording itself, so it would remove that much audio on every use. I want to be able to ask for a pause without losing the breath before a line.
+
 ## What I want to hear behind it
 
 With music, I usually want to hear the swell between sentences. That timing is already in the performance. Turning the music card over gives me the actual reduction curve against the words. I can drag the low point, listen from the middle, or ask for a different shape. I can hear adjustments while the mix runs.

@@ -15,6 +15,8 @@ I took samples from [PenGPT](https://github.com/greydanus/pengpt), adjusted the 
 
 A native text field handles editing, selection, paste and composition. Longer passages and complex scripts use ordinary text. With reduced motion the ink appears in place. The words stay on their board when I pan, zoom or go inside another asset. I can dismiss a pair without losing its place in History. Both are local to this session.
 
+I only noticed what happens to saved ink when I asked for [five more pictures at once](journal/README.md#three-directions). The longer edit took up the space I’d been writing in. When a change covers a question or answer, the board looks for a free margin with room for both. It tries the question above the answer first. I left pan and zoom alone. [The browser check](../tests/written-reflow.mjs) tries three consecutive exchanges at three window sizes.
+
 **Working defaults.** The first lowercase **A**, **V** or **S** gets a brief window to become a word. On its own it can still be a shortcut. If I want to type slowly, I can begin with a space over the canvas. Once I’m writing, the field owns those keys. **Escape** drops the current draft. The [browser exercise](../tests/written-history.mjs) also checks that a failed request leaves the words available to retry.
 
 ## The earlier question

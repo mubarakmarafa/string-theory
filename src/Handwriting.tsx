@@ -1,5 +1,6 @@
 import {
   useLayoutEffect,
+  useEffectEvent,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -12,7 +13,7 @@ import {
 import { X } from "lucide-react";
 import type { Point } from "./model";
 import type { Rect } from "./align";
-import type { Camera } from "./useCanvas";
+import type { Camera, Layout } from "./useCanvas";
 import {
   baseline,
   caret,
@@ -23,7 +24,14 @@ import {
   xy,
   type Script,
 } from "./penScript";
-import { column, overlap, place, pin, project } from "./handwritingPlace";
+import {
+  column,
+  overlap,
+  place,
+  pin,
+  project,
+  moveExchange,
+} from "./handwritingPlace";
 import { motions, strokes, trace } from "./handwritingMotion";
 import "./handwriting.css";
 
@@ -43,6 +51,7 @@ type Props = {
   active: boolean;
   page: string;
   camera: Camera;
+  layout: Layout;
   areas: RefObject<Map<string, DOMRect>>;
   targets: readonly string[];
   pen: Nib;
@@ -274,6 +283,7 @@ export function Handwriting({
   active,
   page,
   camera,
+  layout,
   areas,
   targets,
   pen,
@@ -439,6 +449,76 @@ export function Handwriting({
       options,
     );
   }
+
+  // The answer is drafted against the old board. Once the new cards and
+  // camera are in place, keep a new reply with its question and move
+  // older writing only where a new card would cover it.
+  // Panning, zooming and pointer movement never run this pass.
+  const settle = useEffectEvent(() => {
+    const visible = current.current.notes.filter((n) => n.page === page);
+    if (!visible.length) return;
+    const main = root.current!.closest("main")!;
+    const boxes = (selector: string) =>
+      Array.from(main.querySelectorAll(selector), (el) =>
+        el.getBoundingClientRect(),
+      ).filter((r) => r.height);
+    const fixed = boxes(
+      ".surface [data-card], .surface .row-label, .surface .board-brief, .zoom, .dock, .help, .recall, .history-reference",
+    );
+    const sections = boxes(".surface [data-section]");
+    const next = new Map<Note, Note>();
+    const placed = new Map(visible.map((n) => [n, bounds(n, pane, camera)]));
+    for (const question of visible) {
+      if (question.reply) continue;
+      const pair = visible.filter((n) => n.id === question.id);
+      const here = pair.map((n) => placed.get(n)!);
+      const [request, answer] = here;
+      // A tall card can force a fresh reply above its question, with
+      // the card between the two. Prefer reading down or to the right.
+      const fresh = question.id === current.current.playing;
+      const detached =
+        fresh && answer && answer.y + answer.height < request.y - 12;
+      if (
+        !detached &&
+        !here.some(
+          (b) => overlap(b, pane) && fixed.some((r) => overlap(r, b, 2)),
+        )
+      )
+        continue;
+      const blocked = [
+        ...fixed,
+        ...visible
+          .filter((n) => n.id !== question.id)
+          .map((n) => placed.get(n)!),
+      ];
+      // If fitting a much longer cut shrank the new reply, keep it at
+      // writing size when there's room beside the cards.
+      const wanted = here.map((b) => {
+        const scale = fresh && b.scale < 1 ? 1 : b.scale;
+        return {
+          ...b,
+          width: (b.width * scale) / b.scale,
+          height: (b.height * scale) / b.scale,
+          scale,
+        };
+      });
+      const moved = moveExchange(pane, wanted, blocked, sections);
+      pair.forEach((note, i) => {
+        const b = moved[i],
+          { scale } = wanted[i];
+        const at = pin(b, pane, camera);
+        next.set(note, { ...note, at: { ...at, zoom: camera.zoom / scale } });
+        placed.set(note, { ...b, scale });
+      });
+    }
+    if (next.size)
+      publish({ notes: current.current.notes.map((n) => next.get(n) ?? n) });
+  });
+  useLayoutEffect(() => {
+    if (!book.notes.length) return;
+    const frame = requestAnimationFrame(() => settle());
+    return () => cancelAnimationFrame(frame);
+  }, [layout, book.playing]);
 
   function syncSelection() {
     const field = input.current!;

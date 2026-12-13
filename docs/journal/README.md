@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-point-at-something-we-said)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#which-sound-would-i-keep)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions)
 
 ### Going inside the ad
 
@@ -424,7 +424,7 @@ I left the wordmark loose. Turning it over lets me scrub with it in place before
 
 ![The back of the wordmark shows it over the chair and offers Add to Graphics.](media/alder-wordmark.png)
 
-For now the board opens on that twelve-second decision. I put **Reset to blank** and **Resume last edit** in Tune so I can also try starting with my own photos. Refresh brings the materials back. This is a working default. The question I still have is how much of the scratch work it takes to make the next move obvious without choosing it for someone.
+This version opened on that twelve-second decision. [The story changed after I watched it back.](#which-sound-would-i-keep) I put **Reset to blank** and **Resume last edit** in Tune so I can also try starting with my own photos. Refresh brings the materials back. This is a working default. The question I still have is how much of the scratch work it takes to make the next move obvious without choosing it for someone.
 
 ### Can I point at something we said?
 
@@ -471,3 +471,76 @@ I tried that hesitation again on a second browser. I typed “a little warmer”
 ![The whole phrase a little warmer on the board with Citrus burst still selected after holding the first key.](media/a-little-warmer.png)
 
 I’d measured how long the key was down. Now I wait for the gap *after* it comes up. I left **S** with its own hold gesture. For a deliberate pause, tapping **Space** over the canvas with the string out puts the pen down before I type anything. The 260 ms gap is a working default.
+
+### Which sound would I keep?
+
+> “who would want the sound of a chair recorded”
+
+I’d spent quite a while getting a chair to sound right. I couldn’t imagine coming home after dinner and wanting to hear it again.
+
+> “it’s their life around them”
+
+What I wanted was a particular kind of laugh. The one that starts up a second time just when you think it’s over.
+
+![The launch board now opens on Jo at dinner. A question on the left asks whether we can bring her laugh back when Mina is alone.](media/sisters-board.png)
+
+Jo is moving to Lisbon. She’s been telling her sister Mina she’s leaving in ten minutes for the last three hours. Mina presses her thumb against the ring. Jo laughs.
+
+The board stops there. I left the rest of the film in pieces. What happens if I hear that laugh again in the kitchen, when only Mina is there?
+
+![The thirteen-second opening. The hug, the street at night, the kitchen, three parts of a voice note and the replay are all outside the sections.](media/sisters-rough.png)
+
+I tried two laughs. The second had a little intake of breath and a high, almost separate giggle right at the end. I kept that performance in both places. [At dinner](../../public/music-8.mp3) I hear her start to breathe in. [On the replay](../../public/music-9.mp3) I come in a little later. The two cards have independent start times and levels.
+
+The tune is *Daisy Bell*. I liked the thought of a melody I associate with a computer singing turning up in a film about saving a human voice. I used [Harry Dacre’s 1892 sheet music](https://levysheetmusic.mse.jhu.edu/collection/140/090) and individual [Steinway notes](https://versilian-studios.com/vcsl/) for a new performance. I tried a [long phrase](../../public/music-7.mp3) and a [shorter ending](../../public/music-10.mp3). I left the piano quiet enough to play straight through the laughter.
+
+#### How big is the ring?
+
+> “the ring looks enormous in the cloth”
+
+| My first close-up | The next take |
+| --- | --- |
+| ![An oversized band propped up by folds in a napkin.](media/scale-old.jpg) | ![The ring lies flat on a tea towel beside a teaspoon and the edge of a cup.](media/scale-final.jpg) |
+
+The teaspoon did more for the shot than a more detailed description of the ring. I could tell how small it was without a hand in the picture. I discarded a take where the metal lit up and left the light moving across the cloth.
+
+#### Ninety milliseconds
+
+I got all nine shots into thirty seconds and pressed play. Nothing. “Sunday. Last dinner before Jo moves to Lisbon” needed 4.04 seconds. I’d left 3.95.
+
+I borrowed a quarter of a second from the next shot and gave it to the street at night. I wanted the first word to come a little way into the hug. Moving the start of the recording had been cutting the word off. Now **Delay** moves the entrance and keeps the word.
+
+| Too late | With room to spare |
+| --- | --- |
+| ![In the opening shot, Jo has only 2.85 seconds. The inspector suggests a delay of 0.65 seconds or less.](media/sisters-too-late.png) | ![A shorter delay leaves 3.4 seconds for a 3.095-second recording.](media/sisters-pause.png) |
+
+The pause moves with the shot. If I put a different voice line on that picture, it gets a fresh start. I gave the agent the same timing information as the inspector. The length comes from decoding each prepared recording, since two browsers disagreed about how much silence to count at the ends of the files.
+
+#### Three directions
+
+Here’s a cut I made with the live agent. **Double-click Ten more minutes** and tap **S** with the pointer in open space. Type each direction and press **Enter**. Wait for the answer before choosing the next thing.
+
+1. “Add the loose shots in order. Sunday 1s into the hug. Every day on Play it back. This bit 3.4s into Kitchen light, across the cut.”
+2. Select **The replay**, tap **S** and write “Bring this back at 21.2s, 48%”.
+3. Select **Alder wordmark**, Shift-click **Silver on linen**, tap **S** and write “Fade this in over the last 2.5s”.
+
+That first direction gave me a good reason to record the whole thing. I’d made room for an answer exactly where three new voice cards were about to land.
+
+![The first attempt. The request and the reply run over the voice cards and the bottom of the edit is out of view.](media/ink-under-cards.png)
+
+I had measured the old board. Here’s the same change after waiting for the new rows. The writing slips into the margin as a pair. Panning stays under my control.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/room-for-an-answer.png">
+  <img src="media/room-for-an-answer.gif" alt="Four shots become nine. The board pulls back and the string writes its reply below the request, clear of the voice cards.">
+</picture>
+
+![The three handwritten requests beside the thirty-second cut, with the second laugh in Music and one wordmark in Graphics.](media/three-directions.png)
+
+Back on the parent board I can watch those choices play out on the card. The wordmark stays in the corner, well away from the ring.
+
+![The last two seconds on the parent board. A small white wordmark sits above the handle of the spoon.](media/last-shot.png)
+
+The thirteen-second stopping point, the levels and the way the writing finds space are working defaults. I still want to see whether someone hearing the opening for the first time picks up *The replay* without looking at my note.
+
+[Try the rough cut](https://string-theory-psi.vercel.app) · [How the timing works](../mix.md) · [Back to the first mark](#drawing-a-play)

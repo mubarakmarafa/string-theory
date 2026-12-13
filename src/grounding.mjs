@@ -1,4 +1,10 @@
-import { cutTiming, shotDuration, program, voiceWindows } from "./timing.mjs";
+import {
+  cutTiming,
+  shotDuration,
+  program,
+  voiceWindows,
+  preparedSeconds,
+} from "./timing.mjs";
 
 import {
   cast,
@@ -75,6 +81,10 @@ export function neighbors(layout, id) {
 }
 
 const seconds = (n) => Math.round(n * 1000) / 1000;
+function readLength(line) {
+  const length = preparedSeconds(line);
+  return length === undefined ? undefined : seconds(length);
+}
 
 // The player knows whether speech is still audible. Derive the actual
 // line ID from the clock so a playhead cannot invent another target.
@@ -82,18 +92,14 @@ export function frameAt(board, playhead) {
   if (!playhead || !Number.isFinite(playhead.seconds) || playhead.seconds < 0)
     return;
   const { id, seconds: at } = playhead;
-  const cue =
-    id === "board"
-      ? program(board).cues.find((c) => c.start <= at && at < c.end)
-      : undefined;
+  const cues = id === "board" ? program(board).cues : undefined;
+  const cue = cues?.find((c) => c.start <= at && at < c.end);
   if (id === "board" && !cue) return;
   const target = cue?.id ?? id;
   const voice =
-    cue && typeof playhead.speaking === "boolean"
-      ? playhead.speaking
-        ? voiceWindows(board).find((w) => w.start <= at && at < w.end)?.line
-        : undefined
-      : cue?.line;
+    cue && (playhead.speaking ?? cue.line)
+      ? voiceWindows(board, cues).find((w) => w.start <= at && at < w.end)?.line
+      : undefined;
   const elapsed = at - (cue?.start ?? 0);
   const cut = board.cuts?.find((c) => c.id === target);
   const linked = board.assets?.find((a) => a.id === target);
@@ -231,12 +237,17 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       },
       text: line.text,
       voice: cast[line.voice],
+      readSeconds: readLength(line),
       usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
       ...(board.sections && {
         readWindows: windows
           .filter((w) => w.line === line.id)
           .map((w) => ({
             startsOn: w.id,
+            ...(w.start > cues[w.index].start && {
+              delay: seconds(w.start - cues[w.index].start),
+              startsAt: seconds(w.start),
+            }),
             finishBy: cues[w.stop].id,
             availableSeconds: seconds(w.end - w.start),
           })),
