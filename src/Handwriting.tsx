@@ -50,6 +50,7 @@ type Props = {
 type Pad = {
   id: number;
   at: Point;
+  film?: Rect;
   text: string;
   committed?: boolean;
   reply?: string;
@@ -275,7 +276,7 @@ export function Handwriting({
   const editable = active && visible && !closing && !pad?.committed;
   const { pane, controls } = surface;
   const at = pad?.at ?? empty;
-  const area = column(pane, at, controls);
+  const area = column(pane, at, controls, pad?.film);
   const user = useMemo(
     () => content(pad?.text ?? "", area.inner),
     [pad?.text, area.inner],
@@ -416,7 +417,11 @@ export function Handwriting({
       const field = input.current!;
       const draft = current.current;
       if (!draft || draft.closing || draft.committed) {
-        publish({ id: next.current++, at: { ...point }, text: "" });
+        const film = root.current
+          ?.closest("main")
+          ?.querySelector(".surface .reel[data-expanded]")
+          ?.getBoundingClientRect();
+        publish({ id: next.current++, at: { ...point }, film, text: "" });
         field.readOnly = false;
         field.hidden = false;
       }

@@ -201,16 +201,39 @@ test("a first letter low on the left of the film leaves the picture clear", () =
   const pane = { x: 16, y: 70, width: 1120, height: 634 };
   const pointer = { x: 454, y: 418 };
   const dock = { x: 400, y: 488, width: 352, height: 198 };
-  const before = place(column(pane, pointer, []), pointer, 2 * leading);
+  const film = { x: 385, y: 156, width: 380, height: 351 };
+  const before = place(column(pane, pointer, [], film), pointer, 2 * leading);
   const after = place(
-    column(pane, pointer, [dock]),
+    column(pane, pointer, [dock], film),
     pointer,
     2 * leading,
     3 * leading,
   );
-  assert.equal(right(before.sheet), pointer.x - 16);
+  assert.equal(right(before.sheet), film.x - 16);
   assert.equal(before.sheet.x, after.sheet.x);
-  assert.ok(bottom(after.sheet) < dock.y);
+  assert.deepEqual(before.user, after.user);
+});
+
+test("writing at either end of the shot strip keeps its controls visible with a drawer open", () => {
+  const pane = { x: 16, y: 70, width: 816, height: 634 };
+  const film = { x: 288, y: 202, width: 267, height: 257 };
+  const tools = [{ x: 248, y: 537, width: 352, height: 149 }];
+  for (const x of [324, 520]) {
+    const pointer = { x, y: 379 };
+    const { sheet, agent } = place(
+      column(pane, pointer, tools, film),
+      pointer,
+      leading,
+      4 * leading,
+    );
+    assert.ok(right(sheet) <= film.x - 16 || sheet.x >= right(film) + 16);
+    assert.ok(sheet.width >= 230);
+    assert.ok(inside(sheet, pane));
+    assert.ok(inside(agent, sheet));
+    assert.ok(bottom(sheet) <= tools[0].y - 12);
+  }
+  const centre = { x: 420, y: 204 };
+  assert.equal(column(pane, centre, tools, film).x, centre.x + 16);
 });
 
 test("a growing toolbar leaves the question and answer together above it", () => {

@@ -56,6 +56,15 @@ main {
 .dock.working {
   border-radius: 28px;
 }
+/* Keep the permanent controls on the leading edge while the tray
+   makes room for actions on a selection. */
+.dock.idle .shelf-body {
+  left: 0;
+  transform: none;
+}
+.dock.idle:not(:has(.popover)) {
+  overflow: clip;
+}
 .shelf-body {
   position: absolute;
   bottom: 0;
@@ -350,6 +359,7 @@ main {
 }
 .dock .call-settings .cast-list button[aria-pressed="true"] {
   background: #ffffff28;
+  box-shadow: inset 0 0 0 1px #ffffff78;
   color: white;
 }
 .dock .call-settings :is(button, input):focus-visible {

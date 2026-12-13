@@ -10,29 +10,50 @@ const bottom = (r: Rect) => r.y + r.height;
 const clamp = (n: number, min: number, max: number) =>
   Math.max(min, Math.min(max, n));
 
-// Pick a side once, using only the typing point, sheet and controls.
-// The objects underneath can change completely while the agent works.
-export function column(pane: Rect, point: Point, controls: readonly Rect[]) {
+// Snapshot the film bounds at the first letter. When the nearest edge
+// is a short reach away, leave the picture and its controls in sight.
+// Mid-picture the paper stays beside the pointer, even over content.
+export function column(
+  pane: Rect,
+  point: Point,
+  controls: readonly Rect[],
+  film?: Rect,
+) {
   const pad = Math.min(margin, pane.width / 8, pane.height / 8);
   const left = pane.x + pad,
     edge = right(pane) - pad;
   const start = pane.y + pad;
-  const after = edge - point.x - gap,
-    before = point.x - gap - left;
-  // Near the lower edge of the film, grow towards the outside from
-  // the very first letter. A later response stays on that same side.
-  const opensLeft =
-    before >= 316 &&
-    point.x < pane.x + pane.width * 0.45 &&
-    point.y > pane.y + pane.height * 0.44;
-  const forward = !opensLeft && (after >= 248 || after >= before);
+  let anchor = point.x;
+  let forward: boolean | undefined;
+  if (
+    film &&
+    point.y >= film.y &&
+    point.y <= bottom(film) &&
+    point.x >= film.x &&
+    point.x <= right(film)
+  ) {
+    const reach = Math.min(96, film.width / 3);
+    if (point.x - film.x <= reach && film.x - gap - left >= 216) {
+      anchor = film.x;
+      forward = false;
+    } else if (
+      right(film) - point.x <= reach &&
+      edge - right(film) - gap >= 216
+    ) {
+      anchor = right(film);
+      forward = true;
+    }
+  }
+  const after = edge - anchor - gap,
+    before = anchor - gap - left;
+  forward ??= after >= 248 || after >= before;
   const width = Math.min(
     316,
     edge - left,
     Math.max(184, forward ? after : before),
   );
   const x = clamp(
-    forward ? point.x + gap : point.x - gap - width,
+    forward ? anchor + gap : anchor - gap - width,
     left,
     edge - width,
   );
