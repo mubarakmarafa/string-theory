@@ -56,6 +56,8 @@ main:has(.inspector[open]) .ink-masks,
 :root[data-drawer] .ink-masks {
   display: none;
 }
-:root[data-drawer]::view-transition-group(dock-string) {
+:root[data-drawer]:has(.strand:not([data-white]))::view-transition-group(
+    dock-string
+  ) {
   mix-blend-mode: difference;
 }

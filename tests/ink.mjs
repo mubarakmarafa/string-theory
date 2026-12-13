@@ -46,6 +46,25 @@ try {
     await page.mouse.move(90, 446);
   }
 
+  async function checkCoil() {
+    await page.locator(".strand[data-white]").waitFor();
+    const box = await page.locator(".pull").boundingBox();
+    const row = await pixels(Math.round(box.y + box.height / 2));
+    const ink = row.slice(
+      Math.ceil(box.x + 6),
+      Math.floor(box.x + box.width - 6),
+    );
+    assert.ok(
+      ink.some((rgb) => rgb.every((channel) => channel === 255)),
+      "pure white at rest",
+    );
+    assert.ok(
+      ink.some((rgb) => rgb.every((channel) => channel < 50)),
+      "dark opening",
+    );
+  }
+
+  await checkCoil();
   const shot = await page.locator('[data-id="shot3"]').boundingBox();
   const row = Math.round(shot.y + shot.height * 0.45);
   const y = 112;
@@ -136,7 +155,7 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".pull").waitFor();
   // The button is visible before the strand finishes travelling home.
-  await page.locator(".strand[data-white]").waitFor();
+  await checkCoil();
   assert.equal(await page.locator(".ink-masks canvas:visible").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
