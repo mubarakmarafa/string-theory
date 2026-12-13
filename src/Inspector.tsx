@@ -106,6 +106,7 @@ export function Inspector({
   const [prompt, setPrompt] = useState("");
   const pending = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
+  const [answer, setAnswer] = useState("");
   const player = usePlayer(draft, setError, resolve);
   const version = draft.assets?.find((a) => a.id === id && a.frame);
   const content = version && resolve?.(version.ref);
@@ -193,6 +194,7 @@ export function Inspector({
     if (!mic.recording) {
       player.stop();
       setError("");
+      setAnswer("");
     }
     void mic.toggle();
   }
@@ -261,6 +263,7 @@ export function Inspector({
   function change(next: Board) {
     setCompare(false);
     setError("");
+    setAnswer("");
     if (player.playing && song) {
       const nextSong = next.music?.find((s) => s.id === id);
       if (nextSong) player.updateMusic(nextSong);
@@ -302,6 +305,7 @@ export function Inspector({
     pending.current = controller;
     setAsking(true);
     setError("");
+    setAnswer("");
     try {
       if (locked) {
         await unlock(direction);
@@ -346,6 +350,12 @@ export function Inspector({
           if (!controller.signal.aborted)
             setError("Voice reply unavailable. " + result.report);
         });
+      if (result.answer) {
+        setPrompt("");
+        spoken.current = undefined;
+        setAnswer(result.report);
+        return;
+      }
       if (result.review || !result.changed?.includes(id))
         return setError(result.report || "Try another adjustment.");
       change(result.board);
@@ -1030,6 +1040,11 @@ export function Inspector({
         {error && (
           <div role="status" className="inspect-message">
             {error}
+          </div>
+        )}
+        {answer && !error && (
+          <div role="status" className="inspect-message proposal">
+            {answer}
           </div>
         )}
         {mic.recording && mic.answer && (

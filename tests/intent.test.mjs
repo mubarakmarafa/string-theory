@@ -99,7 +99,7 @@ test("multiple actions are atomic and readback omits unchanged objects", () => {
   assert.deepEqual(
     perform(plan(), [
       assign,
-      { name: "report", args: { question: "Which one?" } },
+      { name: "report", args: { purpose: "clarify", message: "Which one?" } },
     ]).board,
     initial,
   );
@@ -164,8 +164,9 @@ test("a silent shot to line link cannot turn into a swap or drift to another lin
     }
     assert.equal(perform(input, [assign]).board.shots[0].line, "line3");
     assert.equal(
-      perform(input, [{ name: "report", args: { question: "This line?" } }])
-        .report,
+      perform(input, [
+        { name: "report", args: { purpose: "clarify", message: "This line?" } },
+      ]).report,
       "This line?",
     );
     input.speech.push({ text: "Swap the first and third shots instead." });

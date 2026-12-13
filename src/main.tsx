@@ -288,6 +288,12 @@ function Studio() {
     review = phase === "review",
     done = phase === "done",
     idle = phase === "idle";
+  const [answer, setAnswer] = useState("");
+  useEffect(() => {
+    if (!answer) return;
+    const timer = window.setTimeout(() => setAnswer(""), 7500);
+    return () => clearTimeout(timer);
+  }, [answer]);
   function notice(message: string) {
     setError(message);
     clearTimeout(noticeTimer.current);
@@ -822,6 +828,7 @@ function Studio() {
   }
   function reset() {
     active.current++;
+    setAnswer("");
     mic.cancel();
     voiceSelection.current = undefined;
     playhead.current = undefined;
@@ -1101,6 +1108,12 @@ function Studio() {
       const result = await res.json();
       if (token !== active.current) return;
       let reply = result.report as string;
+      if (result.answer) {
+        reset();
+        setAnswer(reply);
+        player.playText(reply.slice(0, 160)).catch(() => {});
+        return;
+      }
       if (result.undo) {
         undo();
         reset();
@@ -1718,6 +1731,11 @@ function Studio() {
         <CircleHelp />
       </button>
       <div className={"dock " + phase} hidden={!!canvas.marquee}>
+        {idle && answer && (
+          <div className="hint answer" role="status">
+            {answer}
+          </div>
+        )}
         {idle && !hasSelection ? (
           <button
             className="pull"

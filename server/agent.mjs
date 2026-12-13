@@ -49,8 +49,8 @@ const controls = {
 };
 const report = tool(
   "report",
-  "Answer a question or ask one specific clarification in up to 125 characters. Use alone, with no edits.",
-  { question: text },
+  "Use alone. Answer for questions about the board or how to do something. Clarify when an edit needs a missing target, choice or supported alternative. Up to 145 characters.",
+  { purpose: pick("answer", "clarify"), message: text },
 );
 
 // Build the choices from the visible cards in this request. No numbered
@@ -309,7 +309,13 @@ export function perform(input, calls) {
         );
       throw Error("Invalid tool");
     }
-    if (name === "report") return review(briefReply(args.question));
+    if (name === "report") {
+      const message = briefReply(args.message);
+      if (!message) return review("What would you like to do?");
+      return args.purpose === "answer"
+        ? { board, changed: [], report: message, answer: true, review: false }
+        : review(message);
+    }
     if (name === "rewrite" || name === "cast") {
       if (!editable({ ...input, board: next }, args.line))
         return review("Which selected voice line should I change?");

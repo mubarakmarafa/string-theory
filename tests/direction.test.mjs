@@ -161,7 +161,10 @@ test("an open canvas still offers creative actions in any language, scoped to th
     { id: "music1", name: "Evening light", track: 1, volume: 0.4 },
   ];
   const requests = model(t, [
-    ["report", { question: "Select the spot in the workspace." }],
+    [
+      "report",
+      { purpose: "clarify", message: "Select the spot in the workspace." },
+    ],
   ]);
   const result = await direct(q, "test");
   assert.deepEqual(result.changed, []);
@@ -182,4 +185,34 @@ test("an open canvas still offers creative actions in any language, scoped to th
     assert.ok(!names.includes(invalid), invalid);
   assert.deepEqual(requests[0].context.selection, ["shot2"]);
   assert.match(requests[0].instructions, /Versions share/);
+});
+
+test("an answer has no undo step and asking for the missing target leaves the plan in review", async (t) => {
+  const request = turn(["shot1"], "What happens if I move the shot?");
+  model(
+    t,
+    [
+      [
+        "report",
+        { purpose: "answer", message: "Its read travels with the picture." },
+      ],
+    ],
+    [["report", { purpose: "clarify", message: "Which picture do you mean?" }]],
+    [
+      ["report", { purpose: "answer", message: "No edits." }],
+      ["cast", { line: "line1", voice: "Leo" }],
+    ],
+  );
+  const answer = await direct(request, "test");
+  assert.equal(answer.answer, true);
+  assert.equal(answer.review, false);
+  assert.deepEqual(answer.changed, []);
+  assert.equal(answer.board, request.board);
+  for (let i = 0; i < 2; i++) {
+    const clarify = await direct(request, "test");
+    assert.ok(!clarify.answer);
+    assert.ok(clarify.review);
+    assert.equal(clarify.board, request.board);
+    assert.deepEqual(clarify.changed, []);
+  }
 });

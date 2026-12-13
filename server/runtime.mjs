@@ -239,8 +239,12 @@ export async function runPlan(input, calls, perform) {
     calls.some((c) => ["undo", "report"].includes(c.name))
   )
     return review(
-      calls.find((c) => c.name === "report")?.args.question ||
-        "Should I undo the last edit first?",
+      calls
+        .find((c) => c.name === "report" && c.args.purpose === "clarify")
+        ?.args.message?.slice(0, 145) ||
+        (calls.some((c) => c.name === "undo")
+          ? "Should I undo the last edit first?"
+          : "Which change should I make first?"),
     );
   if (calls.length > 1 && calls.some((c) => c.name === "handoff"))
     return review("Can we change just the shared phrase first?");

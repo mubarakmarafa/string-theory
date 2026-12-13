@@ -159,7 +159,10 @@ test("a loop's grazed ends don't compete with its actual members", () => {
   const clarification = perform(scene, [
     {
       name: "report",
-      args: { question: "A long introduction. ".repeat(10) + question },
+      args: {
+        purpose: "clarify",
+        message: "A long introduction. ".repeat(10) + question,
+      },
     },
   ]);
   assert.equal(clarification.report, question);

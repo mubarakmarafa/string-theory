@@ -153,7 +153,12 @@ test("the model sees dial endpoints for shots, script and cuts without the full 
   const requests = replies(
     t,
     [custom(), volume, crossfade],
-    [{ name: "report", args: { question: "Which slider?" } }],
+    [
+      {
+        name: "report",
+        args: { purpose: "clarify", message: "Which slider?" },
+      },
+    ],
   );
   const input = scene("Add controls for the image, line and clip.");
   input.board.cuts = [
@@ -328,7 +333,10 @@ test("board and inspector request Ultrafast by default and report the served tie
         {
           type: "function_call",
           name: "report",
-          arguments: JSON.stringify({ question: "Which effect?" }),
+          arguments: JSON.stringify({
+            purpose: "clarify",
+            message: "Which effect?",
+          }),
         },
       ],
     });
