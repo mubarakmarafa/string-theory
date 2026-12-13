@@ -7,6 +7,7 @@ import {
   alignSpeech,
 } from "./model";
 import { composition, type Resolve } from "./composition";
+import { measuredRead } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
@@ -108,6 +109,9 @@ export function usePlayer(
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0),
     [preparing, setPreparing] = useState(false);
+  const [reads, setReads] = useState<
+    { start: number; end: number; line: string }[]
+  >([]);
   const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
@@ -125,6 +129,7 @@ export function usePlayer(
   function stop() {
     release();
     setPlaying("");
+    setReads([]);
     setPreview("");
     setPreparing(false);
     setElapsed(0);
@@ -230,17 +235,12 @@ export function usePlayer(
           plan.voices.map(async (cue) => {
             const { line } = cue;
             const { source, duration } = await take(line.text, line.voice);
-            const { start = 0, rate = 1 } = line.sound ?? {};
-            const slot = cue.end - cue.start;
-            if (start >= duration)
-              throw Error(line.name + " starts past the end. Reduce the trim.");
-            if ((duration - start) / rate > slot + 1e-6)
-              throw Error(
-                `${line.name} needs to fit ${+slot.toFixed(3)}s. Shorten the words or raise the pace.`,
-              );
+            const { start, end } = measuredRead(cue, duration);
             return {
-              start: cue.start,
-              end: cue.end,
+              start,
+              end,
+              line: cue.nested ? "" : line.id,
+              until: cue.end,
               source,
               sound: line.sound,
             };
@@ -249,13 +249,16 @@ export function usePlayer(
       ]);
       if (token !== run.current) return;
       setPreparing(false);
-      const seconds = clock();
+      setReads(cues.map(({ start, end, line }) => ({ start, end, line })));
+      const seconds = clock(cues);
       let index = -1;
       function tick() {
         const t = seconds();
         if (t >= plan.duration) return stop();
         setElapsed(t);
-        const next = cues.findIndex((cue) => t >= cue.start && t < cue.end);
+        // Let the element reach its natural end. The decoder may start
+        // a few frames after the clock, especially on first playback.
+        const next = cues.findIndex((cue) => t >= cue.start && t < cue.until);
         if (next !== index) {
           index = next;
           if (next < 0) return media.pause();
@@ -273,6 +276,7 @@ export function usePlayer(
     playing,
     preparing,
     clips: clips.current,
+    reads,
     elapsed,
     play,
     stop,

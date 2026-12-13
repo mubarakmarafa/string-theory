@@ -76,11 +76,39 @@ export async function prepareScore(
       "Couldn’t play the soundtrack. Check your audio and try again.",
     );
   });
-  return () => {
+  return (
+    reads: { start: number; end: number; sound?: { volume?: number } }[],
+  ) => {
     signal.throwIfAborted();
     const origin = clock.currentTime;
-    for (const bed of beds)
-      schedule(clock, origin, bed, buffers.get(bed.file)!);
+    for (const bed of beds) {
+      // Let a read finish over the next shot. Resume camera sound at its
+      // matching position instead of playing the start of the file late.
+      const spill =
+        bed.file.endsWith(".webm") &&
+        reads.find(
+          (r) =>
+            r.start < bed.start && r.end > bed.start && r.sound?.volume !== 0,
+        );
+      if (spill && spill.end >= bed.end) continue;
+      const audible = spill
+        ? {
+            ...bed,
+            start: spill.end,
+            offset: bed.offset + spill.end - bed.start,
+            envelope: {
+              start: spill.end,
+              end: bed.end,
+              attack: Math.min(0.025, (bed.end - spill.end) / 2),
+              release: Math.min(
+                bed.envelope?.release ?? 0,
+                (bed.end - spill.end) / 2,
+              ),
+            },
+          }
+        : bed;
+      schedule(clock, origin, audible, buffers.get(bed.file)!);
+    }
     return () => clock.currentTime - origin;
   };
 }

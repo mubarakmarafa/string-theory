@@ -65,6 +65,7 @@ export type Cut = CutMix & {
   name: string;
   first: string;
   second: string;
+  voiceEnd?: string;
   dials?: Control<Partial<CutMix>>[];
 };
 export type SectionKind = "shots" | "voice" | "music";
@@ -123,6 +124,7 @@ export type Board = {
     duration?: number;
     hidden?: boolean;
     sourceMuted?: boolean;
+    voiceEnd?: string;
   })[];
   lines: ((typeof prepared.lines)[number] & { original?: string })[];
   cuts: (Cut & { line?: string })[];

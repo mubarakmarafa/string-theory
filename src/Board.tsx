@@ -225,7 +225,16 @@ export function Board({
       focus === id ? "focus" : "",
       companion === id ? "companion" : "",
       changed.includes(id) ? "changed" : "",
-      active?.id === id || active?.line === id ? "current" : "",
+      active?.id === id ||
+      (active &&
+        player.reads.some(
+          (r) =>
+            r.line === id &&
+            r.start <= player.elapsed &&
+            player.elapsed < r.end,
+        ))
+        ? "current"
+        : "",
     ]
       .filter(Boolean)
       .join(" ");
