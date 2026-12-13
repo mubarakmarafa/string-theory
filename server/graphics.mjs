@@ -102,7 +102,7 @@ export function editGraphic(input, args, created) {
   if (
     !existing &&
     ["title", "badge"].includes(graphic.style) &&
-    !changes.text?.trim()
+    (typeof changes.text !== "string" || !changes.text.trim())
   )
     return review("What should the title say?");
   if (!validGraphic(graphic, board))
@@ -152,10 +152,27 @@ export function editGraphic(input, args, created) {
       : over.length
         ? "over " + over.join(", ")
         : "across the edit";
+  const label = { title: "title", badge: "badge", dot: "circle", bar: "bar" }[
+    graphic.style
+  ];
+  const timing =
+    graphic.duration && !graphic.offset
+      ? " for the " +
+        (graphic.edge === "end" ? "last " : "first ") +
+        graphic.duration +
+        "s"
+      : "";
+  const moved =
+    existing && (existing.x !== graphic.x || existing.y !== graphic.y);
+  const action = existing
+    ? moved
+      ? "Moved the "
+      : "Updated the "
+    : "Added a ";
   return {
     board: next,
     changed: [graphic.id],
     created: existing ? undefined : graphic.id,
-    report: graphic.name + " " + where + ".",
+    report: action + label + " " + where + (placed ? timing : "") + ".",
   };
 }

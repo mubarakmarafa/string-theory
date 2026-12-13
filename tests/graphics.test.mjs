@@ -35,6 +35,7 @@ test("an end title moves with the shot and leaves the sound and source alone", (
   const result = editGraphic(input(board, "shot4"), title);
   assert.deepEqual(board, before);
   assert.ok(validScene(input(result.board)));
+  assert.equal(result.report, "Added a title over The coast for the last 2s.");
   const { graphics } = readBoard(result.board);
   assert.equal(graphics[0].section, "graphics");
   assert.deepEqual(graphics[0].over, ["shot4"]);
