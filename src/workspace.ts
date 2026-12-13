@@ -241,11 +241,26 @@ export function refresh(
     seen = new Set<string>(),
     active = new Set<string>();
   function visit(ref: string): Page {
-    const page = next[ref];
+    let page = next[ref];
     if (!page || active.has(ref))
       throw Error("That link would lead back to the same board.");
     if (seen.has(ref)) return page;
     active.add(ref);
+    // A source can be deleted while its composition is folded. The cut
+    // still plays, but a later card reusing that ID must never own it.
+    const links = page.board.instances;
+    if (links) {
+      const members = new Set(page.board.sections?.flatMap((s) => s.items));
+      const live = Object.entries(links).filter(
+        ([id, source]) => members.has(id) && next.home.layout[source],
+      );
+      if (live.length !== Object.keys(links).length) {
+        const board = { ...page.board };
+        if (live.length) board.instances = Object.fromEntries(live);
+        else delete board.instances;
+        page = next[ref] = { ...page, board };
+      }
+    }
     let changed = false;
     const assets = page.board.assets?.map((a) => {
       const current = assetInfo(
@@ -712,6 +727,9 @@ function compose(
       src.shots.find((s) => s.id === (entry?.source ?? part.source)) ??
       material.shots[part.image];
     const id = nextId(b.shots, "shot");
+    const local = entry?.local ?? (entry ? undefined : part.source);
+    if (local && pages.home.layout[local] && shot.id === local)
+      (b.instances ??= {})[id] = local;
     let line = "";
     if (part.words.trim()) {
       line = nextId(b.lines, "line");
@@ -763,8 +781,8 @@ export function voiceHint(board: Board, ids: string[]) {
   )
     return;
   return track(board, "voice")?.items.length
-    ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
-    : "That take is in scratch. Add a shot or a cut to give it a place to play.";
+    ? "Voiceover is full. Drop this take onto the line you want to replace."
+    : "Add a shot first, then drag this take into Voiceover.";
 }
 
 export function versionChoices(board: Board, source: AssetCard) {
@@ -848,7 +866,11 @@ function assemble(
     // saveSurface makes the linked instance when a composition on the
     // canvas enters the open picture row. All other cards get local IDs.
     if (open && card) return id;
-    return copyTo(pages, draft, entry, target.ref);
+    const placed = copyTo(pages, draft, entry, target.ref);
+    const origin = card?.id ?? entry.local;
+    if (origin && view.layout[origin])
+      (draft.board.instances ??= {})[placed] = origin;
+    return placed;
   });
   // Place pictures before reads, without changing the order in each track.
   const ordered = added.toSorted(
@@ -956,7 +978,15 @@ export function author(
     for (const key of action.ids) {
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
-      ids.push(copyTo(pages, page, entry, current));
+      const placed = copyTo(pages, page, entry, current);
+      ids.push(placed);
+      if (
+        (drop || action.include) &&
+        entry.local &&
+        pages.home.layout[entry.local] &&
+        page.surface?.open
+      )
+        (b.instances ??= {})[placed] = entry.local;
       if (
         entry.kind === "music" &&
         !isEffect(entry.track) &&

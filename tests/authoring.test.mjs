@@ -270,7 +270,7 @@ test("a pointed item in Assets wins over an identical shot from another composit
   rejected((await run(input, ["compose", { ...draft, shots }])).result, board);
 });
 
-test("a shelf reference to a loose card places the original and keeps track edits local", async (t) => {
+test("a shelf reference to a loose card keeps the original and its timeline edits separate", async (t) => {
   const run = director(t);
   const pages = initialSurface(starter());
   const add = { type: "reuse", ids: ["a1_shot1"], include: false };
@@ -297,8 +297,14 @@ test("a shelf reference to a loose card places the original and keeps track edit
     include: true,
   });
   const included = author(next, "home", result.authoring, entries);
-  assert.equal(included.page.board.shots.length, board.shots.length);
-  assert.equal(included.page.board.sections[0].items.at(-1), loose.created);
+  const saved = saveSurface(next, included.page);
+  const member = saved.home.board.sections[0].items.at(-1);
+  assert.equal(saved.home.board.shots.length, board.shots.length + 1);
+  assert.equal(saved.home.board.instances[member], loose.created);
+  assert.deepEqual(
+    saved.home.layout[loose.created],
+    next.home.layout[loose.created],
+  );
   const grade = (shot) =>
     run(point("a1_shot1"), [
       "grade",

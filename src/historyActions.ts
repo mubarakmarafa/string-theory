@@ -81,10 +81,16 @@ export function changes({
           percent(one.volume),
       );
     else if (one && "style" in one) actions.push(overlay(one));
-    else if (added.length)
-      actions.push("Added " + list(added) + " to " + title);
+    else if (added.length) {
+      const locations = kind === "shots" && next.title;
+      const subject =
+        locations && added.length < 4
+          ? added.map(describe).join(" → ")
+          : list(added);
+      actions.push("Added " + subject + " to " + (locations || title));
+    }
     if (removed.length)
-      actions.push("Took " + list(removed) + " out of " + title);
+      actions.push("Moved " + list(removed) + " to the canvas");
     if (
       !same(
         prev.filter((id) => items.includes(id)),
@@ -94,7 +100,21 @@ export function changes({
       actions.push("Reordered " + title);
   }
   const removed = [...before.keys()].filter((id) => !result.has(id));
-  if (removed.length) actions.push("Removed " + list(removed));
+  if (removed.length) {
+    const fromTrack = removed.filter((id) =>
+      board.sections?.some((s) => s.items.includes(id)),
+    );
+    const elsewhere = removed.filter((id) => !fromTrack.includes(id));
+    if (fromTrack.length)
+      actions.push(
+        "Removed " +
+          list(fromTrack) +
+          " from " +
+          (board.title || "the composition"),
+      );
+    if (elsewhere.length)
+      actions.push("Removed " + list(elsewhere) + " from the canvas");
+  }
 
   const moved: string[] = [];
   const graded: string[] = [];

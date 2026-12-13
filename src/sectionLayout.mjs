@@ -18,6 +18,30 @@ const columns = (count) => Math.min(4, Math.max(2, count));
 export function track(board, kind) {
   return board.sections?.find((s) => s.kind === kind);
 }
+
+/** @param {import("./model").Board} board @param {string} id */
+export function canvasSource(board, id) {
+  const row = board.sections?.find((s) => s.items.includes(id));
+  if (!row) return;
+  if (board.instances?.[id]) return board.instances[id];
+  // Earlier projects only had instances for nested compositions.
+  if (!id.startsWith("asset")) return;
+  const a = board.assets?.find((card) => card.id === id);
+  return (
+    a &&
+    board.assets?.find(
+      (card) =>
+        !row.items.includes(card.id) &&
+        card.ref === a.ref &&
+        card.frame?.format === a.frame?.format,
+    )?.id
+  );
+}
+
+/** @param {import("./model").Board} board @param {string} id */
+export function removalLabel(board, id) {
+  return canvasSource(board, id) ? "Remove" : "Move to canvas";
+}
 /** @param {import("./model").Section} s */
 export function sectionBox(s) {
   const count = s.items.length,

@@ -1,6 +1,12 @@
 import { objects, type AssetCard, type Board, type Framing } from "./model.ts";
 import { copyPage, floatCard, sectionOf, type Page } from "./sections.ts";
-import { refresh, type Change, type Workspace } from "./workspace.ts";
+import { canvasSource } from "./sectionLayout.mjs";
+import {
+  refresh,
+  removeCards,
+  type Change,
+  type Workspace,
+} from "./workspace.ts";
 
 // The canvas owns the loose work. A composition owns just its tracks.
 // An open section projects the two sets of cards into one address space so
@@ -28,38 +34,21 @@ export function expanded(page: Page) {
   return page.board.assets?.find((a) => a.id === page.surface?.open);
 }
 
-function renameSource(pages: Workspace, ref: string): Workspace {
-  const src = pages[ref],
-    b = src.board,
-    root = pages.home.board;
-  const names = new Map<string, string>();
-  // Leave existing addresses alone whenever possible, including holes in
-  // numbering. Each source can have an independent first shot.
-  for (const kind of collections) {
-    const taken = new Set(root[kind]?.map((c) => c.id));
-    const reserved = new Set(b[kind]?.map((c) => c.id));
-    for (const { id } of b[kind] ?? []) {
-      if (!taken.has(id)) continue;
-      const prefix = id.replace(/\d+$/, "");
-      let n = 1;
-      while (taken.has(prefix + n) || reserved.has(prefix + n)) n++;
-      if (n > limits[kind])
-        throw Error(
-          "There isn’t room for all those cards. Set a few aside first.",
-        );
-      names.set(id, prefix + n);
-      reserved.add(prefix + n);
-    }
-  }
-  if (!names.size) return pages;
-  const key: Rename = (id) => names.get(id) ?? id;
+// Only local addresses change. An instance always points back to a card on
+// the canvas, whose ID belongs to a different address space.
+function remapBoard(b: Board, key: Rename): Board {
   const list = (ids: string[]) => ids.map(key);
   const update = <T extends { id: string }>(card: T) => ({
     ...card,
     id: key(card.id),
   });
-  const mapped: Board = {
+  return {
     ...b,
+    ...(b.instances && {
+      instances: Object.fromEntries(
+        Object.entries(b.instances).map(([id, source]) => [key(id), source]),
+      ),
+    }),
     cover: b.cover && key(b.cover),
     shots: b.shots.map((s) => ({
       ...update(s),
@@ -83,6 +72,34 @@ function renameSource(pages: Workspace, ref: string): Workspace {
     graphics: b.graphics?.map((g) => ({ ...update(g), over: list(g.over) })),
     sections: b.sections?.map((s) => ({ ...s, items: list(s.items) })),
   };
+}
+
+function renameSource(pages: Workspace, ref: string): Workspace {
+  const src = pages[ref],
+    b = src.board,
+    root = pages.home.board;
+  const names = new Map<string, string>();
+  // Leave existing addresses alone whenever possible, including holes in
+  // numbering. Each source can have an independent first shot.
+  for (const kind of collections) {
+    const taken = new Set(root[kind]?.map((c) => c.id));
+    const reserved = new Set(b[kind]?.map((c) => c.id));
+    for (const { id } of b[kind] ?? []) {
+      if (!taken.has(id)) continue;
+      const prefix = id.replace(/\d+$/, "");
+      let n = 1;
+      while (taken.has(prefix + n) || reserved.has(prefix + n)) n++;
+      if (n > limits[kind])
+        throw Error(
+          "There isn’t room to open this composition. Free up space on the canvas first.",
+        );
+      names.set(id, prefix + n);
+      reserved.add(prefix + n);
+    }
+  }
+  if (!names.size) return pages;
+  const key: Rename = (id) => names.get(id) ?? id;
+  const mapped = remapBoard(b, key);
   // A crop key can pass through another composition before it reaches the
   // edited shot. Only translate the segment owned by the renamed source.
   function path(owner: string, address: string) {
@@ -172,6 +189,7 @@ function partition(board: Board, inside: boolean): Board {
   return {
     title: board.title,
     workspace: !inside,
+    ...(inside && board.instances && { instances: board.instances }),
     sections: inside ? board.sections : [],
     cover: inside && board.cover && has(board.cover) ? board.cover : undefined,
     shots,
@@ -201,48 +219,92 @@ function close(pages: Workspace): Workspace {
   };
 }
 
-// Dropping a collapsed composition onto a track adds a live instance. Its
-// original stays on the surface, ready to expand or to use in another edit.
-function preserveSources(view: Page, previous: Page) {
-  const links = view.board.assets ?? [];
-  const used = new Set(links.map((a) => a.id));
-  const shots = view.board.sections?.find((s) => s.kind === "shots");
-  if (!shots) return;
-  const fresh: AssetCard[] = [];
-  for (const a of links) {
-    const i = shots.items.indexOf(a.id);
-    if (i < 0 || sectionOf(previous.board, a.id)) continue;
-    if (a.ref === expanded(previous)?.ref)
-      throw Error("A composition can’t play inside itself.");
-    let n = 1;
-    while (used.has("asset" + n)) n++;
-    if (n > 32) throw Error("There isn’t space for another composition.");
-    const id = "asset" + n;
-    fresh.push({ ...a, id });
-    used.add(id);
-    shots.items[i] = id;
-    if (previous.layout[a.id]) view.layout[a.id] = previous.layout[a.id];
-    else floatCard(view, a.id);
+// A drop, a toolbar click and an agent edit all cross this boundary. Give
+// newly placed media their own track IDs in one pass, so a simultaneous
+// voice cue or overlay follows the instance and the original stays put.
+function preserveSources(view: Page, previous: Page): Page {
+  // Removing a picture can also release its voice or its last overlay.
+  // Only return loose cards for material without a surviving source.
+  const members = new Set(previous.board.sections?.flatMap((s) => s.items));
+  while (members.size) {
+    const lifted = [...members].filter((id) => {
+      const source = canvasSource(previous.board, id);
+      return source && view.layout[source] && view.layout[id];
+    });
+    if (!lifted.length) break;
+    view = removeCards(view, lifted);
+    for (const id of lifted) members.delete(id);
   }
-  // A lifted instance can rejoin the original without duplicating it.
-  view.board.assets = links
-    .filter((a) => {
-      if (shots.items.includes(a.id) || !sectionOf(previous.board, a.id))
-        return true;
-      if (
-        !links.some(
-          (b) =>
-            b.id !== a.id &&
-            b.ref === a.ref &&
-            b.frame?.format === a.frame?.format &&
-            !shots.items.includes(b.id),
-        )
-      )
-        return true;
-      delete view.layout[a.id];
-      return false;
-    })
-    .concat(fresh);
+
+  const b = view.board;
+  const names = new Map<string, string>();
+  for (const kind of collections) {
+    const used = new Set(b[kind]?.map((card) => card.id));
+    for (const card of b[kind] ?? []) {
+      const id = card.id;
+      if (!sectionOf(b, id) || sectionOf(previous.board, id)) continue;
+      // A composition brought directly from Assets also needs a face on
+      // the canvas to open its source. Fresh media made in an edit do not.
+      if (!previous.layout[id] && kind !== "assets") continue;
+      if ("ref" in card && card.ref === expanded(previous)?.ref)
+        throw Error("A composition can’t play inside itself.");
+      const prefix = id.replace(/\d+$/, "");
+      let n = 1;
+      while (used.has(prefix + n)) n++;
+      if (n > limits[kind])
+        throw Error(
+          "The composition is full. Remove an item from this track first.",
+        );
+      const fresh = prefix + n;
+      used.add(fresh);
+      names.set(id, fresh);
+    }
+  }
+  if (!names.size) return view;
+
+  const mapped = remapBoard(b, (id) => names.get(id) ?? id);
+  const instances = { ...b.instances };
+  for (const kind of collections) {
+    const cards: { id: string }[] | undefined = mapped[kind];
+    if (!cards) continue;
+    const originals = b[kind]!;
+    for (const [index, card] of originals.entries()) {
+      const id = card.id;
+      const placed = names.get(id);
+      if (!placed) {
+        // Loose work can have its own links to the original footage.
+        if (!sectionOf(b, id)) cards[index] = card;
+        continue;
+      }
+      const instance = cards[index];
+      cards[index] = previous.board[kind]?.find((c) => c.id === id) ?? card;
+      // Keep the draw order of the original cards as well as their layout.
+      cards.push(instance);
+      instances[placed] = id;
+      if (previous.layout[id]) view.layout[id] = previous.layout[id];
+      else floatCard(view, id);
+    }
+  }
+  mapped.instances = instances;
+  view.board = mapped;
+  const pinned = previous.surface?.placed?.filter((id) => names.has(id));
+  if (pinned?.length && view.surface)
+    view.surface = {
+      ...view.surface,
+      placed: [...new Set([...(view.surface.placed ?? []), ...pinned])],
+    };
+  return view;
+}
+
+// The agent addressed the loose card. Subsequent instructions such as
+// “trim that one” refer to its newly added occurrence in the edit.
+export function placedTargets(before: Board, after: Board, ids: string[]) {
+  const added = new Map(
+    Object.entries(after.instances ?? {})
+      .filter(([id]) => !before.instances?.[id])
+      .map(([id, source]) => [source, id]),
+  );
+  return ids.map((id) => added.get(id) ?? id);
 }
 
 export function saveSurface(
@@ -250,12 +312,13 @@ export function saveSurface(
   page: Page,
   child?: Change["child"],
 ): Workspace {
-  const view = copyPage(page);
+  const active = expanded(pages.home);
+  const view = active
+    ? preserveSources(copyPage(page), pages.home)
+    : copyPage(page);
   const next: Workspace = { ...pages, home: view };
   if (child) next[child.ref] = child.page;
-  const active = expanded(pages.home);
   if (active) {
-    preserveSources(view, pages.home);
     const src = pages[active.ref];
     const board = partition(view.board, true);
     next[active.ref] = {

@@ -219,7 +219,7 @@ test("when every shot has a read a new alternate stays available without claimin
     { type: "reuse", ids: ["a1_line2"], include: true },
     contents(pages, "a1"),
   );
-  assert.match(change.hint, /scratch/);
+  assert.match(change.hint, /Voiceover is full/);
   assert.ok(change.page.layout.line5);
   assert.deepEqual(program(change.page.board), program(pages.a1.board));
   const placed = place(change.page, ["line5"], { kind: "voice", index: 1 });

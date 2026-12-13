@@ -165,6 +165,9 @@ export type Board = {
   cover?: string;
   assets?: AssetCard[];
   sections?: Section[];
+  // A track uses a local ID for timing and controls. The value is the
+  // original loose card on the project canvas, even when this edit is folded.
+  instances?: Record<string, string>;
   notes?: NoteCard[];
   music?: MusicCard[];
   graphics?: Graphic[];
