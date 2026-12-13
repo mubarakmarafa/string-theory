@@ -20,6 +20,7 @@ import { emptyPage, place, track, copyPage } from "../src/sections.ts";
 import { validScene } from "../server/scene.mjs";
 import { composition } from "../src/composition.ts";
 import { objects } from "../src/model.ts";
+import { surfaceLayout } from "../src/surfaceLayout.ts";
 
 function check(pages) {
   const board = pages.home.board;
@@ -174,6 +175,33 @@ test("a blank canvas can make an empty composition and put a picture in it", () 
   );
   check(next);
 });
+test("moving a group takes precedence over the temporary space around a film", () => {
+  const pages = initialSurface(campaign());
+  const page = pages.home;
+  const ids = ["shot5", "shot6"];
+  const target = {
+    shot5: { x: -615, y: -310, z: 32 },
+    shot6: { x: -604, y: -104, z: 33 },
+  };
+  const moved = saveSurface(pages, place(page, ids, undefined, target));
+  for (const timeline of [true, false]) {
+    const { layout } = surfaceLayout(
+      moved.home,
+      timeline,
+      (ref) => moved[ref]?.board,
+    );
+    for (const id of ids) assert.deepEqual(layout[id], target[id]);
+  }
+  assert.equal(page.surface.placed, undefined);
+  const placed = place(moved.home, ["shot6"], { kind: "shots", index: 1 });
+  assert.deepEqual(placed.surface.placed, ["shot5"]);
+  const shifted = place(placed, ["asset1"], undefined, {
+    asset1: { x: -360, y: -410, z: 34 },
+  });
+  assert.equal(shifted.surface.placed, undefined);
+  assert.equal(showComposition(moved).home.surface.placed, undefined);
+});
+
 test("a log revert preserves later, independent moves and can itself be undone", () => {
   const p = initialSurface(campaign());
   const history = editLedger(p);

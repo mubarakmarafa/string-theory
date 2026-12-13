@@ -39,7 +39,7 @@ export type Page = {
   description: string;
   // Only the project sheet has a surface. Its active rows belong to the
   // composition shown in place. A bare composition still plays on its own.
-  surface?: { title: string; open?: string };
+  surface?: { title: string; open?: string; placed?: string[] };
   // An exclusive read set aside with a picture can travel back with it.
   // Moving a read out by hand does not opt into that behavior.
   parked?: Record<string, string>;
@@ -443,6 +443,22 @@ export function place(
     }
   }
   setAsideUnused(next, page.board);
+  if (next.surface?.open) {
+    // Opening a composition moves neighbours temporarily. A deliberate
+    // drag after that should preserve the whole group exactly as dropped.
+    // Forget the exceptions on moving the composition or rejoining a row.
+    const pinned = new Set(next.surface.placed);
+    if (members.has(next.surface.open)) pinned.clear();
+    else
+      for (const id of members) {
+        if (dragged && !target) pinned.add(id);
+        else pinned.delete(id);
+      }
+    next.surface = {
+      ...next.surface,
+      placed: pinned.size ? [...pinned] : undefined,
+    };
+  }
   if (!target && !dragged) {
     for (const id of ids) {
       const source = sectionOf(page.board, id);

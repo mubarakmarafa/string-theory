@@ -17,7 +17,7 @@ export function foldedSize(asset: AssetCard) {
   if (ratio === "9:16") return { width: 226, height: 416 };
   if (ratio === "4:5") return { width: 262, height: 360 };
   if (ratio === "1:1") return { width: 270, height: 302 };
-  return { width: 368, height: 254 };
+  return { width: 368, height: 250 };
 }
 
 // Keep the user's coordinates underneath expansion. Only the cards touching
@@ -27,6 +27,7 @@ export function makeRoom(
   rects: Record<string, Rect>,
   id: string,
   space: Rect,
+  placed: readonly string[] = [],
 ) {
   const output = { ...layout };
   const obstacles: Rect[] = [space];
@@ -35,6 +36,7 @@ export function makeRoom(
   for (const [other, box] of Object.entries(rects)) {
     if (other === id) continue;
     if (
+      !placed.includes(other) &&
       box.x < space.x + space.width + 16 &&
       box.x + box.width + 16 > space.x &&
       box.y < space.y + space.height + 16 &&
@@ -76,7 +78,7 @@ export function surfaceLayout(
       width,
       height,
     };
-    layout = makeRoom(layout, rects, active.id, opened);
+    layout = makeRoom(layout, rects, active.id, opened, page.surface?.placed);
     for (const [id, p] of Object.entries(layout))
       rects[id] = { ...rects[id], ...p };
     rects[active.id] = opened;

@@ -28,9 +28,8 @@ const saved = () =>
   page.evaluate(() =>
     JSON.parse(localStorage.getItem("studio.workspace.recent")),
   );
-const idle = async () => {
-  await page.waitForFunction(() => !document.documentElement.dataset.travel);
-};
+const tracks = page.locator(".composition-tracks");
+const transport = (id) => card(id).locator(".reel-transport");
 const tune = async (name) => {
   await button("Tune").click();
   const group = button("Workspace", page.locator(".dialkit-root"));
@@ -72,8 +71,20 @@ try {
     timeout: 60000,
   });
   await workspaceReady(page);
-  const title = page.locator(".trail .title");
+  const title = page.locator(".project-title");
   assert.equal(await title.textContent(), "Alder Ring");
+  await tracks.waitFor();
+  assert.equal(
+    await tracks.locator('[data-track-kind="shots"] [data-id]').count(),
+    4,
+  );
+  assert.equal(
+    await tracks.locator('[data-track-kind="voice"] [data-id]').count(),
+    2,
+  );
+  assert.match(await card("note1").innerText(), /linger on Jo/i);
+  assert.match(await card("note3").innerText(), /Daisy Bell/);
+  assert.equal(await card("asset3").count(), 0);
   await snap("sisters-board");
   await button("Play Ten more minutes").click();
   for (const id of [15, 6, 16, 8]) {
@@ -105,21 +116,33 @@ try {
       ordered[2][1] > 3.4 &&
       ordered[2][1] < 3.6,
   );
+  // The other treatment starts in Assets. Bring it onto the sheet while
+  // the main composition is folded so it stays an independent preview.
+  await button("Collapse Ten more minutes").click();
+  await tracks.waitFor({ state: "hidden" });
+  await button("Assets").click();
+  await button("Link Stay for dinner").click();
+  await card("asset3").waitFor();
+  await button("Assets").click();
+  await page.waitForFunction(() => !document.documentElement.dataset.drawer);
+  assert.equal(await card("asset3").getAttribute("data-ref"), "feed");
+  assert.equal(await card("asset2").getAttribute("data-format"), "9:16");
   for (const id of ["asset2", "asset3"]) {
-    const play = page.locator('[data-card="' + id + '"] .asset-play');
+    const play = transport(id);
     await play.click();
     await page.waitForFunction((id) => {
       const el = document.querySelector('[data-id="' + id + '"] video');
       return el?.readyState >= 2 && !el.paused && el.currentTime > 1.6;
     }, id);
     await play.click();
+    assert.equal(await tracks.count(), 0);
   }
   console.log(
-    "Four pictures, both voices, music and the two timed sounds. Both social crops play independently.",
+    "Four pictures, both voices, music and two timed sounds. Both alternate edits play independently.",
   );
-  await card("asset1").dblclick();
-  await page.locator("[data-section=shots]").waitFor();
-  await idle();
+  await button("Expand Ten more minutes").click();
+  await tracks.waitFor();
+  assert.equal(await title.textContent(), "Alder Ring");
   await snap("sisters-rough");
   await edit("line1");
   const delay = dialog.getByLabel("Delay (seconds)");
@@ -173,7 +196,7 @@ try {
     "Two loose layers entered Graphics, and an adjusted sound auditioned from its first frame.",
   );
   await tune("Reset to blank");
-  await button("New asset").first().waitFor();
+  await button("New composition").waitFor();
   assert.equal(await page.locator(".surface [data-id]").count(), 0);
   await snap("sisters-blank");
   await button("Add to board").click();

@@ -21,7 +21,10 @@ try {
   const dialog = page.getByRole("dialog");
   const button = (name, root = page) =>
     root.getByRole("button", { name, exact: true });
-  const card = (id) => page.locator('[data-id="' + id + '"]');
+  const card = (id) => page.locator('.surface [data-id="' + id + '"]');
+  const title = page.locator(".project-title");
+  const tracks = page.locator(".composition-tracks");
+  const ingredient = (key) => page.locator('[data-library-key="' + key + '"]');
   page.on("pageerror", (e) => errors.push(e.message));
   let resume;
   const hold = new Promise((resolve) => {
@@ -36,8 +39,9 @@ try {
       return route.abort();
     }
     turns.push(input);
-    if (turns.length === 1) await hold;
-    if (turns.length === 2)
+    const turn = turns.length;
+    if (turn === 1) await hold;
+    if (turn === 2)
       return route.fulfill({
         status: 503,
         json: { error: "Try the draft again." },
@@ -64,7 +68,7 @@ try {
   });
   await page.goto(solaURL);
   await workspaceReady(page);
-  // Escape from a menu should keep the next keyboard action in its header.
+  // Escape from a menu should put keyboard focus back on its trigger.
   const trigger = button("Add to board");
   await trigger.press("Enter");
   await button("Note").focus();
@@ -73,44 +77,78 @@ try {
   assert.ok(await trigger.evaluate((el) => el === document.activeElement));
   const brief =
     "Make a silent cut from the grove, the slice and the coast. Five seconds each.";
+  async function create(name) {
+    await trigger.click();
+    await button("Composition").click();
+    await dialog.getByLabel("Name").fill(name);
+  }
   async function setup() {
-    await button("New asset").click();
-    await dialog.getByLabel("Name").fill("Weekend cut");
+    await create("Weekend cut");
     await dialog.locator("textarea").fill(brief);
     await button("Draft with agent").click();
   }
+  const pending = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/studio") && request.postDataJSON().brief,
+  );
   await setup();
-  await button("Cancel").click();
+  await pending;
+  await button("Cancel", dialog).click();
   resume();
   assert.equal(await card("asset2").count(), 0);
   await setup();
   await dialog.getByText("Try the draft again.").waitFor();
   assert.equal(await dialog.locator("textarea").inputValue(), brief);
   await button("Draft with agent").click();
-  await page.locator('[data-id="asset2"][aria-pressed="true"]').waitFor();
+  await page
+    .locator('.reel-face[data-id="asset2"][aria-pressed="true"]')
+    .waitFor();
   assert.equal(turns.length, 3);
   assert.ok(
-    turns.every((t) => t.board.workspace && t.speech[0].text.includes(brief)),
+    turns.every((t) => !t.board.workspace && t.speech[0].text.includes(brief)),
   );
   assert.equal(await card("asset2").getAttribute("aria-label"), "Weekend cut");
   assert.equal(await button("Play Weekend cut").innerText(), "0:15");
-  await page.keyboard.press("Enter");
-  await page.locator('[data-section="shots"]').waitFor();
-  assert.equal(await page.locator(".duration").first().innerText(), "15 sec");
-  assert.equal(await page.locator("[data-member=shots]").count(), 3);
-  assert.equal(await page.locator("[data-member=voice]").count(), 0);
-  const heading = page.locator('[data-section="shots"] .section-name');
-  await heading.dblclick();
-  await page.getByLabel("Section title").fill("Picture");
-  await page.keyboard.press("Enter");
-  assert.equal(await heading.innerText(), "Picture");
-  await heading.dblclick();
-  await page.getByLabel("Section title").fill("Cancel this change");
+  assert.equal(await card("asset2").getAttribute("aria-expanded"), "false");
+  // Only the accepted draft should leave an edit in the Convo log.
+  await button("Convo log").click();
+  const entry = page.locator(".history-entry");
+  await entry.waitFor();
+  assert.equal(await entry.count(), 1);
+  assert.ok((await entry.innerText()).includes(brief));
+  assert.equal(
+    await entry.locator(".history-action").innerText(),
+    "Created composition Weekend cut",
+  );
+  await button("Undo this edit", entry).click();
+  await page.locator('.history-entry[data-status="undone"]').waitFor();
+  assert.equal(await card("asset2").count(), 0);
+  await button("Redo").click();
+  await page.locator('.history-entry[data-status="applied"]').waitFor();
+  await button("Close Convo log").click();
+  await card("asset2").press("Space");
+  await card("asset2").locator('[title="Collapse (Space)"]').waitFor();
+  await tracks.locator('.ct-ruler[aria-valuemax="15"]').waitFor();
+  assert.equal(
+    await tracks.locator('[data-track-kind="shots"] .ct-clip').count(),
+    3,
+  );
+  assert.equal(
+    await tracks.locator('[data-track-kind="voice"] .ct-clip').count(),
+    0,
+  );
+  // The project name stays independent of the expanded composition.
+  await title.click();
+  await dialog.getByLabel("Name").fill("Weekend project");
+  await button("Save changes", dialog).click();
+  assert.equal(await title.innerText(), "Weekend project");
+  await title.click();
+  await dialog.getByLabel("Name").fill("Cancel this change");
   await page.keyboard.press("Escape");
-  assert.equal(await heading.innerText(), "Picture");
+  assert.equal(await title.innerText(), "Weekend project");
   await button("Undo").click();
-  assert.equal(await heading.innerText(), "Shots");
-  await button("Workspace").click();
+  assert.equal(await title.innerText(), "Workspace");
+  assert.equal(await card("asset2").getAttribute("aria-label"), "Weekend cut");
 
   // Only plain text is accepted. An imported file should stay editable.
   await button("Add to board").click();
@@ -126,6 +164,9 @@ try {
   await dialog.getByRole("alert").waitFor();
   assert.equal(await dialog.locator("textarea").inputValue(), "");
   await file("Opening notes.md", "Hold on the tree.\n\nThen cut to the coast.");
+  await page.waitForFunction(() =>
+    document.getElementById("card-body")?.value.startsWith("Hold on the tree."),
+  );
   await button("Add document").click();
   await card("note1").dblclick();
   assert.equal(await dialog.getByLabel("Name").inputValue(), "Opening notes");
@@ -143,39 +184,34 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".library").waitFor({ state: "hidden" });
 
-  // Open a newly selected card at once. Returning with the library still
-  // open must leave all three cards in reach on a small desktop.
-  await button("New asset").click();
-  await dialog.getByLabel("Name").fill("Voice study");
+  // Open a newly selected composition in place and copy a picture and read.
+  await create("Voice study");
   await button("Create empty").click();
   await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
-  await page.keyboard.press("Enter");
-  await page.locator('[data-section="voice"]').waitFor();
+  await card("asset3").press("Space");
+  await tracks.locator(".ct-empty").waitFor();
   await button("Assets").click();
-  await button("Add a copy of Line 1").first().click();
-  await page.locator('[data-member="voice"]').waitFor();
+  await ingredient("a1_shot1").click();
+  await tracks.locator('.ct-ruler[aria-valuemax="8"]').waitFor();
+  await ingredient("a1_line1").click();
+  await tracks.locator('[data-track-kind="voice"] .ct-clip').waitFor();
 
-  // Escape belongs to the drawer after a click, even if the link button
-  // disables itself. Keep the new selection ready for the next command.
-  async function dismissAfterAdd(id) {
-    assert.equal(await card(id).getAttribute("aria-pressed"), "true");
-    await page.keyboard.press("Escape");
-    await page.locator(".library").waitFor({ state: "hidden" });
-    assert.equal(
-      await page.evaluate(() => document.activeElement.id),
-      "library-toggle",
-    );
-    assert.equal(await card(id).getAttribute("aria-pressed"), "true");
-  }
-  await dismissAfterAdd("line1");
-  await button("Assets").click();
-  await button("Link Weekend cut").click();
-  await button("Weekend cut · Already on board").waitFor();
-  await dismissAfterAdd("asset1");
+  // Escape belongs to the drawer after a click and retains the selection.
+  assert.equal(await card("line1").getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("Escape");
+  await page.locator(".library").waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    "library-toggle",
+  );
+  assert.equal(await card("line1").getAttribute("aria-pressed"), "true");
   await button("Undo").click();
+  assert.equal(await card("line1").count(), 0);
   await button("Assets").click();
-  await page.locator(".library").waitFor();
-  await button("Workspace").click();
+  assert.ok(await button("Weekend cut · Already on board").isDisabled());
+  await page.locator(".surface").focus();
+  await page.keyboard.press("f");
+  await card("asset3").hover();
   assert.equal(await button("Play Voice study").innerText(), "0:08");
   const area = await page.locator(".surface").boundingBox();
   for (const id of ["asset1", "asset2", "asset3"]) {
@@ -184,7 +220,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Draft cancellation, retry, brief, navigation, section title, import, library search and focus after adding passed.",
+    "Draft cancellation, retry, Convo log undo, project title, document import, library search and focus after adding passed.",
   );
 } finally {
   await browser.close();
