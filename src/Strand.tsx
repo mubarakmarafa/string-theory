@@ -109,7 +109,6 @@ export function Strand(props: Props) {
         }
       },
       onLoad() {
-        resize();
         const vm = rive.viewModelInstance!;
         const bind = (key: string) => vm.number(key)!;
         const paths = Array.from({ length: slots }, (_, i) => ({
@@ -568,7 +567,10 @@ export function Strand(props: Props) {
           prepared = atRest ? disc : undefined;
           ink.finish(atRest);
         }
+        // Resizing starts Rive's render loop. Queue the spine first so
+        // each paint sees this frame's bend, especially on a reversal.
         tick(performance.now());
+        resize();
         window.addEventListener("resize", resize);
       },
     });
