@@ -40,6 +40,12 @@ Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the
 
 Click the small **▶** beside the duration to play a shot or a joined clip with its sound. Click again to pause or resume. Your selection stays put, and you can move the card during playback. The cut uses its own in and out points, sound timing and fades. With the card playing and no other selection, press **V** to hold the frame and ask to warm that picture. The player keeps that frame in view while the grade changes. [See the picture change on the board](docs/canvas-playback.md).
 
+## Give the voice room
+
+Try making three short shots with one sentence. A read starts on its assigned picture and can carry through the next cuts. Turn over the voice card to choose where it begins and how far it can run. The player measures the recording before starting.
+
+Open **Assets**, add **Evening light**, then double-click its music card. Switch on **Duck under voice** and press **Play mix**. Drag the dip or set a different recovery time while listening. [See the timing, a deliberate overrun and a mix for just one line](docs/mix.md).
+
 ## Flip a card over
 
 Selecting a shot leaves the next one in reach. Double-click or press **⌘ I** to turn it over. A shot has a picture and a voiceover assignment. A line has words and a speaker. Try asking the agent for “one Golden Hour slider that adds warmth and softens contrast.” Drag the new slider and hold the result up against the original. **Done** saves that visit as one edit. **Esc** discards it.
@@ -75,6 +81,8 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Compose | Start a separate cut from a brief or from selected source material |
 | Write, reuse, place | Add written material, borrow from the library, or move something into or out of playback |
 | Move, tidy | Move selected cards or put lines back beneath their assigned pictures |
+| Place read, trim shot | Start one continuous read, limit its span or adjust the length of a picture |
+| Mix music | Set a level, fades and a reduction under all or specific reads |
 | Mix voice | Set a line’s pace, level or starting point, keeping the words and speaker |
 | Alternate take, handoff | Compare two readings or replace the shared phrase between consecutive spoken cues |
 | Join, edit cut | Create a two-shot cut, adjust its sound timing, trim either side or fade its outer edges |
@@ -120,11 +128,12 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/voice-playback.mjs` checks take preparation, duration and live mix changes. `node tests/inspector-voice.mjs` checks speaking, transcript correction, cancellation and focus. `node tests/switch.mjs` follows both readings through preview, reassignment, undo and playback. These tests use local responses.
 - `node tests/canvas-video.mjs` checks inline playback, pause, resume, moving a playing card, switching sound sources, replay and inspection.
 - `node tests/inspector.mjs` checks a custom dial, a two-shot circle, a follow-up and undo. `LIVE=1` uses paid edit calls with a fixed transcript. `node tests/cut-player.mjs` checks both sides of the sound cut, crossfade, replay and seeking in Chromium.
+- `node tests/continuous-voice.mjs` starts a short spot from scratch and takes one read across cuts. `node tests/music-mix.mjs` measures the gain during speech, between lines and while seeking or editing.
 - `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 
 ## What I prepared
 
-I prepared four motion clips from stills, their location sound, two original instrumental tracks and two sets of spoken takes. A draft uses this footage. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. A long read prompts for shorter words or a faster pace. The agent, transcription, readback, revised speech, gesture handling and undo run live.
+I prepared four motion clips from stills, their location sound, two original instrumental tracks and two sets of spoken takes. A draft uses this footage. Playback follows the current section order, durations, sound edits, linked assets and voice assignments. If a read runs out of room, the player shows the measured length and the time available. The agent, transcription, readback, revised speech, gesture handling and undo run live.
 
 There is no file export, live image or video generation, account sync or collaboration. Boards survive a reload through local storage. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
 
