@@ -343,6 +343,19 @@ function Studio() {
   const target = moving
     ? findDrop(board, commonKind(moving.ids), moving.at)
     : external;
+  // Keep hit testing on the original sections. Recompute the proposed
+  // order only at a slot boundary, never for each pixel of pointer travel.
+  const proposed = useMemo(() => {
+    if (!target || !moving || !track(board, target.kind)?.items.length) return;
+    const next = place(page, moving.ids, target);
+    const index = track(next.board, target.kind)!.items.indexOf(moving.ids[0]);
+    if (index < 0) return;
+    return {
+      board: next.board,
+      layout: positions(next),
+      drop: { ...target, index, reserved: moving.ids.length },
+    };
+  }, [page, target?.kind, target?.index, moving?.ids.join(" ")]);
   const shifted =
     canvas.section &&
     moveSection(page, canvas.section.section, canvas.section.delta, true);
@@ -611,6 +624,28 @@ function Studio() {
     canvas.boardProps.canvas.layout,
     canvas.picked.join(" "),
   ]);
+  // The landing face expands inside its final tile. Follow that short
+  // motion so the string and the next hit test use the visible edge.
+  useLayoutEffect(() => {
+    if (moving || !hasSelection) return;
+    const settling = Array.from(
+      document.querySelectorAll(".picked > [data-id]"),
+    ).flatMap((face) =>
+      face
+        .getAnimations()
+        .filter(
+          (a) => a instanceof CSSTransition && a.transitionProperty === "scale",
+        ),
+    );
+    if (!settling.length) return;
+    let frame = requestAnimationFrame(follow);
+    function follow() {
+      remeasure();
+      if (settling.some((a) => a.playState === "running"))
+        frame = requestAnimationFrame(follow);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [!!moving, hasSelection]);
   useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
@@ -1442,7 +1477,8 @@ function Studio() {
               resolve={resolve}
               add={addTo}
               remove={removeSection}
-              drop={target}
+              drop={proposed?.drop ?? target}
+              proposed={proposed}
               companion={membership?.read?.id}
               inspect={inspect}
               change={replace}
@@ -1458,7 +1494,7 @@ function Studio() {
               changed={changed}
             />
           </div>
-          {canvas.overlay}
+          {!proposed && canvas.overlay}
           {boardPlaying && (
             <div
               className="progress"

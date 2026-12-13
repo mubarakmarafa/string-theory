@@ -23,7 +23,7 @@ type Props = {
   select: (v: string) => void;
   selected: string;
   zoom: number;
-  drop?: Drop;
+  drop?: Drop & { reserved?: number };
   add: (kind: SectionKind) => void;
   remove: (kind: SectionKind) => void;
 };
@@ -188,9 +188,32 @@ export function SectionFrame({
                 : "Choose music"}
         </button>
       )}
+      {accepted &&
+        Array.from({ length: drop.reserved ?? 0 }, (_, i) => {
+          const p = slot(s, drop.index + i);
+          return (
+            <div
+              key={i}
+              className="insert-slot"
+              aria-hidden
+              style={{
+                left: p.x - s.x,
+                top: p.y - s.y,
+                width,
+                height:
+                  s.kind === "shots" ? 180 : s.kind === "voice" ? 184 : 118,
+              }}
+            >
+              {s.kind === "shots" && (
+                <span>{String(drop.index + i + 1).padStart(2, "0")}</span>
+              )}
+            </div>
+          );
+        })}
       {accepted && count > 0 && (
         <div
           className="insert-line"
+          aria-hidden
           style={{
             left: anchor.x - s.x + (last ? width + gap / 2 : -gap / 2),
             top: anchor.y - s.y,

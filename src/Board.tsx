@@ -9,7 +9,7 @@ import {
   Square,
 } from "lucide-react";
 import { type CSSProperties, useLayoutEffect, useRef } from "react";
-import type { BoardCanvas } from "./useCanvas";
+import type { BoardCanvas, Layout } from "./useCanvas";
 import { type Board as Scene, type SectionKind, lines, time } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
@@ -160,6 +160,7 @@ export function Board({
   changed,
   resolve,
   drop,
+  proposed,
   companion,
   add,
   remove,
@@ -175,21 +176,25 @@ export function Board({
   canvas: BoardCanvas;
   changed: string[];
   resolve: (ref: string) => Scene | undefined;
-  drop?: Drop;
+  drop?: Drop & { reserved?: number };
+  proposed?: { board: Scene; layout: Layout };
   companion?: string;
   add: (kind: SectionKind) => void;
   remove: (kind: SectionKind) => void;
 }) {
   const light = useEdgeLight(focus);
-  const { cues, duration } = program(board);
+  const shown = proposed?.board ?? board;
+  const { cues, duration } = program(shown);
   const active =
     player.playing === "board" && !player.preparing
-      ? cues.find((c) => player.elapsed >= c.start && player.elapsed < c.end)
+      ? (proposed ? program(board).cues : cues).find(
+          (c) => player.elapsed >= c.start && player.elapsed < c.end,
+        )
       : undefined;
   const { view, layout, picked, dragging } = canvas;
   const first = brief && board.sections?.toSorted((a, b) => a.y - b.y)[0];
-  const sequence = track(board, "shots")?.items ?? [];
-  const voice = track(board, "voice")?.items ?? [];
+  const sequence = track(shown, "shots")?.items ?? [];
+  const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
     if (detail === 0) canvas.pick(id);
     select("");
@@ -198,8 +203,21 @@ export function Board({
     return { inspect, click, picked: picked.includes(id) };
   }
   function tile(id: string, kind = "") {
-    const p = layout[id];
+    const moving = dragging && picked.includes(id);
+    const p = moving ? layout[id] : (proposed?.layout[id] ?? layout[id]);
+    const destination = moving && proposed?.layout[id];
     const section = sectionOf(board, id);
+    const size = sizeOf(id, !!section);
+    const compact = sizeOf(id, true);
+    // Keep the full-size grab box on the pointer. Inside a valid slot,
+    // draw the lifted face a little closer to its landing position.
+    const offset =
+      destination && p
+        ? [
+            (destination.x - p.x) * 0.75 + (compact.width - size.width) / 2,
+            (destination.y - p.y) * 0.75 + (compact.height - size.height) / 2,
+          ]
+        : undefined;
     const className = [
       "tile",
       kind,
@@ -217,10 +235,12 @@ export function Board({
       "data-card": id,
       "data-member": section?.kind,
       style: {
-        ...sizeOf(id, !!section),
+        ...size,
+        "--pickup": offset && `${offset[0]}px ${offset[1]}px`,
+        "--pickup-scale": offset && (0.68 * compact.width) / size.width,
         transform: p ? "translate3d(" + p.x + "px," + p.y + "px,0)" : undefined,
         zIndex: (p?.z ?? 0) + 1,
-      },
+      } as CSSProperties,
     };
   }
   function assignment(id: string) {
@@ -333,7 +353,7 @@ export function Board({
           {brief}
         </div>
       )}
-      {board.sections?.map((s) => (
+      {shown.sections?.map((s) => (
         <SectionFrame
           key={s.id}
           board={board}
