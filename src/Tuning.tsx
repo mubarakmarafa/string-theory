@@ -1,6 +1,7 @@
 import { DialRoot, DialStore, useDialKit, type DialConfig } from "dialkit";
 import type { CSSProperties } from "react";
 import controls from "dialkit/styles.css?raw";
+import { defaultOrbitRadius } from "./thread";
 import "./tuning.css";
 
 // Reuse the board's local type. The upstream stylesheet imports a web font.
@@ -35,6 +36,7 @@ const settings = {
     sampleSize: [18, 0, 40, 1],
     threshold: [46, 20, 80, 1],
     softness: [7, 0, 40, 1],
+    orbitRadius: [defaultOrbitRadius, 12, 36, 0.5],
     tail: [92, 40, 200, 1],
     pace: [1, 0.2, 2.5, 0.05],
     gap: [5, 0, 32, 0.5],

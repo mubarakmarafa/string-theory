@@ -11,7 +11,7 @@ import { variant } from "./orb";
 import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
-import { coil, track, Traveller, tail } from "./thread";
+import { coil, stillOrbit, track, Traveller, tail } from "./thread";
 import "./strand.css";
 
 RuntimeLoader.setWasmUrl(wasm);
@@ -155,6 +155,8 @@ export function Strand(props: Props) {
             orb.shape,
             orb.speed,
             string.stroke,
+            string.orbitRadius,
+            string.tail,
             string.ink,
             string.sampleSize,
             string.rounding,
@@ -238,17 +240,18 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
+          const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.
           const p =
             pointerPoint &&
             !stroke &&
             phase === "plan" &&
-            pointerPoint.x > bounds.left - 14 &&
-            pointerPoint.x < bounds.right + 14 &&
-            pointerPoint.y > bounds.top - 22 &&
+            pointerPoint.x > bounds.left - clearance &&
+            pointerPoint.x < bounds.right + clearance &&
+            pointerPoint.y > bounds.top - clearance &&
             pointerPoint.y < bounds.bottom + 14
-              ? { x: pointerPoint.x, y: bounds.top - 22 }
+              ? { x: pointerPoint.x, y: bounds.top - clearance }
               : pointerPoint;
 
           // Only the annotation tool leaves freehand ink.
@@ -432,7 +435,7 @@ export function Strand(props: Props) {
                   ? Array.from({ length: knots }, (_, i) =>
                       route!.at((route!.length * i) / (knots - 1)),
                     )
-                  : coil(p!, 9, 0);
+                  : stillOrbit(p!, string.orbitRadius, string.tail);
             } else {
               path = strand.step(
                 t,
@@ -440,8 +443,7 @@ export function Strand(props: Props) {
                 p ?? strand.path.at(-1) ?? route!.at(0),
                 route,
                 energy * string.wave,
-                string.pace,
-                string.tail,
+                string,
                 coverage,
               );
             }

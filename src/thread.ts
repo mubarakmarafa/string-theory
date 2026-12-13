@@ -3,6 +3,42 @@ import { knots } from "./budget.mjs";
 import { distance, mix, type Point } from "./model.ts";
 
 const turn = Math.PI * 2;
+export const defaultOrbitRadius = 22;
+
+// Keep just over half a turn visible around the pointer. The tail setting
+// limits how much thread can pay out when the pointer moves.
+const arcLength = (radius: number) => turn * radius * 0.56;
+
+export function stillOrbit(center: Point, radius: number, tailLength: number) {
+  const arc = Math.min(arcLength(radius), tailLength) / radius;
+  return Array.from({ length: knots }, (_, i) => {
+    const a = Math.PI * 1.25 + (i / (knots - 1) - 0.5) * arc;
+    return {
+      x: center.x + radius * Math.cos(a),
+      y: center.y + radius * Math.sin(a),
+    };
+  });
+}
+
+// Move the arc with the pointer. Only the trailing side stretches, with
+// the most give at the loose end. Moving each point out along its radius
+// lets the hand double back without cutting through the dot.
+function carryOrbit(path: Point[], from: Point, to: Point, dt: number) {
+  const travel = distance(from, to);
+  if (!travel) return path;
+  const dx = (to.x - from.x) / travel,
+    dy = (to.y - from.y) / travel;
+  const stretch = Math.min(travel, dt * 0.42);
+  return path.map((point, i) => {
+    const x = point.x - from.x,
+      y = point.y - from.y;
+    const r = Math.max(1, Math.hypot(x, y));
+    const back = (1 - (x * dx + y * dy) / r) / 2;
+    const loose = 1 - (i + 1) / path.length;
+    const scale = 1 + (back * back * loose * stretch) / r;
+    return { x: to.x + x * scale, y: to.y + y * scale };
+  });
+}
 
 // Look across a short coil at an angle. One end pays out slightly
 // before the other catches up, keeping both tips outside the turns.
@@ -298,6 +334,7 @@ export class Traveller {
   path: Point[] = [];
   private lead?: Point;
   private angle = 0;
+  private orbiting = false;
   private lifted = 0;
   private restLength = 0;
   private route?: ReturnType<typeof track>;
@@ -358,6 +395,7 @@ export class Traveller {
     this.trip = undefined;
     this.path = points;
     this.lead = undefined;
+    this.orbiting = false;
     this.route = undefined;
   }
   follow(point: Point) {
@@ -367,6 +405,7 @@ export class Traveller {
     this.trip = undefined;
     this.path = [point];
     this.lead = point;
+    this.orbiting = false;
     this.route = undefined;
     this.lifted = -Infinity;
   }
@@ -376,11 +415,12 @@ export class Traveller {
     p: Point,
     route: ReturnType<typeof track> | undefined,
     energy: number,
-    pace = 1,
-    tailLength = 92,
+    { pace = 1, tail: tailLength = 92, orbitRadius = defaultOrbitRadius } = {},
     coverage = 1,
   ) {
     this.wrapped = false;
+    const orbiting = this.orbiting && !this.trip;
+    this.orbiting = false;
     // A new pickup can intercept a return anywhere along its route.
     if (this.trip) {
       this.trip = undefined;
@@ -435,7 +475,7 @@ export class Traveller {
       this.landing = t;
       this.lead = this.origin;
     }
-    const k = 1 - Math.exp(-dt / 35);
+    const keep = this.restLength * Math.max(0, 1 - (t - this.landing) / 180);
     let tip: Point;
     if (route) {
       const progress = Math.min(1, (t - this.landing) / 180);
@@ -486,14 +526,17 @@ export class Traveller {
         progress * progress * (3 - 2 * progress),
       );
     } else {
-      const maxStep = Math.min(80, 3 * dt);
-      this.lead = mix(
-        this.lead,
-        p,
-        Math.min(k, maxStep / Math.max(1, distance(this.lead, p))),
-      );
+      const travel = distance(this.lead, p);
+      // Large jumps and pickups still travel from the previous tip.
+      const carry = orbiting && travel <= Math.max(80, dt * 5);
+      const step = Math.min(80, 3 * dt);
+      // Leave any unspent wrap on its card as the tip pulls away.
+      if (carry && keep <= tailLength)
+        this.path = carryOrbit(this.path, this.lead, p, dt);
+      this.orbiting = carry || travel <= step;
+      this.lead = this.orbiting ? p : mix(this.lead, p, step / travel);
       this.angle += dt * pace * (0.0046 + 0.0024 * energy);
-      const r = 11.5 + 3.5 * energy + 1.6 * Math.sin(t * 0.0032);
+      const r = orbitRadius + 3.5 * energy + 1.6 * Math.sin(t * 0.0032);
       tip = {
         x: this.lead.x + r * Math.cos(this.angle),
         y: this.lead.y + r * Math.sin(this.angle),
@@ -509,9 +552,8 @@ export class Traveller {
         )
       : Math.min(
           tailLength,
-          tailLength * (47 / 92) + distance(this.lead, p) * 0.75,
+          arcLength(orbitRadius) + distance(this.lead, p) * 0.75,
         );
-    const keep = this.restLength * Math.max(0, 1 - (t - this.landing) / 180);
     this.path = tail(this.path, Math.max(keep, length));
     return this.path;
   }
