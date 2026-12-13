@@ -376,7 +376,12 @@ header .trail,
   width: 16px;
   color: var(--ws-secondary);
 }
-header :is(.dark.create-asset, .dark.preview) {
+header .dark.preview {
+  font-variant-numeric: tabular-nums;
+  min-width: 79px;
+  padding: 0 13px 0 11px;
+}
+header .dark.create-asset {
   min-width: 112px;
   padding: 0 14px 0 11px;
 }
@@ -706,6 +711,30 @@ header :is(.dark.create-asset, .dark.preview) {
   border-radius: 50%;
   background: var(--ws-subtle);
   color: var(--ws-ink);
+}
+.asset-details .enter-asset span {
+  display: none;
+}
+.composition-card:is([aria-pressed="true"], :focus-visible, :focus-within)
+  .enter-asset:has(span) {
+  border-radius: 16px;
+  width: auto;
+  padding: 0 7px 0 11px;
+  gap: 4px;
+}
+.composition-card:is([aria-pressed="true"], :focus-visible, :focus-within)
+  .enter-asset
+  span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-weight: 480;
+}
+.enter-asset kbd {
+  text-transform: none;
+  background: transparent;
+  box-shadow: none;
 }
 .asset-details .enter-asset:hover {
   background: #e8e8ea;

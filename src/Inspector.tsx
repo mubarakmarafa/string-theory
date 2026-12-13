@@ -1,5 +1,6 @@
 import { track, Dial } from "./Dial";
 import { outputContext } from "./outputContext";
+import { AssetEdit } from "./AssetEdit";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
@@ -25,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  type AssetCard,
   type Board,
   type Speech,
   keys,
@@ -44,10 +46,42 @@ import { ReadTiming } from "./ReadTiming";
 import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
-import { CutPlayer } from "./CutPlayer";
+import { CutPlayer, useCardPreview } from "./CutPlayer";
 import { cutTiming, shotDuration, program } from "./timing.mjs";
 import { request, usePlayer, useSpeech } from "./audio";
 import "./inspector.css";
+
+function ShotPreview({
+  board,
+  shot,
+  player,
+}: {
+  board: Board;
+  shot: Board["shots"][number];
+  player: ReturnType<typeof usePlayer>;
+}) {
+  const { enabled, picture, progress, control } = useCardPreview(
+    board,
+    shot,
+    player,
+  );
+  return (
+    <>
+      {enabled ? (
+        picture
+      ) : (
+        <>
+          <Photo image={shot.image} look={shot.look} />
+          {player.playing === shot.id && (
+            <Motion image={shot.image} look={shot.look} />
+          )}
+        </>
+      )}
+      {progress}
+      {control}
+    </>
+  );
+}
 
 function replacePicture(
   shot: Board["shots"][number],
@@ -97,7 +131,10 @@ export function Inspector({
   board: Board;
   resolve?: (id: string) => Board | undefined;
   id: string;
-  close: (next?: Board) => void;
+  close: (
+    next?: Board,
+    details?: Pick<AssetCard, "ref" | "name" | "description">,
+  ) => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null),
     panel = useRef<HTMLDivElement>(null),
@@ -114,8 +151,14 @@ export function Inspector({
   const [answer, setAnswer] = useState("");
   const [lastTurn, remember] = useState<ReturnType<typeof exchange>>();
   const player = usePlayer(draft, setError, resolve);
-  const version = draft.assets?.find((a) => a.id === id && a.frame);
-  const content = version && resolve?.(version.ref);
+  const asset = draft.assets?.find((a) => a.id === id);
+  const version = asset?.frame ? asset : undefined;
+  const source = asset && !asset.frame ? asset : undefined;
+  const content = asset && resolve?.(asset.ref);
+  const [details, setDetails] = useState({
+    name: source?.name ?? "",
+    description: source?.description ?? "",
+  });
   const graphic = draft.graphics?.find((g) => g.id === id);
   const song = draft.music?.find((s) => s.id === id);
   const [compare, setCompare] = useState(false);
@@ -218,12 +261,11 @@ export function Inspector({
   }
   const length = cut && cutTiming(draft, cut);
   const look = shot?.look ?? neutral;
-  const source = () =>
-    document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+  const face = () => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
   function flip(back: boolean) {
     if (creating) return Promise.resolve();
     run.current = turn(
-      source(),
+      face(),
       panel.current!,
       preview.current!,
       ground.current!,
@@ -270,12 +312,20 @@ export function Inspector({
         }
       : draft;
     void flip(true).then(() => {
+      const name = details.name.trim() || source?.name;
+      const description = details.description.trim();
       close(
         save && (creating || JSON.stringify(next) !== JSON.stringify(board))
           ? next
           : undefined,
+        save &&
+          source &&
+          name &&
+          (source.name !== name || source.description !== description)
+          ? { ref: source.ref, name, description }
+          : undefined,
       );
-      if (open && version) openShared(version.ref);
+      if (open && asset) openShared(asset.ref);
     });
   }
   function change(next: Board) {
@@ -464,6 +514,7 @@ export function Inspector({
   const play = (
     <button
       className="mini-play"
+      data-preview-toggle={line ? true : undefined}
       disabled={!assigned?.text.trim()}
       aria-label={isPlaying ? "Stop preview" : "Play preview"}
       onClick={() => player.play(id)}
@@ -493,6 +544,7 @@ export function Inspector({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (e.nativeEvent.isComposing) return;
         if (e.key === "Escape" && listening) {
           e.preventDefault();
           if (!e.repeat) mic.cancel();
@@ -506,16 +558,20 @@ export function Inspector({
           if (!e.repeat) exit();
           return;
         }
-        if (
-          locked ||
-          asking ||
-          e.metaKey ||
-          e.ctrlKey ||
-          e.altKey ||
-          e.nativeEvent.isComposing
-        )
+        if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
+        const target = e.target as HTMLElement;
+        // The board chooses a card. Once inside, Space belongs to this
+        // preview. Native buttons, typing and form controls keep their keys.
+        if (e.key === " " && !listening && target === panel.current) {
+          e.preventDefault();
+          if (!e.repeat)
+            panel.current
+              ?.querySelector<HTMLButtonElement>("[data-preview-toggle]")
+              ?.click();
           return;
-        if (e.key === "Enter" && listening) {
+        }
+        if (source || locked) return;
+        if (e.key === "Enter" && listening && !target.closest("button")) {
           e.preventDefault();
           if (!e.repeat) voice(true);
         } else if (
@@ -542,7 +598,7 @@ export function Inspector({
         tabIndex={-1}
         className={
           "inspector-panel " +
-          (version
+          (asset
             ? "version-edit"
             : graphic
               ? "graphic-edit"
@@ -557,21 +613,23 @@ export function Inspector({
       >
         <div className="inspector-head">
           <span>
-            {version
-              ? creating
-                ? "New version"
-                : "Version"
-              : graphic
-                ? "Graphic"
-                : song
-                  ? "Music"
-                  : shot
-                    ? slot >= 0
-                      ? "Shot " + String(slot + 1).padStart(2, "0")
-                      : "Clip"
-                    : cut
-                      ? "Joined clip"
-                      : "Voiceover"}
+            {source
+              ? "Asset"
+              : version
+                ? creating
+                  ? "New version"
+                  : "Version"
+                : graphic
+                  ? "Graphic"
+                  : song
+                    ? "Music"
+                    : shot
+                      ? slot >= 0
+                        ? "Shot " + String(slot + 1).padStart(2, "0")
+                        : "Clip"
+                      : cut
+                        ? "Joined clip"
+                        : "Voiceover"}
           </span>
           <span className="slash">/</span>
           <strong>{describe(draft, id)}</strong>
@@ -586,6 +644,17 @@ export function Inspector({
           </button>
         </div>
         <div inert={asking || listening}>
+          {source && content && (
+            <AssetEdit
+              asset={{ ...source, ...details }}
+              content={content}
+              player={player}
+              preview={preview}
+              resolve={resolve}
+              open={() => exit(true, true)}
+              edit={setDetails}
+            />
+          )}
           {version && content && (
             <FrameEdit
               board={draft}
@@ -838,17 +907,20 @@ export function Inspector({
             <div className="inspect-body">
               <div className="visual">
                 <div ref={preview} className="asset">
-                  <Photo
-                    image={shot.image}
-                    look={compare ? undefined : shot.look}
+                  <ShotPreview
+                    board={
+                      compare
+                        ? {
+                            ...draft,
+                            shots: draft.shots.map((s) =>
+                              s === shot ? { ...s, look: undefined } : s,
+                            ),
+                          }
+                        : draft
+                    }
+                    shot={compare ? { ...shot, look: undefined } : shot}
+                    player={player}
                   />
-                  {isPlaying && (
-                    <Motion
-                      image={shot.image}
-                      look={compare ? undefined : shot.look}
-                    />
-                  )}
-                  <span className="stamp">{shotDuration(draft, id)}s</span>
                 </div>
                 <div className="asset-foot">
                   <ArrowLeftRight />
@@ -1076,7 +1148,7 @@ export function Inspector({
           </div>
         )}
         <div className="inspector-foot">
-          {locked && !showCode ? (
+          {source ? null : locked && !showCode ? (
             <button onClick={() => setShowCode(true)}>
               <LockKeyhole />
               Unlock to ask for controls

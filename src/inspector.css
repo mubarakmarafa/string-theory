@@ -317,7 +317,7 @@ main:has(.inspector[open]) .strand {
   pointer-events: none;
 }
 .tools .inspect kbd {
-  letter-spacing: 1px;
+  letter-spacing: 0;
 }
 .ask-control {
   display: flex;

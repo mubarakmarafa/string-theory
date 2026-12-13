@@ -3,13 +3,13 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowUp,
   Check,
-  ArrowUpRight,
   Crop,
   CirclePlus,
   CircleMinus,
   CircleHelp,
   Clapperboard,
   LockKeyhole,
+  LoaderCircle,
   Mic,
   Minus,
   Pencil,
@@ -29,6 +29,7 @@ import {
   type Layout,
 } from "./useCanvas";
 import { TuningRoot, tuningStyle, useTuning } from "./Tuning";
+import { KeyboardGuide } from "./KeyboardGuide";
 import { Inspector } from "./Inspector";
 import { Board } from "./Board";
 import { Field } from "./Field";
@@ -339,6 +340,17 @@ function Studio() {
     done = phase === "done",
     idle = phase === "idle";
   const [answer, setAnswer] = useState("");
+  // Only one board layer can receive focus. Hand the keyboard back to
+  // the board when the plan ends, without re-selecting a dismissed card.
+  const wasIdle = useRef(idle);
+  useLayoutEffect(() => {
+    if (wasIdle.current === idle) return;
+    wasIdle.current = idle;
+    if (idle && document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>(idle ? ".surface" : ".paper")
+      ?.focus({ preventScroll: true });
+  }, [idle]);
   useEffect(() => {
     if (!answer) return;
     const timer = window.setTimeout(() => setAnswer(""), 7500);
@@ -376,14 +388,9 @@ function Studio() {
     select,
     onSpaceTap: () => {
       if (selected) return;
-      const focused = document.querySelector<HTMLElement>(
-        ".composition-card:focus-visible",
-      )?.dataset.id;
-      const dest = focused ?? chosen?.id;
-      // A tap has already ruled out a drag. The hand cursor is still
-      // visible on key-up, so the general busy guard would eat this tap.
-      if (dest) openCard(dest);
-      else if (!board.workspace && sequence.duration) player.play("board");
+      const id = cardTarget();
+      // The hand cursor stays up until this event has finished.
+      if (id) openCard(id, "inspect");
     },
   });
   const { zoom } = canvas.camera;
@@ -427,7 +434,7 @@ function Studio() {
   const shifted =
     canvas.section &&
     moveSection(page, canvas.section.section, canvas.section.delta, true);
-  const inModal = !!(inspecting || creator);
+  const inModal = !!(inspecting || creator || selected === "help");
   function leave() {
     player.stop();
     reset();
@@ -436,9 +443,9 @@ function Studio() {
     setError("");
     canvas.clearSelection();
   }
-  function enter(ref: string) {
+  function enter(ref: string, id: string) {
     leave();
-    workspace.enter(ref);
+    workspace.enter(ref, id);
   }
   function back(index?: number) {
     leave();
@@ -499,7 +506,7 @@ function Studio() {
       sections: board.sections?.filter((s) => s.kind !== kind),
     });
   }
-  // Frame new material before the next key event. Space can open a new
+  // Frame new material before the next key event. Return can open a new
   // asset immediately, and entering saves the view we will return to.
   const staged = useRef<{ board: string; focus?: string } | null>(null);
   useLayoutEffect(() => {
@@ -641,15 +648,25 @@ function Studio() {
     if (canvas.picked.some((id) => !describe(board, id)))
       canvas.clearSelection();
   }, [board]);
-  function inspect(id: string) {
-    if (idle && !canvas.busy && id) openCard(id);
+  function cardTarget() {
+    if (canvas.picked.length > 1) return;
+    // A face reached by Tab can be inspected directly. Pointer focus can
+    // outlive a selection, so it must never resurrect a dismissed card.
+    return (
+      document.querySelector<HTMLElement>(
+        ".surface [data-id]:focus-visible:not([data-pointer-focus])",
+      )?.dataset.id ?? one
+    );
   }
-  function openCard(id: string) {
+  function activate(id: string) {
+    if (idle && !canvas.busy && id) openCard(id, "open");
+  }
+  function openCard(id: string, action: "inspect" | "open") {
     player.stop();
     select("");
     canvas.boardProps.canvas.pick(id);
     const asset = board.assets?.find((a) => a.id === id);
-    if (asset && !asset.frame) return enter(asset.ref);
+    if (action === "open" && asset && !asset.frame) return enter(asset.ref, id);
     const note = board.notes?.find((n) => n.id === id);
     if (note) return create({ kind: note.kind, id });
     inspectId(id);
@@ -1357,7 +1374,7 @@ function Studio() {
   // A fresh S can arrive on the first frame of the result.
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (inModal || e.defaultPrevented || e.isComposing) return;
+      if (inModal || e.defaultPrevented || e.isComposing || e.repeat) return;
       if (e.key === "Escape") {
         stringKey.cancel();
         if (selected) {
@@ -1379,25 +1396,53 @@ function Studio() {
             reset();
         } else if (review || done) pullBack();
         else if (!idle) reset();
-        else if (player.playing || player.preview) player.stop();
-        else if (!hasSelection && !canvas.busy) {
+        else if (canvas.busy) return;
+        else if (player.playing || player.preview) {
+          e.preventDefault();
+          player.stop();
+        } else if (!hasSelection && !canvas.busy) {
           if (library) showLibrary(false);
           else if (!board.workspace) back();
         }
         return;
       }
+      const target = e.target as HTMLElement;
       if (
-        (e.target as HTMLElement).closest(
-          "input,textarea,select,[contenteditable],.dialkit-root",
+        target.closest(
+          "input,textarea,select,[contenteditable],.dialkit-root,.popover",
         ) ||
-        canvas.busy ||
-        e.repeat
+        canvas.busy
       )
         return;
       const k = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && k === "i" && idle) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        k === "i" &&
+        idle
+      ) {
         e.preventDefault();
-        if (canvas.picked.length === 1) inspect(canvas.picked[0]);
+        const id = cardTarget();
+        if (id) openCard(id, "inspect");
+        return;
+      }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        k === "a" &&
+        idle &&
+        !selected &&
+        !target.closest(".library")
+      ) {
+        e.preventDefault();
+        canvas.restoreSelection(
+          Array.from(
+            document.querySelectorAll<HTMLElement>(".surface [data-id]"),
+            (el) => el.dataset.id!,
+          ),
+        );
         return;
       }
       if ((e.metaKey || e.ctrlKey) && k === "z") {
@@ -1410,6 +1455,19 @@ function Studio() {
         return;
       }
       if (e.metaKey || e.altKey || e.ctrlKey) return;
+      if (
+        k === "enter" &&
+        target.closest("button:not([data-id]),a,[role=button]:not([data-id])")
+      )
+        return;
+      if (k === "enter" && idle && !selected) {
+        const id = e.shiftKey ? target.dataset.id : cardTarget();
+        if (!id && !target.dataset.id) return;
+        e.preventDefault();
+        if (id && e.shiftKey) canvas.togglePick(id);
+        else if (id) activate(id);
+        return;
+      }
       if (k === keys.pull && !live.current && (idle || planning || done)) {
         e.preventDefault();
         if (!planning) {
@@ -1693,27 +1751,32 @@ function Studio() {
             <Clapperboard />
             New asset
           </button>
-        ) : (
+        ) : sequence.duration > 0 ? (
           <button
             className="dark preview"
-            disabled={!idle || !sequence.duration}
+            disabled={!idle}
+            aria-label={
+              boardPlaying
+                ? player.preparing
+                  ? "Cancel preview"
+                  : "Stop preview"
+                : "Play entire edit"
+            }
+            title={boardPlaying ? "Stop preview" : "Play entire edit"}
             onClick={() => player.play("board")}
           >
-            {boardPlaying ? (
-              <>
-                <Square fill="currentColor" />
-                {player.preparing
-                  ? "Cancel preview"
-                  : "Stop " + time(player.elapsed)}
-              </>
+            {boardPlaying && player.preparing ? (
+              <LoaderCircle className="cut-loading" />
+            ) : boardPlaying ? (
+              <Square fill="currentColor" />
             ) : (
-              <>
-                <Play fill="currentColor" />
-                {current === "a1" ? "Play ad" : "Play asset"}
-              </>
+              <Play fill="currentColor" />
             )}
+            <span aria-hidden>
+              {time(boardPlaying ? player.elapsed : sequence.duration)}
+            </span>
           </button>
-        )}
+        ) : null}
       </header>
       <div className="workspace">
         {library && (
@@ -1730,6 +1793,8 @@ function Studio() {
         )}
         <section
           className="surface"
+          tabIndex={-1}
+          aria-label={board.title || "Workspace"}
           inert={!idle}
           {...canvas.surfaceProps}
           onDragOver={(e) => {
@@ -1800,7 +1865,7 @@ function Studio() {
               drop={proposed?.drop ?? target}
               proposed={proposed}
               companion={membership?.read?.id}
-              inspect={inspect}
+              inspect={activate}
               change={replace}
               selected={selected}
               select={select}
@@ -1859,6 +1924,9 @@ function Studio() {
       />
       {!idle && (
         <div
+          role="region"
+          aria-label="String plan"
+          tabIndex={-1}
           className={"paper " + phase + (annotating ? " annotating" : "")}
           onPointerDown={(e) => {
             if (done) {
@@ -1909,15 +1977,17 @@ function Studio() {
         <Inspector
           resolve={resolve}
           id={inspecting}
-          openShared={enter}
+          openShared={(ref) => enter(ref, inspecting)}
           creating={!!newCard}
           board={newCard?.page.board ?? board}
           locked={access !== "open"}
           unlock={unlock}
-          close={(next) => {
+          close={(next, details) => {
             inspectId("");
             setNewCard(undefined);
-            if (next && newCard) {
+            if (details) {
+              if (workspace.updateDetails(details)) restore(page);
+            } else if (next && newCard) {
               const added = { ...newCard.page, board: next };
               if (newCard.created?.startsWith("asset"))
                 floatCard(added, newCard.created);
@@ -1947,7 +2017,10 @@ function Studio() {
       </div>
       <button
         className="help icon floating"
-        aria-label="How to use the string"
+        aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="?"
         onClick={() => select(selected === "help" ? "" : "help")}
       >
         <CircleHelp />
@@ -2067,6 +2140,7 @@ function Studio() {
                       onClick={reset}
                     >
                       <X />
+                      {!showVoice && <kbd>{keys.pull}</kbd>}
                     </button>
                   )}
                   {(planning || idle) && (
@@ -2108,32 +2182,16 @@ function Studio() {
                           <i className="divider" />
                           <button
                             className="inspect"
-                            aria-label={
-                              chosen && !chosen.frame ? "Open" : "Inspect"
+                            aria-label="Inspect"
+                            title="Inspect (Space)"
+                            onClick={() =>
+                              openCard(canvas.picked[0], "inspect")
                             }
-                            title={
-                              chosen && !chosen.frame
-                                ? "Open (Space)"
-                                : "Inspect (⌘I)"
-                            }
-                            onClick={() => inspect(canvas.picked[0])}
-                            aria-keyshortcuts={
-                              chosen && !chosen.frame
-                                ? "Space"
-                                : "Meta+I Control+I"
-                            }
+                            aria-keyshortcuts="Space Meta+I Control+I"
                           >
-                            {chosen && !chosen.frame ? (
-                              <>
-                                <ArrowUpRight />
-                                <span>Open</span>
-                              </>
-                            ) : (
-                              <>
-                                <SlidersHorizontal />
-                                <span>Inspect</span>
-                              </>
-                            )}
+                            <SlidersHorizontal />
+                            <span>Inspect</span>
+                            <kbd>Space</kbd>
                           </button>
                         </>
                       )}
@@ -2267,44 +2325,7 @@ function Studio() {
           {error}
         </div>
       )}
-      {selected === "help" && (
-        <div className="popover guide">
-          <div className="pop-head">Using the string{close}</div>
-          <p>
-            Select a card and press <b>{keys.voice.toUpperCase()}</b> to speak.
-            Shift-click or drag a box around several cards to address them
-            together. Press Enter to send.
-          </p>
-          {[
-            ["Space", "Open a selected asset"],
-            ["⌘ I", "Inspect a selected card"],
-            [keys.pull, "Pull the string"],
-            [keys.annotate, "Toggle annotation"],
-            [keys.voice, "Toggle voice"],
-            ["Enter", "Send your plan"],
-            ["⌘ Z", "Undo a mark or edit"],
-            ["Esc", "Put string away"],
-            ["F", "Fit the board"],
-            ["Space + drag", "Pan the board"],
-          ].map(([k, t]) => (
-            <div className="key" key={k}>
-              {t}
-              <kbd>{k}</kbd>
-            </div>
-          ))}
-          <p>
-            A section plays its contents in order. Drag a card outside to set it
-            aside. Double-click a section name to rename it. Press{" "}
-            {keys.pull.toUpperCase()} and drag between two cards to link them.
-            Press {keys.annotate.toUpperCase()} to draw freely and again to
-            select.
-          </p>
-          <p>
-            Got the wrong line? Drag from the wrong line to the right one or say
-            which line you meant.
-          </p>
-        </div>
-      )}
+      {selected === "help" && <KeyboardGuide close={() => select("")} />}
       {selected === "access" && (
         <form
           className="popover access"

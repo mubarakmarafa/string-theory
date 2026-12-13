@@ -455,24 +455,76 @@ small {
 .cast small {
   margin-left: auto;
 }
-.guide {
-  right: 22px;
-  bottom: 70px;
-  width: 286px;
-  padding: 18px;
+.popover.guide {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  border: 1px solid #0000000c;
+  width: min(748px, calc(100vw - 92px));
+  padding: 0;
   font-size: 13px;
-  color: #545454;
+  color: #29292c;
+  border-radius: 20px;
+}
+.guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+.guide::backdrop {
+  background: #14141720;
+}
+.guide .pop-head {
+  padding: 14px 14px 14px 22px;
+  border-bottom: 1px solid #eeeeef;
+  margin: 0;
+}
+.guide-columns {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 32px;
+  padding: 20px 22px;
+  overscroll-behavior: contain;
+}
+.guide .guide-columns:focus-visible {
+  outline-offset: -5px;
+  border-radius: 14px;
+}
+.guide h3 {
+  font-size: 13px;
+  font-weight: 570;
+  margin: 0;
+}
+.guide dl {
+  margin: 8px 0 12px;
+}
+.guide dd {
+  white-space: nowrap;
+  color: #68686e;
+  font-size: 12px;
+  margin: 0;
+}
+.guide kbd,
+.tools .inspect kbd {
+  text-transform: none;
 }
 .guide p {
-  font-weight: 420;
-  line-height: 1.55;
-}
-.guide p:last-child {
-  margin-bottom: 0;
+  margin: 0;
+  font-size: 12px;
+  color: #67676c;
+  line-height: 1.5;
+  font-weight: 430;
 }
 .key {
   justify-content: space-between;
-  height: 34px;
+  min-height: 31px;
+  gap: 8px;
+}
+@media (max-width: 810px) {
+  .guide-columns {
+    grid-template-columns: auto;
+    gap: 20px;
+  }
 }
 .project,
 .access {
@@ -667,6 +719,9 @@ small {
   inset: auto;
   place-self: end;
   margin: 10px;
+}
+.tile > .clip-toggle,
+.asset > .clip-toggle {
   height: 24px;
   min-width: 44px;
   padding: 0 7px;

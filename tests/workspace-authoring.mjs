@@ -94,7 +94,7 @@ try {
   );
   assert.equal(await card("asset2").getAttribute("aria-label"), "Weekend cut");
   assert.equal(await button("Play Weekend cut").innerText(), "0:15");
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await page.locator('[data-section="shots"]').waitFor();
   assert.equal(await page.locator(".duration").first().innerText(), "15 sec");
   assert.equal(await page.locator("[data-member=shots]").count(), 3);
@@ -149,7 +149,7 @@ try {
   await dialog.getByLabel("Name").fill("Voice study");
   await button("Create empty").click();
   await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await page.locator('[data-section="voice"]').waitFor();
   await button("Assets").click();
   await button("Add a copy of Line 1").first().click();

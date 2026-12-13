@@ -120,9 +120,9 @@ try {
 
   await create(edit, "asset2");
   assert.equal(await tile("asset2").locator(".asset-play").count(), 0);
-  await press("Space");
+  await press("Enter");
   await location(edit);
-  assert.ok(await button("Play asset").isDisabled());
+  assert.equal(await button("Play entire edit").count(), 0);
   assert.ok(await button("Undo").isDisabled());
   assert.deepEqual(await page.locator(".section-name").allTextContents(), [
     "Shots",
@@ -140,7 +140,7 @@ try {
   );
   await member("shot1", null);
   await duration(0);
-  assert.ok(await button("Play asset").isDisabled());
+  assert.equal(await button("Play entire edit").count(), 0);
   await drag(card("shot1"), async () => {
     const box = await section("shots").boundingBox();
     return [box.x + 80, box.y + 90];

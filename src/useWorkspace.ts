@@ -10,12 +10,17 @@ import {
   contents,
 } from "./workspace";
 import type { Page } from "./sections";
+import type { AssetCard } from "./model";
+
+type Details = Pick<AssetCard, "ref" | "name" | "description">;
 
 type Step = {
   page: Page;
   add?: Change["child"];
   remove?: string;
   framing?: RemovedFraming;
+  details?: Details;
+  contentOnly?: boolean;
 };
 type History = { past: Step[]; future: Step[] };
 
@@ -54,8 +59,40 @@ export function useWorkspace(notice: (message: string) => void) {
     mode: "undo" | "redo" | "edit",
     destination = current,
   ) {
-    let tree = { ...pages, [destination]: step.page };
-    const inverse: Step = { page: pages[destination] };
+    const previous = pages[destination];
+    // A parent can rename an asset between two edits inside it. Rewinding
+    // a cut should leave that newer name and brief in place.
+    const next = step.contentOnly
+      ? {
+          ...step.page,
+          description: previous.description,
+          board: { ...step.page.board, title: previous.board.title },
+        }
+      : step.page;
+    let tree = { ...pages, [destination]: next };
+    const inverse: Step = {
+      page: previous,
+      contentOnly:
+        next.description === previous.description &&
+        next.board.title === previous.board.title,
+    };
+    if (step.details) {
+      // A link mirrors its source. Undo just the shared fields from here,
+      // preserving edits made inside the board since this card was turned.
+      const { ref, name, description } = step.details;
+      const source = tree[ref];
+      if (!source) return false;
+      inverse.details = {
+        ref,
+        name: source.board.title!,
+        description: source.description,
+      };
+      tree[ref] = {
+        ...source,
+        board: { ...source.board, title: name },
+        description,
+      };
+    }
     if (step.add) {
       // Another board may already have restored and edited the source.
       tree[step.add.ref] ??= step.add.page;
@@ -134,16 +171,31 @@ export function useWorkspace(notice: (message: string) => void) {
   function change(next: Page, child?: Change["child"]) {
     return apply({ page: next, add: child }, "edit");
   }
-  function travel(next: string[]) {
+  const origins = useRef<string[]>([]);
+  function travel(next: string[], cardId?: string) {
     const entering = next.length > path.length;
     const dest = next.at(-1)!;
     const ref = entering ? dest : path[next.length];
     const origin = document.documentElement;
-    const card = () =>
-      document.querySelector<HTMLElement>(`[data-ref="${CSS.escape(ref)}"]`);
+    const id = entering ? cardId : origins.current[next.length - 1];
+    if (entering) origins.current.push(id ?? "");
+    else origins.current.length = next.length - 1;
+    const card = () => {
+      const source = `[data-ref="${CSS.escape(ref)}"]`;
+      return (
+        (id &&
+          document.querySelector<HTMLElement>(
+            `[data-id="${CSS.escape(id)}"]${source}`,
+          )) ||
+        document.querySelector<HTMLElement>(source)
+      );
+    };
     function update() {
       flushSync(() => setPath(next));
-      if (!entering) card()?.focus({ preventScroll: true });
+      const surface = document.querySelector<HTMLElement>(".surface");
+      (entering ? surface : (card() ?? surface))?.focus({
+        preventScroll: true,
+      });
     }
     if (
       !document.startViewTransition ||
@@ -191,6 +243,7 @@ export function useWorkspace(notice: (message: string) => void) {
     entries,
     resolve,
     change,
+    updateDetails: (details: Details) => apply({ page, details }, "edit"),
     addVersions: (updated: Page) => {
       const parent = path.at(-2);
       return !!parent && apply({ page: updated }, "edit", parent);
@@ -205,8 +258,8 @@ export function useWorkspace(notice: (message: string) => void) {
       const step = history.future.at(-1);
       if (step && apply(step, "redo")) return step.page;
     },
-    enter: (ref: string) => {
-      if (pages[ref] && !path.includes(ref)) travel([...path, ref]);
+    enter: (ref: string, cardId?: string) => {
+      if (pages[ref] && !path.includes(ref)) travel([...path, ref], cardId);
     },
     back: (index = path.length - 2) => {
       if (index >= 0 && index < path.length - 1)

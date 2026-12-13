@@ -130,7 +130,12 @@ try {
     }
     return { ink, far };
   });
-  assert.ok(bounds.ink > 55 && bounds.far < 24, JSON.stringify(bounds));
+  // At rest the 22 px curl breathes by a pixel. Include the outside
+  // edge of the stroke and its antialiasing in the sampled ink.
+  assert.ok(
+    bounds.ink > 55 && bounds.far >= 20 && bounds.far <= 26,
+    JSON.stringify(bounds),
+  );
   await page.mouse.click(first.x, first.y);
   await page.waitForSelector(".strand[data-orbit=shot1]");
   assert.equal(await page.locator(".tag").count(), 0);

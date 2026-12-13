@@ -123,7 +123,7 @@ try {
   near(moved.y, widened.y);
 
   // A clipped canvas cannot scroll an offscreen tab stop into view.
-  await button("Play ad").focus();
+  await button("Play entire edit").focus();
   await page.keyboard.press("Tab");
   await page.waitForFunction(() => {
     const pane = document.querySelector(".surface").getBoundingClientRect();
