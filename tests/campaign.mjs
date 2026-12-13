@@ -152,10 +152,39 @@ try {
       ordered[2][1] > 3.4 &&
       ordered[2][1] < 3.6,
   );
-  // The other treatment starts in Assets. Bring it onto the sheet while
-  // the main composition is folded so it stays an independent preview.
+  // Watch the whole transition. The outer frame once stepped sideways
+  // for a few frames even though its resting positions matched.
+  await page.evaluate(() => {
+    const film = document
+      .querySelector('.reel-face[data-ref="film"]')
+      .closest(".reel");
+    const positions = [];
+    function measure() {
+      const { left, top, width, height } = film.getBoundingClientRect();
+      positions.push([left + width / 2, top + height / 2]);
+      frame = requestAnimationFrame(measure);
+    }
+    let frame;
+    measure();
+    window.finishFold = () => {
+      cancelAnimationFrame(frame);
+      return positions;
+    };
+  });
   await button("Collapse Ten more minutes").click();
   await tracks.waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".track-face [data-id]").count(), 0);
+  await page.locator(".track-face").waitFor({ state: "detached" });
+  const centres = await page.evaluate(() => window.finishFold());
+  for (const [x, y] of centres) {
+    assert.ok(
+      Math.abs(x - centres[0][0]) <= 1 && Math.abs(y - centres[0][1]) <= 1,
+      "Folding moves the edge but keeps the centre in place",
+    );
+  }
+
+  // The other treatment starts in Assets. Bring it onto the sheet while
+  // the main composition is folded so it stays an independent preview.
   await button("Assets").click();
   await button("Link Stay for dinner").click();
   await card("asset3").waitFor();

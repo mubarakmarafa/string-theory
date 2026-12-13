@@ -35,6 +35,7 @@ import "./composition-section.css";
 
 export type TrackControls = Omit<
   ComponentProps<typeof CompositionTracks>,
+  | "closing"
   | "seconds"
   | "seek"
   | "reads"
@@ -177,6 +178,28 @@ export function CompositionSection({
   ...tracks
 }: Props) {
   const [cue, park] = useState<{ seconds: number; selecting: boolean }>();
+  // Keep the outgoing rows painted inside the shrinking frame. They lose
+  // their hit targets immediately, including when another film opens.
+  const section = useRef<HTMLDivElement>(null);
+  const [rows, showRows] = useState(open);
+  useLayoutEffect(() => {
+    if (open) return showRows(true);
+    if (!rows) return;
+    const fold = section.current?.parentElement
+      ?.getAnimations()
+      .find(
+        (a) => "transitionProperty" in a && a.transitionProperty === "height",
+      );
+    if (!fold) return showRows(false);
+    let current = true;
+    const retire = () => {
+      if (current) showRows(false);
+    };
+    void fold.finished.then(retire, retire);
+    return () => {
+      current = false;
+    };
+  }, [open, rows]);
   const { name, id, duration } = asset;
   const playing = player.playing === id || (open && player.playing === "board");
   const t =
@@ -231,6 +254,7 @@ export function CompositionSection({
     : foldedSize(asset).height - header - inset;
   return (
     <div
+      ref={section}
       className="reel"
       style={
         {
@@ -358,10 +382,11 @@ export function CompositionSection({
           )}
         </div>
       </div>
-      {open && (
+      {(open || rows) && (
         <CompositionTracks
           {...tracks}
-          board={board}
+          closing={!open}
+          board={open ? board : content}
           resolve={resolve}
           picked={picked}
           focus={focus}

@@ -159,10 +159,15 @@
 }
 /* Reveal each row only as the expanding shell makes room. Allow the
    retiming bubble to extend past either end of the ruler during a drag. */
-.reel > .composition-tracks:not([data-edit]) {
+.reel > .track-face:not([data-edit]) {
   min-height: 0;
   overflow: clip;
   overflow-clip-margin: var(--tracks-gap);
+}
+.reel > .track-face[inert] {
+  opacity: 0;
+  transition: opacity 170ms ease-in;
+  overflow-clip-margin: 0;
 }
 .reel-picture {
   position: relative;

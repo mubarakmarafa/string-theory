@@ -48,6 +48,7 @@ import "./composition-tracks.css";
 export { trackHeight, trackRects } from "./trackGeometry";
 
 type Props = {
+  closing?: boolean;
   board: Board;
   resolve?: Resolve;
   timeline: boolean;
@@ -302,6 +303,7 @@ const timed = ({ row, clip }: Target) =>
   !!clip.anchor || row.role === "effects";
 
 export function CompositionTracks({
+  closing,
   board,
   resolve,
   timeline,
@@ -479,7 +481,7 @@ export function CompositionTracks({
       <button
         key={key}
         type="button"
-        data-id={idFor?.(clip.id) ?? clip.id}
+        data-id={closing ? undefined : (idFor?.(clip.id) ?? clip.id)}
         data-track-index={clip.index}
         data-muted={clip.silent || undefined}
         data-warning={!!clip.issue || undefined}
@@ -517,11 +519,12 @@ export function CompositionTracks({
   }
   return (
     <div
-      className="composition-tracks"
+      className={closing ? "track-face" : "track-face composition-tracks"}
+      inert={closing}
       role="group"
       aria-label={timeline ? "Timeline" : "Storyboard"}
       ref={(el) => {
-        if (el) views.set(el, view);
+        if (el && !closing) views.set(el, view);
       }}
       style={
         {
@@ -561,7 +564,7 @@ export function CompositionTracks({
             <div
               className="ct-row"
               key={row.role + i}
-              data-track-kind={row.kind}
+              data-track-kind={closing ? undefined : row.kind}
               data-lane={row.role}
               style={{ height: row.height }}
               role="group"
