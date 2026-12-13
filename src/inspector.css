@@ -376,8 +376,12 @@ main:has(.inspector[open]:not(.inline-inspector)) .strand {
   background: #f1f1f3;
 }
 .ask-control .ask-voice[aria-pressed="true"] {
-  color: var(--control-ink);
-  background: #ededee;
+  color: #bd2527;
+  background: #ff45451f;
+  border-radius: 50%;
+}
+.ask-control .ask-voice[aria-pressed="true"]:not(:disabled):hover {
+  background: #ff454530;
 }
 .ask-voice[aria-pressed="true"] svg {
   width: 12px;
