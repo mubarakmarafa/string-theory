@@ -39,11 +39,14 @@ export function useWorkspace(
     );
   }, [pages, active]);
   const resolve = useCallback((id: string) => pages[id]?.board, [pages]);
-  const first = useRef(pages);
+  // The first visit should not write a demo. An undo back to that same
+  // object does need to replace the previously saved edit.
+  const persisted = useRef(pages);
   useEffect(() => {
-    if (first.current === pages) return;
+    if (persisted.current === pages) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(pages));
+      persisted.current = pages;
     } catch {
       notice(
         "Storage is full or unavailable. Changes will last until you close this tab.",

@@ -319,7 +319,7 @@ export function Strand(props: Props) {
                 ? [destination]
                 : [];
           const key = ids.join(" ");
-          const wrap = anchored || !!hovering;
+          const wrap = anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
             string.gap,

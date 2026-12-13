@@ -20,11 +20,13 @@ export function ToolShelf({
   phase,
   state,
   written,
+  avoid,
   children,
 }: {
   phase: Phase;
   state: string;
   written: boolean;
+  avoid?: string;
   children: ReactNode;
 }) {
   const body = useRef<HTMLDivElement>(null);
@@ -34,12 +36,56 @@ export function ToolShelf({
     const measure = () => {
       dock.style.width = content.offsetWidth + "px";
       dock.style.height = content.offsetHeight + "px";
+      // Leave the whole row reachable while the user is correcting a match.
+      // Measure the final content, independent of the shell's animation.
+      dock.style.removeProperty("--shelf-shift");
+      dock.style.removeProperty("--shelf-lift");
+      if (!avoid) return;
+      const target = document.querySelector(
+        `.surface [data-id="${CSS.escape(avoid)}"]`,
+      );
+      const row = (
+        target?.closest(".ct-row") ?? target
+      )?.getBoundingClientRect();
+      const bounds = target?.closest(".surface")?.getBoundingClientRect();
+      if (!row || !bounds) return;
+      const gap = 16,
+        width = content.offsetWidth,
+        height = content.offsetHeight;
+      const bottom = dock.getBoundingClientRect().bottom;
+      const center = (bounds.left + bounds.right) / 2;
+      if (
+        row.bottom + gap < bottom - height ||
+        row.right + gap < center - width / 2 ||
+        row.left - gap > center + width / 2
+      )
+        return;
+      const rightSpace = bounds.right - row.right,
+        leftSpace = row.left - bounds.left;
+      if (Math.max(leftSpace, rightSpace) >= width + gap * 2) {
+        const x =
+          rightSpace > leftSpace
+            ? row.right + gap + width / 2
+            : row.left - gap - width / 2;
+        dock.style.setProperty("--shelf-shift", x - center + "px");
+        dock.style.setProperty("--shelf-lift", "52px");
+      } else if (row.top - bounds.top > height + gap * 2) {
+        dock.style.setProperty("--shelf-lift", bottom - row.top + gap + "px");
+      } else {
+        const side = (row.left + row.right) / 2 < center ? 1 : -1;
+        dock.style.setProperty(
+          "--shelf-shift",
+          side * Math.max(0, (bounds.width - width) / 2 - gap) + "px",
+        );
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(content);
+    const surface = document.querySelector(".surface");
+    if (surface && avoid) observer.observe(surface);
     return () => observer.disconnect();
-  }, []);
+  }, [avoid]);
   return (
     <div
       className={"dock " + phase}

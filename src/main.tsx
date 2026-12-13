@@ -1488,7 +1488,7 @@ function Studio({
       submitted
         .map(
           (m) =>
-            m.through
+            (m.kind === "link" && m.from && m.to ? [m.from, m.to] : m.through)
               .map((id) => describe(board, id))
               .join(m.kind === "link" ? " → " : ", ") ||
             m.shape ||
@@ -2203,7 +2203,7 @@ function Studio({
               )}
             <Board
               key={current}
-              board={tentative?.board ?? board}
+              board={board}
               expanded={source?.id}
               rects={rects}
               tracks={{
@@ -2428,7 +2428,12 @@ function Studio({
       >
         <CircleHelp />
       </button>
-      <ToolShelf phase={phase} state={dockState()} written={writtenReply}>
+      <ToolShelf
+        avoid={review && match?.kind === "link" ? match.to : undefined}
+        phase={phase}
+        state={dockState()}
+        written={writtenReply}
+      >
         {idle ? (
           <div className="tool-row home-tools">
             <button

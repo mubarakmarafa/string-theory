@@ -8,8 +8,8 @@ main {
   --morph: 210ms cubic-bezier(0.2, 0.82, 0.22, 1);
   position: fixed;
   z-index: 6;
-  bottom: calc(var(--canvas-inset) + 18px);
-  left: var(--shelf-x);
+  bottom: calc(var(--canvas-inset) + 18px + var(--shelf-lift, 0px));
+  left: calc(var(--shelf-x) + var(--shelf-shift, 0px));
   transform: translateX(-50%);
   width: 240px;
   height: 60px;
