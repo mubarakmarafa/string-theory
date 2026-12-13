@@ -132,3 +132,71 @@ I asked for a [Golden Hour slider](../inspector/custom.png) to warm the picture 
 I went a little too far hiding things. After joining two clips, I had to turn the new card over just to hear the cut. The voice cards already played where they sat. I gave the duration on the picture the same job. I’m using that as a test for what earns a place on the front.
 
 [Inside the card](../inspector.md) · [Playing the cut](../canvas-playback.md) · [The inspector](https://github.com/mubarakmarafa/string-theory/pull/9) · [Playback on the front](https://github.com/mubarakmarafa/string-theory/pull/11)
+
+### The picture at nine seconds
+
+> remember that it would be a human doing this.
+
+I’d been testing whether the agent could join two shots. I wanted to know what would happen if I watched the cut, paused on a picture and asked for a little more warmth.
+
+I put the bubbles first and the can second, the reverse of their order on the board. At nine seconds I was looking at the can. The agent knew the names of both shots and had to ask which one I meant.
+
+![The joined clip holds on the can above the two sources, which sit in the opposite order](../workflows/held-frame.png)
+
+I wondered if I needed to send a screenshot. The player already knew exactly where I was. I started passing the time on the card, the visible picture and the audible source. The last two can differ when the sound comes in early.
+
+The next edit warmed the right shot. Then the player jumped back to the opening poster, hiding the change I’d asked for. I made the frame hold through the edit, undo and redo. I’d have called that a pass if I’d stopped at the agent’s answer.
+
+I tried ten multi-step edits, then three I’d saved until the first ten worked. Six of the ten and one of the three worked first time. All thirteen reached the intended board state after fixes. Those were scripted sessions with real editing calls, fixed transcripts for repeatable gestures and separate checks with recorded speech. I’m still looking for directions I wouldn’t think to put in a test.
+
+My favourite was the sign-off. I wanted to keep the original and flip back and forth to a drier take. The first reply offered to replace it. Once I had a switch, I could keep the original and keep pushing the other one. “Yep. It’s orange.” became “Orange.”
+
+[All thirteen attempts and what broke](../creative-workflows.md) · [The one-word take](../workflows/alternate.png) · [Changes to the agent and player](https://github.com/mubarakmarafa/string-theory/pull/12)
+
+## 13 December 2026
+
+### Going inside the ad
+
+> now i sort of understand why there's a play ad button at the top right.
+
+I’d been looking at four shots and four lines. It finally clicked that the whole board was the inside of one thing. If I stepped out, what would I be holding?
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../workspace/sections.png">
+  <img src="media/inside.gif" alt="One playable ad opens into a board of shots and voice lines, then closes back into a single card.">
+</picture>
+
+*The same spot from outside and in. I can play it in either place.*
+
+That gave me somewhere to put a second cut. I can borrow a shot from the library and change my copy. If I bring over a whole composition, it stays linked. I can fix an opening once and hear the change everywhere I’ve used it.
+
+Inside, I’d been able to move a shot right over the heading **Shots** without changing the ad. I turned the heading and the row into a section. Now where I drop something matters. Inside the section it plays. Outside, I can leave an idea lying around without deciding to use it.
+
+[The two levels and the library](../workspace.md) · [Opening an asset](https://github.com/mubarakmarafa/string-theory/pull/13)
+
+### The sentence went with it
+
+> What is linking both?
+
+I took the can out of the cut. The board lost seven seconds and a voice card came along for the ride.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../workspace/aside.png">
+  <img src="media/set-aside.gif" alt="The can and Line 2 move out of their sections. As the can goes back, the other pictures part to show the drop position.">
+</picture>
+
+*Watch the second line. The can is the only shot using it here.*
+
+The picture cues the read. I like that the first word follows the shot when I move it. I’m less convinced the last word owes that shot anything.
+
+I started again with three two-second pictures and one sentence. The draft asked for seven and a half seconds. The actual recording was under four. I let the read carry through the cuts and put **Start on** and **Finish by** behind the voice card. By default the next read, a linked composition or the end of the cut sets the limit.
+
+| Where the sentence can run | Where the music gets quieter |
+| --- | --- |
+| ![A read starts on the grove with four and a half seconds across three pictures in this shorter timing test](../mix/line-timing.png) | ![The music inspector shows a dip under the second read alone](../mix/mix-live.png) |
+
+I’m trying to keep time near the decision that needs it. To lower music under a particular voice, I turn over the music card and listen while I adjust the dip. To move a badge clear of the lettering on the can in one vertical cut, I change its position on that version. The other sizes keep their own placement.
+
+I’m curious how far I can get with these little slices of time before I want to see them all together.
+
+[Voice and music](../mix.md) · [Graphics and linked versions](../formats.md) · [Three frames of the same edit](../formats/formats.png)
