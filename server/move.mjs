@@ -1,3 +1,5 @@
+import { visibleCards } from "../src/grounding.mjs";
+
 const sides = ["left", "right", "above", "below"];
 const nudge = { type: "integer", minimum: -2000, maximum: 2000 };
 const gap = { type: "integer", minimum: 0, maximum: 500 };
@@ -21,7 +23,7 @@ export const moveTool = {
   function: {
     name: "move",
     description:
-      "Move board cards together without changing the ad. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
+      "Move board cards together. Cards can snap into or out of playback sections. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
     strict: true,
     parameters: {
       type: "object",
@@ -70,7 +72,7 @@ export function moveCards(
   { board, marks = [], layout = {}, offsets = {} },
   args,
 ) {
-  const cards = [...board.shots, ...board.lines, ...(board.cuts ?? [])];
+  const cards = visibleCards(board);
   const names = new Map(cards.map(({ id, name }) => [id, name]));
   const known = (id) => validId(id) && names.has(id);
   const { ids, relation, anchor, dx, dy, gap: space } = args ?? {};

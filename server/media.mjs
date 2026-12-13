@@ -67,6 +67,12 @@ export const voiceTool = mediaTool(
   voice,
   "line",
 );
+export const musicTool = mediaTool(
+  "mix_music",
+  "Change the volume of one music card. Use 0 for silence or 1 for full volume.",
+  { volume: voice.volume },
+  "music",
+);
 export const clipTool = mediaTool(
   "edit_cut",
   "Trim a joined video around the picture edit or fade the sound at either outer edge. The existing picture join stays fixed in source footage. The saved settings are adjustable. Never use for crossfade between sources.",
@@ -96,6 +102,26 @@ function differences(fields, current) {
   return Object.fromEntries(
     Object.entries(fields).filter(([key, value]) => !same(current[key], value)),
   );
+}
+
+export function mixMusic(input, args) {
+  const { board } = input;
+  const target = board.music?.find((m) => m.id === args?.target);
+  if (!target || !editable(input, target.id))
+    return ask("Which music card should I adjust?");
+  const changes = requested({ volume: voice.volume }, args, target);
+  if (!changes) return ask("What volume should I use for the music?");
+  const report =
+    target.name + " at " + Math.round(changes.volume * 100) + "% volume.";
+  if (changes.volume === target.volume) return { board, report, changed: [] };
+  return {
+    board: {
+      ...board,
+      music: board.music.map((m) => (m === target ? { ...m, ...changes } : m)),
+    },
+    changed: [target.id],
+    report,
+  };
 }
 
 function syncDial(dial, changes, sound) {

@@ -1,4 +1,4 @@
-import { cutTiming, shotDuration, timings } from "./timing.mjs";
+import { cutTiming, shotDuration, program } from "./timing.mjs";
 
 // Descriptions travel with the prepared footage when two slots trade places.
 export const footage = [
@@ -7,6 +7,28 @@ export const footage = [
   "A slice of orange in fizzy bubbles",
   "A Sola can on the coast by the sea",
 ];
+
+// Imported cuts can bring private source dependencies. Their visible face
+// is the cut. Only that card can be picked, moved or named as a target.
+/** @param {import("./model").Board} board */
+export function visibleCards(board) {
+  return [
+    ...board.shots.filter((s) => !s.hidden),
+    ...board.lines,
+    ...(board.cuts ?? []),
+    ...(board.assets ?? []),
+    ...(board.notes ?? []),
+    ...(board.music ?? []),
+  ];
+}
+
+export function voiceTargets(board) {
+  const track = board.sections?.find((s) => s.kind === "shots");
+  return [
+    ...board.shots.filter((s) => !s.hidden),
+    ...(board.cuts ?? []).filter((cut) => track?.items.includes(cut.id)),
+  ];
+}
 
 function box(rect) {
   if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite))
@@ -56,30 +78,35 @@ export function frameAt(board, playhead) {
   if (!playhead || !Number.isFinite(playhead.seconds) || playhead.seconds < 0)
     return;
   const { id, seconds: at } = playhead;
-  const cut = board.cuts?.find((c) => c.id === id);
-  let picture = id,
-    sound = id,
-    local = at;
+  const cue =
+    id === "board"
+      ? program(board).cues.find((c) => c.start <= at && at < c.end)
+      : undefined;
+  if (id === "board" && !cue) return;
+  const target = cue?.id ?? id;
+  const elapsed = at - (cue?.start ?? 0);
+  const cut = board.cuts?.find((c) => c.id === target);
+  const linked = board.assets?.find((a) => a.id === target);
+  let picture = target,
+    sound = cue?.line ?? target,
+    local = elapsed;
   if (cut) {
     const { start, split, end } = cutTiming(board, cut);
-    if (!(at <= end)) return;
-    picture = at < split ? cut.first : cut.second;
-    local = at < split ? at + start : at - split;
-    sound = at < split + cut.offset ? cut.first : cut.second;
-  } else if (id === "board") {
-    if (at >= timings.at(-1)) return;
-    const index = timings.findLastIndex((time) => at >= time);
-    picture = board.shots[index].id;
-    sound = board.shots[index].line;
-    local = at - timings[index];
-  } else if (!(at <= shotDuration(board, id))) return;
-  const shot = board.shots.find((s) => s.id === picture);
-  if (shot)
+    if (!(elapsed <= end)) return;
+    picture = elapsed < split ? cut.first : cut.second;
+    local = elapsed < split ? elapsed + start : elapsed - split;
+    sound = elapsed < split + cut.offset ? cut.first : cut.second;
+  } else if (linked) {
+    if (!(elapsed < linked.duration)) return;
+  } else if (!(elapsed <= shotDuration(board, target))) return;
+  const face = linked ?? board.shots.find((s) => s.id === picture);
+  if (face && (!face.hidden || cut))
     return {
       card: id,
+      ...(cue && { cue: target, voice: cue.line }),
       seconds: seconds(at),
       picture,
-      name: shot.name,
+      name: face.name,
       sourceSeconds: seconds(local),
       sound,
     };
@@ -87,11 +114,20 @@ export function frameAt(board, playhead) {
 
 // Both the live conversation and the editing turn see the same cut, voices
 // and relationships. Keep the sampled programs out of the model's input.
-export function readBoard(board, layout = {}, world = layout) {
+export function readBoard(board, layout = {}, world = layout, focus = []) {
+  const { duration, cues } = program(board);
+  const at = new Map(
+    cues.map((c, i) => [c.id, { position: i + 1, cue: [c.start, c.end] }]),
+  );
+  const section = new Map(
+    board.sections?.flatMap((s) => s.items.map((id) => [id, s.kind])),
+  );
   const card = ({ id, name, dials }, type) => ({
     id,
     name,
     type,
+    section: board.sections && (section.get(id) ?? "loose"),
+    ...at.get(id),
     bounds: layout[id]?.map(Math.round),
     near: neighbors(world, id),
     controls: dials?.map(({ name, amount, samples }) => ({
@@ -102,22 +138,66 @@ export function readBoard(board, layout = {}, world = layout) {
     })),
   });
   return {
-    shots: board.shots.map((shot, index) => ({
-      ...card(shot, "shot"),
-      position: index + 1,
-      cue: [timings[index], timings[index + 1]],
-      picture: footage[shot.image],
-      line: shot.line,
-      look: shot.look,
+    title: board.title,
+    level: board.workspace ? "workspace" : "composition",
+    duration,
+    sections: board.sections?.map(({ kind, name, items }) => ({
+      kind,
+      name,
+      items,
     })),
+    assets: board.assets?.map((asset) => ({
+      ...card(asset, "asset"),
+      groupId: asset.ref,
+      description: asset.description,
+      duration: asset.duration,
+      shots: asset.count,
+      voice: asset.voice,
+    })),
+    notes: board.notes?.map((note) => ({
+      ...card(note, note.kind),
+      text: focus.includes(note.id) ? note.text : note.text.slice(0, 320),
+      truncated: !focus.includes(note.id) && note.text.length > 320,
+    })),
+    music: board.music?.map((bed) => ({
+      ...card(bed, "music"),
+      track: bed.track,
+      volume: bed.volume,
+    })),
+    shots: board.shots
+      .filter((s) => !s.hidden)
+      .map((shot) => ({
+        ...card(shot, "shot"),
+        image: shot.image,
+        duration: shotDuration(board, shot.id),
+        picture: footage[shot.image],
+        line: shot.line || null,
+        look: shot.look,
+      })),
     cuts: (board.cuts ?? []).map(({ dials, ...cut }) => ({
       ...cut,
       ...card({ ...cut, dials }, "cut"),
       timing: cutTiming(board, cut),
-      // The editor references the footage and its sound bed. Script
-      // revisions only change the voice track of the full ad.
-      audio: "Source sound only. No script or narration.",
-      voiceoverLines: [],
+      sources: [cut.first, cut.second].flatMap((id) => {
+        const source = board.shots.find((s) => s.id === id && s.hidden);
+        return source
+          ? [
+              {
+                id,
+                name: source.name,
+                picture: footage[source.image],
+                look: source.look,
+                hidden: true,
+              },
+            ]
+          : [];
+      }),
+      // A cut preview has source sound. Optional narration is only heard
+      // in the containing composition, never baked into either source.
+      audio: "Source sound only in cut preview.",
+      voiceoverLines: cues
+        .filter((c) => c.id === cut.id && c.line)
+        .map((c) => c.line),
     })),
     lines: board.lines.map((line) => ({
       ...card(line, "line"),
@@ -130,7 +210,7 @@ export function readBoard(board, layout = {}, world = layout) {
       },
       text: line.text,
       voice: ["Mara", "Leo"][line.voice],
-      usedBy: board.shots.filter((s) => s.line === line.id).map((s) => s.id),
+      usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
     })),
   };
 }

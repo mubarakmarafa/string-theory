@@ -1,3 +1,5 @@
+import { visibleCards, voiceTargets } from "../src/grounding.mjs";
+
 export const tidyTool = {
   type: "function",
   function: {
@@ -37,8 +39,9 @@ export function tidyCards(
   { board, layout = {}, offsets = {}, marks = [] },
   args,
 ) {
-  const { lines, shots, cuts = [] } = board;
-  const cards = [...lines, ...shots, ...cuts];
+  const { lines } = board;
+  const shots = voiceTargets(board);
+  const cards = visibleCards(board);
   const byId = new Map(lines.map((line) => [line.id, line]));
   const ids = args?.ids;
   if (

@@ -1,4 +1,4 @@
-import { frameAt } from "../src/grounding.mjs";
+import { frameAt, voiceTargets } from "../src/grounding.mjs";
 
 // A link can accompany an earlier selection without clearing its limits.
 // Only its endpoints count. Pairing and playback need the selection alone.
@@ -18,22 +18,34 @@ export function selectedIds(marks, { includeLinks = true } = {}) {
   return [...ids];
 }
 
+// A stationary pointer can name an object when there is no selection.
+// Let a deliberate selection take precedence over incidental visits.
+export function addressedIds(marks) {
+  const selected = selectedIds(marks);
+  if (selected) return selected;
+  const visited = new Set(
+    marks.filter((m) => m.kind === "hover").flatMap((m) => m.through),
+  );
+  return visited.size ? [...visited] : undefined;
+}
+
 // A card created earlier in this turn can receive controls immediately.
 export function editable(input, id, created) {
+  if (input.board.shots.some((s) => s.hidden && s.id === id)) return false;
   if (input.inspector) return id === input.inspector;
   if (created && id === created) return true;
   const ids = selectedIds(input.marks);
   return (
     !ids ||
     ids.includes(id) ||
-    input.board.shots.some((s) => ids.includes(s.id) && s.line === id)
+    voiceTargets(input.board).some((s) => ids.includes(s.id) && s.line === id)
   );
 }
 
 export function activeFrame(input) {
   const frame = frameAt(input.board, input.playhead);
   if (!frame) return;
-  const target = frame.card === "board" ? frame.picture : frame.card;
+  const target = frame.cue ?? frame.card;
   return selectedIds(input.marks, { includeLinks: false })?.includes(target)
     ? frame
     : undefined;
@@ -43,11 +55,9 @@ export function activeFrame(input) {
 // of them. Pointing at one shot should never change another by surprise.
 export function voiceScope(input, id) {
   if (input.inspector) return;
-  const picked =
-    selectedIds(input.marks) ??
-    input.marks.filter((m) => m.kind === "hover").flatMap((m) => m.through);
-  if (!picked.length || picked.includes(id)) return;
-  const uses = input.board.shots.filter((s) => s.line === id);
+  const picked = addressedIds(input.marks);
+  if (!picked?.length || picked.includes(id)) return;
+  const uses = voiceTargets(input.board).filter((s) => s.line === id);
   const other = uses.find((s) => !picked.includes(s.id));
   if (other && uses.some((s) => picked.includes(s.id))) {
     const line = input.board.lines.find((l) => l.id === id);
