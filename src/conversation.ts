@@ -1,10 +1,94 @@
+export type VoicePolicy = {
+  conversation: boolean;
+  voice: number;
+  pace: number;
+};
+
+export const quiet: VoicePolicy = { conversation: false, voice: 0, pace: 1 };
+export const speechPace = (pace: number) =>
+  Number.isFinite(pace) ? Math.min(1.25, Math.max(0.75, pace)) : 1;
+
+type Output = {
+  play(data: string): void;
+  interrupt(): void;
+  complete?(): void;
+};
+
+// A call can begin and end inside one dictation. A separate controller
+// lets captions carry on when the caller hangs up or changes speakers.
+export function callChannel(
+  connect: (
+    voice: number,
+    signal: AbortSignal,
+  ) => Promise<{ url: string; secret?: string }>,
+  context: () => string,
+  audio: Output & { pace(rate: number): void; flush(): Promise<void> },
+  onReply: (text: string) => void,
+  offline: (lost: boolean) => void,
+) {
+  let voice: number | undefined;
+  let request: AbortController | undefined;
+  let peer: ReturnType<typeof conversation> | undefined;
+  let accepting = false;
+  const queue: string[] = [];
+
+  function disconnect() {
+    request?.abort();
+    request = undefined;
+    accepting = false;
+    queue.length = 0;
+    peer?.close();
+    peer = undefined;
+  }
+
+  function configure(policy: VoicePolicy) {
+    const next = policy.conversation ? policy.voice : undefined;
+    audio.pace(speechPace(policy.pace));
+    if (next === voice) return;
+    disconnect();
+    voice = next;
+    onReply("");
+    offline(false);
+    if (voice === undefined) return;
+    request = new AbortController();
+    const { signal } = request;
+    const fail = () => {
+      if (signal.aborted) return;
+      disconnect();
+      offline(true);
+    };
+    // Any partial frame from before pickup belongs to captions alone.
+    void audio.flush().then(() => {
+      if (!signal.aborted) accepting = true;
+    }, fail);
+    void connect(voice, signal)
+      .then(({ url, secret }) => {
+        if (signal.aborted) return;
+        if (!url || !secret) return fail();
+        peer = conversation(url, secret, context, audio, onReply, fail);
+        queue.splice(0).forEach(peer.push);
+      })
+      .catch(fail);
+  }
+
+  return {
+    configure,
+    close: disconnect,
+    push(data: string) {
+      if (!accepting) return;
+      if (peer) peer.push(data);
+      else if (queue.length < 100) queue.push(data);
+    },
+  };
+}
+
 // The session owns turn detection and reply generation. This channel only
 // streams speech and board context. It has no command or editing callbacks.
 export function conversation(
   url: string,
   secret: string,
   context: () => string,
-  audio: { play(data: string): void; interrupt(): void },
+  audio: Output,
   onReply: (text: string) => void,
   onFailure: () => void,
 ) {
@@ -106,6 +190,10 @@ export function conversation(
         case "response.audio.delta":
           if (event.delta) audio.play(event.delta);
           break;
+        case "response.output_audio.done":
+        case "response.audio.done":
+          audio.complete?.();
+          break;
         case "response.output_audio_transcript.delta":
         case "response.audio_transcript.delta":
           if (event.delta) onReply((reply += event.delta));
@@ -121,7 +209,7 @@ export function conversation(
           if (event.response.status === "cancelled") {
             audio.interrupt();
             onReply("");
-          }
+          } else audio.complete?.();
           break;
       }
     } catch {

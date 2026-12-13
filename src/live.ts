@@ -1,6 +1,6 @@
 import { liveAudio } from "./liveAudio";
 import { captions } from "./captions";
-import { conversation } from "./conversation";
+import { callChannel, quiet, type VoicePolicy } from "./conversation";
 import type { Speech } from "./model";
 
 export function liveTake(
@@ -8,12 +8,14 @@ export function liveTake(
   session: (
     action: string,
     signal: AbortSignal,
+    voice?: number,
   ) => Promise<{ url: string; secret?: string }>,
   context: () => string,
   onText: (text: string) => void,
   onReply: (text: string) => void,
-  onUnavailable: () => void,
+  onUnavailable: (lost: boolean) => void,
   onCaptionLoss: () => void,
+  policy: VoicePolicy = quiet,
 ) {
   let closed = false,
     stopping = false,
@@ -23,28 +25,39 @@ export function liveTake(
   const controller = new AbortController();
   const signal = controller.signal;
   let reader: ReturnType<typeof captions> | undefined,
-    chat: ReturnType<typeof conversation> | undefined;
-  const earlyText: string[] = [],
-    earlyVoice: string[] = [];
+    chat: ReturnType<typeof callChannel>;
+  const earlyText: string[] = [];
   const audio = liveAudio(stream, (data) => {
     if (reader) reader.push(data);
     else if (earlyText.length < 100) earlyText.push(data);
-    if (!stopping) {
-      if (chat) chat.push(data);
-      else if (earlyVoice.length < 100) earlyVoice.push(data);
-    }
+    if (!stopping) chat.push(data);
   });
+  chat = callChannel(
+    async (voice, signal) => {
+      const [, sessionInfo] = await Promise.all([
+        audio.ready,
+        session("voiceSession", signal, voice),
+      ]);
+      return sessionInfo;
+    },
+    context,
+    audio,
+    answer,
+    onUnavailable,
+  );
+  function configure(options: VoicePolicy) {
+    if (!closed && !stopping) chat.configure(options);
+  }
+  configure(policy);
 
   function close() {
+    if (closed) return;
     closed = true;
     controller.abort();
-    chat?.close();
+    chat.close();
     reader?.close();
     audio.close();
-    earlyText.length = earlyVoice.length = 0;
-  }
-  function unavailable() {
-    if (!closed && !stopping) onUnavailable();
+    earlyText.length = 0;
   }
   function answer(text: string) {
     if (closed || stopping) return;
@@ -87,25 +100,21 @@ export function liveTake(
       captionLoss();
       return undefined;
     });
-  void Promise.all([audio.ready, session("voiceSession", signal)])
-    .then(([, { url, secret }]) => {
-      if (closed || stopping) return;
-      if (!url || !secret) return unavailable();
-      chat = conversation(url, secret, context, audio, answer, unavailable);
-      earlyVoice.splice(0).forEach(chat.push);
-    })
-    .catch(unavailable);
   async function finish() {
     stopping = true;
-    chat?.close();
+    chat.close();
     try {
       await audio.flush();
       audio.close();
+      if (audio.silent && !transcript.trim()) return { text: "", words: [] };
+      // A release during worklet startup can leave a short local recording
+      // but no wire audio. The caption server has nothing to acknowledge.
+      if (!audio.captured && !transcript.trim()) return;
       const source = await listening;
       return await source?.finish().catch(() => undefined);
     } finally {
       close();
     }
   }
-  return { audio, close, finish, replies };
+  return { audio, configure, close, finish, replies };
 }

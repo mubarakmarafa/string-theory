@@ -8,6 +8,7 @@ const ids = [
   "JBFqnCBsd6RMkjVDRZzb",
   "pFZP5JQG7iQjIQuC4Bku",
 ];
+const speaker = (voice) => (Number.isInteger(voice) && ids[voice]) || ids[0];
 const json = (res, status, body) => {
   res.writeHead(status, {
     "Content-Type": "application/json",
@@ -93,7 +94,7 @@ export default async function studio(req, res) {
                           eagerness: "medium",
                         },
                       },
-                      output: { voice: ids[0] },
+                      output: { voice: speaker(body.voice) },
                     },
                   },
                 },
@@ -175,8 +176,7 @@ export default async function studio(req, res) {
     ) {
       headers["Content-Type"] = "application/json";
       const result = await call(
-        "/text-to-speech/" +
-          ((Number.isInteger(body.voice) && ids[body.voice]) || ids[0]),
+        "/text-to-speech/" + speaker(body.voice),
         JSON.stringify({ text: body.text, model_id: env.SPEECH_MODEL }),
       );
       if (!result.ok) throw Error("Speech returned " + result.status);

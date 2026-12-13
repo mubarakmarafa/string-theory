@@ -1,0 +1,41 @@
+.call-orb {
+  --call-energy: 0;
+  display: grid;
+  grid-template: 36px / 36px;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+}
+.call-orb > canvas {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.call-orb[data-gpu] > canvas {
+  visibility: visible;
+}
+.call-orb:not([data-gpu])::before {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 32% 26%, #fff 0%, transparent 30%),
+    radial-gradient(ellipse at 80% 92%, #bbb 4%, transparent 33%),
+    radial-gradient(
+      ellipse at 76% 106%,
+      #292929 34%,
+      #f6f6f6 44%,
+      transparent 61%
+    ),
+    linear-gradient(125deg, #c9c9c9, #555 40%, #bbb 58%, #333);
+  box-shadow: inset 0 0 3px 0 #fffc;
+  transform: scale(calc(0.84 + var(--call-energy) * 0.115));
+  filter: brightness(calc(1 + var(--call-energy) * 0.42));
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-orb:not([data-gpu])::before {
+    transform: scale(0.88);
+  }
+}

@@ -1,4 +1,5 @@
 import microphoneURL from "./microphone.worklet.js?url&no-inline";
+import { SpeechPace } from "./speechPace";
 
 const rate = 24_000;
 const frameSize = rate * 0.08;
@@ -16,7 +17,11 @@ export function liveAudio(
   let finishFlush: (() => void) | undefined;
   let flushing: Promise<void> | undefined;
   const sources = new Set<AudioBufferSourceNode>();
+  const speech = new SpeechPace();
   const samples = new Float32Array(1024);
+  let pace = 1,
+    received = false,
+    audible = false;
   let start = 0,
     end = 0,
     remainder = "";
@@ -42,6 +47,15 @@ export function liveAudio(
     capture.port.onmessage = ({ data }: MessageEvent<ArrayBuffer | null>) => {
       if (closed) return;
       if (data === null) return finishFlush?.();
+      if (!audible && data.byteLength) {
+        // A muted input should never turn a silent mark into a speculative
+        // transcription. Leave genuinely quiet voices to the recognizer.
+        const pcm = new Int16Array(data);
+        received = true;
+        let power = 0;
+        for (const value of pcm) power += value * value;
+        audible = power / pcm.length > 8 * 8;
+      }
       onFrame(btoa(String.fromCharCode(...new Uint8Array(data))));
     };
     input.connect(capture);
@@ -69,12 +83,18 @@ export function liveAudio(
     const count = Math.floor(bytes.length / 2);
     remainder = bytes.slice(count * 2);
     if (!count) return;
-    const buffer = context.createBuffer(1, count, rate);
-    const channel = buffer.getChannelData(0);
+    const channel = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       const pcm = bytes.charCodeAt(i * 2) | (bytes.charCodeAt(i * 2 + 1) << 8);
       channel[i] = (pcm >= 32768 ? pcm - 65536 : pcm) / 32768;
     }
+    schedule(speech.push(channel, pace));
+  }
+
+  function schedule(channel: Float32Array) {
+    if (closed || !channel.length) return;
+    const buffer = context.createBuffer(1, channel.length, rate);
+    buffer.getChannelData(0).set(channel);
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(output);
@@ -86,7 +106,7 @@ export function liveAudio(
     // Allow for network jitter once, then schedule adjacent chunks on the
     // audio clock so a busy animation frame cannot leave gaps in a word.
     const now = context.currentTime;
-    if (end <= now) start = end = now + 0.025;
+    if (end <= now) start = end = now + (pace > 1 ? 0.065 : 0.025);
     source.start(end);
     end += buffer.duration;
   }
@@ -98,6 +118,7 @@ export function liveAudio(
       source.disconnect();
     }
     sources.clear();
+    speech.finish();
     start = end = 0;
     remainder = "";
   }
@@ -130,8 +151,21 @@ export function liveAudio(
       }),
     flush,
     play,
+    pace(value: number) {
+      pace = value;
+    },
+    complete() {
+      schedule(speech.finish());
+      remainder = "";
+    },
     interrupt,
     close,
+    get captured() {
+      return received;
+    },
+    get silent() {
+      return received && !audible;
+    },
     get speaking() {
       return (
         !closed &&
