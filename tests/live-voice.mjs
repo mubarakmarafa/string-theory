@@ -238,7 +238,8 @@ async function check(width, height) {
   await save("idle");
   await page.locator('[data-id="line2"]').click();
   await page.mouse.move(45, 130);
-  await page.locator('.strand[data-orbit="line2"]').waitFor();
+  await page.locator('[data-id="line2"][aria-pressed="true"]').waitFor();
+  assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
   await save("selection");
 
   // Stopping explicitly leaves a reviewable transcript without sending it.

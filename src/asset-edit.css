@@ -1,0 +1,56 @@
+.asset-body .art-playback input {
+  margin: 0 6px 0 0;
+  padding: 0;
+  height: 24px;
+}
+.asset-body .art-playback span {
+  min-width: 14ch;
+  text-align: right;
+  white-space: nowrap;
+}
+.asset-body .parameters,
+.asset-body .asset-brief {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--ws-type);
+}
+.asset-body .asset-brief,
+.asset-body textarea {
+  flex: 1;
+}
+.asset-body .asset-brief > span {
+  display: flex;
+  justify-content: space-between;
+}
+.asset-body .parameters :is(input, textarea) {
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: var(--ws-radius);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 450;
+  resize: none;
+}
+.asset-body .parameters :is(input, textarea):focus {
+  border-color: transparent;
+  outline: none;
+  box-shadow: var(--ws-focus);
+}
+.asset-body small,
+.asset-body ::placeholder {
+  color: var(--muted);
+}
+.asset-body .parameters .quote {
+  display: flex;
+  align-items: start;
+  gap: 7px;
+  text-wrap: balance;
+}
+.asset-body .parameters .quote svg {
+  width: 15px;
+}
+.asset-body .shared-open {
+  align-self: start;
+  padding-inline: 10px;
+  background: var(--ws-subtle);
+}

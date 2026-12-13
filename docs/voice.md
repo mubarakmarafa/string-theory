@@ -6,6 +6,8 @@ I selected Line 2 and asked for a deeper voice. The first few words appeared at 
 
 ![The string vibrates around Line 2 while the bottom bar shows the first few words](voice/listening.png)
 
+I can also hold **S** to pick up the string and speak in one gesture. Releasing it keeps the words in the plan. A tap puts the string away. Only **Enter** or the send button asks for the edit. I’m trying 230 ms to distinguish a hold from a tap.
+
 ## Two voices, one set of controls
 
 The agent suggested Leo for Line 2. I could interrupt it and say “actually, keep the original voice.” I wanted the pause before “actually” to be mine. A pause lets the agent answer. Only Enter lets it edit.

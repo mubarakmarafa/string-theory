@@ -2,7 +2,7 @@
 
 I was looking at four shots and four lines of copy. The button in the corner said **Play ad**. It took a moment to realise I was already inside a single ad. Where would I put a second version?
 
-I gave the ad a card of its own. I can play it, put another version beside it and listen to them in turn. Double-clicking the picture or pressing **Space** with the card selected takes me inside. The breadcrumb takes me back. If I opened the library and made the canvas narrower, the workspace fits the cards to the space I have left.
+I gave the ad a card of its own. I can play it, put another version beside it and listen to them in turn. Double-clicking the picture or pressing **Enter** with the card selected takes me inside. **Space** lets me [look at the back](journal/README.md#where-does-space-take-me) first. The breadcrumb takes me back. If I opened the library and made the canvas narrower, the workspace fits the cards to the space I have left.
 
 ![The original summer spot beside a shorter cut, each with its own play control](workspace/versions.png)
 
@@ -55,6 +55,6 @@ This led to an interesting undo case. I created an ending, used it inside anothe
 
 A live brief asked for three silent five-second shots. The first cut had no music or speech, yet I could hear the original location sound. The draft now has an explicit source mute. I repeated the same brief, reloaded and checked all three shot previews and both complete players. They were silent for the full cut.
 
-I made a voice-only board, put it beside a music-only board and linked them into a 38-second piece. When I pressed **Space** right after making the third card, I sometimes came back to find it offscreen. Fitting it before the next keystroke fixed the return trip in Chromium and WebKit.
+I made a voice-only board, put it beside a music-only board and linked them into a 38-second piece. When I used the old **Space** shortcut to enter the third card right after making it, I sometimes came back to find it offscreen. Fitting it before the next keystroke fixed the return trip in Chromium and WebKit.
 
 I also replayed [thirteen editing sessions](creative-workflows.md) inside the new structure. Those checks use saved decisions and audio to isolate how the board interprets a plan. The [workspace browser test](../tests/workspace.mjs) covers a blank cut, individual copies, nested playback, circular links, independent undo and reload.

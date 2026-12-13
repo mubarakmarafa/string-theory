@@ -2,13 +2,13 @@
 
 I kept opening a menu by accident. Sometimes I was just moving a shot a little closer to a line. Sometimes I was halfway through picking two things. In both cases the first click put controls in front of the next thing I wanted to see.
 
-I made selection quiet. Click once to give the string a target. Keep arranging things, add a second card with Shift or press V. The only invitation to inspect lives in the existing controls.
+I made selection quiet. Click once to give the string a target. Keep arranging things, add a second card with Shift or press V. The string comes out when I press **S** or start speaking. The first study below shows how it used to wrap on click.
 
 ![The string holds First look, with the other shots still in reach](inspector/selection.png)
 
 ## Flip the work over
 
-With one card selected, press **⌘ I** or **Ctrl I**. Double-clicking the card works too. The picture travels with the turn so I can keep looking at it as I adjust it. A script card puts the words and a voice preview in the same place. **Done** keeps the whole visit as one edit. **Esc** or a second shortcut discards the draft. With reduced motion the turn becomes a fade.
+With one card selected, tap **Space**, **⌘ I** or **Ctrl I**. Double-clicking a shot works too. A whole asset has a [back of its own](journal/README.md#where-does-space-take-me). Double-clicking that card opens its board. The picture travels with the turn so I can keep looking at it as I adjust it. A script card puts the words and a voice preview in the same place. **Done** keeps the whole visit as one edit. **Esc** or a second **⌘ I** discards the draft. With reduced motion the turn becomes a fade.
 
 ![The picture, grade and assigned line on the back of a shot](inspector/shot.png)
 

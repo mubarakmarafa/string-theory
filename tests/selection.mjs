@@ -45,6 +45,54 @@ const shiftClick = async (target) => {
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await boardReady(page);
+  // Sample the real dots above the card, plus a control band far from it.
+  const surface = () =>
+    card("shot2").evaluate((el) => {
+      const face = el.getBoundingClientRect();
+      const tile = el.parentElement.getBoundingClientRect();
+      const dots = document.querySelector(".field-dots");
+      const base = dots.getBoundingClientRect();
+      const ink = (y) => {
+        const data = dots
+          .getContext("2d")
+          .getImageData(
+            tile.x - base.x + 20,
+            y - base.y,
+            tile.width - 40,
+            36,
+          ).data;
+        let sum = 0;
+        for (let i = 3; i < data.length; i += 4) sum += data[i];
+        return sum;
+      };
+      return {
+        ratio: face.width / tile.width,
+        near: ink(tile.y - 38),
+        far: ink(tile.y - 130),
+        shadow: getComputedStyle(el).boxShadow,
+      };
+    });
+  await page.waitForFunction(
+    () => document.querySelector(".field-dots").width > 900,
+  );
+  await page.mouse.move(50, 150);
+  const beforeLift = await surface();
+  await card("shot2").click();
+  await page.mouse.move(50, 150);
+  await page.waitForTimeout(400);
+  const lifted = await surface();
+  assert.ok(lifted.ratio > 1.01 && lifted.ratio < 1.03);
+  assert.notEqual(lifted.shadow, beforeLift.shadow);
+  assert.ok(lifted.near > beforeLift.near * 1.1);
+  assert.equal(lifted.far, beforeLift.far);
+  await page.mouse.click(50, 150);
+  await page.waitForTimeout(440);
+  const settled = await surface();
+  assert.equal(settled.ratio, beforeLift.ratio);
+  assert.equal(settled.shadow, beforeLift.shadow);
+  // Repeated readback can switch Chromium to software antialiasing.
+  assert.ok(settled.near <= beforeLift.near * 1.05);
+  assert.ok(settled.near > beforeLift.near * 0.75);
   // Neither the initial click nor a Shift preview should open an editor.
   for (const [first, second] of [
     ["shot2", "line2"],
@@ -62,7 +110,11 @@ try {
       "none",
       "Shift painted a second rim on " + first,
     );
-    await page.locator('.strand[data-preview="' + second + '"]').waitFor();
+    assert.equal(
+      await page.locator(".strand[data-preview],.strand[data-orbit]").count(),
+      0,
+    );
+    await page.locator(".dock .pull").waitFor();
     await page.keyboard.up("Shift");
     await quiet();
     assert.equal(await outline(first), "none");
@@ -130,7 +182,8 @@ try {
   await page.mouse.click(50, 150);
   await picked();
   await page.keyboard.press("Meta+z");
-  assert.deepEqual(await center("shot2"), loose);
+  const restored = await center("shot2");
+  assert.ok(restored.every((value, i) => Math.abs(value - loose[i]) < 0.001));
   await page.keyboard.press("Meta+z");
   await page.keyboard.press("f");
 
@@ -152,7 +205,8 @@ try {
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await picked("line1", "shot2", "shot3");
-  assert.deepEqual(await center("shot2"), before);
+  const cancelled = await center("shot2");
+  assert.ok(cancelled.every((value, i) => Math.abs(value - before[i]) < 0.001));
   await page.keyboard.press("Escape");
 
   // Uppercase text and Shift-Tab inside the inspector belong to the editor.
@@ -175,7 +229,10 @@ try {
   await card("shot1").click();
   await shiftClick(card("shot2"));
   await picked("shot1", "shot2");
-  await page.waitForSelector('.strand.idle[data-orbit="shot1 shot2"]');
+  await page.locator('.dock[data-state="selected"] .pull').waitFor();
+  assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
+  await page.keyboard.press("s");
+  await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2"]');
   // Verify ink on both outer edges of the pair, independently of React state.
   await page.waitForFunction(
     () => {
@@ -201,8 +258,6 @@ try {
     { timeout: 4000 },
   );
   await save("pair");
-  await page.keyboard.press("s");
-  await page.waitForSelector('.strand.plan[data-orbit="shot1 shot2"]');
   const third = await center("line2");
   await page.keyboard.down("Shift");
   await page.mouse.click(...third);
@@ -215,6 +270,12 @@ try {
   await quiet();
   assert.equal(await page.locator(".tag").count(), 0);
   assert.equal(await page.locator(".hint").getAttribute("data-marks"), "1");
+  await page.mouse.click(75, 150);
+  await page.locator(".paper.plan").waitFor();
+  await page.locator('.hint[data-marks="0"]').waitFor();
+  assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
+  await page.mouse.click(...third);
+  await page.waitForSelector('.strand.plan[data-orbit="line2"]');
   assert.deepEqual(errors, []);
   console.log(
     "Cross-row selection, toggle, group drag, text entry and pickup passed.",

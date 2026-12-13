@@ -6,6 +6,8 @@ I kept coming back to one rule.
 
 > A free string follows your attention. An occupied string follows your decisions.
 
+[I separated pickup from selection](journal/README.md#when-i-just-want-to-move-a-card) after trying this. To repeat the examples below, pick up the string with **S** first. The captures show an earlier ink colour.
+
 ## Before a click
 
 Every card casts a deeper shadow on hover. A little light follows the pointer along its edge. I kept the card itself still so that its visible bounds and its hit area agree.

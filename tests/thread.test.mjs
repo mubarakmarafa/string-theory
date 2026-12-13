@@ -213,6 +213,60 @@ test("the orbit clears the dot through a turn and a burst of speech", () => {
   assert.ok(stretched);
 });
 
+test("a moving hand pays out a tail, which catches up and curls at rest", () => {
+  function sweep(dt, tuning = {}) {
+    const flight = new Traveller();
+    flight.follow({ x: 0, y: 0 });
+    const ticks = new Map();
+    for (let t = 0; t <= 2112; t += dt) {
+      const x = 0.75 * Math.max(0, Math.min(480, t - 960));
+      const path = flight.step(t, dt, { x, y: 0 }, undefined, 0, tuning);
+      ticks.set(
+        t,
+        path.map((q) => ({ x: q.x - x, y: q.y })),
+      );
+    }
+    return ticks;
+  }
+  const frames = sweep(16);
+  const moving = frames.get(1440);
+  assert.ok(moving.every((q) => q.x < -20));
+  assert.ok(moving[0].x < moving.at(-1).x - 60);
+  const reach = (path) => Math.max(...path.map((q) => Math.hypot(q.x, q.y)));
+  const stopped = [1440, 1472, 1504, 1568, 1728].map((t) =>
+    reach(frames.get(t)),
+  );
+  assert.ok(stopped[0] > 100 && stopped[1] > 80 && stopped.at(-1) < 25);
+  assert.ok(stopped.every((d, i) => !i || d < stopped[i - 1]));
+  for (const dt of [8, 32]) {
+    const other = sweep(dt);
+    for (const t of [1120, 1440, 1504, 1664]) {
+      const points = other.get(t);
+      assert.ok(frames.get(t).every((p, i) => distance(p, points[i]) < 2));
+    }
+  }
+  const fast = sweep(16, { followLag: 28 });
+  const loose = sweep(16, { followDamping: 0.55 });
+  assert.ok(reach(fast.get(1440)) < reach(moving) - 15);
+  assert.ok(reach(loose.get(1440)) < reach(moving) - 6);
+});
+
+test("a reversal folds the loose end before swinging across to the other side", () => {
+  const flight = new Traveller();
+  flight.follow({ x: 0, y: 0 });
+  let previous;
+  for (let t = 0; t <= 1920; t += 16) {
+    const x = Math.max(0, 480 - Math.abs(t - 1440)) * 0.75;
+    const path = flight.step(t, 16, { x, y: 0 }, undefined, 0);
+    if (t > 960) assert.ok(path.every((p, i) => distance(p, previous[i]) < 32));
+    previous = path;
+  }
+  assert.ok(flight.path.every((q) => q.x > 20));
+  const tip = flight.path.at(-1);
+  const next = flight.step(1936, 16, { x: 1100, y: 0 }, undefined, 0);
+  assert.ok(distance(tip, next.at(-1)) <= 49);
+});
+
 test("the radius and tail settings also work with motion reduced", () => {
   const center = { x: 90, y: 120 };
   for (const orbitRadius of [16, defaultOrbitRadius, 32]) {

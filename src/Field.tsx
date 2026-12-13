@@ -6,6 +6,7 @@ import {
 } from "surface-field";
 import FieldWorker from "surface-field/worker?worker";
 import { drawGrid, grid, type StrandTip, type View } from "./fieldGrid";
+import type { Layout } from "./useCanvas";
 import { FieldLink } from "./FieldLink";
 import type { Link } from "./fieldLinks";
 import "./field.css";
@@ -17,6 +18,8 @@ type Props = {
   camera: View;
   working: readonly string[];
   changed: readonly string[];
+  selection: string;
+  layout: Layout;
 };
 const worker = () => new FieldWorker();
 
@@ -25,6 +28,8 @@ export function Field({
   camera,
   working,
   changed,
+  selection,
+  layout,
   strand,
   links,
 }: Props) {
@@ -41,10 +46,21 @@ export function Field({
     motion.addEventListener("change", update);
     return () => motion.removeEventListener("change", update);
   }, [motion]);
-  useLayoutEffect(
-    () => drawGrid(dots.current!, pitch, minor, reduced || active, strand),
-    [pitch, minor, reduced, active, strand],
-  );
+  const field = useRef<ReturnType<typeof drawGrid>>(undefined);
+  useLayoutEffect(() => {
+    const layer = drawGrid(
+      dots.current!,
+      pitch,
+      minor,
+      reduced || active,
+      strand,
+    );
+    field.current = layer;
+    return () => layer?.dispose();
+  }, [pitch, minor, reduced, active, strand]);
+  useLayoutEffect(() => {
+    field.current?.select();
+  }, [selection, layout, camera.x, camera.y, camera.zoom]);
   useEffect(() => {
     if (active) {
       setMounted(true);

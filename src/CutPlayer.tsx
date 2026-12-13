@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, Scissors } from "lucide-react";
 import { time, type Board, type Cut, type CutMix } from "./model";
+import type { usePlayer } from "./audio";
 import { lookStyle } from "./Photo";
 import { cutTiming, shotDuration } from "./timing.mjs";
 import "./cut-player.css";
@@ -366,6 +367,52 @@ export function useClip(
   return { picture, enabled, playing, state, at, split, end, player };
 }
 
+// The front of a clip and its inspector share the same playhead behaviour.
+export function useCardPreview(
+  board: Board,
+  asset: Shot | Cut,
+  player: ReturnType<typeof usePlayer>,
+) {
+  const { id, name } = asset;
+  const {
+    picture,
+    enabled,
+    playing,
+    state,
+    at,
+    end,
+    player: transport,
+  } = useClip(board, asset, player);
+  const action = playing ? "Pause" : enabled ? "Resume" : "Play";
+  const progress = enabled && (
+    <span className="clip-progress">
+      <span style={{ transform: "scaleX(" + at / end + ")" }} />
+    </span>
+  );
+  const control = (
+    <button
+      className="stamp clip-toggle"
+      data-preview-toggle
+      aria-label={action + " " + name}
+      onClick={() => {
+        if (!enabled) player.previewClip(id);
+        else if (playing) transport.current?.pause();
+        else void transport.current?.play();
+      }}
+    >
+      {state === "loading" ? (
+        <LoaderCircle className="cut-loading" />
+      ) : playing ? (
+        <Pause fill="currentColor" />
+      ) : (
+        <Play fill="currentColor" />
+      )}
+      {enabled ? Math.ceil(end - at) : +end.toFixed(2)}s
+    </button>
+  );
+  return { enabled, picture, progress, control };
+}
+
 export function CutPlayer({
   cut,
   board,
@@ -400,6 +447,7 @@ export function CutPlayer({
       <div className="cut-transport">
         <button
           type="button"
+          data-preview-toggle
           aria-label={playing ? "Pause cut" : "Play cut"}
           onClick={() =>
             playing ? player.current?.pause() : player.current?.play()

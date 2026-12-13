@@ -1,6 +1,7 @@
 import { DialRoot, DialStore, useDialKit, type DialConfig } from "dialkit";
 import type { CSSProperties } from "react";
 import controls from "dialkit/styles.css?raw";
+import { followDefaults } from "./looseStrand";
 import { defaultOrbitRadius } from "./thread";
 import "./tuning.css";
 
@@ -38,6 +39,8 @@ const settings = {
     softness: [7, 0, 40, 1],
     orbitRadius: [defaultOrbitRadius, 12, 36, 0.5],
     tail: [92, 40, 200, 1],
+    followLag: [followDefaults.lag, 24, 140, 2],
+    followDamping: [followDefaults.damping, 0.45, 1.35, 0.01],
     pace: [1, 0.2, 2.5, 0.05],
     gap: [5, 0, 32, 0.5],
     rounding: [19, 1, 80, 1],

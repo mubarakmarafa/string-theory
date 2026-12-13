@@ -49,6 +49,22 @@ async function sweep(a, b, reverse, name, ids = ["shot2", "shot3"]) {
   await page.mouse.move(...corners[0]);
   await page.mouse.down();
   await page.mouse.move(...corners[1], { steps: 16 });
+  if (!(await page.locator(".paper.plan").count())) {
+    await page.locator(".canvas-overlay .selection-box").waitFor();
+    assert.equal(await marquee.count(), 0);
+    await page.mouse.up();
+    await page
+      .locator(".canvas-overlay .selection-box")
+      .waitFor({ state: "detached" });
+    assert.deepEqual(
+      await page
+        .locator(".picked")
+        .evaluateAll((tiles) => tiles.map((el) => el.dataset.card)),
+      ids,
+    );
+    assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
+    return;
+  }
   await marquee.waitFor();
   assert.equal(await page.locator(".canvas-overlay rect").count(), 0);
   await page.waitForFunction(
@@ -104,7 +120,8 @@ try {
     await save("marquee-selection");
   }
   await page.mouse.click(55, 140);
-  await page.locator(".strand[data-orbit]").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".picked").count(), 0);
+  await page.locator('.dock[data-state="rest"]').waitFor();
 
   await key("s");
   await page.locator(".paper.plan").waitFor();

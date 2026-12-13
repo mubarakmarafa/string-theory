@@ -8,13 +8,13 @@ export const studio = [
 ].join(" ");
 
 export const navigation =
-  "Select or Shift-click, V for voice, A to draw, S for pointing, Enter to send. Double-click or Space opens an original. Cmd/Ctrl I inspects a selection. Assets brings in library material. Version makes a linked size. Undo is per board.";
+  "Select or Shift-click to group. Tap S to pick up or put away, hold S to speak, V toggles voice, A toggles drawing. Only Enter sends a plan. Space or Cmd/Ctrl I inspects one card. Double-click or Enter opens an original asset. Space-drag pans. ? shows shortcuts. Assets brings in library material. Version makes a linked size. Undo is per board.";
 
 // The editing tools depend on what is present and selected. A how-to
 // answer can also point to a control on another card or a missing track.
 export const help = [
   "For how-to answers, name the actual controls. A missing card can be added first.",
-  "Play ad or Play asset plays the whole edit with sound. The play button on a shot or cut previews that clip.",
+  "The play button beside the duration plays the entire edit with sound. The play button on a shot or cut previews that clip.",
   "Double-click a shot for Voiceover → No voiceover. To span pictures, first free the next shot of its read. Inspect the line for Timing, Start on and Finish by.",
   "Add music from Assets. In its inspector, enable Duck under voice to reveal Reduction and the line menu. Choose one line or All voiceover and check with Play mix. For one speaker or several lines, ask the agent in that inspector. It targets the matching reads.",
   "Add → Graphic places a layer. For a social size select the asset, choose Version and use Adjust on that version to reframe or move a graphic.",

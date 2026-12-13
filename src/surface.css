@@ -100,14 +100,12 @@ main .zoom {
 main .recall {
   left: calc(var(--canvas-left) + 152px);
 }
-main .help,
-main .guide {
+main .help {
   right: calc(var(--canvas-inset) + 22px);
 }
 main .guide {
-  bottom: calc(var(--utility-bottom) + 46px);
-  max-height: calc(100dvh - var(--canvas-top) - var(--utility-bottom) - 62px);
-  overflow: auto;
+  max-height: calc(100dvh - 64px);
+  overflow: hidden;
 }
 main .toast {
   top: calc(var(--canvas-top) + 16px);

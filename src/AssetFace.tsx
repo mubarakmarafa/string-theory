@@ -44,12 +44,7 @@ function face(id: string, { picked, inspect, click }: Props) {
     "aria-pressed": picked,
     "data-id": id,
     onClick: (e: React.MouseEvent) => click(id, e.detail),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && e.target === e.currentTarget) {
-        e.preventDefault();
-        inspect(id);
-      }
-    },
+    "aria-keyshortcuts": "Space Enter Shift+Enter",
     onDoubleClick: (e: React.MouseEvent) => {
       if (!e.shiftKey && !(e.target as Element).closest("button,input"))
         inspect(id);
@@ -164,7 +159,6 @@ export function AssetFace({
         data-format={asset.frame?.format}
         aria-label={asset.name}
         aria-description={brief || facts || "Empty asset"}
-        aria-keyshortcuts="Space"
         className={"composition-card" + (compact ? " compact" : "")}
       >
         <div className="composition-cover" data-cover={asset.cover}>
@@ -216,7 +210,7 @@ export function AssetFace({
           <button
             className="icon enter-asset"
             title={
-              asset.frame ? "Adjust framing (Space)" : "Open asset (Space)"
+              asset.frame ? "Adjust framing (Space)" : "Open board (Enter)"
             }
             aria-label={"Open " + asset.name}
             onClick={(e) => {
@@ -224,6 +218,11 @@ export function AssetFace({
               props.inspect(asset.id);
             }}
           >
+            {!asset.frame && !compact && (
+              <span aria-hidden>
+                Open <kbd>Enter</kbd>
+              </span>
+            )}
             {asset.frame ? <Crop /> : <ArrowUpRight />}
           </button>
         </div>

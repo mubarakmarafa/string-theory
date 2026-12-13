@@ -20,7 +20,13 @@ export function nudge(dx: number, dy: number, energy: number) {
   return { dx: dx * weight * 0.375, dy: dy * weight * 0.375, weight };
 }
 
-type Dot = ReturnType<typeof nudge> & { x: number; y: number; alpha: number };
+type Dot = ReturnType<typeof nudge> & {
+  x: number;
+  y: number;
+  alpha: number;
+  lift: number;
+  target: number;
+};
 
 export function drawGrid(
   canvas: HTMLCanvasElement,
@@ -39,6 +45,62 @@ export function drawGrid(
     energy = 0;
   let previous: { x: number; y: number; tip: boolean } | undefined;
   const opacity = (odd: boolean) => 0.168 * (odd ? minor : 1);
+  function cell(i: number, j: number) {
+    const key = i * 65536 + j;
+    let dot = touched.get(key);
+    if (!dot) {
+      dot = {
+        x: i * pitch,
+        y: j * pitch,
+        alpha: opacity(Boolean(i % 2 || j % 2)),
+        dx: 0,
+        dy: 0,
+        weight: 0,
+        lift: 0,
+        target: 0,
+      };
+      touched.set(key, dot);
+    }
+    return dot;
+  }
+  // Strengthen the actual lattice in a few rows around each face.
+  // Neighbouring cards share the strongest value, so it never stacks.
+  function select() {
+    for (const d of touched.values()) d.target = 0;
+    const faces = pane.querySelectorAll(".picked:not(.dragged) > [data-id]");
+    if (faces.length) {
+      const bounds = canvas.getBoundingClientRect();
+      const reach = 56;
+      for (const face of faces) {
+        const box = face.getBoundingClientRect();
+        const left = box.left - bounds.x,
+          top = box.top - bounds.y;
+        const right = left + box.width,
+          bottom = top + box.height;
+        const endX = Math.min(bounds.width, right + reach);
+        const endY = Math.min(bounds.height, bottom + reach);
+        for (
+          let i = Math.max(0, Math.ceil((left - reach) / pitch));
+          i * pitch <= endX;
+          i++
+        ) {
+          for (
+            let j = Math.max(0, Math.ceil((top - reach) / pitch));
+            j * pitch <= endY;
+            j++
+          ) {
+            const dx = Math.max(left - i * pitch, i * pitch - right, 0);
+            const dy = Math.max(top - j * pitch, j * pitch - bottom, 0);
+            const u = Math.hypot(dx, dy) / reach;
+            if (!u || u >= 1) continue;
+            const d = cell(i, j);
+            d.target = Math.max(d.target, (1 - u) ** 2);
+          }
+        }
+      }
+    }
+    if (touched.size) wake();
+  }
   const resize = () => {
     // Two extra cells on every edge keep the overscan hidden through a pan.
     const width = root.clientWidth + 96,
@@ -64,6 +126,7 @@ export function drawGrid(
         ctx.arc(i * pitch, j * pitch, 0.8, 0, 2 * Math.PI);
         ctx.fill();
       }
+    select();
   };
 
   function disturb(clientX: number, clientY: number, voice?: number) {
@@ -96,12 +159,7 @@ export function drawGrid(
             pull.weight <= (touched.get(key)?.weight ?? 0)
           )
             continue;
-          touched.set(key, {
-            x: i * pitch,
-            y: j * pitch,
-            alpha: opacity(Boolean(i % 2 || j % 2)),
-            ...pull,
-          });
+          Object.assign(cell(i, j), pull);
         }
     }
   }
@@ -121,25 +179,38 @@ export function drawGrid(
     }
     frame = 0;
     energy *= Math.exp(-dt / 160);
-    const tip = strand?.current;
+    const tip = !reduced && strand?.current;
     if (tip) disturb(tip.x, tip.y, tip.energy);
     const decay = Math.exp(-dt / 280);
     // Only repaint disturbed cells. A still canvas schedules no frames.
     for (const d of touched.values()) ctx.clearRect(d.x - 6, d.y - 6, 12, 12);
+    let moving = false;
     for (const [key, d] of touched) {
       d.dx *= decay;
       d.dy *= decay;
       d.weight *= decay;
-      if (Math.abs(d.dx) + Math.abs(d.dy) + d.weight < 0.035) {
+      d.lift += (d.target - d.lift) * (reduced ? 1 : 1 - Math.exp(-dt / 64));
+      if (Math.abs(d.dx) + Math.abs(d.dy) + d.weight < 0.035)
         d.dx = d.dy = d.weight = 0;
-        touched.delete(key);
-      }
-      ctx.globalAlpha = d.alpha * (1 + 1.8 * d.weight);
+      if (Math.abs(d.lift - d.target) < 0.01) d.lift = d.target;
+      if (d.weight || d.lift !== d.target) moving = true;
+      else if (!d.lift) touched.delete(key);
+      ctx.globalAlpha = d.alpha * (1 + 1.8 * d.weight + 1.2 * d.lift);
       ctx.beginPath();
-      ctx.arc(d.x + d.dx, d.y + d.dy, 0.8 + 0.4 * d.weight, 0, 2 * Math.PI);
+      ctx.arc(
+        d.x + d.dx,
+        d.y + d.dy,
+        0.8 + 0.4 * d.weight + 0.32 * d.lift,
+        0,
+        2 * Math.PI,
+      );
       ctx.fill();
     }
-    if (touched.size || tip || thread?.matches(":not(.idle),[data-returning]"))
+    if (
+      moving ||
+      tip ||
+      (!reduced && thread?.matches(":not(.idle),[data-returning]"))
+    )
       wake();
   };
   const leave = () => {
@@ -172,12 +243,15 @@ export function drawGrid(
     pane.addEventListener("pointerleave", leave);
     pane.addEventListener("wheel", leave, { passive: true });
   }
-  return () => {
-    cancelAnimationFrame(frame);
-    phase.disconnect();
-    observer.disconnect();
-    pane.removeEventListener("pointermove", move);
-    pane.removeEventListener("pointerleave", leave);
-    pane.removeEventListener("wheel", leave);
+  return {
+    select,
+    dispose() {
+      cancelAnimationFrame(frame);
+      phase.disconnect();
+      observer.disconnect();
+      pane.removeEventListener("pointermove", move);
+      pane.removeEventListener("pointerleave", leave);
+      pane.removeEventListener("wheel", leave);
+    },
   };
 }

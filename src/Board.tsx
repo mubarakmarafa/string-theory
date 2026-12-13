@@ -1,9 +1,7 @@
 import {
   AudioLines,
   Ellipsis,
-  Pause,
   Film,
-  LoaderCircle,
   Play,
   SlidersHorizontal,
   Square,
@@ -21,7 +19,7 @@ import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
 import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
-import { useClip } from "./CutPlayer";
+import { useCardPreview } from "./CutPlayer";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
 
@@ -85,21 +83,13 @@ function ClipFace({
   inspect: (id: string) => void;
 }) {
   const { id, name } = asset;
-  const {
-    picture,
-    enabled,
-    playing,
-    state,
-    at,
-    end,
-    player: transport,
-  } = useClip(board, asset, player);
-  const action = playing ? "Pause" : enabled ? "Resume" : "Play";
+  const { picture, progress, control } = useCardPreview(board, asset, player);
   return (
     <>
       <button
         className="shot"
         data-id={id}
+        aria-keyshortcuts="Space Enter Shift+Enter"
         aria-pressed={picked}
         aria-label={
           "image" in asset
@@ -124,30 +114,9 @@ function ClipFace({
             clips={player.clips}
           />
         )}
-        {enabled && (
-          <span className="clip-progress">
-            <span style={{ transform: "scaleX(" + at / end + ")" }} />
-          </span>
-        )}
+        {progress}
       </button>
-      <button
-        className="stamp clip-toggle"
-        aria-label={action + " " + name}
-        onClick={() => {
-          if (!enabled) player.previewClip(id);
-          else if (playing) transport.current?.pause();
-          else void transport.current?.play();
-        }}
-      >
-        {state === "loading" ? (
-          <LoaderCircle className="cut-loading" />
-        ) : playing ? (
-          <Pause fill="currentColor" />
-        ) : (
-          <Play fill="currentColor" />
-        )}
-        {enabled ? Math.ceil(end - at) : +end.toFixed(2)}s
-      </button>
+      {control}
     </>
   );
 }
@@ -324,7 +293,7 @@ export function Board({
           <button
             className="icon tiny"
             onClick={() => inspect(id)}
-            title="Inspect (⌘I)"
+            title="Inspect (Space)"
             aria-label={"Inspect " + name}
           >
             {"first" in asset || asset.look ? (
@@ -427,10 +396,7 @@ export function Board({
               aria-pressed={picked.includes(line.id)}
               tabIndex={0}
               role="button"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && e.target === e.currentTarget)
-                  click(line.id, 0);
-              }}
+              aria-keyshortcuts="Space Enter Shift+Enter"
               onClick={(e) => click(line.id, e.detail)}
               onDoubleClick={(e) => {
                 if (!e.shiftKey && !(e.target as Element).closest("button"))

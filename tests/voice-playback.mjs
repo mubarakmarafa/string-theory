@@ -136,7 +136,7 @@ try {
   const last = hold(fourth);
   await ad.click();
   await last.started;
-  assert.equal(await ad.innerText(), "Cancel preview");
+  assert.equal(await ad.getAttribute("aria-label"), "Cancel preview");
   assert.equal(await page.locator(".tile.current").count(), 0);
   await ad.click();
   await ad.click();

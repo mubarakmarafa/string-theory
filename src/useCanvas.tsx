@@ -388,11 +388,20 @@ export function useCanvas({
     }
     function down(e: KeyboardEvent) {
       tabbing = e.key === "Tab";
-      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       if (e.key === "Escape") {
-        const active = gesture.current;
+        const active = gesture.current || space.current !== null;
         cancel();
-        if (!active) setPicked([]);
+        if (!active && !e.repeat) {
+          if (document.activeElement?.matches("[data-id]"))
+            pane.focus({ preventScroll: true });
+          setPicked([]);
+        }
         return;
       }
       const target = e.target instanceof Element ? e.target : null;
@@ -406,6 +415,7 @@ export function useCanvas({
         return;
       if (e.key === " ") {
         if (keyboardButton && keyboardButton === target) return;
+        if (space.current !== null || gesture.current) return;
         e.preventDefault();
         space.current = performance.now();
         setHand(true);
@@ -415,7 +425,12 @@ export function useCanvas({
     function up(e: KeyboardEvent) {
       if (e.key === "Tab") tabbing = false;
       if (e.key !== " " || space.current === null) return;
-      if (performance.now() - space.current < 300 && !gesture.current) tap();
+      if (
+        performance.now() - space.current < 300 &&
+        !gesture.current &&
+        !document.querySelector("dialog[open]")
+      )
+        tap();
       space.current = null;
       setHand(false);
     }
@@ -530,7 +545,11 @@ export function useCanvas({
           g.additive || e.shiftKey ? g.previous : [],
         ),
       );
-      setPreview({ kind: "marquee", box });
+      const pane = viewport();
+      setPreview({
+        kind: "marquee",
+        box: { ...box, x: box.x - pane.left, y: box.y - pane.top },
+      });
       return;
     }
     dx /= view.zoom;
@@ -572,6 +591,14 @@ export function useCanvas({
     });
     return next;
   }
+  function togglePick(id: string) {
+    select("");
+    setPicked((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  }
   function finish(e: ReactPointer<HTMLElement>) {
     const g = gesture.current;
     if (!g || e.pointerId !== g.pointer) return;
@@ -592,14 +619,8 @@ export function useCanvas({
       });
     if (!g.active && g.kind !== "pan") {
       const id = g.kind === "move" ? g.id : undefined;
-      if (g.additive && id) {
-        select("");
-        setPicked(
-          picked.includes(id)
-            ? picked.filter((item) => item !== id)
-            : [...picked, id],
-        );
-      } else setPicked(id ? [id] : []);
+      if (g.additive && id) togglePick(id);
+      else setPicked(id ? [id] : []);
     }
   }
   const surfaceProps = {
@@ -620,15 +641,25 @@ export function useCanvas({
       }
     },
   };
-  const overlay = preview?.kind === "move" && preview.guides.length > 0 && (
-    <svg aria-hidden className="canvas-overlay">
-      <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
-        {preview.guides.map((line, i) => (
-          <line key={i} {...line} vectorEffect="non-scaling-stroke" />
-        ))}
-      </g>
-    </svg>
-  );
+  const overlay =
+    preview?.kind === "marquee" ? (
+      <svg aria-hidden className="canvas-overlay">
+        <rect className="selection-box" rx="7" {...preview.box} />
+      </svg>
+    ) : (
+      preview?.kind === "move" &&
+      preview.guides.length > 0 && (
+        <svg aria-hidden className="canvas-overlay">
+          <g
+            transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
+          >
+            {preview.guides.map((line, i) => (
+              <line key={i} {...line} vectorEffect="non-scaling-stroke" />
+            ))}
+          </g>
+        </svg>
+      )
+    );
   const boardProps = {
     canvas: {
       view,
@@ -658,9 +689,9 @@ export function useCanvas({
       ),
     boardProps,
     picked: boardProps.canvas.picked,
-    marquee: preview?.kind === "marquee" ? preview.box : undefined,
     overlay,
     busy: !!preview || hand,
+    togglePick,
     restoreSelection: (members: string[]) => setPicked(members),
     clearSelection: () => setPicked([]),
   };

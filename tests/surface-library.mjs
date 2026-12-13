@@ -52,6 +52,9 @@ try {
   await page.waitForFunction(
     () => Number.parseInt(document.querySelector(".zoom").textContent) > 110,
   );
+  await last.evaluate((face) =>
+    Promise.all(face.getAnimations().map((a) => a.finished.catch(() => {}))),
+  );
   const before = await last.boundingBox();
   await toggle();
   const narrow = await sheet.boundingBox();
@@ -120,7 +123,7 @@ try {
   near(moved.y, widened.y);
 
   // A clipped canvas cannot scroll an offscreen tab stop into view.
-  await button("Play ad").focus();
+  await button("Play entire edit").focus();
   await page.keyboard.press("Tab");
   await page.waitForFunction(() => {
     const pane = document.querySelector(".surface").getBoundingClientRect();

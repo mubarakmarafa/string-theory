@@ -26,11 +26,11 @@ main:has(> .dock[data-state="rest"]) {
   --opening-height: var(--orb-diameter);
 }
 main:has(> .dock[data-state="pickup"]) {
-  --opening-length: 166px;
+  --opening-length: 194px;
 }
 main:has(> .dock .inspect),
 main:has(> .dock .send) {
-  --opening-length: 358px;
+  --opening-length: 390px;
 }
 main:has(> .dock :is(.membership, .make-version)) {
   --opening-length: 482px;
@@ -48,7 +48,7 @@ main:has(> .dock:is(.review, .done, [data-state="answer"])) {
   --opening-length: 510px;
   --opening-height: 114px;
 }
-main:has(> .dock[data-state="answer"] .pull) {
+main:has(> .dock[data-state="answer"] .pull):not(:has(> .dock .tools)) {
   --opening-height: max(80px, var(--orb-diameter));
 }
 
@@ -134,8 +134,25 @@ main:has(> .dock[data-state="answer"] .pull) {
 .dock-center {
   pointer-events: none;
 }
-.dock[data-state="answer"]:has(.pull) :is(.dock-center, .pull) {
+.dock.idle :is(.dock-center, .pull) {
   left: calc(var(--opening-height) / 2);
+  width: min(var(--opening-height), var(--orb-diameter));
+  height: min(var(--opening-height), var(--orb-diameter));
+}
+.dock.idle .tools {
+  padding-left: var(--opening-height);
+}
+.dock.idle:has(.tools) .pull {
+  z-index: 1;
+}
+main:has(> .dock[data-state="selected"]) {
+  --opening-length: 278px;
+}
+main:has(> .dock.idle .inspect) {
+  --opening-length: 418px;
+}
+main:has(> .dock.idle :is(.membership, .make-version)) {
+  --opening-length: 536px;
 }
 .dock .pull {
   padding: 0;
@@ -224,6 +241,9 @@ main:has(> .dock[data-state="answer"] .pull) {
 .dock .tools .ink[aria-pressed="true"] {
   background: #ffffff24;
   color: #ffffff;
+}
+.dock.plan .tools .reel:has(kbd) {
+  width: auto;
 }
 .dock .tools .membership {
   min-width: 34px;
@@ -382,7 +402,7 @@ main:has(> .dock[data-state="answer"] .pull) {
 }
 
 /* Compact utility rows in a narrow window or beside an open library. */
-@container opening (max-width: 465px) {
+@container opening (max-width: 518px) {
   .tool-row:has(.membership, .make-version) kbd {
     display: none;
   }

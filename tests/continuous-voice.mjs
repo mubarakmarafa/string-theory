@@ -61,7 +61,7 @@ try {
   await dialog.getByLabel("Name").fill("First sip");
   await button("Create empty").click();
   await card("asset2").waitFor();
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await button("Add a voice line").click();
   await dialog.getByLabel("Spoken words").fill(lines[0]);
   await button("Add voice line", dialog).click();

@@ -238,7 +238,12 @@ export function MusicEdit({
           </div>
         </div>
         <div className="asset-foot">
-          <button type="button" className="mix-play" onClick={toggle}>
+          <button
+            type="button"
+            className="mix-play"
+            data-preview-toggle
+            onClick={toggle}
+          >
             {player.preparing ? (
               <LoaderCircle className="spin" />
             ) : playing ? (

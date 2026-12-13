@@ -112,6 +112,7 @@ export function GraphicEdit({
               <button
                 type="button"
                 className="icon"
+                data-preview-toggle
                 aria-label={playing ? "Stop" : "Play from graphic"}
                 title={playing ? "Stop" : "Play from graphic"}
                 onClick={() =>

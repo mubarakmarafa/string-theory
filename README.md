@@ -10,7 +10,7 @@ Two moments from the journal are [the second strand that turned out to be a focu
 
 ## Play it here or open it up
 
-The first card holds a 30-second spot for Sola, a fictional orange soda. Click the duration to play it right there. **Double-click** its picture or select it and press **Space** to step inside. The same canvas now shows what went into the ad.
+The first card holds a 30-second spot for Sola, a fictional orange soda. Click the duration to play it right there. Select it and tap **Space** to inspect the edit, scrub through it or change its brief. **Double-click** its picture or press **Enter** to step inside. The same canvas now shows what went into the ad.
 
 Try selecting **First look** and choosing **Set aside**. Play the ad again. The shot and its read are still on the canvas, and the cut is seven seconds shorter. Put the shot back in **Shots** or press **⌘ Z**. Click **Workspace** to return to the playable card.
 
@@ -22,10 +22,10 @@ The workspace saves in this browser on this site. A live agent turn can send the
 
 ## Point, speak, send
 
-Open the summer spot and play it once to hear which lines go with which pictures. Select a card and press **⌘ I** or **Ctrl I** to make a local change. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
+Open the summer spot and play it once to hear which lines go with which pictures. Select one card and tap **Space** to make a local change. **⌘ I** and **Ctrl I** also work. Those controls and the eight prepared takes work without a code. On the hosted demo, **Unlock live tools** enables the agent, microphone and new speech for this tab.
 
-1. Click **Line 2**. The string wraps it. Shift-click to add or remove a card, or drag from empty space to stretch the string into a box. Release and it settles around the cards the box touched.
-2. Press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Press **V** again to stop. Click into the transcript to fix a word, or leave the mic open and send as you speak. [See a correction in the pill](docs/journal/README.md#one-number).
+1. Click **Line 2**. The card lifts and the dots under it darken. Shift-click to add or remove a card, or drag from empty space to gather a group. The string stays home until you ask for it.
+2. Hold **S** or press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Release **S** or press **V** again to stop. Click into the transcript to fix a word, or leave the mic open and send as you speak. [See a correction in the pill](docs/journal/README.md#one-number).
 3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the circle. Inspect the line to check its new speaker or play it back.
 
 You can ask a question first. Select **First look** and try “What would another 18 points of warmth do?” Send the question. The selection stays, so you can say “go ahead” or pick another shot and ask for the same treatment. The board remembers one exchange in this view. [See how questions and corrections work](docs/asking.md).
@@ -34,13 +34,15 @@ To point as you talk, press **S** or pull the strand from the white coil at the 
 
 While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving an entire section keeps its order. Reordering shots changes the ad.
 
-Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The strand stretches towards the picture and thins. Release Shift to let it spring back or Shift-click to draw around both cards. [See the tips in motion, frame by frame](docs/attention.md).
+Try selecting **Line 2**, tapping **S** and hovering over **First look**. Hold **Shift**. The strand stretches towards the picture and thins. Release Shift to let it spring back or Shift-click to draw around both cards. [See the tips in motion, frame by frame](docs/attention.md).
 
 Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site. **Surface → System Cursor** keeps your usual pointer. **Surface → Dot Links** brings back the experimental dotted paths between paired cards. They start off.
 
-**String → Orbit Radius** changes how far the strand circles the dot. Press **S** over empty canvas to try it. The [22 px starting radius](docs/journal/README.md#a-wider-orbit) leaves the dot and the spacing around selected cards alone.
+[Follow Lag and Follow Damping](docs/journal/README.md#catching-up) change how quickly the tail catches your hand. **String → Orbit Radius** changes how far the strand circles the dot. Press **S** over empty canvas to try it. The [22 px starting radius](docs/journal/README.md#a-wider-orbit) leaves the dot and the spacing around selected cards alone.
 
 **String → Ink** starts on **Difference**. The strand inverts whatever it crosses. If it gets lost against grey, try **Black & white** and adjust the sample size, threshold and softness. [Compare the same mark across four shots](docs/journal/README.md#whose-colour-is-it).
+
+Click blank canvas to take a wrapped string back to the pointer. Tap **S** again to put it away. Press **?** for the [keyboard guide](docs/journal/README.md#where-does-space-take-me). In a newly opened inspector, **Space** previews the media. Buttons and text fields keep their usual keys.
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. Inside an asset, its title opens the reset control. With the selection and other controls clear, **Esc** goes up one board.
 
@@ -141,6 +143,7 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
 - `node tests/retarget.mjs` checks a tentative link, stable card positions, correction, Keep, undo and redo. It also accepts `BROWSER=webkit`.
 - `node tests/ink.mjs` compares pixels on photos, flat colours and grey, including after a tuning reset. `node tests/pointer.mjs`, `node tests/aperture.mjs`, `node tests/canvas-frame.mjs` and `node tests/surface-library.mjs` cover pickup, the changing opening, keyboard focus, camera framing and auditions. Each also accepts `BROWSER=webkit`.
+- `node tests/board-keys.mjs` checks inspect, enter, preview, pan, focus and undo. `node tests/string-key.mjs` checks voice pickup, permission delays and dismissal. Run either with `BROWSER=webkit` to repeat in WebKit.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
 - `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
 - `node tests/select-voice.mjs` checks voice on one or several cards, typing and demo access. `node tests/marquee.mjs` checks all four edges of the string box, selection while speaking and deliberate drawing.

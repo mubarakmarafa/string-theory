@@ -534,6 +534,18 @@ export function useSpeech(
       notice("Microphone unavailable. Check browser permissions.");
     }
   }
+  // This release belongs to one recording only. If permission arrives after
+  // key-up, toggle's generation check immediately closes the new stream.
+  function hold() {
+    if (rec.current || busy) return;
+    void toggle();
+    const owner = generation.current;
+    return () => {
+      if (owner !== generation.current) return;
+      if (rec.current?.state === "recording") rec.current.stop();
+      else if (!pending.current) cancel();
+    };
+  }
   function cancel() {
     generation.current++;
     live.current?.close();
@@ -553,6 +565,7 @@ export function useSpeech(
     recording,
     busy,
     toggle,
+    hold,
     focus,
     forget,
     cancel,

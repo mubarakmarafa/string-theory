@@ -162,6 +162,7 @@ export function FrameEdit({
             type="button"
             className="icon"
             disabled={!duration}
+            data-preview-toggle
             aria-label={playing ? "Pause version" : "Play version"}
             onClick={() =>
               playing ? go(time, target) : player.play(asset.id, time)

@@ -4,7 +4,7 @@
 
 I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#a-wider-orbit)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-does-space-take-me)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me)
 
 ### Going inside the ad
 
@@ -340,5 +340,58 @@ I liked the solid dot. Then I picked up the string and the two looked like one l
 Widening it helped until I moved my hand. On the way back I could still run over the tail. Now the curve travels with the dot and the loose end stretches behind it. When I leave a card, the part still unwinding stays on the card.
 
 I left the radius in **Tune → String → Orbit Radius**. I want to be able to try a little more space here without changing how tightly the string hugs a picture.
+
+### Catching up
+
+> the string perfectly orbiting around the circle feels a bit odd no?
+
+I could see it most clearly when I changed direction. The tail seemed to know about the turn at the same time my hand did.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/cursor-follow.png">
+  <img src="media/cursor-follow.gif" alt="Two recordings of the same pointer motion. Above, the strand turns with the circle. Below, it trails behind and curls back when the pointer slows down.">
+</picture>
+
+*Same pointer positions, played together. The first attempt is on top.*
+
+I gave the loose end some weight. Pull quickly and the curve unrolls. Stop and the end catches up, overshoots a little and finds its way around the dot. The dot itself is always where my hand put it. If I flick from one word to the next and start talking, the new word gets my voice even while the tail is catching up.
+
+I’m trying **56** for Follow Lag and **0.88** for Follow Damping. A slow turn and a sudden reversal tell me more about those numbers than watching the string at rest.
+
+### When I just want to move a card
+
+> maybe we dont encircle on clicks...
+
+Earlier I took out a button called *Use selection*. I still like being able to click a picture and go straight to speaking. What I missed was how often I click a picture to move it an inch.
+
+![A shot and the line below it lift above the board. The strand rests in the opening.](media/picked.png)
+
+*Two clicks, the second with Shift held. I can drag the pair around the board.*
+
+![The string runs around the same two cards after a tap of S.](media/invited.png)
+
+*One tap of S. I can now point from the pair to another picture.*
+
+I kept the shortcut from the earlier version. **V** goes straight from a selection to speaking. Holding **S** lets me do it in one gesture. I can let go mid-thought and still have a draft. I send it with **Enter**.
+
+A click in space takes the string off the cards and puts the loose end back in my hand. One more tap of **S** takes it home. I’m trying a 230 ms hold. I want to find out how often I start talking when I meant to put it away.
+
+### Where does Space take me?
+
+> maybe my asset isnt a video, maybe it's some photos, then what does space do...
+
+On one board Space took me inside a card. On the next it started playing everything, even if I’d picked just one shot. A still picture made the problem obvious. I needed a way to look at one thing wherever I happened to be.
+
+![The back of the whole spot, with a picture, playhead, contents, name and brief.](media/asset-inspector.png)
+
+I borrowed the split between [a quick look and opening a file](https://support.apple.com/guide/mac-help/preview-a-file-mchlgtd_prev01/mac). **Space** turns over one card. I can read the brief on an empty board, scrub a whole edit or check a line. A second Space from the preview plays what I’m looking at. Typing a space in a sentence is still typing.
+
+**Enter** or a double-click takes me inside an asset. Drag with Space down and I pan, even on a very short drag. With two cards selected, Space leaves both in place. I kept a small play control beside the duration inside a playable edit so I can still hear the whole thing while I work.
+
+![The keyboard reference opened over the canvas in a short laptop window.](media/shortcuts.png)
+
+I went through the same 24 steps twice after the first recording. The first revision fixed what the keys did, but **Tab** had nowhere useful to go after I put the string away. I also clipped the end of *Set aside* trying to fit *Space* on a keycap. The second revision gives focus back to the board and makes a little more room in the opening.
+
+I’m still watching how easy it is to recognise two selected cards without the loop, especially in a crowded group.
 
 [What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)

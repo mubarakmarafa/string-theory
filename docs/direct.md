@@ -1,5 +1,7 @@
 # The selection is the string
 
+*An earlier experiment. I kept the direct voice shortcut and [changed when the string comes out](journal/README.md#when-i-just-want-to-move-a-card).*
+
 I kept clicking a card, then telling the board to use the thing I had just clicked. The [first pass at grouping](selection.md) made that extra step particularly obvious. The string already knew which cards I meant. I took the button away.
 
 ![The string around First look, with its local menu open and Voice ready below](direct/single-selected.png)
