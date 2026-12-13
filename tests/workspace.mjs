@@ -50,7 +50,7 @@ async function create(name, id) {
   await page.locator(`[data-id="${id}"][aria-pressed="true"]`).waitFor();
 }
 
-async function drag(from, to) {
+async function drag(from, to, beforeDrop) {
   // Fit-to-board runs on the frame after a card changes sections.
   await from.hover();
   const a = await from.boundingBox();
@@ -60,6 +60,7 @@ async function drag(from, to) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 12 });
+  await beforeDrop?.();
   await page.mouse.up();
 }
 
@@ -157,11 +158,27 @@ try {
   await member("music1", "music");
   await duration(15);
 
-  // Picture order drives both the visual sequence and its voice assignment.
-  await drag(card("shot1"), async () => {
+  const afterSecond = async () => {
     const box = await card("shot2").boundingBox();
     return [box.x + box.width * 0.8, box.y + box.height / 2];
+  };
+  // A preview reserves the new slot. Cancelling leaves both rows intact.
+  await drag(card("shot1"), afterSecond, async () => {
+    assert.equal(
+      await section("shots").locator(".insert-slot").innerText(),
+      "02",
+    );
+    await press("Escape");
   });
+  assert.equal(await page.locator(".insert-slot").count(), 0);
+  assert.equal(
+    await card("shot1").getAttribute("aria-label"),
+    "Shot 1 · The grove",
+  );
+  assert.equal(await card("line1").locator(".assignment").innerText(), "0:00");
+
+  // Picture order drives both the visual sequence and its voice assignment.
+  await drag(card("shot1"), afterSecond);
   assert.equal(
     await card("shot2").getAttribute("aria-label"),
     "Shot 1 · Citrus burst",
