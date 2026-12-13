@@ -8,7 +8,7 @@ import {
   saveSurface,
   expanded,
 } from "../src/surface.ts";
-import { editLedger } from "../src/editLedger.ts";
+import { applyDraft, editLedger } from "../src/editLedger.ts";
 import {
   applyEdit,
   author,
@@ -299,6 +299,20 @@ test("laying a loose card over a displaced card keeps both where they were left"
   );
   assert.deepEqual(after.bystander, before.bystander);
   assert.deepEqual(after.photo, drop);
+});
+
+test("an open draft keeps edits on other cards and refuses a conflicting cut", () => {
+  const original = initialSurface(workingDay()).home.board;
+  const draft = structuredClone(original);
+  draft.shots[0].duration = 2;
+  const current = structuredClone(original);
+  current.shots[1].duration = 5;
+  const result = applyDraft(original, draft, current);
+  assert.equal(result.shots[0].duration, 2);
+  assert.equal(result.shots[1].duration, 5);
+  assert.equal(current.shots[0].duration, original.shots[0].duration);
+  current.shots[0].duration = 3;
+  assert.equal(applyDraft(original, draft, current), undefined);
 });
 
 test("a log revert preserves later, independent moves and can itself be undone", () => {

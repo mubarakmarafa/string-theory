@@ -96,6 +96,8 @@ export function useWorkspace(
   }
   return {
     pages,
+    // A card can commit a draft and open a second editor in one event.
+    latest: () => ledger.pages,
     page,
     current: home,
     entries,
@@ -110,7 +112,9 @@ export function useWorkspace(
         surface: { ...page.surface!, title },
         board: active ? page.board : { ...page.board, title },
       }),
-    expand: (id?: string) => commit(() => showComposition(pages, id), true),
+    // Opening a composition can also finish an edit in the same key event.
+    expand: (id?: string) =>
+      commit(() => showComposition(ledger.pages, id), true),
     lastTransaction,
     reversed,
     canUndo: ledger.canUndo,

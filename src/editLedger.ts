@@ -1,3 +1,4 @@
+import type { Board } from "./model";
 import { refresh, type Workspace } from "./workspace.ts";
 
 // A log entry reverses only its own changes. Keep later edits on independent
@@ -41,6 +42,13 @@ function undoFields(before: unknown, after: unknown, now: unknown): unknown {
     return result;
   }
   return conflict;
+}
+
+// Apply only the fields edited inside an open card. A pan or drag needn't
+// freeze a draft, and committing it can't rewind somebody else's adjustment.
+export function applyDraft(original: Board, draft: Board, current: Board) {
+  const result = undoFields(draft, original, current);
+  return result === conflict ? undefined : (result as Board);
 }
 
 type Step = {
