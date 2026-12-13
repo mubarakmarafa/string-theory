@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#the-chair-is-the-point)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-point-at-something-we-said)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said)
 
 ### Going inside the ad
 
@@ -425,3 +425,41 @@ I left the wordmark loose. Turning it over lets me scrub with it in place before
 ![The back of the wordmark shows it over the chair and offers Add to Graphics.](media/alder-wordmark.png)
 
 For now the board opens on that twelve-second decision. I put **Reset to blank** and **Resume last edit** in Tune so I can also try starting with my own photos. Refresh brings the materials back. This is a working default. The question I still have is how much of the scratch work it takes to make the next move obvious without choosing it for someone.
+
+### Can I point at something we said?
+
+> “this isn’t a chat thread, it’s a sort of rich media transcription.”
+
+I was thinking about games that let me open a menu and read the last few lines of dialogue. On a canvas, “use this one” only makes sense if I can see what I was pointing at when I said it.
+
+I tried an ordinary spoken change first. I asked for a deeper voice. The reply while I was talking was a plan. The one after I pressed Enter was the change. I wanted to be able to tell those apart later.
+
+![Line 2 in History with its waveform, a live suggestion to use Leo and the shorter confirmation after the edit.](media/two-replies.png)
+
+Then I wondered what would happen if I didn’t want to speak at all. I’d already tried making the strand [write a question](../handwriting.md). This time I let the first keystroke be the reason to write. If I’m typing quietly, I probably want a quiet reply too.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/write-back.png">
+  <img src="media/write-back.gif" alt="The string writes add 14 points of warmth, turns the corner and answers Warmth +14 on First look.">
+</picture>
+
+I put fourteen points of warmth on **First look**. Then I pulled the tip onto my earlier sentence, pointed to **The coast** and wrote “same here, only 7 points”. There are two pictures and two numbers in that instruction if you count the reference. I want the earlier words to explain *what*, and my hand to say *where*.
+
+![The first sentence is highlighted in History. The coast is wrapped. The new direction sits under the shot with the earlier exchange still in view.](media/quote-in-place.png)
+
+The first time through, a little copy of the quotation floated above the controls and covered half the agent’s handwriting. I moved it into the bottom of History. Close the drawer and it comes with you.
+
+<details>
+<summary>See where the quote got in the way</summary>
+
+![The floating quotation covers the last words of the earlier handwritten reply.](media/quote-too-close.png)
+
+</details>
+
+![The two handwritten exchanges remain below the pictures. History keeps the first selection and the later point separate.](media/write-back.png)
+
+The two changes came from live requests. I checked the silence too. Two edits went to the agent and neither requested speech. I also tried reopening a misunderstood direction. I caught a second copy of the same words being left on the board. Now **Edit words** lifts the earlier ink back into a draft. The original exchange stays in the log.
+
+For now I keep the last sixty exchanges per board, up to a hundred and twenty across the session. A reference can carry a name, an order of pointing and a frame time. If I’ve removed the original card I can still use the words. Reusing its old slot for another picture shouldn’t make that picture a target.
+
+I’m still trying the timing of the first letter. “Same” starts with the same key I use to put the string away. I can feel the difference when I hesitate. I also want to see how many notes I leave around before I start tidying them.

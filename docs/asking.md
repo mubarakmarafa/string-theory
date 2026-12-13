@@ -14,7 +14,7 @@ Inside the inspector I tried “Which voice is deeper?” followed by “Use tha
 
 ![An answer in the inspector with Mara still selected](asking/inspector.png)
 
-I picked one previous exchange as a starting point. The current selection wins. A manual change, undo or leaving the board clears that context. The inspector gets a separate exchange that ends when I close it. The project saves the work. I left a persistent conversation out.
+I picked one previous exchange as the automatic context. The current selection wins. A manual change, undo or leaving the board clears that context. The inspector gets a separate exchange that ends when I close it. The project saves the work. While the page is open I can also point at a past exchange in [History](journal/README.md#can-i-point-at-something-we-said). Choosing a reference replaces the automatic context for that turn. The transcript itself stays out of the saved project.
 
 ## Keep the target under my hand
 
@@ -22,7 +22,7 @@ When I let go between two reads, the board picked **Line 2**. That first guess u
 
 ![Line 2 shows a tentative match with both shots while all four cards stay in place](asking/tentative.png)
 
-Now the board previews the assignment in place. I can see that Line 2 would play over Shots 1 and 2. I drag from Line 2 to Line 3, check the strand, then press **Enter**. **Keep** would accept the original guess. Neither move puts an abandoned guess into history. The [browser check](../tests/retarget.mjs) also makes sure a cancelled guess preserves Redo.
+Now the board previews the assignment in place. I can see that Line 2 would play over Shots 1 and 2. I drag from Line 2 to Line 3, check the strand, then press **Enter**. **Keep** would accept the original guess. Neither move puts an abandoned guess on the undo stack. The [browser check](../tests/retarget.mjs) also makes sure a cancelled guess preserves Redo.
 
 ![The strand moves to Line 3 without shifting the voiceover row](asking/retarget.png)
 

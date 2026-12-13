@@ -31,7 +31,13 @@ The following walkthroughs use [the original summer spot](https://string-theory-
 2. Hold **S** or press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Release **S** or press **V** again to stop. Click into the transcript to fix a word, or leave the mic open and send as you speak. [See a correction in the pill](docs/journal/README.md#one-number).
 3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the circle. Inspect the line to check its new speaker or play it back.
 
-You can ask a question first. Select **First look** and try “What would another 18 points of warmth do?” Send the question. The selection stays, so you can say “go ahead” or pick another shot and ask for the same treatment. The board remembers one exchange in this view. [See how questions and corrections work](docs/asking.md).
+You can ask a question first. Select **First look** and try “What would another 18 points of warmth do?” Send the question. The selection stays, so you can say “go ahead” or pick another shot and ask for the same treatment. The next direction has the last exchange for context. I can reach further back through History. [See how questions and corrections work](docs/asking.md).
+
+**Prefer to write?** Tap **S**, point at a picture and start typing. The string writes where you point. Try “add 14 points of warmth”. **Shift + Enter** starts another line. **Enter** sends the words. The reply appears in ink and the speaker stays quiet. **Edit words** lets you try again.
+
+Open **History** on the right. Pull the tip onto that earlier sentence or click it, point at another shot and type “same here, only 7 points”. The earlier words supply the direction. The new mark chooses the picture. You can also pick a thumbnail, a reply or a moment in the live conversation. [Watch the string write back](docs/journal/README.md#can-i-point-at-something-we-said).
+
+The transcript and handwriting last until reload. Each board has its own transcript. A deliberate reference sends a short account of that exchange with the next direction. It includes names and timing. The thumbnails stay in the browser.
 
 To point as you talk, press **S** or pull the strand from the white coil at the bottom of the canvas. The [arrow rounds into a solid circle](docs/journal/README.md#a-point-you-can-see) centred on the same point. Press **V** and rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
@@ -83,7 +89,7 @@ I can use **V** in the inspector too. Stop to edit the transcript or press **Ent
 
 Open the original summer spot. Press **S**, drag from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
 
-The string changes colour and stays. The bottom bar names the tentative match. The row holds still while you decide. **Drag from Line 2 onto Line 3** and hit Enter again. You can also redraw, give a spoken correction or choose **Keep**. Only the choice you accept enters history.
+The string changes colour and stays. The bottom bar names the tentative match. The row holds still while you decide. **Drag from Line 2 onto Line 3** and hit Enter again. You can also redraw, give a spoken correction or choose **Keep**. Only the choice you accept enters the undo stack. History can still show the question.
 
 ![The tentative destination and correction below the work](docs/asking/tentative.png)
 
@@ -114,7 +120,7 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Report | Answer without editing or ask for a missing detail while keeping the plan available |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
 
-A real language model chooses tools for spoken directions and freeform plans. A single silent link already names both ends. It goes straight to the same pairing or swap tool, with a chance to correct a near miss. A selection alone waits for direction. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
+A real language model chooses tools for spoken or written directions and freeform plans. A single silent link already names both ends. It goes straight to the same pairing or swap tool, with a chance to correct a near miss. A selection alone waits for direction. The server checks arguments and applies them to a copy. The browser owns the undo stack, so the same rollback works for an inspector edit or a spoken correction.
 
 The [shared guide](src/direction.mjs) gives the listener and editor the same names for the controls. The [tool choices](server/choices.mjs) follow the actual selection and open inspector. An inspector can explain how to use another card while edits stay on the current draft. Each fresh request can include the last exchange in this view. The board keeps it in memory only.
 
@@ -147,6 +153,7 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
 - `node tests/retarget.mjs` checks a tentative link, stable card positions, correction, Keep, undo and redo. It also accepts `BROWSER=webkit`.
 - `node tests/ink.mjs` compares pixels on photos, flat colours and grey, including after a tuning reset. `node tests/pointer.mjs`, `node tests/aperture.mjs`, `node tests/canvas-frame.mjs` and `node tests/surface-library.mjs` cover pickup, the changing opening, keyboard focus, camera framing and auditions. Each also accepts `BROWSER=webkit`.
+- `node tests/written-history.mjs` follows a typed direction through a silent reply, a quoted card, a correction, an interrupted send and a retry with a controlled response. Set `BROWSER=webkit` to run it in WebKit or `MOTION=reduce` to try it with reduced motion.
 - `node tests/board-keys.mjs` checks inspect, enter, preview, pan, focus and undo. `node tests/string-key.mjs` checks voice pickup, permission delays and dismissal. Run either with `BROWSER=webkit` to repeat in WebKit.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
 - `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
@@ -168,6 +175,6 @@ I prepared ten moving shots from reference stills for the ring, eight dialogue t
 
 There is no file export, live image or video generation, account sync or collaboration. The launch example resets on reload. The last edit lives in local storage and imported pictures in IndexedDB. Each board has its own undo history for the open tab. The private and public addresses have separate workspaces.
 
-The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the circle, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) are a separate experiment.
+The motion uses one Rive artboard. [The authoring script](motion/author.mjs) creates its bindings. The exported file is included. One path unwinds from the circle, follows the pointer and traces the sides of the cards. The dot field can show links when enabled. A small vgpu shader adds light around the strand where WebGPU is available. [Earlier sketches](docs/pointing.md) show how the pickup evolved. [Handwritten replies](docs/handwriting.md) use a small set of prepared pen movements. The words come from the live exchange.
 
 I used AI tools to help write and test the software, explore the interaction and prepare the product imagery and synthetic voices.
