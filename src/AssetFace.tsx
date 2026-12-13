@@ -27,9 +27,13 @@ import { Artwork, ArtworkStack } from "./Artwork";
 import { composition } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
 import { cropStyle } from "./frames.mjs";
+import { Waveform } from "./Waveform";
+import peaks from "./music-peaks.json";
+import { poster } from "./photos";
 import { Photo, lookStyle } from "./Photo";
 import { coverShot } from "./workspace";
 import { track } from "./sections";
+import { cueStart, isEffect, trackLength } from "./tracks.mjs";
 
 export type Player = ReturnType<typeof usePlayer>;
 type Props = {
@@ -103,7 +107,7 @@ function CoverArt({
           className="frame-poster"
           alt=""
           draggable={false}
-          src={"/clip-" + frame.shot.image + ".webp"}
+          src={poster(frame.shot.image)}
           style={{ ...lookStyle(frame.shot.look), ...cropStyle(frame.crop) }}
         />
       )}
@@ -271,10 +275,16 @@ export function MusicFace({
         {play}
         {music.name}
         <span className="spacer" />
-        0:30
+        {preciseTime(trackLength(music.track))}
       </div>
+      <Waveform samples={peaks[music.track]} music bars={72} />
       <div className="music-info">
-        <Music2 /> {music.duck ? "Ducks under voice" : "Music"}{" "}
+        <Music2 />
+        {isEffect(music.track)
+          ? "Cue at " + preciseTime(cueStart(music.at))
+          : music.duck
+            ? "Ducks under voice"
+            : "Music"}
         <span className="spacer" />
         {Math.round(music.volume * 100)}%
       </div>

@@ -1,3 +1,5 @@
+import { isStill } from "./sources.mjs";
+import { poster } from "./photos";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, Scissors } from "lucide-react";
 import { time, type Board, type Cut, type CutMix } from "./model";
@@ -38,7 +40,8 @@ function transport(
   // One download per take feeds both decoders. A local URL supports instant
   // seeks even if the host doesn't provide partial responses.
   const clips = videos.map(async (video, i) => {
-    const response = await fetch(video.dataset.clip!, {
+    if (!video.dataset.clip) return;
+    const response = await fetch(video.dataset.clip, {
       signal: controller.signal,
     });
     if (!response.ok) throw Error("Clip unavailable");
@@ -177,7 +180,8 @@ function transport(
       buffers ??= Promise.all(
         clips.map(async (clip, i) => {
           const blob = await clip;
-          if (!muted[i]) return clock.decodeAudioData(await blob.arrayBuffer());
+          if (blob && !muted[i])
+            return clock.decodeAudioData(await blob.arrayBuffer());
         }),
       );
       const [audio] = await Promise.all([buffers, resumed]);
@@ -338,13 +342,18 @@ export function useClip(
           >
             <img
               className="clip-poster"
-              src={`/clip-${shot.image}.webp`}
+              src={poster(shot.image)}
               alt=""
               draggable={false}
             />
             {enabled && (
               <video
-                data-clip={`/clip-${shot.image}.webm`}
+                style={
+                  isStill(shot.image) ? { visibility: "hidden" } : undefined
+                }
+                data-clip={
+                  isStill(shot.image) ? undefined : `/clip-${shot.image}.webm`
+                }
                 muted
                 playsInline
                 preload="auto"
@@ -389,7 +398,7 @@ export function useCardPreview(
       <span style={{ transform: "scaleX(" + at / end + ")" }} />
     </span>
   );
-  const control = (
+  const control = !("image" in asset && isStill(asset.image)) && (
     <button
       className="stamp clip-toggle"
       data-preview-toggle

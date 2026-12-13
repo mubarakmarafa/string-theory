@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { composition, handle, type Resolve } from "./composition";
+import { isStill } from "./sources.mjs";
+import { poster } from "./photos";
 import { lookStyle } from "./Photo";
 import { cropStyle } from "./frames.mjs";
 import type { Board, Graphic, Framing } from "./model";
@@ -73,6 +75,19 @@ export function CompositionPicture({
         aria-hidden="true"
       >
         {frames.map((p, i) => {
+          const style = {
+            ...cropStyle(p.crop),
+            visibility: i ? ("hidden" as const) : ("visible" as const),
+          };
+          if (isStill(p.shot.image))
+            return (
+              <img
+                key={p.start}
+                alt=""
+                src={poster(p.shot.image)}
+                style={style}
+              />
+            );
           const path = `/clip-${p.shot.image}.webm`;
           return (
             <video
@@ -80,14 +95,11 @@ export function CompositionPicture({
               ref={i === 0 ? video : undefined}
               data-clip={path}
               src={`${clips?.get(path) ?? path}#t=${handle + p.trim}`}
-              poster={`/clip-${p.shot.image}.webp`}
+              poster={poster(p.shot.image)}
               muted
               playsInline
               preload="auto"
-              style={{
-                ...cropStyle(p.crop),
-                visibility: i ? "hidden" : "visible",
-              }}
+              style={style}
               autoPlay={!paused && i === 0}
               onLoadedMetadata={
                 i === 0
