@@ -16,7 +16,7 @@ const sections = [
       ["Select all", mod + " A"],
       ["Delete selection", "Delete"],
       ["Reorder or retime", "Alt + ← / →"],
-      ["Take out of a track", "Alt + Backspace"],
+      ["Remove from composition", "Alt + Backspace"],
     ],
     note: "Drag on empty canvas to select several cards. Space opens a composition’s tracks or a card’s controls in place. Use the play button to preview.",
   },

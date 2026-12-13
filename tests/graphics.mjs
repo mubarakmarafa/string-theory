@@ -97,7 +97,7 @@ try {
   await button("Over The coast", dialog).click();
   await close("Cancel");
   assert.deepEqual((await state()).graphics[0], first);
-  await button("Set aside").click();
+  await button("Move to canvas").click();
   assert.ok(
     !(await state()).sections.find((s) => s.kind === "graphics")?.items.length,
   );

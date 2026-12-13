@@ -113,7 +113,7 @@ try {
   await dialog.waitFor({ state: "detached" });
   assert.equal((await song()).duck.lines, undefined);
   // An unplaced track can still be auditioned, including authored fades.
-  await button("Set aside").click();
+  await button("Move to canvas").click();
   await page.locator('.tile [data-id="music1"]').waitFor();
   assert.equal(
     await page.locator('.composition-tracks [data-id="music1"]').count(),

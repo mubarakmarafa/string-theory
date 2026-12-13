@@ -93,12 +93,12 @@ try {
   await page.goto(solaURL);
   await boardReady(page);
   // A track plays in the composition. Move two shots and their paired reads
-  // into the scratch area to audition each clip on its own card.
+  // onto the canvas to audition each clip on its own card.
   const reel = page.locator('.reel[data-expanded="true"]');
   const transport = reel.locator(".reel-transport");
   for (const id of ["shot2", "shot3"]) {
     await reel.locator('[data-id="' + id + '"]').click();
-    await page.getByRole("button", { name: "Set aside" }).click();
+    await page.getByRole("button", { name: "Move to canvas" }).click();
     await toggle(id).waitFor();
     await tile("line" + id.slice(4)).waitFor();
   }

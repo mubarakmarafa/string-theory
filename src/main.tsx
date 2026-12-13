@@ -119,6 +119,8 @@ import {
   type Drop,
 } from "./sections";
 import { program } from "./timing.mjs";
+import { canvasSource, removalLabel } from "./sectionLayout.mjs";
+import { placedTargets } from "./surface";
 import "./workspace.css";
 import "./surface.css";
 import "./aperture.css";
@@ -518,7 +520,7 @@ function Studio({
   const chosen = board.assets?.find((a) => a.id === one);
   const member = one && sectionOf(board, one);
   // Preview the same membership change that the dock will commit. A shared
-  // read, or one set aside separately, stays where the editor put it.
+  // read, or one moved separately, stays where the editor put it.
   const membership = useMemo(() => {
     if (!one || board.workspace || !accepts(one) || one === source?.id) return;
     const next = enroll(page, [one], !member);
@@ -527,7 +529,31 @@ function Studio({
         l.id !== one &&
         !!sectionOf(board, l.id) !== !!sectionOf(next.board, l.id),
     );
-    return { next, read };
+    const original = canvasSource(board, one);
+    const action = member
+      ? removalLabel(board, one)
+      : "Add to " +
+        (track(board, accepts(one)!)?.name ?? trackNames[accepts(one)!]);
+    const destination = source?.name || "composition";
+    const detail = original
+      ? "Remove from " + destination + ". The original stays on the canvas."
+      : member
+        ? "Move from " + destination + " to the canvas."
+        : "Add to " + destination + ". The original stays on the canvas.";
+    const companion =
+      read &&
+      (member && canvasSource(board, read.id)
+        ? "Also removes " + read.name + " from Voiceover."
+        : "Also moves " +
+          read.name +
+          (member ? " to the canvas." : " back into Voiceover."));
+    return {
+      next,
+      read,
+      action,
+      original,
+      detail: companion ? detail + " " + companion : detail,
+    };
   }, [page, one, member]);
   function commonKind(ids: string[]) {
     const kind = accepts(ids[0]);
@@ -581,8 +607,10 @@ function Studio({
             m.id === cue.id ? { ...m, at: +start.toFixed(2) } : m,
           );
       }
-      if (
-        save(result) &&
+      if (!save(result)) return;
+      if (!destination && ids.some((id) => canvasSource(board, id))) {
+        canvas.restoreSelection([]);
+      } else if (
         ids.some(
           (id) => !!sectionOf(board, id) !== !!sectionOf(result.board, id),
         )
@@ -1179,7 +1207,7 @@ function Studio({
   }
   function save(next: Page, child?: Change["child"]) {
     if (!workspace.change(next, child)) return false;
-    showBoard(next.board);
+    showBoard(workspace.latest().home.board);
     saved.current = null;
     lastTurn.current = undefined;
     setChanged([]);
@@ -1791,6 +1819,13 @@ function Studio({
           )
             staged.current = { board: current };
         }
+      }
+      if (
+        workspace.lastTransaction.current &&
+        workspace.lastTransaction.current !== priorTransaction
+      ) {
+        result.board = workspace.latest().home.board;
+        result.changed = placedTargets(board, result.board, result.changed);
       }
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
@@ -2730,38 +2765,20 @@ function Studio({
             {idle && one && membership && (
               <button
                 className="membership"
-                aria-description={
-                  membership.read
-                    ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
-                    : undefined
-                }
-                title={
-                  (member ? "Move to scratch space" : "Include in playback") +
-                  (membership.read ? " with " + membership.read.name : "")
-                }
+                aria-label={membership.action}
+                aria-description={membership.detail}
+                title={membership.detail}
                 onClick={() => {
                   const { next } = membership;
                   const hint = !member && voiceHint(next.board, [one]);
                   if (hint) return notice(hint);
-                  save(next);
-                  requestAnimationFrame(canvas.fit);
+                  if (!save(next)) return;
+                  if (membership.original) canvas.restoreSelection([]);
+                  else if (member) requestAnimationFrame(canvas.fit);
                 }}
               >
-                {member ? (
-                  <>
-                    <CircleMinus />
-                    <span>Set aside</span>
-                  </>
-                ) : (
-                  <>
-                    <CirclePlus />
-                    <span>
-                      Add to{" "}
-                      {track(board, accepts(one)!)?.name ??
-                        trackNames[accepts(one)!]}
-                    </span>
-                  </>
-                )}
+                {member ? <CircleMinus /> : <CirclePlus />}
+                <span>{membership.action}</span>
               </button>
             )}
           </div>

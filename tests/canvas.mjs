@@ -132,11 +132,11 @@ try {
   await key("f");
   close((await rect("asset1")).x, fitted.x);
   await clear();
-  // Setting a shot aside carries the read with it, leaving two real loose
+  // Moving a shot to the canvas carries the read with it, leaving two real loose
   // pictures and their audio to move, align and use as instruction targets.
   for (const id of ["shot2", "shot3"]) {
     await card(id).click();
-    await button("Set aside").click();
+    await button("Move to canvas").click();
     await page.locator('[data-card="' + id + '"]').waitFor();
     await settle();
   }
