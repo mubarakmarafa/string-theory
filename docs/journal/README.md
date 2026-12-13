@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#which-sound-would-i-keep)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-surface-two-ways-to-listen)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five)
 
 ### Going inside the ad
 
@@ -544,3 +544,94 @@ Back on the parent board I can watch those choices play out on the card. The wor
 The thirteen-second stopping point, the levels and the way the writing finds space are working defaults. I still want to see whether someone hearing the opening for the first time picks up *The replay* without looking at my note.
 
 [Try the rough cut](https://string-theory-psi.vercel.app) · [How the timing works](../mix.md) · [Back to the first mark](#drawing-a-play)
+
+### One surface, two ways to listen
+
+> The string is confusing to use. We need to convert it into a proper tool.
+
+I watched somebody play the film and then go looking for its clips. They were already looking at the right thing. I’d put the clips one board away.
+
+[Watch the 59-second walkthrough](media/one-surface.mp4) · [Try the same cut](https://string-theory-psi.vercel.app)
+
+| Where I started | Where I can work on the cut |
+| --- | --- |
+| ![The previous board with a poster for each film. The four clips are inside the large card.](media/sisters-board.png) | ![The same dinner with its four shots, two reads, piano and two small sounds under the picture.](media/one-surface.webp) |
+
+I kept the frame around a composition. It tells me where the film ends and the scraps begin. **The hug** sits close to the picture because I love the way Jo closes her eyes. That’s quite different from saying it belongs in the cut. I have to put it on the picture row for that.
+
+The note at the left finally sounds like a note I’d leave for myself. “Love this bit. Can we linger on Jo a little longer before we cut away?” On the other side of the script I left a small clue about the score. *Daisy Bell*. A computer learned to sing it. Now it’s under a voice she wants to keep.
+
+#### Where do the controls go?
+
+Press **Space** on the composition and the rows fold up. I can still move the film, play it or use it in another cut. On a loose clip the same key opens the picture and its controls. I tried moving the neighbours just far enough to make room. If I haven’t moved a card myself, it can go back where I left it.
+
+![The hug opens on the sheet. The source, four alternatives and image controls sit together while the film moves down.](media/controls.webp)
+
+I kept two ways of reading time. The storyboard gives every picture an equal chance of catching my eye. Under **Tune → Surface → Timeline**, width tells me how long I’ll see it. The playhead and the sound under it stay the same when I switch.
+
+![At 8.84 seconds Jo is laughing. The playhead cuts across the third picture, the piano and the recording of the laugh.](media/timeline.webp)
+
+The second view answered a question I’d been trying to solve with more text on the voice cards. How much space is there between the end of Mina’s sentence and Jo’s laugh? I can see it in the waveforms. I can move a read a tenth of a second with **Option + ← / →** and listen again.
+
+#### Following a slow hand
+
+> when the cursor is stationary, we orbit, and when it's moving the string smoothly transitions into following mode.
+
+The trouble was most obvious when I was taking care. The slower I went, the more the string wanted to turn circles. I’d made the decision depend on speed. Now any movement counts, down to a fraction of a pixel. I’m trying a **120 ms** pause before the strand winds up again. That bridges the gaps between slow trackpad events. The tail has weight. The point that hits a card stays under my hand.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/trail.png">
+  <img src="media/trail.gif" alt="The strand trails a slow movement to the right, curls around the resting cursor, then folds back on the return trip.">
+</picture>
+
+I separated dragging to select from dragging to draw. I can still gather three cards with a box, then press **/**. Once I’m holding the string, a drag leaves a mark. The little microphone unfolds into the pen, a circle, a rectangle and an arrow. A pause gives me time to point at one more thing. **Enter** or **/** sends the plan. Holding **/** from rest lets me say something short and send on release. **Esc** cancels.
+
+#### Speak to it, or speak with it
+
+I wanted to be able to say “a little warmer” without a voice suddenly coming out of my speakers. Picking up the string starts listening. The phone is my invitation to talk back.
+
+![A call on Mina listens with the reply beneath the question, a small lit sphere, three voice choices and a pace control.](media/phone.webp)
+
+For this check I fed a recorded question into the microphone. “Which shot is selected right now?” The live voice answered “The shot currently selected is Mina listens.” I could still draw. Hanging up released the mic and left the words there for me to decide what to do with. The conversation can discuss an edit. It takes a separate send to change the film.
+
+#### Same shot, try minus five
+
+The earlier lettering looked for empty space. My eyes had to find it every time. I let the first letter put down a little sheet of paper instead. It can cover something for a moment. Typing pauses the microphone, the answer comes back on the same paper, and the paper goes away with the tools.
+
+| I circled the first shot | The agent changed the grade |
+| --- | --- |
+| ![Set the warmth here to 15, handwritten beside the circled first clip.](media/pad-direction.webp) | ![Warmth 15 on Mina listens. The toolbar shows the request and the change with Undo edit, Edit words and Keep.](media/pad-response.webp) |
+
+I tried the next edit without touching the film at all. I opened **Convo log**, pressed **/** and pointed at the little picture beside my first instruction. “Same shot. Try minus 5 instead.”
+
+| Point at an ingredient | Point at an earlier choice |
+| --- | --- |
+| ![The strand over Stay for dinner in Assets. The toolbar carries the composition name.](media/point-left.webp) | ![The same strand over Mina listens in the Convo log. That earlier picture is the only reference.](media/point-right.webp) |
+
+Both trials used the live editor. On the left I asked it to bring in *Stay for dinner* as a separate reference. The original stayed open. On the right it changed *Mina listens* to −5. It got the original shot from the log alone.
+
+| Two changes to the same setting | Undo the second |
+| --- | --- |
+| ![The latest reply reads Warmth −5. The first edit cannot be reversed while the second one depends on it.](media/pad-correction.webp) | ![The second change is marked Undone and the first is available again. The grade is back at 15.](media/pad-undo.webp) |
+
+I wanted to be able to trust the little check marks. They come from comparing the board before and after the edit. An idea that the agent considered and dropped leaves no check mark. I can undo an earlier edit when the changes since then are independent. If two edits changed the same field, I have to deal with the newer one first.
+
+#### Leave the wrong answer within reach
+
+I went back to the orange spot and deliberately missed a line. The new response panel was big enough to cover the very thing I needed to correct. It now measures the row and moves aside. The row holds still.
+
+| Land just outside Line 2 | Drag the end to Line 3 and send |
+| --- | --- |
+| ![The agent asks about Line 2. The response panel has moved above the four sound clips.](media/tentative.webp) | ![The confirmed result names Line 3 and The grove. The displaced read is now beside the cut.](media/repair.webp) |
+
+The first guess is a preview. Only the corrected pairing enters the edit history. [Repeat the miss](../../tests/retarget.mjs) or [try it by hand](https://string-theory-psi.vercel.app/?workspace=sola).
+
+#### What the stills missed
+
+I made two passes over the board and toolbar at desktop and laptop sizes. Adjusting the playback contrast and giving the inspector four complete thumbnails helped. The film looked centred in both the open and folded screenshots, but when I watched the frames in between, it darted across the next column. The microphone blinked out too.
+
+I gave the edges the same timing, let the rows fade inside the closing frame and kept the resting strand registered to its button. [The browser check](../../tests/campaign.mjs) now measures the centre **during** the fold. A row stops taking clicks as soon as it starts to disappear.
+
+**Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
+
+[Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
