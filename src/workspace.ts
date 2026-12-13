@@ -71,7 +71,7 @@ export type Writing = {
 };
 export type Direction =
   | Draft
-  | { type: "versions"; source: string; formats: Format[] }
+  | { type: "versions"; source: string; formats: Format[]; frames?: Framing[] }
   | Writing
   | {
       type: "place" | "reuse";
@@ -619,6 +619,7 @@ export function versions(
   current: string,
   source: string,
   ratios: Format[],
+  frames?: Framing[],
 ): Change {
   const page = copyPage(pages[current]),
     assets = page.board.assets ?? [];
@@ -634,7 +635,11 @@ export function versions(
     throw Error("Choose another format. Each version has its own card.");
   const changed = ratios.map((format) => {
     const id = nextId(assets, "asset");
-    const frame: Framing = { format, crops: {}, placements: {} };
+    const frame: Framing = frames?.find((f) => f.format === format) ?? {
+      format,
+      crops: {},
+      placements: {},
+    };
     assets.push(assetInfo(original.ref, pages[original.ref], id, frame));
     floatCard(page, id);
     return id;
@@ -651,7 +656,13 @@ export function author(
   drop?: Drop,
 ): Change {
   if (action.type === "versions")
-    return versions(pages, current, action.source, action.formats);
+    return versions(
+      pages,
+      current,
+      action.source,
+      action.formats,
+      action.frames,
+    );
   if (action.type === "compose")
     return compose(pages, current, action, library);
   let page = copyPage(pages[current]);

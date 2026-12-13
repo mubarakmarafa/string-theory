@@ -1,4 +1,5 @@
 import { track, Dial } from "./Dial";
+import { outputContext } from "./outputContext";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
@@ -293,6 +294,12 @@ export function Inspector({
         {
           board: draft,
           inspector: id,
+          ...(version && {
+            outputs: outputContext(draft, resolve, [id]),
+            adjusting:
+              preview.current?.querySelector<HTMLElement>(".frame-box")?.dataset
+                .adjusting,
+          }),
           playhead: cut
             ? {
                 id,

@@ -13,6 +13,10 @@ import { composition } from "../src/composition.ts";
 import { sizeOf, place } from "../src/sections.ts";
 import { formats, validFrame, moveCrop, centre } from "../src/frames.mjs";
 import { validScene } from "../server/scene.mjs";
+import { outputContext } from "../src/outputContext.ts";
+import { author as propose } from "../server/authoring.mjs";
+import { versionSources, reframe } from "../server/framing.mjs";
+import { runPlan } from "../server/runtime.mjs";
 
 test("several linked versions are one local edit, with their own playable footprints", () => {
   const pages = starter(),
@@ -164,4 +168,146 @@ test("a different board can reuse a linked portrait with its own starting crop",
   assert.deepEqual(plan.pictures[0].crop, view.frame.crops.shot1);
   assert.equal(plan.duration, 30);
   assert.ok(!contents(pages, "a1").some((c) => c.frame));
+});
+
+function versionRequest(pages, current, ids = [], existing) {
+  const { board } = pages[current];
+  return {
+    board,
+    outputs: outputContext(board, (ref) => pages[ref].board, ids, existing),
+    marks: ids.length ? [{ kind: "group", through: ids }] : [],
+    speech: [
+      {
+        text: "Make a vertical and a square version. Raise the badge in portrait.",
+      },
+    ],
+  };
+}
+
+const proposal = (request, args) =>
+  propose(request, [{ name: "versions", args }], []);
+const social = {
+  formats: ["9:16", "1:1"],
+  changes: [{ format: "9:16", part: "graphic1", x: 50, y: 8 }],
+};
+
+test("a whole composition is addressable from inside it and from its selected card", () => {
+  const pages = starter();
+  pages.a1 = addGraphic(pages.a1, ["shot4"]).page;
+  const inner = versionRequest(pages, "a1", [], []);
+  const outer = versionRequest(pages, "home", ["asset1"]);
+  for (const [request, source] of [
+    [inner, "current"],
+    [outer, "asset1"],
+  ]) {
+    assert.ok(validScene(request));
+    assert.deepEqual(versionSources(request), [source]);
+    const plan = proposal(request, { source, ...social });
+    assert.equal(plan.review, false);
+    assert.deepEqual(
+      plan.authoring.frames.map((f) => f.placements),
+      [{ graphic1: { x: 50, y: 8 } }, {}],
+    );
+    assert.deepEqual(plan.changed, []);
+  }
+  assert.deepEqual(
+    outer.outputs.asset1.pictures,
+    inner.outputs.current.pictures,
+  );
+  assert.deepEqual(
+    outer.outputs.asset1.pictures.map((p) => p.start),
+    [0, 8, 15, 22],
+  );
+  assert.ok(
+    !JSON.stringify(outer.outputs).includes(pages.a1.board.lines[0].text),
+  );
+  const { page } = author(
+    pages,
+    "home",
+    proposal(outer, { source: "asset1", ...social }).authoring,
+    [],
+  );
+  assert.equal(page.board.assets[1].frame.placements.graphic1.y, 8);
+  assert.deepEqual(page.board.assets[2].frame.placements, {});
+});
+
+test("duplicates, unselected assets and invalid changes cannot leave half a set of formats", () => {
+  const pages = starter();
+  pages.home = versions(pages, "home", "asset1", ["4:5"]).page;
+  const request = versionRequest(pages, "home", ["asset1"]);
+  const original = structuredClone(request.board);
+  assert.deepEqual(versionSources(request), ["asset1"]);
+  const args = { source: "asset1", formats: ["9:16", "1:1"] };
+  for (const change of [
+    { source: "asset2" },
+    { formats: ["4:5", "1:1"] },
+    { formats: ["1:1", "1:1"] },
+    { formats: [] },
+    { formats: "9:16" },
+    { changes: [{ part: "shot1", scale: 99 }] },
+    { changes: [{ part: "shot1", x: 50, format: "4:5" }] },
+    {
+      changes: [
+        { part: "shot1", x: 60 },
+        { part: "shot9", y: 0 },
+      ],
+    },
+    { changes: [null] },
+  ]) {
+    const result = proposal(request, { ...args, ...change });
+    assert.equal(result.review, true);
+    assert.deepEqual(result.board, original);
+    assert.equal(result.authoring, undefined);
+  }
+  assert.ok(
+    proposal(versionRequest(pages, "a1", [], ["9:16"]), {
+      ...args,
+      source: "current",
+    }).review,
+  );
+  assert.ok(
+    !validScene({
+      ...request,
+      outputs: { asset1: { pictures: [null], graphics: [] } },
+    }),
+  );
+});
+
+test("the director addresses the selected version and preserves other local overrides", async () => {
+  const pages = starter();
+  pages.home = versions(pages, "home", "asset1", ["9:16", "1:1"]).page;
+  const portrait = pages.home.board.assets[1].frame;
+  portrait.crops.shot1 = { x: 22, y: 74, zoom: 145 };
+  const request = versionRequest(pages, "home", ["asset2"]);
+  assert.deepEqual(
+    request.outputs.asset2.pictures[0].crop,
+    portrait.crops.shot1,
+  );
+  assert.ok(!request.outputs.asset3);
+  const original = structuredClone(request.board);
+  const adjust = { target: "asset2", part: "shot1", scale: 127 };
+  const result = reframe(request, adjust);
+  assert.deepEqual(result.board.assets[1].frame.crops.shot1, {
+    x: 22,
+    y: 74,
+    zoom: 127,
+  });
+  assert.deepEqual(result.changed, ["asset2"]);
+  assert.deepEqual(result.board.assets[2], original.assets[2]);
+  assert.ok(reframe(request, { ...adjust, target: "asset3" }).review);
+  assert.ok(reframe(request, { ...adjust, target: "asset1" }).review);
+  assert.deepEqual(
+    reframe(request, { ...adjust, reset: true }).board.assets[1].frame.crops,
+    {},
+  );
+  const failed = await runPlan(
+    request,
+    [adjust, { ...adjust, part: "shot5" }].map((args) => ({
+      name: "reframe",
+      args,
+    })),
+  );
+  assert.ok(failed.review);
+  assert.deepEqual(failed.board, original);
+  assert.deepEqual(request.board, original);
 });

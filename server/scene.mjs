@@ -25,7 +25,24 @@ const finite = (value, min, max) =>
   Number.isFinite(value) && value >= min && value <= max;
 
 export function validScene(input) {
-  const { board, speech, marks, catalog = [] } = input;
+  const { board, speech, marks, catalog = [], outputs } = input;
+  if (
+    outputs != null &&
+    (Object.keys(outputs).length > 9 ||
+      Object.entries(outputs).some(
+        ([id, parts]) =>
+          !/^(current|asset[1-9]\d*)$/.test(id) ||
+          !Array.isArray(parts?.pictures) ||
+          parts.pictures.length > 48 ||
+          !Array.isArray(parts.graphics) ||
+          parts.graphics.length > 32 ||
+          (parts.existing !== undefined && !Array.isArray(parts.existing)) ||
+          [...parts.pictures, ...parts.graphics].some(
+            (p) => typeof p?.key !== "string" || typeof p?.name !== "string",
+          ),
+      ))
+  )
+    return false;
   if (
     !board ||
     !Array.isArray(marks) ||

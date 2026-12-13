@@ -57,6 +57,7 @@ import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
 import { CreateCard, Library, useLibraryDrawer } from "./Library";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
+import { outputContext } from "./outputContext";
 import { useWorkspace } from "./useWorkspace";
 import {
   starter,
@@ -193,6 +194,11 @@ function Studio() {
   const { page, pages, current, entries, resolve, canUndo, canRedo } =
     workspace;
   const { board } = page;
+  const parent = workspace.path.at(-2);
+  const siblings = parent
+    ? pages[parent].board.assets?.filter((a) => a.ref === current)
+    : undefined;
+  const source = siblings?.find((a) => !a.frame) ?? siblings?.[0];
   const layout = useMemo(() => positions(page), [page]);
   const sequence = useMemo(() => program(board), [board]);
   const [library, showLibrary] = useLibraryDrawer();
@@ -435,8 +441,8 @@ function Studio() {
   const staged = useRef<{ board: string; focus?: string } | null>(null);
   useLayoutEffect(() => {
     const pending = staged.current;
-    staged.current = null;
     if (pending?.board !== current) return;
+    staged.current = null;
     canvas.fit();
     if (pending.focus)
       document
@@ -1028,17 +1034,6 @@ function Studio() {
     if (!markList.current.length && !speech.current.length)
       return notice("Point to a card or speak before pressing Enter.");
     const segments = speech.current;
-    if (
-      !markList.current.length &&
-      !segments.some((s) => s.focus.length) &&
-      segments.some((s) => /\b(this|that|here|these|it)\b/i.test(s.text)) &&
-      !segments.some((s) =>
-        /\b(shot|line) (one|two|three|four|[1-4])\b/i.test(s.text),
-      )
-    ) {
-      notice("Which object? Tap it, then press Enter again.");
-      return;
-    }
     const submitted = markList.current;
     const plan = submitted.map((m) => ({
       ...m,
@@ -1058,6 +1053,14 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
+        outputs: segments.length
+          ? outputContext(
+              board,
+              resolve,
+              submitted.flatMap((m) => m.through),
+              siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
+            )
+          : undefined,
         catalog: catalog(
           entries,
           board.assets
@@ -1091,6 +1094,27 @@ function Studio() {
         undo();
         reset();
         notice(reply);
+        return;
+      }
+      if (
+        result.authoring?.type === "versions" &&
+        result.authoring.source === "current"
+      ) {
+        if (!parent || !source)
+          throw Error("Select the asset in its parent board.");
+        const change = versions(
+          pages,
+          parent,
+          source.id,
+          result.authoring.formats,
+          result.authoring.frames,
+        );
+        if (!workspace.addVersions(change.page))
+          throw Error("Try another format.");
+        staged.current = { board: parent, focus: change.created };
+        back();
+        notice(reply);
+        player.playText(reply.slice(0, 160)).catch(() => {});
         return;
       }
       if (result.authoring) {

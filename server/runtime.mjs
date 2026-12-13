@@ -1,3 +1,4 @@
+import { reframeTool, reframe } from "./framing.mjs";
 import { graphicTool, editGraphic } from "./graphics.mjs";
 import { handoffTool, editHandoff } from "./handoff.mjs";
 import { wordingTool, editWording } from "./wording.mjs";
@@ -67,6 +68,7 @@ const actions = [
   [trimShotTool, trimShot],
   [musicTool, mixMusic],
   [graphicTool, editGraphic],
+  [reframeTool, reframe],
   [wordingTool, editWording],
   [handoffTool, editHandoff],
   [clipTool, editCut],
