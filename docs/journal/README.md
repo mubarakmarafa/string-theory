@@ -4,7 +4,7 @@
 
 I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#a-point-you-can-see)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#a-wider-orbit)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit)
 
 ### Going inside the ad
 
@@ -323,5 +323,22 @@ The part I wanted to keep was the point. If the arrow is touching a seam when I 
 I nearly missed a difference between the shortcut and clicking the coil. When I paused on the button, the whole change happened out of sight. Now it waits for my hand to come back onto the canvas. Passing over the controls again leaves it alone.
 
 The circle and strand invert the picture together. If I do that twice where they meet, a sliver of the original picture cuts into the circle. Once is enough.
+
+### A wider orbit
+
+> it's about the same size as the circle now
+
+I liked the solid dot. Then I picked up the string and the two looked like one lumpy dot. The circle had a radius of 10 px. The middle of the stroke was only 1.5 px beyond that, and the stroke itself was almost 4 px thick.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/cursor-orbit.png">
+  <img src="media/cursor-orbit.gif" alt="The same pointer changes direction twice. On the left the strand touches the dot and crosses it. On the right the loose end trails the turn while the dot stays clear.">
+</picture>
+
+*Same 20 px dot, same gesture. The orbit on the left starts at 11.5 px. On the right I’m trying 22 px.*
+
+Widening it helped until I moved my hand. On the way back I could still run over the tail. Now the curve travels with the dot and the loose end stretches behind it. When I leave a card, the part still unwinding stays on the card.
+
+I left the radius in **Tune → String → Orbit Radius**. I want to be able to try a little more space here without changing how tightly the string hugs a picture.
 
 [What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)

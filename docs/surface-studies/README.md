@@ -14,6 +14,8 @@ I made five studies to see how much of the spot I could keep in view. The [runni
 
 **The pointer.** The rounded black arrow opens into a solid circle. Both SVGs are drawn in a 24 px square. The centre of the 20 px circle takes the exact place of the arrow tip. Rive drives the strand. I’m trying a spring with no bounce for the morph and returning to the arrow when a selection holds. **Tune → Surface → System Cursor** keeps the system pointer everywhere. Pan, resize and text editing already use the system cursor. Reduced motion skips the morph.
 
+**The orbit.** I’m trying a radius of 22 px around the free pointer. The loose end trails a turn and settles into a little over half a circle. With reduced motion, the arc holds still. [Compare the two radii](../journal/README.md#a-wider-orbit).
+
 **The ink.** The coil rests in pure white. On the canvas, Difference inverts the colour under the strand and circle together. It can disappear on middle grey. The alternative in **Tune → String → Ink** chooses black or white. Its starting values are an 18 px sample, a 46% threshold and 7% softness. Only this alternative needs to sample pictures. The artwork stays sharp.
 
 [See the reveal and pickup in motion](../journal/README.md#watch-the-coast) · [Correcting a spoken number](../journal/README.md#one-number) · [Three strokes over the same pictures](../journal/README.md#whose-colour-is-it) · [The pointer in slow motion](../journal/README.md#a-point-you-can-see)
