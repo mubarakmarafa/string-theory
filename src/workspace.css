@@ -129,52 +129,56 @@ main:has(> .workspace) {
 .workspace > .surface[data-gesture="hand"] .workspace-board [data-id] {
   cursor: grab;
 }
-:root {
+/* Only board content travels. The field and the controls remain live.
+   Hand over at 90 ms so the two sets of labels never overlap. */
+.board-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-bottom: inherit;
+}
+:root[data-travel] {
   view-transition-name: none;
+  --depart-scale: 1.12;
+  --arrive-scale: 0.9;
 }
-:root[data-travel] .surface {
-  view-transition-name: canvas;
+:root[data-travel="out"] {
+  --depart-scale: 0.9;
+  --arrive-scale: 1.12;
 }
-::view-transition-group(canvas) {
+:root[data-travel] .board-scene {
+  view-transition-name: board;
+}
+::view-transition-group(board) {
   animation-duration: 240ms;
 }
-::view-transition-image-pair(canvas) {
+::view-transition-image-pair(board) {
   isolation: isolate;
   overflow: hidden;
 }
-::view-transition-old(canvas),
-::view-transition-new(canvas) {
+::view-transition-old(board),
+::view-transition-new(board) {
   transform-origin: var(--entry, 50% 50%);
   mix-blend-mode: normal;
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.2, 0.72, 0.2, 1);
 }
-:root[data-travel="in"]::view-transition-old(canvas) {
-  animation-name: near;
+::view-transition-old(board) {
+  animation: leave-board 90ms ease-in both;
 }
-:root[data-travel="in"]::view-transition-new(canvas) {
-  animation-name: far;
-  animation-direction: reverse;
-  animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.28);
+::view-transition-new(board) {
+  animation: enter-board 150ms 90ms cubic-bezier(0.2, 0.72, 0.2, 1) both;
 }
-:root[data-travel="out"]::view-transition-old(canvas) {
-  animation-name: far;
-}
-:root[data-travel="out"]::view-transition-new(canvas) {
-  animation-name: near;
-  animation-direction: reverse;
-  animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.28);
-}
-@keyframes near {
+@keyframes leave-board {
   to {
     opacity: 0;
-    transform: scale(1.28);
+    transform: scale(var(--depart-scale));
   }
 }
-@keyframes far {
-  to {
+@keyframes enter-board {
+  from {
     opacity: 0;
-    transform: scale(0.82);
+    transform: scale(var(--arrive-scale));
   }
 }
 header .brand {
@@ -396,8 +400,9 @@ header .dark.create-asset {
   color: var(--ws-secondary);
   background: #ffffff75;
 }
-.section-empty:not(:disabled):hover {
+.section-empty:not(:disabled):is(:hover, :focus-visible) {
   background: #fff;
+  border-color: var(--purple);
 }
 .section-empty svg {
   width: 16px;
@@ -435,12 +440,13 @@ header .dark.create-asset {
 }
 .board-brief {
   position: absolute;
-  left: 50%;
-  top: 34px;
-  max-width: min(72%, 560px);
-  font-size: 13px;
+  width: 560px;
+  font-size: var(--ws-type);
   color: var(--muted);
-  transform: translateX(-50%);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  transform: translate(-50%, -100%);
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 2;
@@ -493,13 +499,29 @@ header .dark.create-asset {
   background: #f0f0f0;
 }
 .composition-cover .photo {
-  height: 118.5%;
-  top: -9.25%;
+  aspect-ratio: 1.5;
+  top: 50%;
   bottom: auto;
+  transform: translateY(-50%);
+}
+/* Keep the rim and base of the upright can in the wide poster. */
+.composition-cover[data-cover="3"] .photo {
+  top: -2.5%;
+  transform: none;
+}
+.composition-cover .clip-progress {
+  inset: auto 14px 5px;
+  border-radius: 3px;
+  background: #12121799;
+  overflow: hidden;
 }
 .blank-cover {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 36px;
   width: 100%;
   height: 100%;
   background:
@@ -510,6 +532,22 @@ header .dark.create-asset {
   width: 36px;
   height: 36px;
   stroke-width: 1.35;
+}
+.blank-cover p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ws-secondary);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.compact .blank-cover p {
+  -webkit-line-clamp: 3;
 }
 .asset-details {
   display: flex;
@@ -572,6 +610,9 @@ header .dark.create-asset {
 .asset-play svg {
   width: 12px;
   height: 12px;
+}
+.asset-play:focus-visible {
+  outline-color: white;
 }
 .compact .asset-details {
   padding: 0 12px;

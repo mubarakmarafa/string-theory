@@ -17,6 +17,7 @@ import {
   Play,
   Plus,
   Redo2,
+  Square,
   SlidersHorizontal,
   Undo2,
   X,
@@ -309,7 +310,11 @@ function Studio() {
     select,
     onSpaceTap: () => {
       if (selected) return;
-      if (chosen) enter(chosen.ref);
+      const focused = document.querySelector<HTMLElement>(
+        ".composition-card:focus-visible",
+      )?.dataset.ref;
+      const ref = focused ?? chosen?.ref;
+      if (ref) enter(ref);
       else if (!board.workspace && sequence.duration) player.play("board");
     },
   });
@@ -381,9 +386,13 @@ function Studio() {
   function stage(change: Change) {
     if (!save(change.page, change.child)) return;
     if (change.hint) notice(change.hint);
+    if (change.created) canvas.boardProps.canvas.pick(change.created);
     requestAnimationFrame(() => {
-      if (change.created) canvas.boardProps.canvas.pick(change.created);
       canvas.fit();
+      if (creator?.kind === "asset" && change.created)
+        document
+          .querySelector<HTMLElement>(`[data-id="${change.created}"]`)
+          ?.focus({ preventScroll: true });
     });
   }
   async function createItem(
@@ -1330,7 +1339,7 @@ function Studio() {
           >
             {boardPlaying ? (
               <>
-                <Pause fill="currentColor" />
+                <Square fill="currentColor" />
                 {player.preparing
                   ? "Cancel preview"
                   : "Stop " + time(player.elapsed)}
@@ -1398,43 +1407,44 @@ function Studio() {
             strand={strandTip}
             links={tune.surface.dotLinks ? dotLinks() : undefined}
           />
-          {!board.workspace &&
-            page.description &&
-            !board.shots.length &&
-            !board.lines.length && (
-              <div className="board-brief">{page.description}</div>
-            )}
-          {board.workspace &&
-            !entries.some((e) => e.groupId === current) &&
-            !board.assets?.length && (
-              <button
-                className="empty-start"
-                onClick={() => create({ kind: "asset" })}
-              >
-                <Plus />
-                New asset
-              </button>
-            )}
-          <Board
-            key={current}
-            board={shifted?.board ?? board}
-            resolve={resolve}
-            add={addTo}
-            remove={removeSection}
-            drop={target}
-            inspect={inspect}
-            change={replace}
-            selected={selected}
-            select={select}
-            player={player}
-            focus={focus}
-            canvas={
-              shifted
-                ? { ...canvas.boardProps.canvas, layout: positions(shifted) }
-                : canvas.boardProps.canvas
-            }
-            changed={changed}
-          />
+          <div className="board-scene">
+            {board.workspace &&
+              !entries.some((e) => e.groupId === current) &&
+              !board.assets?.length && (
+                <button
+                  className="empty-start"
+                  onClick={() => create({ kind: "asset" })}
+                >
+                  <Plus />
+                  New asset
+                </button>
+              )}
+            <Board
+              key={current}
+              board={shifted?.board ?? board}
+              brief={
+                !board.workspace && !Object.keys(layout).length
+                  ? page.description
+                  : undefined
+              }
+              resolve={resolve}
+              add={addTo}
+              remove={removeSection}
+              drop={target}
+              inspect={inspect}
+              change={replace}
+              selected={selected}
+              select={select}
+              player={player}
+              focus={focus}
+              canvas={
+                shifted
+                  ? { ...canvas.boardProps.canvas, layout: positions(shifted) }
+                  : canvas.boardProps.canvas
+              }
+              changed={changed}
+            />
+          </div>
           {canvas.overlay}
           {boardPlaying && (
             <div

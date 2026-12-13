@@ -4,8 +4,8 @@ import {
   FileText,
   LoaderCircle,
   Music2,
-  Pause,
   Play,
+  Square,
   StickyNote,
   Type,
 } from "lucide-react";
@@ -78,6 +78,7 @@ export function AssetFace({
     .filter(Boolean)
     .join(" · ");
   const cover = coverShot(content);
+  const brief = !asset.duration && !facts ? asset.description : "";
   const label = asset.duration
     ? time(Math.ceil(asset.duration - (playing ? player.elapsed : 0)))
     : "";
@@ -87,15 +88,17 @@ export function AssetFace({
         {...face(asset.id, props)}
         data-ref={asset.ref}
         aria-label={asset.name}
+        aria-description={brief || facts || "Empty asset"}
         aria-keyshortcuts="Space"
         className={"composition-card" + (compact ? " compact" : "")}
       >
-        <div className="composition-cover">
+        <div className="composition-cover" data-cover={asset.cover}>
           {asset.cover >= 0 ? (
             <Photo image={asset.cover} look={cover?.look} />
           ) : (
-            <div className="blank-cover">
+            <div className="blank-cover" title={brief || undefined}>
               {asset.duration ? <Music2 /> : <Clapperboard />}
+              {brief && <p>{brief}</p>}
             </div>
           )}
           {live && !player.preparing && (
@@ -120,7 +123,7 @@ export function AssetFace({
         <div className="asset-details">
           <div>
             <strong title={asset.name}>{asset.name}</strong>
-            <span>{facts || asset.description || "Empty asset"}</span>
+            <span>{facts || "Empty asset"}</span>
           </div>
           <button
             className="icon enter-asset"
@@ -144,7 +147,7 @@ export function AssetFace({
           {playing && player.preparing ? (
             <LoaderCircle className="cut-loading" />
           ) : playing ? (
-            <Pause fill="currentColor" />
+            <Square fill="currentColor" />
           ) : (
             <Play fill="currentColor" />
           )}

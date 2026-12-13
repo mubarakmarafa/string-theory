@@ -363,7 +363,10 @@ export function Strand(props: Props) {
               orb.shape === "coil"
                 ? coil(center, radius, seconds, lift)
                 : variant(orb.shape, center, radius, seconds, lift);
-            if (reduced) strand.rest(path);
+            // A selection belongs to its board. During navigation, the
+            // destination starts with the string already at the dock.
+            if (reduced || document.documentElement.dataset.travel)
+              strand.rest(path);
             else path = strand.home(t, path);
           } else if (drawing && state.annotating) {
             strand.follow(stroke.points.at(-1)!);

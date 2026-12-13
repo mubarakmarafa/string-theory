@@ -14,7 +14,7 @@ import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
 import { AssetFace, MusicFace, WrittenFace } from "./AssetFace";
-import { type Drop, sectionOf, sizeOf, track } from "./sections";
+import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
 import { useClip } from "./CutPlayer";
 import peaks from "./peaks.json";
 import { type usePlayer } from "./audio";
@@ -148,6 +148,7 @@ function ClipFace({
 
 export function Board({
   board,
+  brief,
   change,
   inspect,
   selected,
@@ -162,6 +163,7 @@ export function Board({
   remove,
 }: {
   board: Scene;
+  brief?: string;
   inspect: (id: string) => void;
   change: (board: Scene) => void;
   selected: string;
@@ -182,6 +184,7 @@ export function Board({
       ? cues.find((c) => player.elapsed >= c.start && player.elapsed < c.end)
       : undefined;
   const { view, layout, picked, dragging } = canvas;
+  const first = brief && board.sections?.toSorted((a, b) => a.y - b.y)[0];
   const sequence = track(board, "shots")?.items ?? [];
   const voice = track(board, "voice")?.items ?? [];
   function click(id: string, detail: number) {
@@ -307,6 +310,17 @@ export function Board({
           ")",
       }}
     >
+      {brief && (
+        <div
+          className="board-brief"
+          style={{
+            left: first ? first.x + sectionBox(first).width / 2 : 0,
+            top: first ? first.y - 24 : 0,
+          }}
+        >
+          {brief}
+        </div>
+      )}
       {board.sections?.map((s) => (
         <SectionFrame
           key={s.id}

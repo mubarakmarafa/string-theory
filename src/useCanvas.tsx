@@ -115,7 +115,10 @@ function measure(pane: HTMLElement, camera: Camera) {
     pane.querySelectorAll<HTMLElement>("[data-card]"),
     (el) => ({ id: el.dataset.card!, ...world(el) }),
   );
-  const sections = Array.from(pane.querySelectorAll("[data-section]"), world);
+  const sections = Array.from(
+    pane.querySelectorAll("[data-section], .board-brief"),
+    world,
+  );
   return { cards, screen, sections };
 }
 

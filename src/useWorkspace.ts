@@ -28,6 +28,7 @@ export function useWorkspace(notice: (message: string) => void) {
   const entries = useMemo(() => contents(pages, current), [pages, current]);
   const resolve = useCallback((id: string) => pages[id]?.board, [pages]);
   const mounted = useRef(false);
+  const navigation = useRef<ViewTransition | null>(null);
   useEffect(() => {
     if (!mounted.current) {
       mounted.current = true;
@@ -123,7 +124,12 @@ export function useWorkspace(notice: (message: string) => void) {
     const dest = next.at(-1)!;
     const ref = entering ? dest : path[next.length];
     const origin = document.documentElement;
-    const update = () => setPath(next);
+    const card = () =>
+      document.querySelector<HTMLElement>(`[data-ref="${CSS.escape(ref)}"]`);
+    function update() {
+      flushSync(() => setPath(next));
+      if (!entering) card()?.focus({ preventScroll: true });
+    }
     if (
       !document.startViewTransition ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -132,11 +138,10 @@ export function useWorkspace(notice: (message: string) => void) {
       return;
     }
     function anchor() {
-      const tile = document.querySelector<HTMLElement>(
-        '[data-ref="' + ref + '"]',
-      );
-      const box = tile?.getBoundingClientRect(),
-        surface = document.querySelector(".surface")?.getBoundingClientRect();
+      const box = card()?.getBoundingClientRect(),
+        surface = document
+          .querySelector(".board-scene")
+          ?.getBoundingClientRect();
       if (box && surface)
         origin.style.setProperty(
           "--entry",
@@ -148,13 +153,17 @@ export function useWorkspace(notice: (message: string) => void) {
             "px",
         );
     }
+    navigation.current?.skipTransition();
     if (entering) anchor();
     origin.dataset.travel = entering ? "in" : "out";
     const transition = document.startViewTransition(() => {
-      flushSync(update);
+      update();
       if (!entering) anchor();
     });
+    navigation.current = transition;
     void transition.finished.finally(() => {
+      if (navigation.current !== transition) return;
+      navigation.current = null;
       delete origin.dataset.travel;
       origin.style.removeProperty("--entry");
     });
