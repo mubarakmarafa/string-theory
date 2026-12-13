@@ -10,10 +10,8 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { X } from "lucide-react";
 import type { Point } from "./model";
 import type { Rect } from "./align";
-import type { Camera, Layout } from "./useCanvas";
 import {
   baseline,
   caret,
@@ -24,14 +22,7 @@ import {
   xy,
   type Script,
 } from "./penScript";
-import {
-  column,
-  overlap,
-  place,
-  pin,
-  project,
-  moveExchange,
-} from "./handwritingPlace";
+import { column, place } from "./handwritingPlace";
 import { motions, strokes, trace } from "./handwritingMotion";
 import "./handwriting.css";
 
@@ -49,30 +40,22 @@ type Nib = RefObject<Point | null>;
 type Props = {
   ref: Ref<HandwritingHandle>;
   active: boolean;
-  page: string;
-  camera: Camera;
-  layout: Layout;
-  areas: RefObject<Map<string, DOMRect>>;
-  targets: readonly string[];
+  visible: boolean;
   pen: Nib;
   strandTip?: Nib;
   onChange(text: string): void;
   onSubmit(): void;
 };
 
-type Note = {
+type Pad = {
   id: number;
-  page: string;
+  at: Point;
   text: string;
-  reply: boolean;
-  at: Camera;
-  width: number;
-  height: number;
-  line?: Script;
+  committed?: boolean;
+  reply?: string;
+  closing?: boolean;
 };
-type Book = { notes: Note[]; draft?: Note; playing?: number };
 type Selection = { start: number; end: number; backwards: boolean };
-type Screen = ReturnType<typeof project>;
 
 function Ink({
   line,
@@ -88,7 +71,7 @@ function Ink({
   text: string;
   reply: boolean;
   animate: boolean;
-  origin: Screen;
+  origin: Point;
   pen: Nib;
   strandTip?: Nib;
   selection?: Selection;
@@ -120,11 +103,9 @@ function Ink({
     previous.current = text;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     if (!animate || reduced.matches || before === text) return;
-    const { x, y, scale } = screen.current;
+    const { x, y } = screen.current;
     const tip = strandTip?.current;
-    const start = tip
-      ? { x: (tip.x - x) / scale, y: (tip.y - y) / scale }
-      : undefined;
+    const start = tip ? { x: tip.x - x, y: tip.y - y } : undefined;
     const { moves, duration, length } = motions(
       paths,
       before,
@@ -155,7 +136,7 @@ function Ink({
       nib.setAttribute("cy", String(p.y));
       nib.setAttribute("r", String(radius));
       const here = screen.current;
-      position = { x: here.x + p.x * here.scale, y: here.y + p.y * here.scale };
+      position = { x: here.x + p.x, y: here.y + p.y };
       pen.current = position;
     }
     function finish() {
@@ -241,51 +222,31 @@ function Ink({
   );
 }
 
-const empty: Rect = { x: 0, y: 0, width: 0, height: 0 };
-const noteKey = (n: Note) => n.id + (n.reply ? "-answer" : "-request");
+const empty: Rect = { x: 0, y: 0, width: 1, height: 1 };
 
-function bounds(note: Note, pane: Rect, camera: Camera) {
-  const p = project(note.at, pane, camera);
-  return {
-    ...p,
-    width: (note.line?.width ?? note.width) * p.scale,
-    height: note.height * p.scale,
-  };
-}
-
-function content(
-  text: string,
-  width: number,
-  maxHeight: number,
-  reply: boolean,
-) {
-  maxHeight = Math.max(1, Math.min(maxHeight, 8 * leading));
-  const shaped = script(text, width, reply);
-  const line = shaped && shaped.height <= maxHeight ? shaped : undefined;
+function content(text: string, width: number, reply = false) {
+  const line = script(text, width, reply);
+  if (line) return { text, line, height: line.height };
+  // The native field can scroll a long paste. Estimate just enough height
+  // for a short, shaped line without measuring the document on each key.
   const rows =
     text.length > 480
-      ? 10
+      ? 8
       : text
           .split("\n")
           .reduce(
             (n, p) => n + Math.max(1, Math.ceil((p.length * 12) / width)),
             0,
           );
-  const height =
-    line?.height ?? Math.min(maxHeight, 26 * Math.max(2, rows) + 6);
-  return { text, width, line, height };
+  return { text, line, height: 26 * Math.min(8, rows) + 6 };
 }
 
-// The input stays mounted across edits so the browser owns composition,
-// selection, the clipboard and undo. Saved ink is in board coordinates.
+// The pad is anchored to the first keystroke, in screen space. Moving the
+// camera or making room for new clips shouldn't send a reply across the board.
 export function Handwriting({
   ref,
   active,
-  page,
-  camera,
-  layout,
-  areas,
-  targets,
+  visible,
   pen,
   strandTip,
   onChange,
@@ -293,12 +254,14 @@ export function Handwriting({
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const dismiss = useRef(new Map<number, HTMLButtonElement>());
+  const [surface, measure] = useState<{ pane: Rect; controls: Rect[] }>({
+    pane: empty,
+    controls: [],
+  });
+  const [pad, setPad] = useState<Pad>();
+  // commit() and reply() can both arrive before React flushes a render.
+  const current = useRef<Pad | undefined>(undefined);
   const next = useRef(1);
-  const submitted = useRef<number | undefined>(undefined);
-  const [pane, setPane] = useState(empty);
-  const [book, setBook] = useState<Book>({ notes: [] });
-  const current = useRef(book);
   const [focused, setFocused] = useState(false);
   const [selection, setSelection] = useState<Selection>({
     start: 0,
@@ -308,217 +271,62 @@ export function Handwriting({
   const [composing, setComposing] = useState(false);
   const drag = useRef<number | null>(null);
   const lineBreak = useRef(false);
-  const draft = book.draft?.page === page ? book.draft : undefined;
-  const notes = book.notes.filter((n) => n.page === page);
-  if (draft) notes.push(draft);
+  const closing = !!pad?.closing;
+  const editable = active && visible && !closing && !pad?.committed;
+  const { pane, controls } = surface;
+  const at = pad?.at ?? empty;
+  const area = column(pane, at, controls);
+  const user = useMemo(
+    () => content(pad?.text ?? "", area.inner),
+    [pad?.text, area.inner],
+  );
+  const agent = useMemo(
+    () => (pad?.reply ? content(pad.reply, area.inner, true) : undefined),
+    [pad?.reply, area.inner],
+  );
+  const frame = place(area, at, user.height, agent?.height);
+  const line =
+    !composing && user.line && user.line.height <= frame.user.height
+      ? user.line
+      : undefined;
+  const cursor =
+    line && caret(line, selection.backwards ? selection.start : selection.end);
+  const native = editable && !!pad && !line;
 
-  // commit() and reply() can both arrive before React flushes a render.
-  function publish(update: Partial<Book>) {
-    current.current = { ...current.current, ...update };
-    setBook(current.current);
+  function publish(value?: Pad) {
+    current.current = value;
+    setPad(value);
   }
 
   useLayoutEffect(() => {
+    if (!visible) return;
     const main = root.current!.closest("main")!;
-    const surface = main.querySelector<HTMLElement>(".surface")!;
-    const tone = () => {
-      const [r, g, b] =
-        getComputedStyle(surface)
-          .backgroundColor.match(/[\d.]+/g)
-          ?.map(Number) ?? [];
-      root.current!.toggleAttribute(
-        "data-dark",
-        0.213 * r + 0.715 * g + 0.072 * b < 126,
-      );
-    };
+    const sheet = main.querySelector<HTMLElement>(".surface")!;
+    const tools = Array.from(
+      main.querySelectorAll(".dock, .zoom, .recall, .help, .history-reference"),
+    );
     const resize = () => {
-      const rect = surface.getBoundingClientRect();
+      const rect = sheet.getBoundingClientRect();
       const viewport = window.visualViewport;
       const edge = viewport
         ? viewport.height + viewport.offsetTop
         : innerHeight;
       const height = Math.max(1, Math.min(rect.height, edge - rect.top));
-      setPane((old) =>
-        old.x === rect.x &&
-        old.y === rect.y &&
-        old.width === rect.width &&
-        old.height === height
-          ? old
-          : { x: rect.x, y: rect.y, width: rect.width, height },
-      );
+      measure({
+        pane: { x: rect.x, y: rect.y, width: rect.width, height },
+        controls: tools.map((el) => el.getBoundingClientRect()),
+      });
     };
-    const paper = new MutationObserver((changes) => {
-      if (changes.some((c) => c.attributeName === "class")) resize();
-      tone();
-    });
-    paper.observe(main, {
-      attributes: true,
-      attributeFilter: ["style", "class"],
-    });
     const observer = new ResizeObserver(resize);
-    observer.observe(surface);
-    tone();
+    observer.observe(sheet);
+    for (const tool of tools) observer.observe(tool);
     resize();
     window.visualViewport?.addEventListener("resize", resize);
     return () => {
-      paper.disconnect();
       observer.disconnect();
       window.visualViewport?.removeEventListener("resize", resize);
     };
-  }, []);
-
-  // Some software keyboards send a line-break input with no Enter key.
-  useLayoutEffect(() => {
-    if (!active || composing) return;
-    const field = input.current!;
-    const enter = (event: InputEvent) => {
-      if (
-        !current.current.draft ||
-        event.isComposing ||
-        !event.cancelable ||
-        !["insertLineBreak", "insertParagraph"].includes(event.inputType)
-      )
-        return;
-      if (lineBreak.current) {
-        lineBreak.current = false;
-        return;
-      }
-      event.preventDefault();
-      onSubmit();
-    };
-    field.addEventListener("beforeinput", enter);
-    return () => field.removeEventListener("beforeinput", enter);
-  }, [active, composing, onSubmit]);
-
-  // Saved writing is transparent to picking and panning. Reveal just the
-  // small dismissal target when the pointer comes close to either line.
-  useLayoutEffect(() => {
-    if (active || !book.notes.length) return;
-    const boxes = book.notes
-      .filter((n) => n.page === page)
-      .map((n) => ({ ...bounds(n, pane, camera), id: n.id }));
-    let button: HTMLButtonElement | undefined;
-    const hover = (e: globalThis.PointerEvent) => {
-      const near = boxes.findLast(
-        (r) =>
-          e.clientX >= r.x - 6 &&
-          e.clientY >= r.y - 12 &&
-          e.clientX <= r.x + r.width + 23 &&
-          e.clientY <= r.y + r.height + 6,
-      );
-      const target = near ? dismiss.current.get(near.id) : undefined;
-      if (button === target) return;
-      button?.removeAttribute("data-near");
-      target?.toggleAttribute("data-near", true);
-      button = target;
-    };
-    window.addEventListener("pointermove", hover, {
-      capture: true,
-      passive: true,
-    });
-    return () => {
-      button?.removeAttribute("data-near");
-      window.removeEventListener("pointermove", hover, { capture: true });
-    };
-  }, [active, page, book.notes, pane, camera.x, camera.y, camera.zoom]);
-
-  function position(desired: Rect, options?: Parameters<typeof place>[4]) {
-    const visible = current.current.notes.filter((n) => n.page === page);
-    const main = root.current!.closest("main")!;
-    const rects = (selector: string) =>
-      Array.from(main.querySelectorAll(selector), (el) =>
-        el.getBoundingClientRect(),
-      ).filter((r) => r.height);
-    const faces = [...areas.current];
-    const tuning = document
-      .querySelector(".dialkit-root .dialkit-panel-wrapper")
-      ?.getBoundingClientRect();
-    return place(
-      pane,
-      desired,
-      [
-        ...faces.filter(([id]) => !targets.includes(id)).map(([, r]) => r),
-        ...rects(".surface :is(.row-label, .caption, .board-brief)"),
-      ],
-      [
-        ...faces.filter(([id]) => targets.includes(id)).map(([, r]) => r),
-        ...visible.map((n) => bounds(n, pane, camera)),
-        ...rects(".dock, .zoom, .recall, .help, .history-reference"),
-        ...(tuning?.width && tuning.height ? [tuning] : []),
-      ],
-      options,
-    );
-  }
-
-  // The answer is drafted against the old board. Once the new cards and
-  // camera are in place, keep a new reply with its question and move
-  // older writing only where a new card would cover it.
-  // Panning, zooming and pointer movement never run this pass.
-  const settle = useEffectEvent(() => {
-    const visible = current.current.notes.filter((n) => n.page === page);
-    if (!visible.length) return;
-    const main = root.current!.closest("main")!;
-    const boxes = (selector: string) =>
-      Array.from(main.querySelectorAll(selector), (el) =>
-        el.getBoundingClientRect(),
-      ).filter((r) => r.height);
-    const fixed = boxes(
-      ".surface [data-card], .surface .row-label, .surface .board-brief, .zoom, .dock, .help, .recall, .history-reference",
-    );
-    const sections = boxes(".surface [data-section]");
-    const next = new Map<Note, Note>();
-    const placed = new Map(visible.map((n) => [n, bounds(n, pane, camera)]));
-    for (const question of visible) {
-      if (question.reply) continue;
-      const pair = visible.filter((n) => n.id === question.id);
-      const here = pair.map((n) => placed.get(n)!);
-      const [request, answer] = here;
-      // A tall card can force a fresh reply above its question, with
-      // the card between the two. Prefer reading down or to the right.
-      const fresh = question.id === current.current.playing;
-      const detached =
-        fresh && answer && answer.y + answer.height < request.y - 12;
-      if (
-        !detached &&
-        !here.some(
-          (b) => overlap(b, pane) && fixed.some((r) => overlap(r, b, 2)),
-        )
-      )
-        continue;
-      const blocked = [
-        ...fixed,
-        ...visible
-          .filter((n) => n.id !== question.id)
-          .map((n) => placed.get(n)!),
-      ];
-      // If fitting a much longer cut shrank the new reply, keep it at
-      // writing size when there's room beside the cards.
-      const wanted = here.map((b) => {
-        const scale = fresh && b.scale < 1 ? 1 : b.scale;
-        return {
-          ...b,
-          width: (b.width * scale) / b.scale,
-          height: (b.height * scale) / b.scale,
-          scale,
-        };
-      });
-      const moved = moveExchange(pane, wanted, blocked, sections);
-      pair.forEach((note, i) => {
-        const b = moved[i],
-          { scale } = wanted[i];
-        const at = pin(b, pane, camera);
-        next.set(note, { ...note, at: { ...at, zoom: camera.zoom / scale } });
-        placed.set(note, { ...b, scale });
-      });
-    }
-    if (next.size)
-      publish({ notes: current.current.notes.map((n) => next.get(n) ?? n) });
-  });
-  useLayoutEffect(() => {
-    if (!book.notes.length) return;
-    const frame = requestAnimationFrame(() => settle());
-    return () => cancelAnimationFrame(frame);
-  }, [layout, book.playing]);
+  }, [visible, active, pad?.id, pad?.committed]);
 
   function syncSelection() {
     const field = input.current!;
@@ -532,83 +340,85 @@ export function Handwriting({
     );
   }
 
-  function edit(text: string, resize = false) {
-    const old = current.current.draft;
-    if (!old || old.page !== page) return;
+  function edit(text: string) {
+    const draft = current.current;
+    if (!draft || draft.committed || draft.closing) return;
     syncSelection();
-    if (text === old.text && !resize) return;
-    const p = project(old.at, pane, camera);
-    const width = resize ? column(pane, { x: p.x - 13, y: p.y }) : old.width;
-    const body = content(text, width, pane.height - 28, false);
-    let at = old.at;
-    if (resize || old.height !== body.height) {
-      at = pin(
-        position({ x: p.x, y: p.y, width, height: body.height }),
-        pane,
-        camera,
-      );
-    }
-    publish({ draft: { ...old, ...body, at } });
-    if (text !== old.text) onChange(text);
+    if (text === draft.text) return;
+    publish({ ...draft, text });
+    onChange(text);
   }
 
-  function dismissPair(id: number) {
-    const { notes, playing } = current.current;
-    publish({
-      notes: notes.filter((note) => note.id !== id),
-      playing: playing === id ? undefined : playing,
-    });
-  }
-
-  function clear(commit = false) {
-    const { draft, notes } = current.current;
-    if (!draft) return;
+  function finish(commit = false) {
+    const draft = current.current;
+    if (!draft || draft.closing || (commit && draft.committed)) return;
     const keep = commit && !!draft.text.trim();
-    if (keep) submitted.current = draft.id;
-    publish({ notes: keep ? [...notes, draft] : notes, draft: undefined });
+    publish(keep ? { ...draft, committed: true } : { ...draft, closing: true });
+    drag.current = null;
     const field = input.current!;
     field.blur();
     field.value = "";
     setComposing(false);
-    onChange("");
+    if (!draft.committed) onChange("");
     return keep ? draft.id : undefined;
   }
 
-  useLayoutEffect(() => {
-    if (current.current.draft?.page !== page) clear();
-    if (current.current.playing) publish({ playing: undefined });
-  }, [page]);
-  useLayoutEffect(() => {
+  const inactive = useEffectEvent(() => {
     if (!active) input.current?.blur();
-    else if (current.current.draft) edit(input.current!.value, true);
-  }, [active, pane, camera.x, camera.y, camera.zoom]);
+    if (!visible) finish();
+  });
+  useLayoutEffect(() => {
+    inactive();
+  }, [visible, active]);
+  useLayoutEffect(() => {
+    if (!closing) return;
+    // The log already has the exchange. Keep a visual copy for the fade
+    // only, and never clear a new draft started during that transition.
+    const timer = window.setTimeout(
+      () => {
+        if (current.current?.closing) publish();
+      },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160,
+    );
+    return () => window.clearTimeout(timer);
+  }, [closing]);
+
+  // Some software keyboards send a line-break input with no Enter key.
+  const submit = useEffectEvent(() => onSubmit());
+  useLayoutEffect(() => {
+    if (!editable || composing) return;
+    const field = input.current!;
+    const enter = (event: InputEvent) => {
+      if (
+        !current.current ||
+        event.isComposing ||
+        !event.cancelable ||
+        !["insertLineBreak", "insertParagraph"].includes(event.inputType)
+      )
+        return;
+      if (lineBreak.current) {
+        lineBreak.current = false;
+        return;
+      }
+      event.preventDefault();
+      submit();
+    };
+    field.addEventListener("beforeinput", enter);
+    return () => field.removeEventListener("beforeinput", enter);
+  }, [editable, composing]);
 
   useImperativeHandle(ref, () => ({
     get value() {
-      return current.current.draft?.text ?? "";
+      const draft = current.current;
+      return draft && !draft.committed && !draft.closing ? draft.text : "";
     },
     begin(point, first) {
       const field = input.current!;
-      if (!current.current.draft) {
-        const width = column(pane, point);
-        const body = content("", width, pane.height - 28, false);
-        const rect = position(
-          {
-            x: point.x + 13,
-            y: point.y - baseline,
-            width,
-            height: body.height,
-          },
-          { reserve: true },
-        );
-        const draft = {
-          id: next.current++,
-          page,
-          reply: false,
-          ...body,
-          at: pin(rect, pane, camera),
-        };
-        publish({ draft, playing: undefined });
+      const draft = current.current;
+      if (!draft || draft.closing || draft.committed) {
+        publish({ id: next.current++, at: { ...point }, text: "" });
+        field.readOnly = false;
+        field.hidden = false;
       }
       field.focus({ preventScroll: true });
       if (first) {
@@ -628,54 +438,19 @@ export function Handwriting({
       }
       syncSelection();
     },
-    cancel: () => clear(),
-    commit: () => clear(true),
-    dismiss: dismissPair,
+    cancel: () => finish(),
+    commit: () => finish(true),
+    dismiss(id) {
+      if (current.current?.id === id) finish();
+    },
     clearPage() {
-      clear();
-      publish({
-        notes: current.current.notes.filter((note) => note.page !== page),
-        playing: undefined,
-      });
+      finish();
+      publish();
     },
     reply(text) {
-      const notes = current.current.notes;
-      const mine = notes.find(
-        (n) => n.id === submitted.current && n.page === page && !n.reply,
-      );
-      if (!mine || !text.trim()) return;
-      const box = bounds(mine, pane, camera);
-      const width = column(pane, { x: box.x - 13, y: box.y });
-      const room = Math.max(
-        box.y - pane.y,
-        pane.y + pane.height - box.y - box.height,
-      );
-      const body = content(
-        text,
-        width,
-        Math.min(pane.height - 28, Math.max(leading * 3, room - 23)),
-        true,
-      );
-      const rect = position(
-        {
-          x: box.x,
-          y: box.y + box.height + 9,
-          width: body.line?.width ?? width,
-          height: body.height,
-        },
-        { after: box },
-      );
-      const answer = {
-        id: mine.id,
-        page,
-        reply: true,
-        ...body,
-        at: pin(rect, pane, camera),
-      };
-      publish({
-        notes: [...notes.filter((n) => n.id !== mine.id || !n.reply), answer],
-        playing: mine.id,
-      });
+      const question = current.current;
+      if (!question?.committed || question.closing || !text.trim()) return;
+      publish({ ...question, reply: text });
     },
   }));
 
@@ -696,48 +471,46 @@ export function Handwriting({
     if (event.key === "Escape") return;
     event.stopPropagation();
     lineBreak.current = event.key === "Enter" && event.shiftKey;
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.key === "Enter" || event.key === "/") && !event.shiftKey) {
       event.preventDefault();
-      if (!event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey)
-        onSubmit();
+      if (!event.repeat) onSubmit();
+      return;
     }
-    if (!draft?.line || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!line || !pad) return;
     const offset = selection.backwards ? selection.start : selection.end;
-    const p = caret(draft.line, offset);
+    const p = caret(line, offset);
     const goal: Record<string, Point> = {
       ArrowUp: { x: p.x, y: p.y - leading },
       ArrowDown: { x: p.x, y: p.y + leading },
       Home: { x: 0, y: p.y },
-      End: { x: draft.width, y: p.y },
+      End: { x: area.inner, y: p.y },
     };
     if (!Object.hasOwn(goal, event.key)) return;
     event.preventDefault();
     const to =
       event.key === "ArrowUp" && p.y === baseline
         ? 0
-        : event.key === "ArrowDown" && p.y === draft.line.end.y
-          ? draft.text.length
-          : nearest(draft.line, goal[event.key]);
+        : event.key === "ArrowDown" && p.y === line.end.y
+          ? pad.text.length
+          : nearest(line, goal[event.key]);
     const anchor = selection.backwards ? selection.end : selection.start;
     select(event.shiftKey ? anchor : to, to);
   }
 
   function point(event: PointerEvent<HTMLDivElement>) {
-    if (
-      !draft?.line ||
-      !active ||
-      (event.type === "pointerdown" && event.button !== 0)
-    )
+    if (!editable || (event.type === "pointerdown" && event.button !== 0))
       return;
-    const p = bounds(draft, pane, camera);
-    const to = nearest(draft.line, {
-      x: (event.clientX - p.x) / p.scale,
-      y: (event.clientY - p.y) / p.scale + baseline - leading / 2,
-    });
     event.preventDefault();
     event.stopPropagation();
-    if (event.type === "pointerdown") {
+    if (event.type === "pointerdown")
       input.current!.focus({ preventScroll: true });
+    if (!line) return;
+    const to = nearest(line, {
+      x: event.clientX - frame.user.x,
+      y: event.clientY - frame.user.y + baseline - leading / 2,
+    });
+    if (event.type === "pointerdown") {
       event.currentTarget.setPointerCapture(event.pointerId);
       drag.current = event.shiftKey
         ? selection.backwards
@@ -749,24 +522,63 @@ export function Handwriting({
   }
 
   function selectWord() {
-    if (!draft) return;
+    if (!pad?.text || !line || typeof Intl.Segmenter !== "function") return;
     const location = input.current!.selectionStart;
     const word = new Intl.Segmenter(undefined, { granularity: "word" })
-      .segment(draft.text)
-      .containing(Math.min(draft.text.length - 1, location));
+      .segment(pad.text)
+      .containing(Math.min(pad.text.length - 1, location));
     if (word) select(word.index, word.index + word.segment.length);
   }
 
-  const here = draft && bounds(draft, pane, camera);
-  const cursor =
-    draft?.line &&
-    caret(draft.line, selection.backwards ? selection.start : selection.end);
-  const native = !!draft && !draft.line;
+  function note(body: ReturnType<typeof content>, rect: Rect, reply: boolean) {
+    const writing = reply
+      ? body.line && body.line.height <= rect.height
+        ? body.line
+        : undefined
+      : line;
+    const editing = editable && !reply;
+    return (
+      <div
+        className="handwriting-note"
+        data-writer={reply ? "agent" : "user"}
+        style={{
+          left: rect.x - frame.sheet.x,
+          top: rect.y - frame.sheet.y,
+          width: rect.width,
+          height: rect.height,
+        }}
+      >
+        {writing && (
+          <Ink
+            line={writing}
+            text={body.text}
+            reply={reply}
+            origin={rect}
+            pen={pen}
+            strandTip={strandTip}
+            animate={!closing && (reply || (editing && focused))}
+            selection={editing && focused ? selection : undefined}
+          />
+        )}
+        {!editing && (
+          <div
+            className={writing ? "handwriting-accessible" : "handwriting-plain"}
+            role="group"
+            aria-label={reply ? "Agent" : "You"}
+            dir="auto"
+          >
+            {body.text}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className="handwriting"
       ref={root}
-      data-active={active || undefined}
+      data-active={editable || undefined}
       style={{
         left: pane.x,
         top: pane.y,
@@ -774,74 +586,46 @@ export function Handwriting({
         height: pane.height,
       }}
     >
-      {notes.map((note) => {
-        const pos = bounds(note, pane, camera);
-        const editing = note === draft;
-        const drawing = note.line && editing && active;
-        const isAnswer = note.reply && note.id === book.playing;
-        return (
-          <div
-            key={noteKey(note)}
-            className={"handwriting-note" + (drawing ? " editing" : "")}
-            data-writer={note.reply ? "agent" : "user"}
-            style={{
-              left: pos.x - pane.x,
-              top: pos.y - pane.y,
-              width: note.line?.width ?? note.width,
-              height: note.height,
-              transform: `scale(${pos.scale})`,
-            }}
-            onPointerDown={drawing ? point : undefined}
-            onPointerMove={
-              drawing
-                ? (e) => {
-                    if (drag.current != null) point(e);
-                  }
-                : undefined
-            }
-            onDoubleClick={drawing ? selectWord : undefined}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
-            onLostPointerCapture={() => {
-              drag.current = null;
-            }}
-          >
-            {note.line && (
-              <Ink
-                line={note.line}
-                text={note.text}
-                reply={note.reply}
-                origin={pos}
-                pen={pen}
-                strandTip={strandTip}
-                animate={editing ? active && focused && !composing : isAnswer}
-                selection={editing && focused ? selection : undefined}
-              />
-            )}
-            {!editing && (
-              <div
-                className={
-                  note.line ? "handwriting-accessible" : "handwriting-plain"
+      {pad && (
+        <div
+          key={pad.id}
+          className="handwriting-pad"
+          data-closing={closing || undefined}
+          aria-hidden={closing || undefined}
+          style={{
+            left: frame.sheet.x - pane.x,
+            top: frame.sheet.y - pane.y,
+            width: frame.sheet.width,
+            height: frame.sheet.height,
+          }}
+          onPointerDown={editable ? point : undefined}
+          onPointerMove={
+            editable
+              ? (e) => {
+                  if (drag.current != null) point(e);
                 }
-                role="group"
-                aria-label={note.reply ? "Agent" : "You"}
-                dir="auto"
-              >
-                {note.text}
-              </div>
-            )}
-          </div>
-        );
-      })}
+              : undefined
+          }
+          onDoubleClick={editable ? selectWord : undefined}
+          onPointerUp={() => {
+            drag.current = null;
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+        >
+          {note(user, frame.user, false)}
+          {agent && frame.agent && note(agent, frame.agent, true)}
+        </div>
+      )}
       <textarea
         ref={input}
         tabIndex={-1}
         aria-label="Write on the board"
-        aria-description="Enter to send. Shift and Enter for a new line."
+        aria-description="Enter or slash to send. Shift and Enter for a new line."
         className={native ? "handwriting-plain" : "handwriting-input"}
-        readOnly={!active}
-        hidden={!active && !draft}
+        readOnly={!editable}
+        hidden={!editable}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -850,12 +634,15 @@ export function Handwriting({
         dir="auto"
         wrap={native ? "soft" : "off"}
         style={
-          here
+          pad
             ? {
-                left: here.x - pane.x + (cursor?.x ?? 0),
-                top: here.y - pane.y + (cursor ? cursor.y - baseline : 0),
-                width: native ? here.width : undefined,
-                height: native ? here.height : undefined,
+                left: frame.user.x - pane.x + (native ? 0 : (cursor?.x ?? 0)),
+                top:
+                  frame.user.y -
+                  pane.y +
+                  (cursor && !native ? cursor.y - baseline : 0),
+                width: native ? frame.user.width : undefined,
+                height: native ? frame.user.height : undefined,
               }
             : undefined
         }
@@ -879,35 +666,6 @@ export function Handwriting({
           edit(e.currentTarget.value);
         }}
       />
-      {!active &&
-        notes
-          .filter((n) => !n.reply && n !== draft)
-          .map((n) => {
-            const box = bounds(n, pane, camera);
-            if (!overlap(pane, box)) return null;
-            return (
-              <button
-                key={n.id}
-                className="handwriting-dismiss"
-                aria-label="Dismiss writing"
-                ref={(el) => {
-                  if (el) dismiss.current.set(n.id, el);
-                  else dismiss.current.delete(n.id);
-                }}
-                title="Dismiss writing"
-                style={{
-                  left: Math.min(
-                    pane.width - 25,
-                    box.x + box.width - pane.x - 1,
-                  ),
-                  top: Math.max(4, box.y - pane.y - 6),
-                }}
-                onClick={() => dismissPair(n.id)}
-              >
-                <X />
-              </button>
-            );
-          })}
     </div>
   );
 }
