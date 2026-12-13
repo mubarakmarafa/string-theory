@@ -1061,19 +1061,21 @@ function Studio() {
               siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
             )
           : undefined,
-        catalog: catalog(
-          entries,
-          board.assets
-            ?.filter((asset) =>
-              submitted.some(
-                (m) =>
-                  m.through.includes(asset.id) ||
-                  m.from === asset.id ||
-                  m.to === asset.id,
-              ),
+        catalog: segments.length
+          ? catalog(
+              entries,
+              board.assets
+                ?.filter((asset) =>
+                  submitted.some(
+                    (m) =>
+                      m.through.includes(asset.id) ||
+                      m.from === asset.id ||
+                      m.to === asset.id,
+                  ),
+                )
+                .map((a) => a.ref),
             )
-            .map((a) => a.ref),
-        ),
+          : undefined,
         playhead: playhead.current,
         world: canvas.world(),
         offsets: layout,

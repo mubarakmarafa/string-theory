@@ -100,7 +100,7 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Report | Read back the actual change or ask a question when the request is unclear |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
 
-A real language model chooses tools. For a single link without speech, the server offers just the edit for those two endpoints and a way to ask a question. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
+A real language model chooses tools for spoken directions and freeform plans. A single silent link already names both ends. It goes straight to the same pairing or swap tool, with a chance to correct a near miss. A selection alone waits for direction. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
 
 The [scene read](src/grounding.mjs) distinguishes what sits above a line from what plays with it. A shot can also be visible while a different one is audible. The [tool runner](server/runtime.mjs) stages edits together. For custom controls, the agent writes a small function. A [separate runtime](server/control.mjs) samples it inside WebAssembly and checks the output at each step. The card receives the results as data. Its controls stay responsive without calling a model while I drag.
 

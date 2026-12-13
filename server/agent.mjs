@@ -85,7 +85,8 @@ function toolsFor({ board, marks, speech }) {
   const lines = board.lines.map((l) => l.id);
   const cuts = board.cuts?.map((c) => c.id) ?? [];
   const spoken = speech.some((s) => s.text?.trim());
-  const result = (tools, batch = false) => ({
+  const result = (tools, batch = false, connection) => ({
+    connection,
     shots,
     pictures,
     lines,
@@ -115,9 +116,15 @@ function toolsFor({ board, marks, speech }) {
     const target = [from, to].find((id) => pictures.includes(id));
     const script = [from, to].find((id) => lines.includes(id));
     if (target && script)
-      return result([assign(pick(target), pick(script)), report]);
+      return result([assign(pick(target), pick(script)), report], false, {
+        name: "assign",
+        args: { shot: target, line: script },
+      });
     if (from !== to && shots.includes(from) && shots.includes(to))
-      return result([swap(pick(from), pick(to)), report]);
+      return result([swap(pick(from), pick(to)), report], false, {
+        name: "swap",
+        args: { first: from, second: to },
+      });
     return result([report]);
   }
 
@@ -492,8 +499,30 @@ export function perform(input, calls) {
     };
   return { board: next, changed: [...changes], report, review: ambiguous };
 }
+
 export async function direct(input, key) {
-  const { tools: choices, spoken, shots, lines, batch } = toolsFor(input);
+  const {
+    tools: choices,
+    spoken,
+    shots,
+    lines,
+    batch,
+    connection,
+  } = toolsFor(input);
+  // The endpoints of a single silent link fully specify the action. Keep
+  // exactly the same validation and tentative preview as a spoken turn.
+  if (!spoken && !batch && !input.inspector && !input.brief) {
+    if (connection) return perform(input, [connection]);
+    return {
+      board: input.board,
+      changed: [],
+      review: true,
+      report:
+        input.marks[0]?.kind === "link"
+          ? "What should I do with these two cards?"
+          : "What would you like to do with the selection?",
+    };
+  }
   const creating =
     spoken && !input.inspector && (input.brief || input.board.sections);
   const catalog = creating ? readCatalog(input) : [];
