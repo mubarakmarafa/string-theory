@@ -78,7 +78,7 @@ import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
 import { Handwriting, type HandwritingHandle } from "./Handwriting";
-import { annotation, trace, type Tool } from "./annotation";
+import { annotation, trace, writtenSelection, type Tool } from "./annotation";
 import { CallOrb } from "./CallOrb";
 import { ToolShelf, DrawingTools, CallSettings, Receipt } from "./ToolShelf";
 import { importPhotos, loadPhotos, photoTypes } from "./photos";
@@ -1157,9 +1157,21 @@ function Studio({
     }
   }, [planning, access]);
   const recordFocus = mic.focus;
+  const drafting = planning && !!typed.trim();
+  const firstTarget =
+    drafting && !marks.length && !log.reference && !ingredient
+      ? writingStart.current?.pointed
+      : undefined;
+  const held =
+    drafting && !released
+      ? (writtenSelection(marks) ??
+        (firstTarget && areas.current.has(firstTarget)
+          ? group([firstTarget], areas.current, writingStart.current?.time)
+          : undefined))
+      : undefined;
   const anchored =
     !released &&
-    ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? "");
+    (!!held || ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? ""));
   useEffect(() => {
     if (!mic.recording || !focus || !planning || finishing) return;
     const at = Date.now();
@@ -1443,7 +1455,9 @@ function Studio({
     live.current = null;
     const m = annotation(gesture, areas.current);
     const previous = markList.current;
-    const last = previous.findLast((x) => x.kind !== "hover");
+    const last = drafting
+      ? writtenSelection(previous)
+      : previous.findLast((x) => x.kind !== "hover");
     const selectedMark =
       !released && last && ["point", "group"].includes(last.kind)
         ? last
@@ -1451,16 +1465,24 @@ function Studio({
     let next: Mark[];
     if (m.kind === "point") {
       const id = hit(p, areas.current);
-      const extend = extending.current || shift;
-      if (!id && extend) return;
-      const members = extend && selectedMark ? selectedMark.through : [];
+      if (!id && (extending.current || shift)) return;
+      const extend = extending.current || shift || drafting;
+      const first = firstTarget;
+      const members =
+        extend && selectedMark
+          ? selectedMark.through
+          : drafting && first && first !== id && areas.current.has(first)
+            ? [first]
+            : [];
       const chosen = id
         ? members.includes(id)
           ? members.filter((key) => key !== id)
           : [...members, id]
         : [];
-      // A click replaces the current choice. Drawings and choices already
-      // spoken about remain attached to their own moment in the plan.
+      // The pad keeps one growing selection. Without a written draft a
+      // plain click still replaces it, and Shift extends it.
+      if (drafting && writingStart.current)
+        writingStart.current.pointed = undefined;
       const keepSpoken =
         !extend &&
         selectedMark &&
@@ -1490,6 +1512,7 @@ function Studio({
       if (m.kind === "link")
         m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
       next = [
+        ...(firstTarget && held ? [held] : []),
         ...previous.filter(
           (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
         ),
@@ -1594,8 +1617,8 @@ function Studio({
     }
     const start = first?.time ?? Date.now();
     const end = Date.now();
-    // Pin the object under the first letter. A later deliberate selection
-    // takes precedence over the place where the words were written.
+    // With no explicit marks, keep the object under the first letter.
+    // Crossing another card on the way to Send never changes the target.
     const target =
       written && !markList.current.length && !log.reference && !ingredient
         ? first?.pointed
@@ -2539,6 +2562,7 @@ function Studio({
       <Strand
         pen={pen}
         drawer={drawer}
+        writtenPick={held}
         pointing={planning && !anchored}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}
@@ -2589,6 +2613,7 @@ function Studio({
               return;
             }
             if (!planning || e.button !== 0) return;
+            if (drafting) e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             begin(point(e), e.shiftKey);
           }}
@@ -2829,13 +2854,18 @@ function Studio({
                               : call
                                 ? "In a call · Replies are spoken"
                                 : "Listening · Point, draw or type"
-                            : typed
-                              ? "Enter to send · Shift Enter for a new line"
-                              : log.reference || ingredient
-                                ? "Type or speak about this reference"
-                                : targets.length
-                                  ? "Type or speak about your selection"
-                                  : "Point, draw or type · Mic off")}
+                            : drafting &&
+                                focus &&
+                                !activeIds.includes(focus) &&
+                                !held?.through.includes(focus)
+                              ? "Click to add “" + describe(board, focus) + "”"
+                              : typed
+                                ? "Enter to send · Shift Enter for a new line"
+                                : log.reference || ingredient
+                                  ? "Type or speak about this reference"
+                                  : targets.length
+                                    ? "Type or speak about your selection"
+                                    : "Point, draw or type · Mic off")}
                   </CaptionText>
                 )}
                 {mic.answer && call && (
@@ -2876,6 +2906,8 @@ function Studio({
                 choose={(key) => {
                   setTool(key);
                   select("");
+                  if (drafting && writingStart.current)
+                    writing.current?.begin(writingStart.current.at);
                 }}
               />
               <button

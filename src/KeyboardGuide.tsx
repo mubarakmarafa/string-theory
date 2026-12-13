@@ -33,7 +33,7 @@ const sections = [
       ["Redo an edit", mod + " Shift Z"],
       ["Cancel", "Esc"],
     ],
-    note: "Point, draw or choose a shape. Refer to an item in Assets or the Convo log. Typing pauses the mic. Start a call for spoken replies.",
+    note: "Typing pauses the mic. While writing, click cards to add or deselect them, or draw an arrow. Point into Assets or the Convo log for context. Start a call for spoken replies.",
   },
 ];
 

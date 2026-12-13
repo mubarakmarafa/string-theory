@@ -1,6 +1,7 @@
 .handwriting {
   position: fixed;
-  z-index: 3;
+  /* The returning strand passes behind the page, clear of the writing. */
+  z-index: 8;
   pointer-events: none;
   overflow: clip;
   border-radius: var(--canvas-radius);

@@ -8,7 +8,7 @@ export const studio = [
 
 export const navigation = [
   "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
-  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing at the cursor pauses the mic. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
+  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing pauses the mic. Click to add or deselect cards while writing. Drawings can accompany a selection. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
 ].join(" ");
 

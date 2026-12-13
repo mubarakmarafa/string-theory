@@ -2,6 +2,12 @@ import { classify, distance, hit, type Mark, type Point } from "./model.ts";
 
 export type Tool = "pen" | "circle" | "rectangle" | "arrow";
 
+// During a written instruction, a drawing can sit beside a selection.
+// A passing hover or a later arrow shouldn't evict the cards being edited.
+export function writtenSelection(marks: Mark[]) {
+  return marks.findLast((m) => m.kind === "group" || m.kind === "point");
+}
+
 // An ellipse starts on its rim, so its first rendered point is different
 // from the corner where the drag began. Keep that corner out of the payload.
 const origins = new WeakMap<Mark, Point>();

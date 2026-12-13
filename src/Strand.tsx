@@ -23,6 +23,7 @@ type Props = {
   drawer: { readonly current: HTMLButtonElement | null };
   tune: Tuning;
   pointing: boolean;
+  writtenPick?: Mark;
   pointerPaused: boolean;
   cursor: { current: Point | null };
   shift: { current: boolean };
@@ -320,7 +321,7 @@ export function Strand(props: Props) {
 
           // Keep the same path slot for the disc, pickup, cursor and card rims.
           // A hover can guide a loose end, but can never add to a selection.
-          const target = marks.at(-1);
+          const target = state.writtenPick ?? marks.at(-1);
           const chosen =
             phase !== "idle" &&
             !inPanel &&
@@ -350,7 +351,8 @@ export function Strand(props: Props) {
           const attract = anchored && phase === "plan";
           const candidate =
             attract && over && !chosen.includes(over) ? over : "";
-          const previewId = state.shift.current && !reduced ? candidate : "";
+          const extending = state.shift.current || !!state.writtenPick;
+          const previewId = extending && !reduced ? candidate : "";
           if ((el.dataset.preview ?? "") !== previewId) {
             if (previewId) el.dataset.preview = previewId;
             else delete el.dataset.preview;
@@ -523,7 +525,9 @@ export function Strand(props: Props) {
                     boxes.get(candidate),
                     !!previewId,
                     dt,
-                    pull,
+                    state.writtenPick && !state.shift.current && candidate
+                      ? { ...pull, stretch: pull.stretch * 0.4 }
+                      : pull,
                   )
                 : spine;
             if (attract && !reduced && route && strand.onRim) {
