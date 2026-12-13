@@ -1,6 +1,9 @@
 import {
+  graphicLabels,
   graphicName,
   graphicRanges,
+  hasWords,
+  includeGraphic,
   newGraphic,
   spansFor,
   styles,
@@ -13,26 +16,28 @@ import { addressedIds, editable } from "./scope.mjs";
 const properties = {
   target: {
     type: ["string", "null"],
-    description: "Graphic ID to edit. Null creates a new layer.",
+    description:
+      "Reuse the indicated graphic ID, including a loose card. Null creates a new layer.",
   },
   style: {
     type: ["string", "null"],
     enum: [...styles, null],
-    description: "Title, rounded text badge, plain bar or dot.",
+    description:
+      "Title, text badge, bar, dot, built-in white Alder wordmark (logo) or full-frame vignette (lens). Leave null to keep the artwork.",
   },
   text: {
     type: ["string", "null"],
-    description: "Exact on-screen words, up to 64 characters.",
+    description: "Exact words for title or badge only, up to 64 characters.",
   },
   color: {
     type: ["string", "null"],
-    description: "Six-digit #rrggbb for lettering, badge fill or shape.",
+    description: "Six-digit #rrggbb for title, badge, bar or dot only.",
   },
   over: {
     type: ["array", "null"],
     items: { type: "string" },
     description:
-      "Picture IDs, including cut or linked asset IDs. [] follows the whole edit. Null keeps the current targets or uses selected shots.",
+      "Place in Graphics over these shot, cut or linked asset IDs. Use [] for the whole edit with no pictures selected. Null keeps existing placement or uses selected shots for a new or loose layer.",
   },
   edge: {
     type: ["string", "null"],
@@ -54,7 +59,7 @@ export const graphicTool = {
     name: "graphic",
     strict: true,
     description:
-      "Put text or a simple shape over pictures during playback, or adjust an existing graphic. Each call edits one layer. Unspecified fields are null. Use a note or text card for writing off screen.",
+      "Place or adjust one graphic over pictures. Reuse a selected graphic by target ID, even when loose. Set over to put it into Graphics. A vignette fills every format. Only adjust its opacity, timing and targets. Unspecified fields are null. Use a note or text card for writing off screen.",
     parameters: {
       type: "object",
       additionalProperties: false,
@@ -76,24 +81,27 @@ export function editGraphic(input, args, created) {
     return review("Which graphic should I change?");
   if (!existing && (board.graphics?.length ?? 0) >= 16)
     return review("There are already 16 graphics. Which one can I reuse?");
-  const selected = addressedIds(input.marks) ?? [];
+  const selected = new Set(addressedIds(input.marks));
+  // A direct string from a loose graphic to a picture can be the only
+  // gesture. Intermediate cards on that path are not destinations.
+  if (existing)
+    for (const m of input.marks) {
+      if (m.kind !== "link") continue;
+      if (m.from === target) selected.add(m.to);
+      if (m.to === target) selected.add(m.from);
+    }
   const inEdit = track(board, "shots")?.items ?? [];
-  const shots = selected.filter((id) => inEdit.includes(id));
-  if (
-    !existing &&
-    !board.workspace &&
-    selected.some((id) => /^(shot|asset|cut)/.test(id) && !inEdit.includes(id))
-  )
+  const shots = [...selected].filter((id) => /^(shot|asset|cut)/.test(id));
+  const wasPlaced = track(board, "graphics")?.items.includes(target);
+  const placing =
+    !existing || changes.over != null || (!wasPlaced && shots.length > 0);
+  if (placing && board.workspace && (existing || shots.length))
+    return review("Open the asset to put a graphic on its pictures.");
+  if (placing && shots.some((id) => !inEdit.includes(id)))
     return review(
       "Add the selected picture to Shots before putting a graphic over it.",
     );
-  if (
-    !existing &&
-    board.workspace &&
-    selected.some((id) => /^(shot|asset|cut)/.test(id))
-  )
-    return review("Open the asset to put a graphic on its pictures.");
-  const graphic = existing ? { ...existing } : newGraphic(board, shots);
+  const graphic = existing ? { ...existing } : newGraphic(board);
   for (const [key, value] of Object.entries(changes)) {
     if (!Object.hasOwn(properties, key))
       return review("Which graphic setting should I change?");
@@ -101,43 +109,57 @@ export function editGraphic(input, args, created) {
   }
   if (
     !existing &&
-    ["title", "badge"].includes(graphic.style) &&
+    hasWords(graphic.style) &&
     (typeof changes.text !== "string" || !changes.text.trim())
   )
     return review("What should the title say?");
+  if (
+    placing &&
+    shots.length &&
+    (changes.over == null ||
+      (Array.isArray(changes.over) && !changes.over.length))
+  )
+    graphic.over = shots;
   if (!validGraphic(graphic, board))
     return review(
       "Can you check the wording, position and timing of that graphic?",
     );
-  if (!existing && shots.length && !graphic.over.length) graphic.over = shots;
   if (
-    !existing &&
-    shots.length &&
-    graphic.over.some((id) => !shots.includes(id))
+    graphic.style === "vignette" &&
+    (changes.x != null ||
+      changes.y != null ||
+      changes.size != null ||
+      changes.color != null ||
+      changes.text?.trim())
   )
+    return review(
+      "The vignette fills the frame. Adjust its opacity, timing or target pictures.",
+    );
+  if (
+    graphic.style === "wordmark" &&
+    (changes.color != null || changes.text?.trim())
+  )
+    return review(
+      "The wordmark is fixed artwork. Use a title for custom words or color.",
+    );
+  if (placing && shots.length && graphic.over.some((id) => !shots.includes(id)))
     return review("Which selected pictures should carry the graphic?");
-  if (
-    (!existing || changes.over != null) &&
-    graphic.over.some((id) => !inEdit.includes(id))
-  )
+  if (placing && graphic.over.some((id) => !inEdit.includes(id)))
     return review("Which pictures in Shots should carry it?");
-  const { cues } = program(board);
-  if (inEdit.length && !spansFor(graphic, cues).length)
+  if (
+    (placing || wasPlaced) &&
+    inEdit.length &&
+    !spansFor(graphic, program(board).cues).length
+  )
     return review(
       "That graphic falls outside the cut. Which picture should it start on?",
     );
   graphic.text = graphic.text.trim();
   graphic.name = graphicName(graphic);
-  const next = { ...board, graphics: [...(board.graphics ?? [])] };
-  if (existing) next.graphics[next.graphics.indexOf(existing)] = graphic;
-  else {
-    next.graphics.push(graphic);
-    if (!board.workspace) {
-      next.sections =
-        board.sections?.map((s) => ({ ...s, items: [...s.items] })) ?? [];
-      addTrack(next, "graphics").items.push(graphic.id);
-    }
-  }
+  const updated = { ...board, graphics: [...(board.graphics ?? [])] };
+  if (existing) updated.graphics[updated.graphics.indexOf(existing)] = graphic;
+  else updated.graphics.push(graphic);
+  const next = placing ? includeGraphic(updated, graphic.id) : updated;
   const placed = track(next, "graphics")?.items.includes(graphic.id);
   const over = graphic.over.map(
     (id) =>
@@ -150,11 +172,9 @@ export function editGraphic(input, args, created) {
     : !inEdit.length
       ? "ready for pictures"
       : over.length
-        ? "over " + over.join(", ")
+        ? "over " + over.join(over.length === 2 ? " and " : ", ")
         : "across the edit";
-  const label = { title: "title", badge: "badge", dot: "circle", bar: "bar" }[
-    graphic.style
-  ];
+  const label = graphicLabels[graphic.style].toLowerCase();
   const timing =
     graphic.duration && !graphic.offset
       ? " for the " +
@@ -164,11 +184,13 @@ export function editGraphic(input, args, created) {
       : "";
   const moved =
     existing && (existing.x !== graphic.x || existing.y !== graphic.y);
-  const action = existing
-    ? moved
-      ? "Moved the "
-      : "Updated the "
-    : "Added a ";
+  const action = !existing
+    ? "Added a "
+    : placed && !wasPlaced
+      ? "Placed the "
+      : moved
+        ? "Moved the "
+        : "Updated the ";
   return {
     board: next,
     changed: [graphic.id],
@@ -193,7 +215,7 @@ export const draftGraphics = {
   type: ["array", "null"],
   maxItems: 8,
   description:
-    "Optional on-screen titles or shapes. Only when requested. Null leaves a field at its default.",
+    "Optional titles, shapes, white wordmark or full-frame vignette. Only when requested. For a vignette use only opacity, timing and targets. Null leaves a field at its default.",
   items: {
     type: "object",
     properties: plan,

@@ -4,7 +4,8 @@ import { AssetEdit } from "./AssetEdit";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
-import { validGraphic, spansFor } from "./graphics.mjs";
+import { isStill, pictures } from "./sources.mjs";
+import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -72,7 +73,7 @@ function ShotPreview({
       ) : (
         <>
           <Photo image={shot.image} look={shot.look} />
-          {player.playing === shot.id && (
+          {player.playing === shot.id && !isStill(shot.image) && (
             <Motion image={shot.image} look={shot.look} />
           )}
         </>
@@ -685,6 +686,7 @@ export function Inspector({
             <GraphicEdit
               board={draft}
               graphic={graphic}
+              include={() => change(includeGraphic(draft, graphic.id))}
               resolve={resolve}
               preview={preview}
               player={player}
@@ -996,7 +998,12 @@ export function Inspector({
                     label="Duration"
                     value={shotDuration(draft, id)}
                     min={minimumDuration(draft, id)}
-                    max={8}
+                    max={Math.max(
+                      shotDuration(board, id),
+                      !isStill(shot.image) && shot.image >= 4
+                        ? pictures[shot.image].seconds
+                        : 8,
+                    )}
                     step={0.05}
                     reset={shotDuration(board, id)}
                     change={(duration) => editShot({ duration })}
@@ -1023,7 +1030,7 @@ export function Inspector({
                     </select>
                   </label>
                 </div>
-                {!shot.line && (
+                {!shot.line && !isStill(shot.image) && (
                   <button
                     type="button"
                     className="text-button"

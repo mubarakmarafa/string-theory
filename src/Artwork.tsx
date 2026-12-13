@@ -1,10 +1,15 @@
 import { useRef } from "react";
-import { graphicAlpha } from "./graphics.mjs";
+import { graphicAlpha, hasWords } from "./graphics.mjs";
 import type { Graphic, Point } from "./model";
 import type { Layer } from "./composition";
 import "./artwork.css";
 
 export type PositionGraphic = (position: Point) => void;
+
+export const vectorAssets = {
+  wordmark: "/alder/wordmark.svg",
+  vignette: "/alder/lens.svg",
+} as const;
 
 const clamped = (n: number) =>
   Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
@@ -31,9 +36,29 @@ export function Artwork({
     w: number;
     h: number;
   } | null>(null);
+  // A lens follows the frame itself, including in a linked crop. It must
+  // never intercept a drag intended for the picture or another layer.
+  if (g.style === "vignette")
+    return (
+      <img
+        className="artwork"
+        data-graphic={g.id}
+        data-style={g.style}
+        src={vectorAssets.vignette}
+        alt=""
+        draggable={false}
+        style={{ opacity }}
+      />
+    );
   const badge = g.style === "badge",
-    text = badge || g.style === "title";
+    text = hasWords(g.style),
+    wordmark = g.style === "wordmark";
   const size = g.size / 100;
+  const placement = {
+    "--art-x": g.x + "%",
+    "--art-y": g.y + "%",
+    "--art-size": size,
+  };
   // Reserve room for long copy without taking the size dial away.
   const scale = size * Math.min(1, 3.6 / Math.sqrt(Math.max(g.text.length, 1)));
   return (
@@ -44,19 +69,12 @@ export function Artwork({
         data-low={(g.y >= 70 && g.x <= 66) || undefined}
         className={"artwork" + (move ? " placeable" : "")}
         style={{
-          left: g.x + "%",
-          top: g.y + "%",
-          transform: "translate(" + -g.x + "%," + -g.y + "%)",
+          ...placement,
           textAlign: g.x < 34 ? "left" : g.x > 66 ? "right" : "center",
           color: badge ? inkFor(g.color) : g.color,
-          background: g.style === "title" ? undefined : g.color,
+          backgroundColor:
+            g.style === "title" || wordmark ? undefined : g.color,
           fontSize: text ? (badge ? 7 : 10) * scale + "cqmin" : undefined,
-          width: text
-            ? undefined
-            : (g.style === "bar" ? 32 : 12) * size + "cqmin",
-          height: text
-            ? undefined
-            : (g.style === "bar" ? 1.8 : 12) * size + "cqmin",
           opacity,
         }}
         onPointerDown={(e) => {
@@ -84,7 +102,17 @@ export function Artwork({
         }}
         onLostPointerCapture={() => (grip.current = null)}
       >
-        {text ? g.text : null}
+        {wordmark ? (
+          <img
+            src={vectorAssets.wordmark}
+            alt="Alder"
+            draggable={false}
+            width={464}
+            height={122}
+          />
+        ) : text ? (
+          g.text
+        ) : null}
       </span>
     </span>
   );
