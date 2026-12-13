@@ -3,6 +3,7 @@ import { trackLength } from "../src/tracks.mjs";
 import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
+import { validHistory } from "./history.mjs";
 import { visibleCards } from "../src/grounding.mjs";
 
 // IDs are local to the board in this particular request. The library has
@@ -163,6 +164,10 @@ export function validScene(input) {
       return false;
   }
   return (
+    (input.history === undefined ||
+      (!input.inspector &&
+        !input.brief &&
+        validHistory(input.history, visible))) &&
     (!input.inspector || visible.has(input.inspector)) &&
     marks.every(
       (m) =>

@@ -20,6 +20,7 @@ import {
   voiceScope,
 } from "./scope.mjs";
 import { nextCutId } from "./join.mjs";
+import { referencedPlan } from "./history.mjs";
 import { guide, reference } from "./guide.mjs";
 import { choicesFor, tool, pick, sides } from "./choices.mjs";
 import { respond } from "./respond.mjs";
@@ -481,6 +482,20 @@ export function perform(input, calls) {
 }
 
 export async function direct(input, key) {
+  input = referencedPlan(input);
+  if (input.history) {
+    const missing = input.history.targets[input.history.pointed]?.missing;
+    const silent = !input.speech.some((s) => s.text?.trim());
+    if (silent || (missing && !input.marks.length))
+      return {
+        board: input.board,
+        changed: [],
+        review: true,
+        report: silent
+          ? "What should I do with that moment?"
+          : "That card is gone. Point to a new one to use instead.",
+      };
+  }
   const {
     tools: choices,
     spoken,
