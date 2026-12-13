@@ -124,6 +124,8 @@ try {
     "22",
   );
   await change("Orbit Radius", 26);
+  await change("Follow Lag", 80);
+  await change("Follow Damping", 0.7);
   await change("Tautness", 0);
   await change("Opening", 12);
   await change("Rounding", 28);
