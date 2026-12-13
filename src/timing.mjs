@@ -97,3 +97,65 @@ export function program(board, resolve) {
   }
   return sequence(board);
 }
+
+// A picture sets the entry point of a read. Only another voice, an
+// explicit end, or the boundary of a different composition stops its room
+// to run. The recording itself decides how much of that room it uses.
+export function voiceWindows(board, cues = program(board).cues) {
+  const clips = new Map(
+    [...board.shots, ...(board.cuts ?? [])].map((s) => [s.id, s]),
+  );
+  return cues.flatMap((cue, index) => {
+    if (!cue.line) return [];
+    const anchor = clips.get(cue.id);
+    let last = index;
+    if (anchor) {
+      while (
+        last + 1 < cues.length &&
+        !cues[last + 1].line &&
+        clips.has(cues[last + 1].id)
+      )
+        last++;
+    }
+    const limit = anchor?.voiceEnd;
+    const explicit = limit && cues.findIndex((c) => c.id === limit);
+    // A removed end or one moved before the start can't reserve more
+    // pictures. Putting that end back restores the chosen range.
+    const stop = limit ? Math.min(last, Math.max(index, explicit)) : last;
+    return [
+      {
+        id: cue.id,
+        line: cue.line,
+        start: cue.start,
+        end: cues[stop].end,
+        index,
+        stop,
+        last,
+      },
+    ];
+  });
+}
+
+export function takeLength(duration, sound) {
+  return (duration - (sound?.start ?? 0)) / (sound?.rate ?? 1);
+}
+
+export function measuredRead(read, duration) {
+  const { line, start, end } = read;
+  const length = takeLength(duration, line.sound);
+  if (!(length > 0) || !Number.isFinite(length))
+    throw Error(line.name + " starts past the end. Reduce the trim.");
+  if (length > end - start + 1e-6) {
+    const needed = Math.ceil(length * 100) / 100;
+    const available = +(end - start).toFixed(3);
+    throw Error(
+      line.name +
+        " needs " +
+        needed +
+        "s. Only " +
+        available +
+        "s available. Shorten the read, move the next line or extend the cut.",
+    );
+  }
+  return { ...read, end: Math.min(end, start + length) };
+}

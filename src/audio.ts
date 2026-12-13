@@ -1,12 +1,15 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import {
   type Board,
+  type MusicCard,
   type Sound,
   type Speech,
   lines,
   alignSpeech,
 } from "./model";
-import { composition, type Resolve } from "./composition";
+import { composition, soloMusic, type Resolve } from "./composition";
+import { speechIntervals, type ReadInterval } from "./music";
+import { measuredRead } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
@@ -90,6 +93,73 @@ async function loadTake(text: string, voice: number): Promise<Take> {
   }
 }
 
+// Cache only the analysis of this exact take. Adjusting pace or trimming
+// its head maps the same intervals to the new playback clock.
+const analysis = new WeakMap<Take, Promise<ReadInterval["phrases"]>>();
+async function voicedParts(recording: Take, at: number, sound?: Sound) {
+  let pending = analysis.get(recording);
+  if (!pending) {
+    pending = (async () => {
+      const source = recording.source;
+      const data =
+        typeof source === "string"
+          ? await (
+              await fetch(source, { signal: AbortSignal.timeout(6000) })
+            ).arrayBuffer()
+          : await source.arrayBuffer();
+      const audio = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(
+        data,
+      );
+      return speechIntervals(audio.getChannelData(0), audio.sampleRate);
+    })().catch(() => undefined);
+    analysis.set(recording, pending);
+  }
+  const trim = sound?.start ?? 0,
+    rate = sound?.rate ?? 1;
+  return (await pending)
+    ?.filter((p) => p.end > trim)
+    .map((p) => ({
+      start: at + Math.max(0, p.start - trim) / rate,
+      end: at + (Math.min(p.end, recording.duration) - trim) / rate,
+    }));
+}
+
+// Opening an inspector may read prepared files and settled takes. Only a
+// deliberate preview can request synthesis of an unheard line.
+export async function knownReads(
+  voices: ReturnType<typeof composition>["voices"],
+) {
+  const reads: ReadInterval[] = [];
+  let pending = false;
+  await Promise.all(
+    voices.map(async (cue) => {
+      const { line } = cue;
+      const source = prepared(line.text, line.voice)
+        ? take(line.text, line.voice)
+        : takes.get(line.voice + ":" + line.text);
+      if (!source) {
+        pending = true;
+        return;
+      }
+      try {
+        const recording = await source;
+        const { start, end } = measuredRead(cue, recording.duration);
+        reads.push({
+          start,
+          end,
+          line: line.id,
+          scope: cue.scope,
+          sound: line.sound,
+          phrases: await voicedParts(recording, start, line.sound),
+        });
+      } catch {
+        pending = true;
+      }
+    }),
+  );
+  return { reads: reads.sort((a, b) => a.start - b.start), pending };
+}
+
 export function usePlayer(
   board: Board,
   notice: (s: string) => void,
@@ -108,11 +178,14 @@ export function usePlayer(
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0),
     [preparing, setPreparing] = useState(false);
+  const [reads, setReads] = useState<ReadInterval[]>([]);
+  const mixer = useRef<((music: MusicCard) => void) | null>(null);
   const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
     score.current?.abort();
     score.current = null;
+    mixer.current = null;
     for (const url of clips.current.values()) URL.revokeObjectURL(url);
     clips.current.clear();
     media.onended = null;
@@ -125,6 +198,7 @@ export function usePlayer(
   function stop() {
     release();
     setPlaying("");
+    setReads([]);
     setPreview("");
     setPreparing(false);
     setElapsed(0);
@@ -186,7 +260,7 @@ export function usePlayer(
       if (id === run.current) throw error;
     }
   }
-  function play(id: string) {
+  function play(id: string, from = 0) {
     stop();
     if (playing === id) return;
     setPlaying(id);
@@ -198,13 +272,7 @@ export function usePlayer(
     }
     const asset = board.assets?.find((a) => a.id === id);
     const music = board.music?.find((m) => m.id === id);
-    if (music) {
-      start(`/music-${music.track}.mp3`, id, { volume: music.volume }).catch(
-        fail,
-      );
-      return;
-    }
-    if (id !== "board" && !asset) {
+    if (id !== "board" && !asset && !music) {
       const picture =
         board.shots.find((s) => s.id === id) ??
         board.cuts.find((c) => c.id === id);
@@ -218,7 +286,8 @@ export function usePlayer(
     async function playSequence() {
       const scene = asset ? resolve?.(asset.ref) : board;
       if (!scene) throw Error("This composition is unavailable.");
-      const plan = composition(scene, resolve);
+      // An isolated song still has its own fades and a seekable clock.
+      const plan = music ? soloMusic(music) : composition(scene, resolve);
       if (!plan.duration)
         throw Error("Add a shot, voice or music to a section first.");
       setPreparing(true);
@@ -229,18 +298,19 @@ export function usePlayer(
         Promise.all(
           plan.voices.map(async (cue) => {
             const { line } = cue;
-            const { source, duration } = await take(line.text, line.voice);
-            const { start = 0, rate = 1 } = line.sound ?? {};
-            const slot = cue.end - cue.start;
-            if (start >= duration)
-              throw Error(line.name + " starts past the end. Reduce the trim.");
-            if ((duration - start) / rate > slot + 1e-6)
-              throw Error(
-                `${line.name} needs to fit ${+slot.toFixed(3)}s. Shorten the words or raise the pace.`,
-              );
+            const recording = await take(line.text, line.voice);
+            const { source, duration } = recording;
+            const phrases = plan.beds.some((b) => b.music)
+              ? await voicedParts(recording, cue.start, line.sound)
+              : undefined;
+            const { start, end } = measuredRead(cue, duration);
             return {
-              start: cue.start,
-              end: cue.end,
+              start,
+              end,
+              line: line.id,
+              scope: cue.scope,
+              phrases,
+              until: cue.end,
               source,
               sound: line.sound,
             };
@@ -249,17 +319,37 @@ export function usePlayer(
       ]);
       if (token !== run.current) return;
       setPreparing(false);
-      const seconds = clock();
+      setReads(
+        cues.map(({ start, end, line, scope, phrases, sound }) => ({
+          start,
+          end,
+          line,
+          scope,
+          phrases,
+          sound,
+        })),
+      );
+      const sequence = clock(cues, from);
+      mixer.current = sequence.update;
+      const seconds = sequence.time;
       let index = -1;
       function tick() {
         const t = seconds();
         if (t >= plan.duration) return stop();
         setElapsed(t);
-        const next = cues.findIndex((cue) => t >= cue.start && t < cue.end);
+        // Let the element reach its natural end. The decoder may start
+        // a few frames after the clock, especially on first playback.
+        const next = cues.findIndex((cue) => t >= cue.start && t < cue.until);
         if (next !== index) {
           index = next;
           if (next < 0) return media.pause();
-          start(cues[next].source, "board", cues[next].sound).catch((error) => {
+          const cue = cues[next];
+          if (t >= cue.end) return media.pause();
+          const skip = Math.max(0, from - cue.start) * (cue.sound?.rate ?? 1);
+          const sound = skip
+            ? { ...cue.sound, start: (cue.sound?.start ?? 0) + skip }
+            : cue.sound;
+          start(cue.source, "board", sound).catch((error) => {
             if (next === index) fail(error);
           });
         }
@@ -273,12 +363,14 @@ export function usePlayer(
     playing,
     preparing,
     clips: clips.current,
+    reads,
     elapsed,
     play,
     stop,
     playText,
     stopReply: release,
     updateSound,
+    updateMusic: (song: MusicCard) => mixer.current?.(song),
     replyLevel,
     speaking,
     transport,

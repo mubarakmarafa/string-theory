@@ -1,7 +1,7 @@
 import {
   initial,
   objects,
-  time,
+  preciseTime,
   voices,
   type AssetCard,
   type Board,
@@ -9,6 +9,7 @@ import {
   type NoteCard,
 } from "./model.ts";
 import type { LibraryEntry } from "./Library";
+import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
   centerSections,
@@ -52,6 +53,7 @@ export type Draft = {
     voice: number;
   }[];
   music: number | null;
+  duckDb?: number;
 };
 export type Writing = {
   type: "write";
@@ -65,7 +67,12 @@ export type Writing = {
 export type Direction =
   | Draft
   | Writing
-  | { type: "place" | "reuse"; ids: string[]; include: boolean };
+  | {
+      type: "place" | "reuse";
+      ids: string[];
+      include: boolean;
+      duckDb?: number;
+    };
 export type Change = {
   page: Page;
   created?: string;
@@ -210,7 +217,8 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "asset",
         name: group,
         detail:
-          "Whole asset · " + (info.duration ? time(info.duration) : "Empty"),
+          "Whole asset · " +
+          (info.duration ? preciseTime(info.duration) : "Empty"),
         duration: info.duration,
         disabled: cyclic
           ? "Contains this board"
@@ -232,7 +240,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "shot",
         source: shot.id,
         name: shot.name,
-        detail: "Shot · " + time(duration),
+        detail: "Shot · " + preciseTime(duration),
         image: shot.image,
         look: shot.look,
         sourceMuted: shot.sourceMuted,
@@ -251,7 +259,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "cut",
         source: cut.id,
         name: cut.name,
-        detail: "Joined clip · " + time(duration),
+        detail: "Joined clip · " + preciseTime(duration),
         image: s?.image,
         look: s?.look,
         duration,
@@ -316,7 +324,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         source: s.id,
         image: s.image,
         duration,
-        detail: "Shot · " + time(duration),
+        detail: "Shot · " + preciseTime(duration),
       });
     }
   });
@@ -401,6 +409,7 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
       ...shot,
       id,
       line: "",
+      voiceEnd: undefined,
       duration: shotDuration(source, from),
       hidden,
     });
@@ -417,6 +426,7 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
       first: copyShot(cut.first, true),
       second: copyShot(cut.second, true),
       line: "",
+      voiceEnd: undefined,
     });
     return id;
   }
@@ -428,7 +438,13 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
   }
   if (entry.kind === "music") {
     const id = music(b, entry.track!);
-    b.music!.at(-1)!.volume = source.music!.find((c) => c.id === old)!.volume;
+    const original = source.music!.find((c) => c.id === old)!;
+    // A line ID on a different board could refer to an unrelated take.
+    b.music![b.music!.length - 1] = {
+      ...original,
+      id,
+      duck: original.duck?.lines ? undefined : original.duck,
+    };
     return id;
   }
   const notes = (b.notes ??= []),
@@ -476,13 +492,17 @@ function compose(
       id,
       duration: part.duration,
       line,
+      voiceEnd: undefined,
       hidden: false,
       sourceMuted: part.sourceMuted ?? shot.sourceMuted,
     });
     track(b, "shots")!.items.push(id);
   }
-  if (draft.music !== null)
+  if (draft.music !== null) {
     addTrack(b, "music").items.push(music(b, draft.music));
+    if (draft.duckDb)
+      b.music!.at(-1)!.duck = { ...initialDuck, depth: draft.duckDb };
+  }
   centerSections(b);
   const assets = (page.board.assets ??= []),
     id = nextId(assets, "asset");
@@ -560,6 +580,10 @@ export function author(
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
       ids.push(copyTo(pages, page, entry));
+      if (entry.kind === "music" && action.duckDb != null)
+        b.music!.at(-1)!.duck = action.duckDb
+          ? { ...initialDuck, depth: action.duckDb }
+          : undefined;
     }
   }
   if (drop) page = place(page, ids, drop);
@@ -582,11 +606,23 @@ export function removeCards(current: Page, ids: string[]) {
   b.shots = b.shots
     .filter((s) => required.has(s.id) || (!s.hidden && keep(s)))
     .map((s) => (keep(s) ? s : { ...s, hidden: true }));
-  for (const s of [...b.shots, ...b.cuts])
-    if (s.line && ids.includes(s.line)) s.line = "";
+  for (const s of [...b.shots, ...b.cuts]) {
+    if (s.line && ids.includes(s.line)) {
+      s.line = "";
+      delete s.voiceEnd;
+    }
+    if (s.voiceEnd && ids.includes(s.voiceEnd)) s.voiceEnd = s.id;
+  }
   b.lines = b.lines.filter(keep);
   b.notes = b.notes?.filter(keep);
-  b.music = b.music?.filter(keep);
+  b.music = b.music?.filter(keep).map((song) => {
+    if (!song.duck?.lines) return song;
+    const lines = song.duck.lines.filter((id) => !ids.includes(id));
+    return {
+      ...song,
+      duck: lines.length ? { ...song.duck, lines } : undefined,
+    };
+  });
   b.assets = b.assets?.filter(keep);
   return reconcile(page, current.board);
 }

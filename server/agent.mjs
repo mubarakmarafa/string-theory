@@ -172,6 +172,9 @@ function toolsFor({ board, marks, speech }) {
     edit_cut: cuts.length || shots.length >= 2,
     mix_voice: lines.length,
     mix_music: board.music?.length,
+    place_read:
+      !board.workspace && board.sections && pictures.length && lines.length,
+    trim_shot: board.sections && shots.length,
     alternate_take: lines.length,
     handoff: lines.length >= 2,
   };
@@ -371,6 +374,7 @@ export function perform(input, calls) {
         continue;
       }
       changes.add(s.id).add(l.id);
+      if (s.line !== l.id) delete s.voiceEnd;
       s.line = l.id;
       reports.push(l.name + " over " + s.name);
     }
@@ -521,24 +525,36 @@ export async function direct(input, key) {
       (t.function.name !== "handoff" || handoff),
   );
   if (creating) eligible.push(...authoringTools(input, catalog, tool));
-  const available = input.inspector
-    ? eligible.filter(
-        (t) =>
-          t.function.name === "control" ||
-          t.function.name === "alternate_take" ||
-          t.function.name === "report" ||
-          (t.function.name === "edit_cut" &&
-            input.board.cuts?.some((c) => c.id === input.inspector)) ||
-          (t.function.name === "mix_voice" &&
-            lines.includes(input.inspector) &&
-            !singleDial) ||
-          (t.function.name === "grade" &&
-            !singleDial &&
-            shots.includes(input.inspector)),
-      )
-    : input.brief
-      ? eligible.filter((t) => ["compose", "report"].includes(t.function.name))
-      : eligible;
+  const musicInspector =
+    input.inspector && input.board.music?.some((m) => m.id === input.inspector);
+  const available = musicInspector
+    ? eligible.filter((t) => ["mix_music", "report"].includes(t.function.name))
+    : input.inspector
+      ? eligible.filter(
+          (t) =>
+            t.function.name === "control" ||
+            t.function.name === "alternate_take" ||
+            t.function.name === "report" ||
+            (t.function.name === "edit_cut" &&
+              input.board.cuts?.some((c) => c.id === input.inspector)) ||
+            (!singleDial &&
+              t.function.name === "place_read" &&
+              lines.includes(input.inspector)) ||
+            (!singleDial &&
+              t.function.name === "trim_shot" &&
+              shots.includes(input.inspector)) ||
+            (t.function.name === "mix_voice" &&
+              lines.includes(input.inspector) &&
+              !singleDial) ||
+            (t.function.name === "grade" &&
+              !singleDial &&
+              shots.includes(input.inspector)),
+        )
+      : input.brief
+        ? eligible.filter((t) =>
+            ["compose", "report"].includes(t.function.name),
+          )
+        : eligible;
   // The gesture already supplies both operands. A new clip has no ID
   // until the board accepts it, so only ask the model for the timing.
   const selection = input.marks.findLast(

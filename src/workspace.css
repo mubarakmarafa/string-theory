@@ -913,34 +913,3 @@ header :is(.dark.create-asset, .dark.preview) {
 .music-info svg {
   width: 16px;
 }
-.song-mix {
-  border: 0;
-  width: 330px;
-  padding: 20px;
-  border-radius: 18px;
-  box-shadow: var(--lift);
-  color: inherit;
-}
-.song-mix::backdrop {
-  background: #1112;
-  backdrop-filter: blur(4px);
-}
-.song-mix label {
-  font-size: 13px;
-  color: var(--muted);
-}
-.song-mix output {
-  float: right;
-}
-.song-mix input[type="range"] {
-  margin: 8px 0 20px;
-  padding: 0;
-  accent-color: var(--purple);
-}
-.song-mix form > div:last-child {
-  display: flex;
-  justify-content: space-between;
-}
-.song-mix .dark {
-  padding: 0 15px;
-}

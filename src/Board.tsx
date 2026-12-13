@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useLayoutEffect, useRef } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
-import { type Board as Scene, type SectionKind, lines, time } from "./model";
+import {
+  type Board as Scene,
+  type SectionKind,
+  lines,
+  preciseTime,
+} from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
@@ -141,7 +146,7 @@ function ClipFace({
         ) : (
           <Play fill="currentColor" />
         )}
-        {Math.ceil(end - at)}s
+        {enabled ? Math.ceil(end - at) : +end.toFixed(2)}s
       </button>
     </>
   );
@@ -225,7 +230,17 @@ export function Board({
       focus === id ? "focus" : "",
       companion === id ? "companion" : "",
       changed.includes(id) ? "changed" : "",
-      active?.id === id || active?.line === id ? "current" : "",
+      active?.id === id ||
+      (active &&
+        player.reads.some(
+          (r) =>
+            !r.scope &&
+            r.line === id &&
+            r.start <= player.elapsed &&
+            player.elapsed < r.end,
+        ))
+        ? "current"
+        : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -247,7 +262,7 @@ export function Board({
     if (!voice.includes(id)) return "";
     if (!matches.length) return "Unused";
     if (matches.length === 1 && matches[0] === voice.indexOf(id))
-      return time(cues[matches[0]].start);
+      return preciseTime(cues[matches[0]].start);
     return "Shot " + matches.map((i) => i + 1).join(", ");
   }
   const play = (id: string) => (

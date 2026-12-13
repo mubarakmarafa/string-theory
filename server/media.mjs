@@ -1,4 +1,6 @@
-import { editable } from "./scope.mjs";
+import { levels, inRange, validTargets, initialDuck } from "../src/mixSpec.mjs";
+import { placeRead, minimumDuration } from "../src/narration.mjs";
+import { editable, selectedIds } from "./scope.mjs";
 import { cutTiming } from "../src/timing.mjs";
 
 const field = (minimum, maximum, description) => ({
@@ -69,8 +71,19 @@ export const voiceTool = mediaTool(
 );
 export const musicTool = mediaTool(
   "mix_music",
-  "Change the volume of one music card. Use 0 for silence or 1 for full volume.",
-  { volume: voice.volume },
+  "Adjust music level, ducking or fades in context. For ducking give depth, leave overall volume alone. Default to following all narration. Set lines only to follow specific reads.",
+  {
+    ...Object.fromEntries(
+      Object.entries(levels).map(([k, values]) => [k, field(...values)]),
+    ),
+    lines: {
+      type: ["array", "null"],
+      items: { type: "string" },
+      maxItems: 32,
+      description:
+        "Voice IDs to follow. [] for every voice. Null keeps the existing scope.",
+    },
+  },
   "music",
 );
 export const clipTool = mediaTool(
@@ -109,15 +122,65 @@ export function mixMusic(input, args) {
   const target = board.music?.find((m) => m.id === args?.target);
   if (!target || !editable(input, target.id))
     return ask("Which music card should I adjust?");
-  const changes = requested({ volume: voice.volume }, args, target);
-  if (!changes) return ask("What volume should I use for the music?");
-  const report =
-    target.name + " at " + Math.round(changes.volume * 100) + "% volume.";
-  if (changes.volume === target.volume) return { board, report, changed: [] };
+  const { lines, ...fields } = args;
+  delete fields.target;
+  const askMix = () => ask("What music level or reduction should I use?");
+  if (
+    Object.entries(fields).some(
+      ([k, v]) => !Object.hasOwn(levels, k) || (v != null && !inRange(k, v)),
+    ) ||
+    (lines != null &&
+      !validTargets(lines, new Set(board.lines.map((l) => l.id))))
+  )
+    return askMix();
+  const changes = Object.entries(fields).filter(([, v]) => v != null);
+  if (!changes.length && lines == null) return askMix();
+  const next = { ...target };
+  const reduce = { ...initialDuck, ...target.duck };
+  let changedDuck = lines != null;
+  if (lines != null) {
+    if (lines.length) reduce.lines = lines;
+    else delete reduce.lines;
+  }
+  for (const [k, value] of changes) {
+    if (Object.hasOwn(initialDuck, k)) {
+      reduce[k] = value;
+      changedDuck = true;
+    } else next[k] = value;
+  }
+  if (changedDuck) {
+    if (fields.depth === 0) delete next.duck;
+    else next.duck = reduce;
+  }
+  const summary = changes.map(
+    ([k, v]) =>
+      ({
+        depth: v ? v + " dB under voice" : "ducking off",
+        volume: Math.round(v * 100) + "% volume",
+        floor: Math.round(v * 100) + "% minimum",
+        attack: v + "s attack",
+        release: v + "s release",
+        fadeIn: v + "s fade in",
+        fadeOut: v + "s fade out",
+      })[k],
+  );
+  if (lines != null && next.duck)
+    summary.push(
+      lines.length
+        ? "following " +
+            board.lines
+              .filter((l) => lines.includes(l.id))
+              .map((l) => l.name)
+              .join(", ")
+        : "following all voices",
+    );
+  const report = target.name + " · " + summary.join(", ") + ".";
+  if (JSON.stringify(next) === JSON.stringify(target))
+    return { board, report, changed: [] };
   return {
     board: {
       ...board,
-      music: board.music.map((m) => (m === target ? { ...m, ...changes } : m)),
+      music: board.music.map((m) => (m === target ? next : m)),
     },
     changed: [target.id],
     report,
@@ -246,5 +309,68 @@ export function editCut(input, args, created) {
     },
     changed: [id],
     report: asset.name + " · " + summary + ".",
+  };
+}
+
+export const narrationTool = mediaTool(
+  "place_read",
+  "Place an existing voice line once over one or more pictures in Shots. This moves the line's start. Respect other voices.",
+  {
+    first: {
+      type: "string",
+      description: "First shot or cut ID to speak over.",
+    },
+    through: {
+      type: ["string", "null"],
+      description:
+        "Last picture ID the voice can run through. Null for any available time until the next read.",
+    },
+  },
+  "line",
+);
+export function timeVoice(input, args) {
+  const { target, first, through } = args;
+  const ids = selectedIds(input.marks);
+  const pictures = ids?.filter((id) => /^(shot|cut)/.test(id));
+  if (
+    input.inspector
+      ? input.inspector !== target
+      : ids &&
+        ((!ids.includes(target) && !editable(input, target)) ||
+          (pictures.length &&
+            (!pictures.includes(first) ||
+              (through && !pictures.includes(through)))))
+  )
+    return ask("Select the read and the pictures it should cover.");
+  return placeRead(input.board, target, first, through);
+}
+export const trimShotTool = mediaTool(
+  "trim_shot",
+  "Set the duration of one existing picture. The change shortens or extends the end, keeping the original start.",
+  { duration: { type: "number", minimum: 0.25, maximum: 8 } },
+  "shot",
+);
+export function trimShot(input, { target, duration }) {
+  const { board } = input;
+  const shot = board.shots.find((s) => s.id === target && !s.hidden);
+  if (
+    !shot ||
+    !editable(input, target) ||
+    !Number.isFinite(duration) ||
+    duration < 0.25 ||
+    duration > 8
+  )
+    return ask("Choose a shot and a length between 0.25 and 8 seconds.");
+  if (duration < minimumDuration(board, target))
+    return ask(
+      "A joined clip uses more of this shot. Shorten that clip first.",
+    );
+  return {
+    board: {
+      ...board,
+      shots: board.shots.map((s) => (s === shot ? { ...s, duration } : s)),
+    },
+    changed: [target],
+    report: shot.name + " now lasts " + duration + "s.",
   };
 }

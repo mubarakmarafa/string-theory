@@ -65,6 +65,7 @@ export type Cut = CutMix & {
   name: string;
   first: string;
   second: string;
+  voiceEnd?: string;
   dials?: Control<Partial<CutMix>>[];
 };
 export type SectionKind = "shots" | "voice" | "music";
@@ -80,7 +81,17 @@ export type NoteCard = {
   name: string;
   text: string;
 };
+export type Ducking = {
+  depth: number;
+  attack: number;
+  release: number;
+  floor: number;
+  lines?: string[];
+};
 export type MusicCard = {
+  duck?: Ducking;
+  fadeIn?: number;
+  fadeOut?: number;
   id: string;
   name: string;
   track: number;
@@ -123,6 +134,7 @@ export type Board = {
     duration?: number;
     hidden?: boolean;
     sourceMuted?: boolean;
+    voiceEnd?: string;
   })[];
   lines: ((typeof prepared.lines)[number] & { original?: string })[];
   cuts: (Cut & { line?: string })[];
@@ -143,6 +155,10 @@ export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 export const time = (t: number) =>
   Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0");
+export function preciseTime(t: number) {
+  const seconds = Math.round(t * 100) / 100;
+  return time(seconds) + String(seconds).replace(/^\d+/, "");
+}
 export const mix = (a: Point, b: Point, k: number) => ({
   x: a.x + (b.x - a.x) * k,
   y: a.y + (b.y - a.y) * k,

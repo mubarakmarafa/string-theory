@@ -1,3 +1,5 @@
+import { track, Dial } from "./Dial";
+import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
@@ -27,6 +29,8 @@ import {
   describe,
 } from "./model";
 import { readBoard } from "./grounding.mjs";
+import { ReadTiming } from "./ReadTiming";
+import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
 import { CutPlayer } from "./CutPlayer";
@@ -42,13 +46,6 @@ function replacePicture(
   return { ...shot, image, look, name, dials };
 }
 
-function track(value: number, min: number, max: number) {
-  const at = (n: number) => (100 * (n - min)) / (max - min || 1);
-  const zero = Math.max(min, Math.min(max, 0));
-  return {
-    backgroundImage: `linear-gradient(to right,#e7e7e8 ${at(Math.min(zero, value))}%,#323232 0,#323232 ${at(Math.max(zero, value))}%,#e7e7e8 0)`,
-  };
-}
 function playbackUnit(sample: Record<string, number | undefined>) {
   const keys = Object.keys(sample);
   if (keys.length !== 1) return;
@@ -72,49 +69,9 @@ function playbackSummary(line: Board["lines"][number]) {
     .join(" · ");
 }
 
-export function Dial({
-  label,
-  value,
-  change,
-  min = -100,
-  max = 100,
-  step = 1,
-  display,
-  reset,
-}: {
-  label: string;
-  value: number;
-  change: (v: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  display?: string;
-  reset?: number;
-}) {
-  const zero = Math.max(min, Math.min(max, 0));
-  return (
-    <label className={display ? "adjust measured" : "adjust"}>
-      <span>{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        disabled={min === max}
-        value={value}
-        aria-label={label}
-        aria-valuetext={display}
-        style={track(value, min, max)}
-        onDoubleClick={() => change(reset ?? zero)}
-        onChange={(e) => change(+e.target.value)}
-      />
-      <output>{display ?? (value > 0 && min < 0 ? "+" : "") + value}</output>
-    </label>
-  );
-}
-
 export function Inspector({
   board,
+  resolve,
   id,
   close,
   locked,
@@ -123,6 +80,7 @@ export function Inspector({
   locked: boolean;
   unlock: (code: string) => Promise<void>;
   board: Board;
+  resolve?: (id: string) => Board | undefined;
   id: string;
   close: (next?: Board) => void;
 }) {
@@ -138,7 +96,8 @@ export function Inspector({
   const [prompt, setPrompt] = useState("");
   const pending = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
-  const player = usePlayer(draft, setError);
+  const player = usePlayer(draft, setError, resolve);
+  const song = draft.music?.find((s) => s.id === id);
   const [compare, setCompare] = useState(false);
   const i = draft.shots.findIndex((s) => s.id === id);
   const shot = draft.shots[i],
@@ -256,7 +215,10 @@ export function Inspector({
   function change(next: Board) {
     setCompare(false);
     setError("");
-    if (player.playing) {
+    if (player.playing && song) {
+      const nextSong = next.music?.find((s) => s.id === id);
+      if (nextSong) player.updateMusic(nextSong);
+    } else if (player.playing) {
       const take = next.lines.find(
         (item) => item.id === (shot ? next.shots[i].line : id),
       );
@@ -497,18 +459,26 @@ export function Inspector({
         tabIndex={-1}
         className={
           "inspector-panel " +
-          (shot ? "shot-edit" : cut ? "cut-edit" : "line-edit")
+          (song
+            ? "music-edit"
+            : shot
+              ? "shot-edit"
+              : cut
+                ? "cut-edit"
+                : "line-edit")
         }
       >
         <div className="inspector-head">
           <span>
-            {shot
-              ? slot >= 0
-                ? "Shot " + String(slot + 1).padStart(2, "0")
-                : "Clip"
-              : cut
-                ? "Joined clip"
-                : "Voiceover"}
+            {song
+              ? "Music"
+              : shot
+                ? slot >= 0
+                  ? "Shot " + String(slot + 1).padStart(2, "0")
+                  : "Clip"
+                : cut
+                  ? "Joined clip"
+                  : "Voiceover"}
           </span>
           <span className="slash">/</span>
           <strong>{describe(draft, id)}</strong>
@@ -523,6 +493,22 @@ export function Inspector({
           </button>
         </div>
         <div inert={asking || listening}>
+          {song && (
+            <MusicEdit
+              board={draft}
+              song={song}
+              resolve={resolve}
+              preview={preview}
+              player={player}
+              edit={(s) =>
+                change({
+                  ...draft,
+                  music: draft.music?.map((m) => (m === song ? s : m)),
+                })
+              }
+            />
+          )}
+
           {cut && (
             <div className="inspect-body">
               <div className="visual">
@@ -797,6 +783,18 @@ export function Inspector({
                       }
                     />
                   ))}
+                {draft.sections && (
+                  <Dial
+                    label="Duration"
+                    value={shotDuration(draft, id)}
+                    min={minimumDuration(draft, id)}
+                    max={8}
+                    step={0.05}
+                    reset={shotDuration(board, id)}
+                    change={(duration) => editShot({ duration })}
+                    display={shotDuration(draft, id) + " s"}
+                  />
+                )}
                 <div className="inspect-audio">
                   {play}
                   <label>
@@ -804,7 +802,9 @@ export function Inspector({
                     <select
                       aria-label="Voiceover"
                       value={shot.line}
-                      onChange={(e) => editShot({ line: e.target.value })}
+                      onChange={(e) =>
+                        editShot({ line: e.target.value, voiceEnd: undefined })
+                      }
                     >
                       <option value="">No voiceover</option>
                       {draft.lines.map((l) => (
@@ -831,7 +831,9 @@ export function Inspector({
                 {defaultVoice && shot.line !== defaultVoice.id && (
                   <button
                     className="text-button"
-                    onClick={() => editShot({ line: defaultVoice.id })}
+                    onClick={() =>
+                      editShot({ line: defaultVoice.id, voiceEnd: undefined })
+                    }
                   >
                     Restore {defaultVoice.name}
                   </button>
@@ -917,22 +919,7 @@ export function Inspector({
                     Reset playback
                   </button>
                 )}
-                <div className="line-shots">
-                  <strong>Used in</strong>
-                  {draft.shots
-                    .filter((s) => s.line === line.id)
-                    .map((s) => (
-                      <div key={s.id}>
-                        <span className="related">
-                          <Photo image={s.image} look={s.look} />
-                        </span>
-                        {s.name}
-                      </div>
-                    ))}
-                  {!draft.shots.some((s) => s.line === line.id) && (
-                    <p className="quote">No shots use this line yet.</p>
-                  )}
-                </div>
+                <ReadTiming board={draft} id={line.id} change={change} />
               </div>
             </div>
           )}
@@ -1003,11 +990,13 @@ export function Inspector({
                         : mic.pending.current
                           ? "Finishing…"
                           : "Connecting…"
-                      : cut
-                        ? "Ask for a control, like a crossfade…"
-                        : shot
-                          ? "Ask for a control, like golden hour…"
-                          : "Ask for a control, like pace…"
+                      : song
+                        ? "Ask for a mix, like duck under speech…"
+                        : cut
+                          ? "Ask for a control, like a crossfade…"
+                          : shot
+                            ? "Ask for a control, like golden hour…"
+                            : "Ask for a control, like pace…"
                   }
                   readOnly={listening}
                   value={

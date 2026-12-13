@@ -1,5 +1,11 @@
-import type { Board } from "./model";
-import { cutTiming, musicLength, program, soundtrack } from "./timing.mjs";
+import type { Board, MusicCard } from "./model";
+import {
+  cutTiming,
+  musicLength,
+  program,
+  soundtrack,
+  voiceWindows,
+} from "./timing.mjs";
 
 type Shot = Board["shots"][number];
 type Line = Board["lines"][number];
@@ -7,6 +13,8 @@ export type Resolve = (ref: string) => Board | undefined;
 type Span = { start: number; end: number };
 type Picture = Span & { shot: Shot; trim: number };
 export type Bed = Span & {
+  music?: MusicCard;
+  scope?: string;
   file: string;
   offset: number;
   volume: number;
@@ -18,6 +26,25 @@ export type Bed = Span & {
 // on either side. A J- or L-cut can use this without moving the picture cut.
 export const handle = 1.5;
 const file = (shot: Shot) => `/clip-${shot.image}.webm`;
+
+export function soloMusic(song: MusicCard) {
+  return composition({
+    shots: [],
+    cuts: [],
+    lines: [],
+    music: [song],
+    sections: [
+      {
+        id: "music",
+        kind: "music",
+        name: "Music",
+        x: 0,
+        y: 0,
+        items: [song.id],
+      },
+    ],
+  });
+}
 
 function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
   const attack = Math.min(fadeIn, end - start);
@@ -32,11 +59,15 @@ function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
 // playback, so two linked compositions can both have a "shot1" or "line1".
 export function composition(board: Board, resolve?: Resolve) {
   const pictures: Picture[] = [];
-  const voices: (Span & { line: Line })[] = [];
+  const voices: (Span & { line: Line; scope?: string })[] = [];
   const beds: Bed[] = [];
   const path = new Set<string>();
   function visit(scene: Board, origin: number) {
     const { duration, cues } = program(scene, resolve);
+    const scope = path.size ? [...path].join("/") : undefined;
+    const narration = new Map(
+      voiceWindows(scene, cues).map((read) => [read.id, read]),
+    );
     const tracks = soundtrack(scene);
     // Give every placed track time in a short spot. Longer edits repeat the
     // playlist in section order, clipping just the final recording.
@@ -52,6 +83,8 @@ export function composition(board: Board, resolve?: Resolve) {
         end,
         offset: 0,
         volume: music.volume,
+        music,
+        scope,
         // A mid-song cut needs a brief ramp to avoid an audible click.
         envelope: envelope(start, end, 0, 0.08),
       });
@@ -69,13 +102,22 @@ export function composition(board: Board, resolve?: Resolve) {
         }
         continue;
       }
-      const line = scene.lines.find((l) => l.id === cue.line);
-      if (line) voices.push({ start, end, line });
+      const read = narration.get(cue.id);
+      if (read) {
+        const line = scene.lines.find((l) => l.id === read.line);
+        if (line)
+          voices.push({
+            start,
+            end: origin + read.end,
+            line,
+            scope,
+          });
+      }
       const shot = scene.shots.find((s) => s.id === cue.id);
       if (shot) {
         pictures.push({ start, end, shot, trim: 0 });
         // Preserve the original speech-only mix on narrated pictures.
-        if (!line && !shot.sourceMuted)
+        if (!cue.line && !shot.sourceMuted)
           beds.push({
             file: file(shot),
             start,
