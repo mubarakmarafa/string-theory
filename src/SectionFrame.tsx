@@ -193,7 +193,7 @@ export function SectionFrame({
           const p = slot(s, drop.index + i);
           return (
             <div
-              key={i}
+              key={drop.index + i}
               className="insert-slot"
               aria-hidden
               style={{
@@ -212,6 +212,7 @@ export function SectionFrame({
         })}
       {accepted && count > 0 && (
         <div
+          key={"line-" + drop.index}
           className="insert-line"
           aria-hidden
           style={{

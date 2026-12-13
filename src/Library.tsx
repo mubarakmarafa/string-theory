@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   AudioLines,
   ChevronRight,
@@ -19,6 +20,48 @@ import {
 import { Photo } from "./Photo";
 import type { Look } from "./model";
 import "./library.css";
+
+// Lay out the drawer and the camera once. Animate the browser's painted
+// copies so drag coordinates and fit measurements stay in the real layout.
+export function useLibraryDrawer() {
+  const [open, setOpen] = useState(false);
+  function show(next: boolean) {
+    if (next === open) return;
+    const root = document.documentElement;
+    if (
+      !document.startViewTransition ||
+      !CSS.supports("view-transition-name: match-element") ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      root.dataset.travel ||
+      root.dataset.drawer
+    ) {
+      setOpen(next);
+      return;
+    }
+    const anchor = document.querySelector(".picked > [data-id], .pull .ball");
+    const before = anchor?.getBoundingClientRect();
+    root.dataset.drawer = next ? "open" : "close";
+    const transition = document.startViewTransition(() => {
+      flushSync(() => setOpen(next));
+      // The strand is drawn on a full-screen canvas. Its snapshot tracks
+      // either the moving dock or the selected card, including any zoom.
+      const after = anchor?.getBoundingClientRect();
+      if (!before?.width || !after?.width) return;
+      const scale = after.width / before.width;
+      const x = after.x - before.x * scale;
+      const y = after.y - before.y * scale;
+      root.style.setProperty(
+        "--strand-shift",
+        `translate(${x}px, ${y}px) scale(${scale})`,
+      );
+    });
+    void transition.finished.finally(() => {
+      delete root.dataset.drawer;
+      root.style.removeProperty("--strand-shift");
+    });
+  }
+  return [open, show] as const;
+}
 
 const kinds = {
   asset: { icon: Clapperboard, label: "Whole assets" },

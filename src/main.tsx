@@ -55,7 +55,7 @@ import {
 import { slots } from "./budget.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
-import { CreateCard, Library } from "./Library";
+import { CreateCard, Library, useLibraryDrawer } from "./Library";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { useWorkspace } from "./useWorkspace";
 import {
@@ -191,7 +191,7 @@ function Studio() {
   const { board } = page;
   const layout = useMemo(() => positions(page), [page]);
   const sequence = useMemo(() => program(board), [board]);
-  const [library, showLibrary] = useState(false);
+  const [library, showLibrary] = useLibraryDrawer();
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
   const [musicId, setMusicId] = useState("");
@@ -292,6 +292,7 @@ function Studio() {
   const canvas = useCanvas({
     layout,
     page: current,
+    sidebar: library,
     commit: (next, ids, at) => {
       const destination = findDrop(board, commonKind(ids), at);
       const result = place(page, ids, destination, next);

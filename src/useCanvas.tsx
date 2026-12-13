@@ -20,6 +20,7 @@ type Options = {
   commit: (next: Layout, ids: string[], at: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
+  sidebar: boolean;
   enabled: boolean;
   select: (id: string) => void;
   onSpaceTap?: () => void;
@@ -130,6 +131,7 @@ export function useCanvas({
   onSpaceTap,
   moveSection,
   page,
+  sidebar,
 }: Options) {
   const surface = useRef<HTMLElement>(null);
   const [center, setCenter] = useState({ x: 0, y: 0 });
@@ -206,11 +208,12 @@ export function useCanvas({
       });
       if (gesture.current) cancel();
     }
+    // Fit before the drawer transition captures its destination.
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, []);
+  }, [sidebar]);
 
   useLayoutEffect(() => {
     if (!page || !center.x) return;

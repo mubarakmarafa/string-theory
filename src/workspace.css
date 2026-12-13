@@ -39,6 +39,80 @@ main:has(> .workspace) {
   position: relative;
   z-index: 3;
 }
+/* Match the existing elements across a drawer change. Each tile retains
+   its own edge and depth, even as the camera fits the available width. */
+:root[data-drawer] {
+  view-transition-name: none;
+  --drawer-time: 200ms;
+  --drawer-ease: cubic-bezier(0.32, 0.1, 0.24, 1);
+  --drawer-motion: var(--drawer-time) var(--drawer-ease);
+}
+:root[data-drawer]
+  :is(
+    .workspace-board .track,
+    .workspace-board .tile,
+    .board-brief,
+    .empty-start,
+    .dock,
+    .zoom,
+    .recall
+  ) {
+  view-transition-name: match-element;
+}
+:root[data-drawer] .library {
+  view-transition-name: drawer;
+}
+:root[data-drawer] .strand {
+  view-transition-name: dock-string;
+}
+:root[data-drawer]::view-transition-group(*) {
+  animation-duration: var(--drawer-time);
+  animation-timing-function: var(--drawer-ease);
+}
+:root[data-drawer]::view-transition-old(*),
+:root[data-drawer]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-drawer]::view-transition-old(*) {
+  opacity: 0;
+}
+::view-transition-group(drawer) {
+  z-index: 3;
+}
+:root[data-drawer]::view-transition-new(drawer) {
+  animation: reveal-library var(--drawer-motion) both;
+}
+:root[data-drawer]::view-transition-old(drawer) {
+  opacity: 1;
+  animation: hide-library var(--drawer-motion) both;
+}
+::view-transition-group(dock-string) {
+  z-index: 7;
+}
+:root[data-drawer]::view-transition-new(dock-string) {
+  opacity: 0;
+}
+:root[data-drawer]::view-transition-old(dock-string) {
+  opacity: 1;
+  transform-origin: top left;
+  animation: move-string var(--drawer-motion) both;
+}
+@keyframes reveal-library {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes hide-library {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes move-string {
+  to {
+    transform: var(--strand-shift, none);
+  }
+}
 .workspace-board {
   /* Compensate small controls and labels at the common fit sizes. Leave
      card geometry in world coordinates, even when zoomed out further. */
@@ -71,10 +145,16 @@ main:has(> .workspace) {
     box-shadow 160ms,
     scale 140ms ease-out;
 }
+.workspace-board .picked:not(.dragged) > :is(.clip-toggle, .asset-play) {
+  transition:
+    background 140ms,
+    opacity 70ms 100ms;
+}
 .workspace-board
   .dragged
   :is(.caption, .clip-toggle, .asset-play, .mini-play, .enter-asset) {
   visibility: hidden;
+  opacity: 0;
 }
 .workspace-board:has(.receiving) .tile:not(.dragged) {
   transition: transform 140ms cubic-bezier(0.2, 0.72, 0.2, 1);
@@ -525,6 +605,16 @@ header .dark.create-asset {
   font-size: var(--meta-type);
   color: var(--purple);
   font-variant-numeric: tabular-nums;
+}
+/* Wait for the outgoing caption to clear this slot before numbering it. */
+.insert-slot span,
+.insert-slot ~ .insert-line {
+  animation: show-position 55ms 75ms both;
+}
+@keyframes show-position {
+  from {
+    opacity: 0;
+  }
 }
 .insert-line {
   position: absolute;
