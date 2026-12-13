@@ -90,7 +90,14 @@ try {
     await key("Escape");
     await key("Escape");
   }
-  assert.equal(plans.length, 3);
+  await page.mouse.move(80, 380);
+  await key("Meta+a");
+  const selection = await sendTyped("Which cards are selected?");
+  const ids = selection.marks.flatMap((mark) => mark.through);
+  assert.ok(ids.length >= 8);
+  assert.equal(ids.filter((id) => id === "line4").length, 1);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(plans.length, 4);
   assert.ok(actions.every((a) => a === "status" || a === "direct"));
   assert.deepEqual(errors, []);
   console.log(

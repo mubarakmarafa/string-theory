@@ -718,7 +718,7 @@ export function useCanvas({
     overlay,
     busy: !!preview || hand,
     togglePick,
-    restoreSelection: (members: string[]) => setPicked(members),
+    restoreSelection: (members: string[]) => setPicked([...new Set(members)]),
     clearSelection: () => setPicked([]),
   };
 }

@@ -20,7 +20,7 @@ import { emptyPage, place, track, copyPage } from "../src/sections.ts";
 import { validScene } from "../server/scene.mjs";
 import { composition } from "../src/composition.ts";
 import { objects } from "../src/model.ts";
-import { surfaceLayout } from "../src/surfaceLayout.ts";
+import { makeRoom, surfaceLayout } from "../src/surfaceLayout.ts";
 
 function check(pages) {
   const board = pages.home.board;
@@ -200,6 +200,32 @@ test("moving a group takes precedence over the temporary space around a film", (
   });
   assert.equal(shifted.surface.placed, undefined);
   assert.equal(showComposition(moved).home.surface.placed, undefined);
+});
+
+test("laying a loose card over a displaced card keeps both where they were left", () => {
+  const space = { x: 0, y: 0, width: 712, height: 720 };
+  const layout = {
+    film: { x: 200, y: 200, z: 1 },
+    bystander: { x: -60, y: 50, z: 2 },
+    photo: { x: 980, y: 180, z: 3 },
+  };
+  const size = { width: 150, height: 95 };
+  const boxes = {
+    bystander: { ...layout.bystander, ...size },
+    photo: { ...layout.photo, ...size },
+  };
+  const before = makeRoom(layout, boxes, "film", space);
+  assert.ok(before.bystander.x < -150);
+  const drop = { ...before.bystander, x: before.bystander.x + 18, z: 4 };
+  const after = makeRoom(
+    { ...layout, photo: drop },
+    { ...boxes, photo: { ...drop, ...size } },
+    "film",
+    space,
+    ["photo"],
+  );
+  assert.deepEqual(after.bystander, before.bystander);
+  assert.deepEqual(after.photo, drop);
 });
 
 test("a log revert preserves later, independent moves and can itself be undone", () => {

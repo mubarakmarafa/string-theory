@@ -34,9 +34,10 @@ export function makeRoom(
   const displaced: string[] = [];
   output[id] = { x: space.x, y: space.y, z: layout[id]?.z ?? 0 };
   for (const [other, box] of Object.entries(rects)) {
-    if (other === id) continue;
+    // A deliberate overlap belongs to the person arranging the board.
+    // Treating that drop as a new obstacle would send its neighbour flying.
+    if (other === id || placed.includes(other)) continue;
     if (
-      !placed.includes(other) &&
       box.x < space.x + space.width + 16 &&
       box.x + box.width + 16 > space.x &&
       box.y < space.y + space.height + 16 &&
