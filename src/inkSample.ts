@@ -32,7 +32,7 @@ export function inkSample(layer: HTMLCanvasElement) {
   function source(el: HTMLElement) {
     if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement)
       return el;
-    const id = el.parentElement!.dataset.cover;
+    const id = el.dataset.image ?? el.parentElement!.dataset.cover;
     if (!id) return;
     if (!covers.has(id)) {
       const poster = new Image();
@@ -58,14 +58,14 @@ export function inkSample(layer: HTMLCanvasElement) {
     let painted = false;
     if (size > 0) {
       const pictures = document.querySelectorAll<HTMLElement>(
-        ".surface :is(.clip-poster, .frame-poster, .composition-cover .photo, video)",
+        ".surface :is(.clip-poster, .frame-poster, .composition-cover .photo, .reel-picture .photo, .ct-face .photo, video)",
       );
       for (const el of pictures) {
         const parent = el.parentElement!;
         if (parent.style.opacity === "0" || el.style.visibility === "hidden")
           continue;
         const view = el
-          .closest(".composition-cover, .shot")
+          .closest(".composition-cover, .shot, .reel-picture, .ct-face")
           ?.getBoundingClientRect();
         if (
           !view ||

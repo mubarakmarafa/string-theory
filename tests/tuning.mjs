@@ -47,28 +47,37 @@ try {
     calls.push(route.request().postDataJSON().action);
     return route.fulfill({ json: { access: "open" } });
   });
+  page.setDefaultTimeout(6500);
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
   await page.goto(solaURL);
   await boardReady(page);
   const home = await disc();
   await open();
   await save("tuning");
   await button("Orb").click();
-  await button("Shape Coil").click();
+  await button("Shape Microphone").click();
   await page.getByRole("option", { name: "Orbit" }).click();
   await slider("Diameter").press("ArrowRight");
   assert.equal((await disc()).width, home.width + 1);
   await save("orb");
   await button("Orb").click();
   await button("Surface").click();
+  const timeline = page.getByRole("radiogroup", { name: "Timeline" });
+  await timeline.getByRole("radio", { name: "On" }).click();
+  await page.locator(".composition-tracks[data-mode=timeline]").waitFor();
   assert.equal(await enabled(), false);
   await dotLinks.getByRole("radio", { name: "On" }).click();
   assert.equal(await enabled(), true);
   await slider("Radius").press("ArrowRight");
   assert.equal(
     await page
-      .locator(".shot")
+      .locator("main")
       .first()
-      .evaluate((el) => getComputedStyle(el).borderRadius),
+      .evaluate((el) =>
+        getComputedStyle(el).getPropertyValue("--card-radius").trim(),
+      ),
     "16px",
   );
   // Reload with a folder expanded. Values persist locally, the panel state does not.
@@ -82,16 +91,17 @@ try {
   await button("Shape Orbit").waitFor();
   assert.equal((await disc()).width, home.width + 1);
   await button("Reset tuning").click();
-  await button("Shape Coil").waitFor();
+  await button("Shape Microphone").waitFor();
   assert.equal((await disc()).width, home.width);
   await button("Orb").click();
   await button("Surface").click();
   assert.equal(await enabled(), false);
   await button("Surface").click();
   await button("Tune").click();
-  await page.keyboard.press("s");
+  await page.keyboard.press("/");
   await page.locator(".paper.plan").waitFor();
-  await page.mouse.click(250, 300);
+  const tile = await page.locator('[data-id="shot1"]').boundingBox();
+  await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
   await page.locator(".strand[data-orbit=shot1]").waitFor();
   await button("Tune").click();
   await button("String").click();

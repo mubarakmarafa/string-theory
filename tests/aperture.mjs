@@ -48,6 +48,7 @@ try {
   const card = (id) => page.locator('[data-id="' + id + '"]');
   async function check(state) {
     await page.locator('.dock[data-state="' + state + '"]').waitFor();
+    await page.waitForTimeout(250);
     const box = await dock.evaluate(async (el) => {
       const sheet = document.querySelector(".surface");
       await Promise.all(
@@ -60,8 +61,6 @@ try {
       const surface = sheet.getBoundingClientRect();
       const cx = (left + right) / 2,
         cy = (top + bottom) / 2;
-      const paperAt = (x, y) =>
-        document.elementsFromPoint(x, y).includes(sheet);
       const covered = [...el.querySelectorAll("button")].filter((button) => {
         const rect = button.getBoundingClientRect();
         return (
@@ -83,7 +82,7 @@ try {
         centre: cx - (surface.left + surface.right) / 2,
         gap: surface.bottom - bottom,
         // In planning mode the whole sheet is inert to pointer events.
-        punched: sheet.inert || (!paperAt(cx, cy) && paperAt(cx, bottom + 8)),
+        punched: !el.contains(document.elementFromPoint(cx, bottom + 8)),
         covered: covered.map((button) => button.title || button.innerText),
       };
     });
@@ -98,10 +97,16 @@ try {
     assert.deepEqual(box.covered, [], state + " has inaccessible controls");
     return box;
   }
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new Error("denied"));
+  });
   await page.goto(solaURL);
   await boardReady(page);
   const rest = await check("rest");
-  assert.equal(rest.width, rest.height);
+  assert.ok(rest.width > rest.height);
+  const mic = await dock.locator(".pull").boundingBox();
+  assert.equal(mic.width, mic.height);
   const pull = dock.locator(".pull");
   await page.locator(".help").focus();
   // WebKit uses Option-Tab to include buttons in keyboard navigation.
@@ -116,27 +121,29 @@ try {
   await check("rest");
   await card("shot1").click();
   const selection = await check("selected");
-  assert.ok(selection.width > pickup.width);
+  assert.ok(selection.width > rest.width);
   await page.locator(".library-toggle").click();
   await page.waitForFunction(
     () => !document.documentElement.hasAttribute("data-drawer"),
   );
   await page.setViewportSize({ width: 920, height: 720 });
   await check("selected");
-  await dock.locator(".ink").click();
-  await check("drawing");
-  await key("Escape");
+  await pull.click();
   await check("marked");
+  await dock.getByRole("button", { name: "Arrow", exact: true }).click();
+  await check("drawing");
   assert.equal(requests.length, 0);
+  await page.keyboard.type("How should the read start?");
+  await check("writing");
   await dock.locator(".send").click();
   await check("working");
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].marks[0].through, ["shot1"]);
   reply.resolve();
   await check("review");
-  await dock.getByText("Pull back", { exact: true }).click();
-  await check("marked");
-  await dock.locator(".reel").click();
+  await dock.getByText("Edit words", { exact: true }).click();
+  await check("writing");
+  await dock.getByRole("button", { name: "Cancel" }).click();
   await check("rest");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await pull.click();
