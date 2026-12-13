@@ -131,7 +131,7 @@ export function clearSpace(box: Rect, avoid: Rect[], pad = gap): Point {
     for (const top of ys) {
       const d = (left - x) ** 2 + (top - y) ** 2;
       if (d >= cost) continue;
-      const option = { ...box, x: left, y: top };
+      const option = { width: w, height: h, x: left, y: top };
       if (clear(option)) {
         best = { x: left, y: top };
         cost = d;

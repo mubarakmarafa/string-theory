@@ -1,4 +1,4 @@
-main:has(.inspector[open]) .strand {
+main:has(.inspector[open]:not(.inline-inspector)) .strand {
   visibility: hidden;
 }
 .inspector {
@@ -505,4 +505,200 @@ main:has(.inspector[open]) .strand {
   right: 0;
   background: var(--control-ink);
   height: 3px;
+}
+
+/* The projected card reserves this rectangle on the canvas. The preview
+   stays put while a longer set of controls scrolls alongside it. */
+.inspector.inline-inspector {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  cursor: auto;
+  container-type: inline-size;
+  color: var(--ws-ink);
+}
+.inline-inspector .inspector-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  padding: 0 16px 14px;
+  border-radius: 20px;
+  box-shadow: var(--lift);
+}
+.inline-inspector .inspector-head {
+  flex: none;
+  height: 50px;
+  margin: 0;
+  font-size: var(--ws-type);
+  color: var(--ws-secondary);
+  white-space: nowrap;
+}
+.inline-inspector .inspector-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.inline-inspector .inspect-content {
+  flex: 1;
+  min-height: 0;
+}
+.inline-inspector .inspect-body {
+  height: 100%;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
+.inline-inspector :is(.parameters, .visual, .inspect-message) {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.inline-inspector .visual {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  padding: 4px;
+  margin: -4px;
+}
+.inline-inspector .visual > * {
+  flex: none;
+}
+.inline-inspector .parameters {
+  padding: 0 6px 0 16px;
+}
+.inline-inspector .parameters :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.inline-inspector .parameters .adjust {
+  min-height: 38px;
+  grid-template-columns: minmax(70px, auto) minmax(48px, 1fr) 40px;
+}
+.inline-inspector .parameters .adjust.measured {
+  grid-template-columns: minmax(70px, auto) minmax(48px, 1fr) 50px;
+}
+.inline-inspector .section-title {
+  margin-bottom: 8px;
+}
+.inline-inspector :is(.line-shots, .inspect-audio, .extra-dials) {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.inline-inspector .inspect-audio select {
+  max-width: 62%;
+}
+.inline-inspector .asset-foot {
+  font-size: var(--ws-type);
+  margin-top: 12px;
+}
+.inline-inspector .cut-sources > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.inline-inspector .asset-foot .swap {
+  width: 42px;
+}
+.inline-inspector .asset-foot .compare {
+  gap: 6px;
+  padding: 0 8px;
+}
+.inline-inspector .script-preview {
+  padding: 14px;
+}
+.inline-inspector .script-preview textarea {
+  font-size: 19px;
+}
+.inline-inspector .script-bar {
+  font-size: 12px;
+  gap: 6px;
+}
+.inline-inspector .music-score {
+  padding: 14px;
+}
+.inline-inspector .music-body .asset-foot {
+  white-space: normal;
+}
+.inline-inspector .score-chart {
+  height: 112px;
+  margin-top: 44px;
+}
+.inline-inspector .score-key {
+  gap: 10px;
+}
+.inline-inspector .art-playback {
+  margin: 8px 0;
+}
+.inline-inspector .art-targets button {
+  width: 54px;
+  height: 36px;
+}
+.inline-inspector .art-include {
+  align-self: start;
+  margin-top: 8px;
+}
+.inline-inspector .inspect-message {
+  flex: none;
+  max-height: 54px;
+  margin: 8px 0 0;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.inline-inspector .inspector-foot {
+  flex: none;
+  margin-top: 12px;
+  padding-top: 12px;
+  gap: 10px;
+}
+.inline-inspector .inspector-foot .spacer {
+  display: none;
+}
+.inline-inspector .ask-control {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+.inline-inspector .ask-control textarea {
+  max-height: 70px;
+}
+.inline-inspector .inspector-foot .dark {
+  margin-left: auto;
+  height: 38px;
+  padding: 0 10px 0 12px;
+}
+.inline-inspector .inspector-foot kbd {
+  margin-left: 2px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font:
+    500 11px/14px "Inter Variable",
+    sans-serif;
+  color: #ffffffd9;
+  background: #ffffff1a;
+}
+@container (max-width: 630px) {
+  .inline-inspector .inspect-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .inline-inspector :is(.parameters, .visual) {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+    padding: 4px;
+    margin: 0;
+    border: none;
+  }
+  .inline-inspector .inspector-foot kbd {
+    display: none;
+  }
 }

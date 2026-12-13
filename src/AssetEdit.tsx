@@ -61,10 +61,10 @@ export function AssetEdit({
   const read = voices.find(active);
   const song = beds.find((b) => b.music && active(b))?.music;
   const action = running
-    ? "Pause asset"
+    ? "Pause composition"
     : playing
       ? "Cancel preview"
-      : "Play asset";
+      : "Play composition";
   const elapsed = preciseTime(
     running ? Math.floor(seconds * 10) / 10 : seconds,
   );
@@ -98,7 +98,7 @@ export function AssetEdit({
               <p>
                 {read?.line.text ??
                   song?.name ??
-                  "Add a shot, voice line or music to a section to preview this asset."}
+                  "Add a shot, voice line or music to preview this composition."}
               </p>
             </div>
           )}
@@ -127,7 +127,7 @@ export function AssetEdit({
               </button>
               <input
                 type="range"
-                aria-label="Asset position"
+                aria-label="Composition position"
                 aria-valuetext={elapsed + " of " + preciseTime(duration)}
                 min={0}
                 max={Math.max(0.01, duration - 0.01)}
@@ -157,7 +157,7 @@ export function AssetEdit({
           Name
           <input
             maxLength={42}
-            placeholder={content.title || "Untitled asset"}
+            placeholder={content.title || "Untitled composition"}
             value={name}
             onChange={(e) => edit({ name: e.target.value, description })}
           />
@@ -180,15 +180,15 @@ export function AssetEdit({
           />
         </label>
         <p className="quote">
-          <Link2 /> Changes apply wherever this asset is linked.
+          <Link2 /> Changes apply wherever this composition is linked.
         </p>
         <button
           className="shared-open"
           type="button"
-          title="Save changes and open board"
+          title="Save changes and expand composition"
           onClick={open}
         >
-          Open board <ArrowUpRight />
+          Expand composition <ArrowUpRight />
         </button>
       </div>
     </div>
