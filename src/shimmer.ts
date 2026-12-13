@@ -33,8 +33,7 @@ struct Light {
     let edge = smoothstep(0.0, 0.15, min(u, 1.0-u));
     p = frame.path[i].xy;
     radius = 13.0 + ripple * 4.0 + 9.0 * e;
-    let color = mix(vec3f(0.62, 0.32, 1.0), vec3f(0.31, 0.65, 1.0), ripple);
-    tint = vec4f(color, edge * (0.072 + 0.032 * ripple + 0.108 * e));
+    tint = vec4f(1.0, 1.0, 1.0, edge * (0.032 + 0.014 * ripple + 0.064 * e));
   } else {
     let side = f32(i-n);
     let u = fract(frame.time * 0.46 + side * 0.5);
@@ -45,7 +44,7 @@ struct Light {
     let normal = vec2f(a.y-b.y, b.x-a.x) / max(0.01, distance(a,b));
     p = mix(a, b, fract(f)) + normal * (1.0-2.0*side) * (5.0+5.0*e);
     radius = 1.9 + e * 1.3;
-    tint = vec4f(0.52, 0.38, 1.0, sin(u * 3.14159) * (0.25 + 0.35*e));
+    tint = vec4f(1.0, 1.0, 1.0, sin(u * 3.14159) * (0.16 + 0.22*e));
   }
   let clip = ((p + uv * radius) / frame.size - 0.5) * vec2f(2,-2);
   return Light(vec4f(clip,0,1), uv, tint);

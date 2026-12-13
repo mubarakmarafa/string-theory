@@ -4,6 +4,7 @@ import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
+import { strandInk } from "./strandInk";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
 import type { Rect } from "./align";
@@ -37,11 +38,13 @@ const pi = Math.PI;
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
   const shine = useRef<HTMLCanvasElement>(null);
+  const masks = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
   latest.current = props;
   useEffect(() => {
     const el = canvas.current!;
+    const ink = strandInk(el, masks.current!);
     let raf = 0,
       last = 0,
       prev: Phase = "idle",
@@ -76,6 +79,7 @@ export function Strand(props: Props) {
       stateMachine: "Draw",
       autoBind: true,
       layout: new Layout({ fit: Fit.Fill }),
+      onAdvance: ink.advance,
       onLoad() {
         resize();
         const vm = rive.viewModelInstance!;
@@ -148,6 +152,8 @@ export function Strand(props: Props) {
             orb.shape,
             orb.speed,
             string.stroke,
+            string.ink,
+            string.sampleSize,
             string.rounding,
             string.gap,
             string.tautness,
@@ -195,6 +201,7 @@ export function Strand(props: Props) {
           }
 
           dirty = false;
+          ink.begin(string.ink === "value", string.sampleSize);
           const sx = 1200 / innerWidth,
             sy = 800 / innerHeight;
           const paint = (
@@ -204,6 +211,7 @@ export function Strand(props: Props) {
             width: number,
           ) => {
             const path = paths[i];
+            if (alpha > 0) ink.include(pts);
             path.alpha.value = alpha;
             path.width.value = width * string.stroke * Math.sqrt(sx * sy);
             pts.forEach((p, j) => {
@@ -248,6 +256,7 @@ export function Strand(props: Props) {
               continue;
             const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
+              ink.include(mark.points);
               used++;
               continue;
             }
@@ -265,7 +274,7 @@ export function Strand(props: Props) {
               mark === stroke
                 ? voiceWave(points, t, energy * string.wave)
                 : points,
-              (1 - fade) * 0.92,
+              1 - fade,
               2.35,
             );
           }
@@ -523,6 +532,7 @@ export function Strand(props: Props) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
           }
+          ink.finish(atRest);
         }
         tick(performance.now());
         window.addEventListener("resize", resize);
@@ -541,6 +551,17 @@ export function Strand(props: Props) {
     <>
       <div aria-hidden className="shimmer-frame">
         <canvas ref={shine} className="shimmer" hidden />
+      </div>
+      <div
+        aria-hidden
+        className={"ink-masks " + props.phase}
+        ref={masks}
+        hidden
+      >
+        <canvas className="ink-sample" hidden />
+        <canvas className="ink-luma" />
+        <canvas className="ink-burn" />
+        <canvas className="ink-dodge" />
       </div>
       <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
     </>

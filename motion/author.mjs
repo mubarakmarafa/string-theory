@@ -23,7 +23,7 @@ const paths = Array.from({ length: slots }, (_, i) => {
     <PointsPath isClosed="false" name="Spine">${points}</PointsPath>
     <Stroke cap="round" join="round" thickness="3">
       ${input("width" + i, 47, 3)}
-      <SolidColor colorValue="FF6343EC"/>
+      <SolidColor colorValue="FFFFFFFF"/>
     </Stroke>
   </Shape>`;
 }).join("\n");

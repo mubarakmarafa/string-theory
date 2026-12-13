@@ -532,15 +532,6 @@ small {
   z-index: 2;
   pointer-events: none;
 }
-.strand {
-  filter: saturate(0.75);
-}
-.strand.review {
-  filter: hue-rotate(108deg);
-}
-.strand.working {
-  filter: saturate(1);
-}
 .paper {
   top: 62px;
   pointer-events: auto;
