@@ -1,5 +1,6 @@
 import {
   studio,
+  help,
   exchange,
   navigation,
   editorGuide,
@@ -22,7 +23,7 @@ export function guide(input, tools) {
       draft,
     ].join(" ");
   const { inspector, marks, speech } = input;
-  const notes = [direction];
+  const notes = [direction, studio, help];
   if (input.previous)
     notes.push(
       "Use previous only to resolve an explicit follow-up. A new selection takes priority. Never repeat an edit or execute an earlier suggestion without a new direction.",
@@ -37,7 +38,7 @@ export function guide(input, tools) {
         "adjusting is the part currently in focus. Changes apply only to this format.",
       );
   } else {
-    notes.push(studio, navigation);
+    notes.push(navigation);
     if (marks.length)
       notes.push(
         "Use selection order, enclosed objects and timed focus. Respect the selection except as an explicit reference to a neighbor, its assigned read or a paused frame. Later corrections win.",

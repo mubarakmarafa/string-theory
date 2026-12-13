@@ -92,6 +92,35 @@ test("voice describes the open controls and reuses the scene until focus changes
   assert.match(live, /Nothing has changed/);
 });
 
+test("live focus names the selected cards, link ends or current hover, in order", () => {
+  const scene = readBoard(starter().a1.board);
+  const focus = (gestures, editor) => {
+    const text = dialogue({ ...scene, gestures }, editor);
+    return JSON.parse(text.slice(text.indexOf("{"))).focus;
+  };
+  const visit = (id) => ({ kind: "hover", through: [id] });
+  const line = { id: "line2", name: "Line 2" };
+  const shot = { id: "shot1", name: "The grove" };
+  assert.deepEqual(focus([visit("shot1"), visit("line2")]), [line]);
+  assert.deepEqual(
+    focus([{ kind: "group", through: ["shot1"] }, visit("line2")]),
+    [shot],
+  );
+  assert.deepEqual(
+    focus([
+      {
+        kind: "link",
+        from: "line2",
+        to: "shot1",
+        through: ["line2", "shot2", "shot1"],
+      },
+    ]),
+    [line, shot],
+  );
+  assert.deepEqual(focus([visit("shot1")], "line2"), [line]);
+  assert.equal(focus([]), undefined);
+});
+
 function model(t, ...plans) {
   const requests = [];
   t.mock.method(globalThis, "fetch", async (_, options) => {
@@ -137,7 +166,9 @@ test("the line inspector can dub and recast its own read in a single decision", 
     tools.find((t) => t.name === "cast").parameters.properties.line.enum,
     ["line2"],
   );
-  assert.doesNotMatch(instructions, /crossfade|graphic placement/);
+  assert.match(instructions, /Work only on the open inspector draft/);
+  assert.match(instructions, /Duck under voice/);
+  assert.doesNotMatch(instructions, /crossfade|Grade from the current look/);
   const bad = await direct(q, "test");
   assert.ok(bad.review);
   assert.deepEqual(bad.board, q.board);
