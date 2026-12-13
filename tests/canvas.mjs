@@ -62,8 +62,13 @@ const dotCount = () =>
       .getContext("2d")
       .getImageData(0, 0, canvas.width, canvas.height).data;
     let count = 0;
-    for (let i = 0; i < data.length; i += 4)
-      if (data[i + 2] - data[i] > 55 && data[i + 3] > 115) count++;
+    // The gathered beads are denser than the surrounding grid. Composite
+    // against white so transparent pixels don't count as dark ones.
+    for (let i = 0; i < data.length; i += 4) {
+      const brightest = Math.max(data[i], data[i + 1], data[i + 2]);
+      const contrast = ((255 - brightest) * data[i + 3]) / 255;
+      if (contrast > 110) count++;
+    }
     return count;
   });
 try {
