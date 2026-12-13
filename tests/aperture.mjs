@@ -3,6 +3,7 @@ import { chromium, webkit } from "playwright";
 import { boardReady, solaURL } from "./board-ready.mjs";
 
 const isWebKit = process.env.BROWSER === "webkit";
+const measure = process.env.MEASURE_MOTION === "1";
 const browser = isWebKit
   ? await webkit.launch()
   : await chromium.launch({ channel: "chromium" });
@@ -135,6 +136,11 @@ try {
   );
   await page.setViewportSize({ width: 920, height: 720 });
   await check("selected");
+  if (measure) {
+    // A narrow sheet hides the cost of animating dots across the viewport.
+    await page.setViewportSize({ width: 1728, height: 900 });
+    await check("selected");
+  }
   await pull.click();
   await check("marked");
   await dock.getByRole("button", { name: "Arrow", exact: true }).click();
@@ -146,6 +152,22 @@ try {
   await check("working");
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].marks[0].through, ["shot1"]);
+  if (measure) {
+    await page.locator(".field.lit .field-live").waitFor();
+    await page.evaluate(() => {
+      const samples = (window.framesByState = {});
+      const dock = document.querySelector(".dock");
+      function tick(t) {
+        const state = dock.dataset.state;
+        if (!["working", "review"].includes(state)) return;
+        const frames = (samples[state] ??= []);
+        frames.push([t, dock.offsetHeight]);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+    await page.waitForTimeout(650);
+  }
   // The background can ease into place, but it needs the new dimensions
   // in the same commit as the reply, before the browser paints a frame.
   await dock.evaluate((el) => {
@@ -168,6 +190,29 @@ try {
     size.content,
     "The response should begin resizing immediately",
   );
+  if (measure) {
+    await page.waitForTimeout(300);
+    const samples = await page.evaluate(() => window.framesByState);
+    for (const state of ["working", "review"]) {
+      const frames = samples[state];
+      const gaps = frames.slice(1).map(([t], i) => t - frames[i][0]);
+      const heights = new Set(frames.map(([, h]) => h));
+      console.log(
+        state,
+        frames.length,
+        "frames, longest gap",
+        Math.round(Math.max(...gaps)),
+        "ms,",
+        heights.size,
+        "heights",
+      );
+      if (state === "review")
+        assert.ok(
+          heights.size >= 3,
+          "The opening should pass through intermediate heights.",
+        );
+    }
+  }
   await dock.getByText("Edit words", { exact: true }).click();
   await check("writing");
   await dock.getByRole("button", { name: "Cancel" }).click();
