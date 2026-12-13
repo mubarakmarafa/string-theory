@@ -8,7 +8,6 @@ import { strandInk } from "./strandInk";
 import { CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
-import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
 import { coil, stillOrbit, track, Traveller, tail } from "./thread";
@@ -21,8 +20,6 @@ type Props = {
   history: boolean;
   pen: { readonly current: Point | null };
   tune: Tuning;
-  marquee?: Rect;
-  annotating: boolean;
   pointing: boolean;
   pointerPaused: boolean;
   cursor: { current: Point | null };
@@ -116,8 +113,6 @@ export function Strand(props: Props) {
         let lift = 0,
           docked = 1;
         let route: ReturnType<typeof track> | undefined;
-        let box: ReturnType<typeof track> | undefined,
-          lastBox: Rect | undefined;
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
@@ -128,28 +123,6 @@ export function Strand(props: Props) {
           const state = latest.current;
           const { phase, marks, pointer, live, areas } = state;
           const boxes = areas.current;
-          if (state.marquee !== lastBox) {
-            dirty = true;
-            lastBox = state.marquee;
-            const r = lastBox;
-            box = r
-              ? track(
-                  new DOMRect(
-                    r.x,
-                    r.y,
-                    Math.max(1, r.width),
-                    Math.max(1, r.height),
-                  ),
-                  [],
-                  [],
-                  0,
-                  9,
-                  "marquee",
-                  true,
-                )
-              : undefined;
-            el.toggleAttribute("data-marquee", !!box);
-          }
           const { orb, string } = state.tune;
           const controls = [
             state.sidebar,
@@ -265,10 +238,13 @@ export function Strand(props: Props) {
               : pointerPoint;
 
           // Only the annotation tool leaves freehand ink.
-          const preview = drawing && state.annotating ? stroke : null;
+          const preview = drawing ? stroke : null;
           for (const mark of [...marks, preview]) {
             if (!mark || phase === "idle" || used >= slots - 1) continue;
-            if (["point", "hover", "link", "group"].includes(mark.kind))
+            if (
+              ["point", "hover", "group"].includes(mark.kind) ||
+              (mark.kind === "link" && mark.shape !== "arrow")
+            )
               continue;
             const fixed = phase === "plan" && mark !== stroke;
             if (fixed && frozen[used] === mark) {
@@ -309,12 +285,7 @@ export function Strand(props: Props) {
             state.arranging || inPanel ? null : state.cursor.current;
           const over = cursor ? (hit(cursor, boxes) ?? "") : "";
           const free =
-            phase === "plan" &&
-            !inPanel &&
-            !box &&
-            !state.annotating &&
-            !drawing &&
-            !chosen.length;
+            phase === "plan" && !inPanel && !drawing && !chosen.length;
           const { hover, magnet: pull } = state.tune;
           if (!free) {
             entered = hovering = "";
@@ -326,8 +297,7 @@ export function Strand(props: Props) {
             if (t - changedAt >= (over ? hover.delay : hover.release))
               hovering = over;
           }
-          const anchored =
-            chosen.length > 0 && !drawing && !box && !state.annotating;
+          const anchored = chosen.length > 0 && !drawing;
           const attract = anchored && phase === "plan";
           const candidate =
             attract && over && !chosen.includes(over) ? over : "";
@@ -420,8 +390,6 @@ export function Strand(props: Props) {
             // The pen draws the stroke itself. Keep the traveller at its
             // moving endpoint so pickup and return share the same line.
             strand.follow(nib);
-          } else if (box) {
-            path = strand.enclose(box);
           } else if (phase === "idle" && disc && !route) {
             const center = {
               x: disc.x + disc.width / 2,
@@ -443,7 +411,7 @@ export function Strand(props: Props) {
             )
               strand.rest(path);
             else path = strand.home(t, path);
-          } else if (drawing && state.annotating) {
+          } else if (drawing) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {
             if (reduced) {
@@ -470,12 +438,11 @@ export function Strand(props: Props) {
           if (strand.returning !== el.hasAttribute("data-returning"))
             el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
-          const atRest =
-            phase === "idle" && !strand.returning && !route && !box;
+          const atRest = phase === "idle" && !strand.returning && !route;
           if (path.length) {
             // Long wraps share a few adjacent Rive slots to keep tight turns
             // intact. Each slot ends exactly where the next one begins.
-            const extent = box?.length ?? (route?.wrap ? route.length : 0);
+            const extent = route?.wrap ? route.length : 0;
             const pieces = Math.min(
               tip - used + 1,
               Math.max(1, Math.ceil(extent / 720)),
@@ -530,7 +497,7 @@ export function Strand(props: Props) {
               ? 2.25 + lift * 0.4
               : busy
                 ? 3.3
-                : box || route?.wrap
+                : route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65;
             if (orb.shape === "mic" && disc) {

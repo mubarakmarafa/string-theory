@@ -11,6 +11,9 @@ import {
   LockKeyhole,
   LoaderCircle,
   Mic,
+  MicOff,
+  Phone,
+  PhoneOff,
   Minus,
   Pencil,
   Play,
@@ -22,12 +25,7 @@ import {
   X,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import {
-  marqueeBox,
-  marqueeSelection,
-  useCanvas,
-  type Layout,
-} from "./useCanvas";
+import { useCanvas, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
 import { surfaceLayout, onDropLayout } from "./surfaceLayout";
 import { trackDrop, trackSeconds } from "./CompositionTracks";
@@ -66,13 +64,14 @@ import { slots } from "./budget.mjs";
 import { dialogue, rememberScene, exchange } from "./direction.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
-import { CreateCard, Library, useDrawers } from "./Library";
+import { CreateCard, Library, libraryPick, useDrawers } from "./Library";
 import {
   History,
   HistoryButton,
   HistoryReference,
   useHistory,
   historyPick,
+  historyActions,
   type HistoryPick,
   type HistoryCapture,
 } from "./History";
@@ -80,7 +79,9 @@ import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
 import { Handwriting, type HandwritingHandle } from "./Handwriting";
-import { useWritingKeys } from "./useWritingKeys";
+import { annotation, trace, type Tool } from "./annotation";
+import { CallOrb } from "./CallOrb";
+import { ToolShelf, DrawingTools, CallSettings, Receipt } from "./ToolShelf";
 import { importPhotos, loadPhotos, photoTypes } from "./photos";
 import { useWorkspace } from "./useWorkspace";
 import {
@@ -299,9 +300,28 @@ function Studio({
   workspace.reversed.current = ({ key, undone }) => log.setUndone(key, undone);
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
-  const [annotating, setAnnotating] = useState(false);
+  const [tool, setTool] = useState<Tool>("pen");
+  const [libraryKey, setLibraryKey] = useState<string>();
+  const ingredient = entries.find((item) => item.key === libraryKey);
+  const liveIngredient = useMemo(
+    () =>
+      libraryKey
+        ? catalog(entries, [], libraryKey).find((c) => c.id === libraryKey)
+        : undefined,
+    [entries, libraryKey],
+  );
+  const [call, setCall] = useState(false);
+  const [voice, setVoice] = useState(0);
+  const [pace, setPace] = useState(1);
+  const policy = { conversation: call, voice, pace };
+  const wantsMic = useRef(false);
+  const directing = useRef<AbortController | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [receipt, setReceipt] = useState<{
+    request: string;
+    actions: string[];
+  }>();
   const [released, setReleased] = useState(false);
-  const [marquee, setMarquee] = useState<ReturnType<typeof marqueeBox>>();
   const voiceSelection = useRef<number | undefined>(undefined);
   const playhead = useRef<Playhead | undefined>(undefined);
   const [phase, setPhase] = useState<Phase>("idle"),
@@ -318,7 +338,6 @@ function Studio({
     time: number;
     pointed?: string;
   } | null>(null);
-  const letters = useWritingKeys();
   const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
@@ -393,6 +412,9 @@ function Studio({
     playhead?: Playhead;
     before: Scene;
     reference?: HistoryPick;
+    library?: string;
+    entry?: string;
+    transaction?: string;
     written?: { at: Point; text: string; note?: number };
   } | null>(null);
   const planning = phase === "plan",
@@ -400,7 +422,6 @@ function Studio({
     review = phase === "review",
     done = phase === "done",
     idle = phase === "idle";
-  const [answer, setAnswer] = useState("");
   // Only one board layer can receive focus. Hand the keyboard back to
   // the board when the plan ends, without re-selecting a dismissed card.
   const wasIdle = useRef(idle);
@@ -412,18 +433,13 @@ function Studio({
       .querySelector<HTMLElement>(idle ? ".surface" : ".paper")
       ?.focus({ preventScroll: true });
   }, [idle]);
-  useEffect(() => {
-    if (!answer) return;
-    const timer = window.setTimeout(() => setAnswer(""), 7500);
-    return () => clearTimeout(timer);
-  }, [answer]);
   function notice(message: string) {
     setError(message);
     clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setError(""), 4700);
     if (message.includes("demo code")) select("access");
   }
-  const player = usePlayer(board, notice, resolve);
+  const player = usePlayer(board, notice, resolve, policy);
   useLayoutEffect(() => {
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
@@ -533,7 +549,6 @@ function Studio({
     player.stop();
     setError("");
     setChanged([]);
-    setAnswer("");
     saved.current = null;
     lastTurn.current = undefined;
     select("");
@@ -612,13 +627,14 @@ function Studio({
         ?.focus({ preventScroll: true });
   }, [page]);
   function stage(change: Change) {
-    if (!save(change.page, change.child)) return;
+    if (!save(change.page, change.child)) return false;
     if (change.hint) notice(change.hint);
     if (change.created) canvas.boardProps.canvas.pick(change.created);
     staged.current = {
       board: current,
       focus: creator?.kind === "asset" ? change.created : undefined,
     };
+    return true;
   }
   const imagePicker = useRef<HTMLInputElement>(null);
   const importing = useRef(false);
@@ -724,10 +740,13 @@ function Studio({
         };
       }
       const result = author(pages, current, action, entries);
-      stage(result);
+      if (!stage(result)) return;
       if (brief)
         log.record({
           ...brief,
+          board,
+          scope: board.title,
+          transaction: workspace.lastTransaction.current,
           after: result.page.board,
           changed: result.changed,
           created: result.created,
@@ -922,15 +941,18 @@ function Studio({
           prior: Speech[],
           at?: Playhead,
           history?: typeof log.payload,
+          library?: ReturnType<typeof catalog>[number],
         ) =>
           dialogue(
             {
               ...view,
               previous: history ? undefined : lastTurn.current,
               history,
+              library,
               frame: frameAt(board, at),
-              gestures: marks.map(({ kind, from, to, through }) => ({
+              gestures: marks.map(({ kind, from, to, through, shape }) => ({
                 kind,
+                shape,
                 from,
                 to,
                 through,
@@ -969,26 +991,37 @@ function Studio({
         speech.current,
         playhead.current,
         log.payload,
+        liveIngredient,
       ),
+    policy,
   );
   const stringKey = useStringKey(
     () => {
-      letters.cancel();
-      if (!planning || selected || inModal || mic.recording) return;
-      return toggleVoice(true);
+      if (planning && !inModal && !selected) void send();
     },
     () => {
-      if (!planning || inModal) return;
-      if (letters.awaitingTap()) letters.queue(keys.pull, reset);
-      else reset();
+      if (planning) {
+        wantsMic.current = false;
+        mic.cancel();
+      }
+      setCall(false);
+      player.stopReply();
     },
   );
+  // Keep permission prompts tied to an explicit pickup. Unlocking a plan
+  // after the author has switched to typing must leave the mic off.
+  useLayoutEffect(() => {
+    if (planning && wantsMic.current && access === "open") {
+      wantsMic.current = false;
+      void mic.start();
+    }
+  }, [planning, access]);
   const recordFocus = mic.focus;
   const anchored =
     !released &&
     ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? "");
   useEffect(() => {
-    if (!mic.recording || !focus || !planning || annotating || anchored) return;
+    if (!mic.recording || !focus || !planning || finishing) return;
     const at = Date.now();
     // Ignore cards crossed on the way to the one being discussed.
     const timer = window.setTimeout(() => {
@@ -1026,7 +1059,7 @@ function Studio({
       setMarks([...others, visit]);
     }, 300);
     return () => clearTimeout(timer);
-  }, [mic.recording, focus, planning, annotating, anchored]);
+  }, [mic.recording, focus, planning, finishing]);
   function showBoard(next: Scene) {
     if (player.preview && sameFootage(board, next, player.preview))
       player.stopReply();
@@ -1037,12 +1070,11 @@ function Studio({
     showBoard(next.board);
     saved.current = null;
     lastTurn.current = undefined;
-    setAnswer("");
     setChanged([]);
     return true;
   }
   function replace(next: Scene, offsets?: Layout) {
-    save(applyEdit(page, next, offsets));
+    return save(applyEdit(page, next, offsets));
   }
   function undo() {
     restore(workspace.undo());
@@ -1057,26 +1089,31 @@ function Studio({
     setChanged([]);
     saved.current = null;
     lastTurn.current = undefined;
-    setAnswer("");
   }
   function reset() {
     stringKey.cancel();
-    letters.cancel();
+    directing.current?.abort();
+    directing.current = null;
+    setFinishing(false);
+    setReceipt(undefined);
+    wantsMic.current = false;
+    player.stopReply();
+    setCall(false);
+    setLibraryKey(undefined);
     writing.current?.cancel();
     writingStart.current = null;
     setWrittenReply(false);
     log.attach(undefined);
     active.current++;
-    setAnswer("");
     mic.cancel();
     voiceSelection.current = undefined;
     playhead.current = undefined;
     setReleased(false);
-    setAnnotating(false);
-    setMarquee(undefined);
+    setTool("pen");
     setMarks([]);
     setSaid([]);
     setEditingWords(false);
+    markList.current = [];
     speech.current = [];
     setFocus("");
     setLabel("");
@@ -1087,8 +1124,12 @@ function Studio({
     setTentative(undefined);
     select("");
   }
-  function start(p?: Point, carry = true, usePlayback = false) {
+  function start(p?: Point, carry = true, usePlayback = true, talking = false) {
     reset();
+    setError("");
+    saved.current = null;
+    setCall(talking);
+    wantsMic.current = true;
     let ids = carry ? canvas.picked : [];
     // Freeze what was actually visible when voice started. An unrelated
     // preview must never take precedence over an explicit selection.
@@ -1132,6 +1173,7 @@ function Studio({
     setPhase("plan");
     areas.current = boxes();
     const selection = ids.length ? group(ids, areas.current) : undefined;
+    voiceSelection.current = selection?.at;
     markList.current = selection ? [selection] : [];
     setMarks(markList.current);
     const viewport = canvas.viewport();
@@ -1147,6 +1189,15 @@ function Studio({
       const next = applyEdit(page, tentative.board, tentative.offsets);
       if (!workspace.change(next)) return;
       showBoard(next.board);
+      log.promote(saved.current?.entry, {
+        board,
+        after: next.board,
+        changed,
+        scope: board.title,
+        beforeOffsets: layout,
+        afterOffsets: tentative.offsets,
+        transaction: workspace.lastTransaction.current,
+      });
       if (lastTurn.current)
         lastTurn.current = { ...lastTurn.current, status: "applied" };
     }
@@ -1155,13 +1206,22 @@ function Studio({
   function pullBack(keep = true) {
     const last = saved.current;
     if (!last) return;
-    if (last.before !== board) undo();
+    if (last.transaction) {
+      const before = workspace.revert(last.transaction);
+      if (!before)
+        return notice(
+          "That edit has changed. Choose the latest version in the Convo log.",
+        );
+      restore(before);
+    }
     // Reopen the original words in place. History keeps the earlier try.
     if (last.written?.note !== undefined)
       writing.current?.dismiss(last.written.note);
     start(undefined, false, keep && last.playhead?.id === player.preview);
+    if (keep && last.written) wantsMic.current = false;
     if (keep) {
       log.attach(last.reference);
+      setLibraryKey(last.library);
       setMarks(last.marks);
       markList.current = last.marks;
       playhead.current = last.playhead;
@@ -1183,182 +1243,138 @@ function Studio({
     log.attach(pick);
   }
   function takeReference(p: Point) {
-    if (!planning || !historyOpen) return false;
-    const excerpt = historyPick(document.elementFromPoint(p.x, p.y));
-    if (!excerpt) return false;
+    if (!planning) return false;
+    const el = document.elementFromPoint(p.x, p.y);
+    const excerpt = historyOpen ? historyPick(el) : undefined;
+    const key = library ? libraryPick(el) : undefined;
+    if (!excerpt && !key) return false;
     live.current = null;
-    setMarquee(undefined);
     setFocus("");
-    pickHistory(excerpt);
+    if (excerpt) pickHistory(excerpt);
+    if (key) setLibraryKey(key);
     return true;
   }
+
   function begin(p: Point, shift = false) {
+    if (finishing) return;
     extending.current = shift;
     areas.current = boxes();
-    const from = hit(p, areas.current);
-    // A full plan can still release, replace or extend its last selection.
-    if (
-      marks.length >= slots - 1 &&
-      (annotating ||
-        !anchored ||
-        (from && (!shift || marks.at(-1)?.kind === "circle")))
-    )
-      return notice("Send this plan or undo a mark first.");
     pointer.current = p;
     const at = Date.now();
     live.current = {
-      from,
+      from: hit(p, areas.current),
       at,
       end: at,
       points: [p],
       through: [],
-      kind: !annotating && !from ? "marquee" : "stroke",
-      voice: mic.recording ? at : undefined,
+      kind: "stroke",
+      shape: tool,
     };
   }
   function move(p: Point) {
     if (!planning) return;
     pointer.current = p;
-    if (live.current?.kind === "marquee") {
-      const first = live.current.points[0];
-      if (distance(first, p) >= 4) setMarquee(marqueeBox(first, p));
-      else setMarquee(undefined);
-      setFocus("");
-      return;
-    }
-    const id = hit(p, areas.current);
-    setFocus(id ?? "");
-    const path = live.current?.points;
-    if (path && distance(path.at(-1)!, p) > 1.5) path.push(p);
+    if (live.current) trace(live.current, p);
+    setFocus(hit(p, areas.current) ?? "");
   }
   function finish(p: Point, shift = false) {
     if (!live.current) return;
     if (takeReference(p)) return;
     const gesture = live.current;
-    if (gesture.kind === "marquee") {
-      live.current = null;
-      setMarquee(undefined);
-      const first = gesture.points[0];
-      if (distance(first, p) < 4) {
-        if (!anchored || extending.current || shift) return;
-        // Release the current selection. Keep drawings, links and references
-        // already attached to speech when moving on to the next instruction.
-        const rest = marks.slice();
-        while (rest.length) {
-          const mark = rest.at(-1)!;
-          if (
-            !["point", "group"].includes(mark.kind) ||
-            mark.voice !== undefined ||
-            ((mic.recording || mic.busy) && mark.at === voiceSelection.current)
-          )
-            break;
-          rest.pop();
-        }
-        pointer.current = p;
-        setFocus("");
-        setReleased(true);
-        markList.current = rest;
-        setMarks(rest);
-        return;
-      }
-      const last = marks.at(-1);
-      const replaceSelection =
-        !released &&
-        last &&
-        last.voice === undefined &&
-        ["group", "point"].includes(last.kind);
-      const add = replaceSelection && (extending.current || shift);
-      const ids = marqueeSelection(
-        marqueeBox(first, p),
-        areas.current,
-        add ? last.through : [],
-      );
-      if (!ids.length) return;
-      const rest = replaceSelection ? marks.slice(0, -1) : marks;
-      if (rest.length >= slots - 1)
-        return notice("Send this plan or undo a mark first.");
-      setReleased(false);
-      setMarks([
-        ...rest,
-        group(ids, areas.current, add ? last.at : gesture.at),
-      ]);
-      return;
-    }
     move(p);
-    const m = classify(gesture, areas.current, annotating);
     live.current = null;
-    // Ink requires an explicit tool. A missed link must not leave a scribble.
-    if (!annotating && m.kind !== "point" && m.kind !== "link") return;
-    if (m.kind === "point" && !m.from) return;
-    if (m.kind === "link") {
-      // Keep the gesture's direction, even when only a few pointer events arrive.
-      m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
-    }
-    if (marks.length >= slots - 1 && (m.kind !== "point" || !m.to))
-      return notice("Send this plan or undo a mark first.");
-    setReleased(false);
-    if (extending.current && m.kind === "point" && m.to) {
-      const id = m.to;
-      // A dwell while reaching the next member must not take the place of
-      // the selection. The voice transcript still has the timing of that visit.
-      const prior = marks.filter((m) => m.kind !== "hover" || m.to !== id);
-      const previous = prior.at(-1);
-      const extend =
-        !released &&
-        previous &&
-        ["point", "group", "hover"].includes(previous.kind);
-      const ids = extend ? previous.through : [];
-      const members = ids.includes(id)
-        ? ids.filter((k) => k !== id)
-        : [...ids, id];
-      const rest = extend ? prior.slice(0, -1) : prior;
-      setMarks(
-        members.length
-          ? [
-              ...rest,
-              group(members, areas.current, extend ? previous.at : m.at),
-            ]
-          : rest,
+    const m = annotation(gesture, areas.current);
+    const previous = markList.current;
+    const last = previous.findLast((x) => x.kind !== "hover");
+    const selectedMark =
+      !released && last && ["point", "group"].includes(last.kind)
+        ? last
+        : undefined;
+    let next: Mark[];
+    if (m.kind === "point") {
+      const id = hit(p, areas.current);
+      const extend = extending.current || shift;
+      if (!id && extend) return;
+      const members = extend && selectedMark ? selectedMark.through : [];
+      const chosen = id
+        ? members.includes(id)
+          ? members.filter((key) => key !== id)
+          : [...members, id]
+        : [];
+      // A click replaces the current choice. Drawings and choices already
+      // spoken about remain attached to their own moment in the plan.
+      const keepSpoken =
+        !extend &&
+        selectedMark &&
+        (selectedMark.voice !== undefined || !!mic.partial.trim());
+      next = previous.filter(
+        (x) =>
+          (x !== selectedMark || keepSpoken) &&
+          !(x.kind === "hover" && (x.to === id || !x.voice)),
       );
-      return;
+      if (chosen.length) {
+        const pick = group(
+          chosen,
+          areas.current,
+          extend && selectedMark ? selectedMark.at : gesture.at,
+        );
+        if (chosen.length === 1) {
+          pick.kind = "point";
+          pick.from = pick.to = chosen[0];
+        }
+        // Changes to an initial selection are explicit, even before speech.
+        if (pick.at === voiceSelection.current)
+          voiceSelection.current = undefined;
+        next.push(pick);
+      }
+      setReleased(!chosen.length);
+    } else {
+      if (m.kind === "link")
+        m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
+      next = [
+        ...previous.filter(
+          (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
+        ),
+        m,
+      ];
+      setReleased(false);
     }
-    setMarks((old) => [
-      ...old.filter(
-        (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
-      ),
-      m,
-    ]);
+    if (next.length >= slots)
+      return notice("Send this plan or undo a mark first.");
+    markList.current = next;
+    setMarks(next);
   }
-  function toggleVoice(held = false) {
-    if (
-      (!planning && !idle) ||
-      mic.busy ||
-      canvas.busy ||
-      (live.current && !held)
-    )
-      return;
-    if (access === "locked" || !access) {
-      if (access === "locked") select("access");
-      else notice("Waiting for the studio connection.");
-      return;
-    }
-    if (idle) {
-      // Carry the selected IDs, never whatever happens to be under the pointer.
-      voiceSelection.current = start(undefined, true, true)?.at;
-    } else if (!mic.recording) {
-      const last = marks.at(-1);
-      voiceSelection.current = anchored ? last?.at : undefined;
-      if (!playhead.current) player.stop();
-    }
-    if (held) return mic.hold();
+
+  function toggleVoice() {
+    if (!planning || finishing || live.current) return;
+    if (access !== "open") return select("access");
+    wantsMic.current = false;
+    if (!mic.recording) player.stop();
     void mic.toggle();
   }
-  function toggleInk() {
-    if ((!idle && !planning) || live.current || canvas.busy) return;
-    if (idle) start(cursor.current ?? undefined);
-    setAnnotating(!annotating);
+  function toggleCall() {
+    if (call) {
+      setCall(false);
+      player.stopReply();
+      select("");
+      return;
+    }
+    if (idle) start(cursor.current ?? undefined, true, true, true);
+    else if (planning) {
+      setCall(true);
+      if (!mic.recording && !mic.busy) {
+        if (access === "open") void mic.start();
+        else wantsMic.current = true;
+      }
+    }
+    if (access === "locked") select("access");
   }
   function writeAt(first?: string, anchor?: Point) {
+    wantsMic.current = false;
+    stringKey.cancel();
+    if (mic.recording && mic.partial.trim()) void mic.finish();
+    else if (!mic.pending.current || mic.recording) mic.cancel();
+    setCall(false);
     const box = canvas.viewport();
     const at = anchor ??
       cursor.current ?? {
@@ -1367,7 +1383,11 @@ function Studio({
       };
     if (!writing.current?.value) {
       const pointed =
-        cursor.current && !anchor && !markList.current.length && !log.reference
+        cursor.current &&
+        !anchor &&
+        !markList.current.length &&
+        !log.reference &&
+        !ingredient
           ? hit(at, areas.current)
           : undefined;
       writingStart.current = { at, time: Date.now(), pointed };
@@ -1378,32 +1398,43 @@ function Studio({
   }
 
   async function send() {
-    if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
-    if (access === "locked") return select("access");
+    if (!planning || live.current || directing.current) return;
     stringKey.cancel();
-    letters.cancel();
+    wantsMic.current = false;
+    // Escape invalidates this turn before late microphone permission, a
+    // final transcript or an already running request can change the board.
     const token = ++active.current;
-    const count = speech.current.length;
-    if (mic.recording) await mic.toggle();
-    else if (mic.busy) await mic.pending.current;
-    if (
-      active.current !== token ||
-      ((mic.recording || mic.busy) && speech.current.length === count)
-    )
-      return;
+    const controller = new AbortController();
+    directing.current = controller;
+    setFinishing(true);
+    const voiceResult = await mic.finish();
+    if (active.current !== token) return;
+    setFinishing(false);
     const text = writing.current?.value.trim() ?? "";
     const written = !!text;
     const first = writingStart.current;
-    if (log.payload && !written && !speech.current.length)
-      return notice("Type or say what you’d like to do with that moment.");
-    if (!markList.current.length && !speech.current.length && !written)
-      return notice("Point, type or speak before pressing Enter.");
+    if (voiceResult === "error" && !written) {
+      directing.current = null;
+      return;
+    }
+    const intentional = markList.current.some(
+      (m) => m.kind !== "hover" && m.at !== voiceSelection.current,
+    );
+    if (!speech.current.length && !written && !intentional) return reset();
+    if (access !== "open") {
+      directing.current = null;
+      return select("access");
+    }
+    if ((log.payload || ingredient) && !written && !speech.current.length) {
+      directing.current = null;
+      return notice("Type or say what you’d like to do with this reference.");
+    }
     const start = first?.time ?? Date.now();
     const end = Date.now();
     // Pin the object under the first letter. A later deliberate selection
     // takes precedence over the place where the words were written.
     const target =
-      written && !markList.current.length && !log.reference
+      written && !markList.current.length && !log.reference && !ingredient
         ? first?.pointed
         : undefined;
     const submitted: Mark[] =
@@ -1449,57 +1480,79 @@ function Studio({
         .filter((s) => m.at <= s.end && m.end >= s.start)
         .map((s) => wordsAt(m, s)),
     }));
-    setAnnotating(false);
+    const requestText = segments.map((s) => s.text).join(" ");
+    const requestLabel =
+      requestText ||
+      submitted
+        .map(
+          (m) =>
+            m.through
+              .map((id) => describe(board, id))
+              .join(m.kind === "link" ? " → " : ", ") ||
+            m.shape ||
+            "Mark",
+        )
+        .join(" · ");
+    setReceipt({ request: requestLabel, actions: [] });
     setPhase("working");
     setFocus("");
     setLabel("Reading your marks…");
     try {
-      const res = await request("direct", {
-        board,
-        previous:
-          segments.length && !log.payload ? lastTurn.current : undefined,
-        history: log.payload,
-        written: written || undefined,
-        outputs: segments.length
-          ? outputContext(
-              board,
-              resolve,
-              submitted.flatMap((m) => m.through),
-              siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
-            )
-          : undefined,
-        catalog: segments.length
-          ? catalog(
-              entries,
-              board.assets
-                ?.filter((asset) =>
-                  submitted.some(
-                    (m) =>
-                      m.through.includes(asset.id) ||
-                      m.from === asset.id ||
-                      m.to === asset.id,
-                  ),
+      const res = await request(
+        "direct",
+        {
+          board,
+          previous:
+            segments.length && !log.payload ? lastTurn.current : undefined,
+          history: log.payload,
+          library: ingredient?.key,
+          written: written || undefined,
+          outputs: segments.length
+            ? outputContext(
+                board,
+                resolve,
+                submitted.flatMap((m) => m.through),
+                siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
+              )
+            : undefined,
+          catalog:
+            segments.length || ingredient
+              ? catalog(
+                  entries,
+                  board.assets
+                    ?.filter((asset) =>
+                      submitted.some(
+                        (m) =>
+                          m.through.includes(asset.id) ||
+                          m.from === asset.id ||
+                          m.to === asset.id,
+                      ),
+                    )
+                    .map((a) => a.ref),
+                  ingredient?.key,
                 )
-                .map((a) => a.ref),
-            )
-          : undefined,
-        playhead: playhead.current,
-        world: canvas.world(),
-        offsets: layout,
-        layout: Object.fromEntries(
-          [...boxes()].map(([id, r]) => [
-            id,
-            [r.x, r.y, r.width, r.height].map(Math.round),
-          ]),
-        ),
-        marks: plan,
-        speech: segments,
-        canUndo: canUndo,
-      });
+              : undefined,
+          playhead: playhead.current,
+          world: canvas.world(),
+          offsets: layout,
+          layout: Object.fromEntries(
+            [...boxes()].map(([id, r]) => [
+              id,
+              [r.x, r.y, r.width, r.height].map(Math.round),
+            ]),
+          ),
+          marks: plan,
+          speech: segments,
+          canUndo,
+        },
+        controller.signal,
+      );
       const result = await res.json();
       if (token !== active.current) return;
       let reply = result.report as string;
-      const requestText = segments.map((s) => s.text).join(" ");
+      const priorTransaction = workspace.lastTransaction.current;
+      let entry: string | undefined;
+      let transaction: string | undefined;
       const focus = submitted.flatMap((m) =>
         m.kind === "link" ? [m.from, m.to] : m.through,
       );
@@ -1510,7 +1563,28 @@ function Studio({
         changed?: string[],
         created?: string,
       ) {
-        log.record({ ...turn, reply, status, after, changed, created });
+        transaction =
+          workspace.lastTransaction.current !== priorTransaction
+            ? workspace.lastTransaction.current
+            : undefined;
+        const captured: HistoryCapture = {
+          ...turn,
+          reply,
+          status: transaction && status === "clarifying" ? "applied" : status,
+          after: transaction ? after : undefined,
+          changed,
+          created,
+          transaction,
+          scope: board.title,
+          beforeOffsets: layout,
+          afterOffsets: result.offsets,
+        };
+        entry = log.record(captured);
+        setReceipt({
+          request: requestLabel,
+          actions: historyActions(captured),
+        });
+        setLibraryKey(undefined);
         if (written) {
           note = writing.current?.commit();
           writing.current?.reply(reply);
@@ -1519,29 +1593,11 @@ function Studio({
         }
         log.attach(undefined);
       }
-      if (result.answer) {
-        report("answered");
-        reset();
-        if (
-          submitted.length === 1 &&
-          ["group", "point"].includes(submitted[0].kind)
-        )
-          canvas.restoreSelection(submitted[0].through);
-        lastTurn.current = exchange(requestText, reply, focus, "answered");
-        if (!written) {
-          setAnswer(reply);
-          player.playText(reply.slice(0, 160)).catch(() => {});
-        }
-        return;
-      }
-      if (result.undo) {
-        report("undone");
-        undo();
-        reset();
-        if (!written) notice(reply);
-        return;
-      }
-      if (
+      if (result.answer || result.undo) {
+        if (result.undo) undo();
+        result.changed = [];
+        result.board = board;
+      } else if (
         result.authoring?.type === "versions" &&
         result.authoring.source === "current"
       ) {
@@ -1555,13 +1611,10 @@ function Studio({
         );
         if (!save(change.page)) throw Error("Try another format.");
         staged.current = { board: current, focus: change.created };
-        report("applied");
-        reset();
-        notice(reply);
-        if (!written) player.playText(reply.slice(0, 160)).catch(() => {});
-        return;
-      }
-      if (result.authoring) {
+        result.created = change.created;
+        result.changed = change.changed;
+        result.board = change.page.board;
+      } else if (result.authoring) {
         const change = author(pages, current, result.authoring, entries);
         if (!save(change.page, change.child)) throw Error("Try another asset.");
         if (change.hint) {
@@ -1578,7 +1631,10 @@ function Studio({
         if (result.review && !result.created)
           setTentative({ board: result.board, offsets: result.offsets });
         else {
-          replace(result.board, result.offsets);
+          if (!replace(result.board, result.offsets))
+            throw Error(
+              "The edit could not be applied. Your instruction is still here.",
+            );
           const rows = result.board.sections as Scene["sections"];
           if (
             result.created ||
@@ -1601,15 +1657,24 @@ function Studio({
         requestText,
         reply,
         result.changed.length ? result.changed : focus,
-        result.review ? "clarifying" : "applied",
+        result.answer ? "answered" : result.review ? "clarifying" : "applied",
       );
       report(
-        result.review ? "clarifying" : "applied",
+        result.answer
+          ? "answered"
+          : result.undo
+            ? "undone"
+            : result.review
+              ? "clarifying"
+              : "applied",
         result.board,
         result.changed,
         result.created,
       );
       saved.current = {
+        entry,
+        transaction,
+        library: ingredient?.key,
         reference: log.reference,
         marks: accepted,
         said: speech.current,
@@ -1620,7 +1685,7 @@ function Studio({
         before: board,
       };
       setPhase(result.review ? "review" : "done");
-      if (!written)
+      if (call && !written)
         player.playText(reply.slice(0, 160)).catch((e) => {
           if (e.name !== "AbortError") notice(e.message);
         });
@@ -1631,23 +1696,20 @@ function Studio({
         setLabel("");
         notice((e as Error).message);
       }
+    } finally {
+      if (directing.current === controller) directing.current = null;
     }
   }
-  useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(() => {
-      if (saved.current?.created)
-        canvas.boardProps.canvas.pick(saved.current.created);
-      setPhase("idle");
-      setWrittenReply(false);
-      setMarks([]);
-      setChanged([]);
-      setSaid([]);
-      speech.current = [];
-      setLabel("");
-    }, 2000);
-    return () => clearTimeout(t);
-  }, [done]);
+  function revertResult() {
+    const key = saved.current?.transaction;
+    if (!key) return;
+    const before = workspace.revert(key);
+    if (!before)
+      return notice("This edit has since changed. See the Convo log.");
+    restore(before);
+    reset();
+    notice("Edit undone. Redo is available in the toolbar.");
+  }
   useEffect(() => {
     request("status", {})
       .then((r) => r.json())
@@ -1655,19 +1717,12 @@ function Studio({
       .catch(() => notice("Studio connection unavailable."));
   }, []);
   // Install the new key owner in the same commit as a phase change.
-  // A fresh S can arrive on the first frame of the result.
+  // A new slash can arrive on the first frame of a result.
   useLayoutEffect(() => {
     const editable =
       "input,textarea,select,[contenteditable],.dialkit-root,.popover";
     const canWrite = () =>
-      planning &&
-      !selected &&
-      !annotating &&
-      !live.current &&
-      !mic.recording &&
-      !mic.busy &&
-      !canvas.busy &&
-      !inModal;
+      planning && !selected && !live.current && !finishing && !inModal;
     function paste(e: ClipboardEvent) {
       if (
         e.defaultPrevented ||
@@ -1679,7 +1734,7 @@ function Studio({
       if (!text) return;
       e.preventDefault();
       stringKey.cancel();
-      writeAt((letters.cancel()?.key ?? "") + text);
+      writeAt(text);
     }
     function key(e: KeyboardEvent) {
       if (inModal || e.defaultPrevented || e.repeat) return;
@@ -1690,13 +1745,11 @@ function Studio({
         e.isComposing ||
         e.keyCode === 229
       ) {
-        if (canWrite() && !target.closest(editable))
-          writeAt(letters.cancel()?.key);
+        if (canWrite() && !target.closest(editable)) writeAt();
         return;
       }
       if (e.key === "Escape") {
         stringKey.cancel();
-        letters.cancel();
         if (selected) {
           // Dismiss just the open menu. Keep both its button and the
           // current selection in reach for the next keyboard action.
@@ -1709,21 +1762,10 @@ function Studio({
           )
             trigger.focus({ preventScroll: true });
           select("");
-        } else if (annotating) {
-          live.current = null;
-          setAnnotating(false);
-          if (
-            !marks.length &&
-            !mic.recording &&
-            !mic.busy &&
-            !said.length &&
-            !typed &&
-            !log.reference
-          )
-            reset();
-        } else if (review || done) pullBack();
-        else if (!idle) reset();
-        else if (canvas.busy) return;
+        } else if (!idle) {
+          e.preventDefault();
+          reset();
+        } else if (canvas.busy) return;
         else if (player.playing || player.preview) {
           e.preventDefault();
           player.stop();
@@ -1768,43 +1810,32 @@ function Studio({
       if ((e.metaKey || e.ctrlKey) && k === "z") {
         e.preventDefault();
         if (planning) undoMark();
-        else if (done && !e.shiftKey) {
-          undo();
-          reset();
-        } else if (idle) e.shiftKey ? redo() : undo();
+        else if ((done || review) && !e.shiftKey) revertResult();
+        else if (idle) e.shiftKey ? redo() : undo();
         return;
       }
       if (e.metaKey || e.ctrlKey) return;
-      if (canWrite() && [...e.key].length === 1) {
-        const first = letters.cancel();
-        if (!first && !typed && e.key === " " && target.closest("button,a"))
-          return;
+      if (
+        k === keys.pull &&
+        !live.current &&
+        !e.altKey &&
+        !working &&
+        !selected
+      ) {
         e.preventDefault();
-        if (
-          !first &&
-          !typed &&
-          (e.key === keys.pull ||
-            e.key === keys.voice ||
-            e.key === keys.annotate)
-        ) {
-          if (e.key === keys.pull) {
-            letters.queue(e.key);
-            stringKey.down(true);
-          } else
-            letters.queue(
-              e.key,
-              e.key === keys.voice ? () => toggleVoice() : toggleInk,
-            );
-        } else {
-          stringKey.cancel();
-          writeAt(
-            first
-              ? first.key + e.key
-              : e.key === " " && !typed
-                ? undefined
-                : e.key,
-          );
+        if (planning) void send();
+        else {
+          const target = start(cursor.current ?? undefined, true, true, call);
+          if (cursor.current && !target)
+            setFocus(hit(cursor.current, areas.current) ?? "");
+          stringKey.down(e.timeStamp);
         }
+        return;
+      }
+      if (canWrite() && [...e.key].length === 1) {
+        if (!typed && e.key === " " && target.closest("button,a")) return;
+        e.preventDefault();
+        writeAt(e.key === " " && !typed ? undefined : e.key);
         return;
       }
       if (e.altKey) return;
@@ -1821,20 +1852,7 @@ function Studio({
         else if (id) activate(id);
         return;
       }
-      if (k === keys.pull && !live.current && (idle || planning || done)) {
-        e.preventDefault();
-        if (!planning) {
-          const target = start(cursor.current ?? undefined, true, true);
-          if (cursor.current && !target)
-            setFocus(hit(cursor.current, areas.current) ?? "");
-        }
-        stringKey.down(planning);
-      } else if (k === keys.annotate) toggleInk();
-      else if (k === keys.voice && review) {
-        pullBack();
-        void mic.toggle();
-      } else if (k === keys.voice) toggleVoice();
-      else if (k === "enter" && planning) {
+      if (k === "enter" && planning) {
         e.preventDefault();
         void send();
       } else if (k === "backspace" && planning) undoMark();
@@ -1858,7 +1876,7 @@ function Studio({
     function follow(e: PointerEvent) {
       const target = e.target as Element;
       if (!planning || target.closest(".paper")) return;
-      if (target.closest(".history")) {
+      if (target.closest(".history,.library")) {
         pointer.current = point(e);
         setFocus("");
         return;
@@ -1930,7 +1948,13 @@ function Studio({
           m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
         );
     const source = live.current?.from;
-    if (planning && !annotating && source && focus && focus !== source)
+    if (
+      planning &&
+      (tool === "pen" || tool === "arrow") &&
+      source &&
+      focus &&
+      focus !== source
+    )
       pairs.push({ from: source, to: focus });
     // Repeated instructions can refer to the same gap. Only the most recent
     // direction drives its pulse. The agent still gets every gesture in order.
@@ -1953,10 +1977,10 @@ function Studio({
   const recording = mic.recording;
   const showVoice = planning && (recording || mic.busy || !!said.length);
   function dockState() {
-    if (idle) return answer ? "answer" : hasSelection ? "selected" : "rest";
+    if (idle) return hasSelection ? "selected" : "rest";
     if (!planning) return phase;
     if (showVoice) return recording || mic.busy ? "listening" : "ready";
-    if (annotating) return "drawing";
+    if (tool !== "pen") return "drawing";
     if (typed) return "writing";
     return marks.length ? "marked" : "pickup";
   }
@@ -2094,6 +2118,9 @@ function Studio({
             idle={idle}
             current={board.title!}
             currentId={current}
+            planning={planning}
+            reference={libraryKey}
+            onPick={setLibraryKey}
             close={() => showLibrary(false)}
             add={addItem}
           />
@@ -2243,14 +2270,12 @@ function Studio({
       />
       <Strand
         pen={pen}
-        pointing={planning && (annotating || !anchored)}
+        pointing={planning && !anchored}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}
         history={historyOpen}
         phase={phase}
         tune={tune}
-        marquee={marquee}
-        annotating={annotating}
         cursor={cursor}
         shift={shift}
         arranging={canvas.busy}
@@ -2268,7 +2293,8 @@ function Studio({
           role="region"
           aria-label="String plan"
           tabIndex={-1}
-          className={"paper " + phase + (annotating ? " annotating" : "")}
+          className={"paper " + phase + (planning ? " annotating" : "")}
+          data-tool={planning ? tool : undefined}
           onPointerDown={(e) => {
             if (done) {
               reset();
@@ -2308,7 +2334,6 @@ function Studio({
           }}
           onPointerCancel={() => {
             retarget.current = null;
-            setMarquee(undefined);
             live.current = null;
             setFocus("");
           }}
@@ -2396,25 +2421,30 @@ function Studio({
       >
         <CircleHelp />
       </button>
-      {planning && !historyOpen && <HistoryReference log={log} />}
-      <div
-        className={"dock " + phase}
-        data-state={dockState()}
-        data-written={writtenReply || undefined}
-      >
-        <span className="dock-center" aria-hidden />
-        <div className="aperture-content">
-          {idle && answer && (
-            <div className="hint answer" role="status">
-              {answer}
-            </div>
-          )}
-          {idle && (
+      <ToolShelf phase={phase} state={dockState()} written={writtenReply}>
+        {idle ? (
+          <div className="tool-row home-tools">
+            <button
+              title="Undo"
+              aria-label="Undo"
+              onClick={undo}
+              disabled={!canUndo}
+            >
+              <Undo2 />
+            </button>
+            <button
+              title="Redo"
+              aria-label="Redo"
+              onClick={redo}
+              disabled={!canRedo}
+            >
+              <Redo2 />
+            </button>
             <button
               className="pull"
               aria-label="Pull string"
               aria-keyshortcuts={keys.pull}
-              title={`Tap ${keys.pull.toUpperCase()} to pick up · Hold to speak`}
+              title="Listen and draw (/) · Hold / to talk and send on release"
               onPointerDown={(e) => {
                 if (e.button === 0) {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -2424,7 +2454,7 @@ function Studio({
               onPointerMove={(e) => {
                 if (!drag.current) return;
                 const p = point(e);
-                if (idle && distance(drag.current, p) > 6) start(p, false);
+                if (idle && distance(drag.current, p) > 6) start(p, true);
               }}
               onPointerUp={() => {
                 if (!drag.current) return;
@@ -2436,274 +2466,324 @@ function Studio({
               }}
             >
               <span className="ball" aria-hidden />
+              <kbd>/</kbd>
             </button>
-          )}
-          {(!idle || hasSelection) && (
-            <>
-              {!idle && !marquee && !showVoice && !writtenReply && (
-                <div
-                  className="hint"
-                  aria-live="polite"
-                  data-marks={marks.length}
-                  data-targets={targets.join(" ")}
+            <button
+              title="Start a call with spoken replies"
+              onClick={toggleCall}
+              aria-label="Start call"
+            >
+              <Phone />
+            </button>
+            <AddMenu
+              workspace={workspace}
+              idle={idle}
+              show={selected === "add"}
+              toggle={() => select(selected === "add" ? "" : "add")}
+              create={create}
+              section={addSection}
+              graphic={createGraphic}
+              photo={() => {
+                select("");
+                imagePicker.current?.click();
+              }}
+            />
+            {idle && canvas.picked.length === 1 && (
+              <>
+                <i className="divider" />
+                <button
+                  className="inspect"
+                  aria-label={
+                    chosen
+                      ? source?.id === chosen.id
+                        ? "Collapse"
+                        : "Expand"
+                      : "Inspect"
+                  }
+                  title={
+                    chosen ? "Toggle composition (Space)" : "Inspect (Space)"
+                  }
+                  onClick={() => openCard(canvas.picked[0], "inspect")}
+                  aria-keyshortcuts="Space Meta+I Control+I"
                 >
-                  {label ||
-                    (typed
-                      ? "Enter to send · Shift Enter for a new line"
-                      : log.reference
-                        ? "Type or speak to refer back"
-                        : "") ||
-                    (annotating
-                      ? `Draw on the board · ${keys.annotate.toUpperCase()} to finish`
-                      : targets.length
-                        ? pick?.kind === "group"
-                          ? "Shift-click to adjust the selection"
-                          : pick?.kind === "point"
-                            ? "Shift-click to add another object"
-                            : "Point to another object or press Enter to send"
-                        : "Point, type or speak · Drag between cards")}
-                  {review && match?.to && (
-                    <span className="repair">
-                      Drag from {describe(board, match.to)} to correct
+                  <SlidersHorizontal />
+                  <span>
+                    {chosen
+                      ? source?.id === chosen.id
+                        ? "Collapse"
+                        : "Expand"
+                      : "Inspect"}
+                  </span>
+                  <kbd>Space</kbd>
+                </button>
+              </>
+            )}
+            {idle &&
+              chosen &&
+              chosen.count > 0 &&
+              chosen.cover >= 0 &&
+              versionChoices(board, chosen).length > 0 && (
+                <button
+                  className="make-version"
+                  onClick={createVersion}
+                  title="Make a linked version"
+                >
+                  <Crop />
+                  <span>Version</span>
+                </button>
+              )}
+            {idle && one && membership && (
+              <button
+                className="membership"
+                aria-description={
+                  membership.read
+                    ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
+                    : undefined
+                }
+                title={
+                  (member ? "Move to scratch space" : "Include in playback") +
+                  (membership.read ? " with " + membership.read.name : "")
+                }
+                onClick={() => {
+                  const { next } = membership;
+                  const hint = !member && voiceHint(next.board, [one]);
+                  if (hint) return notice(hint);
+                  save(next);
+                  requestAnimationFrame(canvas.fit);
+                }}
+              >
+                {member ? (
+                  <>
+                    <CircleMinus />
+                    <span>Set aside</span>
+                  </>
+                ) : (
+                  <>
+                    <CirclePlus />
+                    <span>
+                      Add to{" "}
+                      {track(board, accepts(one)!)?.name ??
+                        trackNames[accepts(one)!]}
                     </span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        ) : planning ? (
+          <div
+            className="plan-tools"
+            onMouseDown={(e) => {
+              if (
+                (e.target as Element).closest("button") &&
+                !(e.target as Element).closest(".popover")
+              ) {
+                // Pointer use should leave Enter with the plan. Tab still
+                // lets a keyboard user activate each individual tool.
+                if (!editingWords) e.preventDefault();
+              }
+            }}
+          >
+            <div
+              className="hint conversation"
+              aria-live="polite"
+              data-marks={marks.length}
+              data-targets={targets.join(" ")}
+            >
+              {call && (
+                <CallOrb level={mic.replyLevel} speaking={mic.speaking} />
+              )}
+              <div className="utterance">
+                {access === "locked" && (
+                  <button className="unlock" onClick={() => select("access")}>
+                    <LockKeyhole />
+                    Unlock live tools
+                  </button>
+                )}
+                {access !== "locked" && (
+                  <CaptionText
+                    className={"user-words" + (words ? "" : " waiting")}
+                    highlight={transcript || undefined}
+                    edit={editWords}
+                  >
+                    {words ||
+                      (finishing
+                        ? "Finishing your instruction…"
+                        : mic.busy
+                          ? "Connecting microphone…"
+                          : recording
+                            ? mic.delayed
+                              ? "Listening · Captions are catching up"
+                              : call
+                                ? "In a call · Replies are spoken"
+                                : "Listening · Point, draw or type"
+                            : typed
+                              ? "Enter to send · Shift Enter for a new line"
+                              : log.reference || ingredient
+                                ? "Type or speak about this reference"
+                                : targets.length
+                                  ? "Type or speak about your selection"
+                                  : "Point, draw or type · Mic off")}
+                  </CaptionText>
+                )}
+                {mic.answer && call && (
+                  <div className="live-reply">
+                    <CaptionText>{mic.answer}</CaptionText>
+                  </div>
+                )}
+                {recording && mic.offline && (
+                  <div className="voice-fallback">
+                    Spoken replies unavailable · Still listening
+                  </div>
+                )}
+              </div>
+              <button
+                className="cancel"
+                title="Cancel (Esc)"
+                aria-label="Cancel"
+                onClick={reset}
+              >
+                <X />
+              </button>
+            </div>
+            {ingredient && (
+              <div className="ingredient-chip">
+                <span>{ingredient.name}</span>
+                <button
+                  onClick={() => setLibraryKey(undefined)}
+                  aria-label="Remove asset reference"
+                >
+                  <X />
+                </button>
+              </div>
+            )}
+            {!historyOpen && <HistoryReference log={log} />}
+            <div className="tool-row">
+              <DrawingTools
+                tool={tool}
+                choose={(key) => {
+                  setTool(key);
+                  select("");
+                }}
+              />
+              <button
+                onClick={undoMark}
+                disabled={!marks.length}
+                title="Undo mark"
+                aria-label="Undo mark"
+              >
+                <Undo2 />
+              </button>
+              <i className="divider" />
+              <button
+                className={recording ? "voice recording" : "voice"}
+                aria-pressed={recording}
+                disabled={finishing}
+                aria-label={
+                  recording ? "Mute microphone" : "Turn on microphone"
+                }
+                title={recording ? "Mute microphone" : "Turn on microphone"}
+                onClick={toggleVoice}
+              >
+                {mic.busy ? (
+                  <LoaderCircle className="spinner" />
+                ) : recording ? (
+                  <Mic />
+                ) : (
+                  <MicOff />
+                )}
+              </button>
+              <button
+                className="call-button"
+                aria-pressed={call}
+                aria-label={call ? "End call" : "Start call"}
+                title={
+                  call
+                    ? "End spoken replies"
+                    : "Start a call with spoken replies"
+                }
+                onClick={toggleCall}
+              >
+                {call ? <PhoneOff /> : <Phone />}
+              </button>
+              {call && (
+                <div className="setting-trigger">
+                  <button
+                    aria-expanded={selected === "call"}
+                    title="Reply voice and pace"
+                    aria-label="Voice settings"
+                    onClick={() => select(selected === "call" ? "" : "call")}
+                  >
+                    <SlidersHorizontal />
+                  </button>
+                  {selected === "call" && (
+                    <CallSettings
+                      voice={voice}
+                      select={setVoice}
+                      pace={pace}
+                      setPace={setPace}
+                    />
                   )}
                 </div>
               )}
-              <div className={"tools" + (showVoice ? " with-voice" : "")}>
-                {showVoice && (
-                  <div
-                    className="hint conversation"
-                    data-marks={marks.length}
-                    data-targets={targets.join(" ")}
-                    aria-live="polite"
-                  >
-                    <div className="utterance">
-                      {mic.answer && <span className="speaker">You</span>}
-                      <CaptionText
-                        className={"user-words" + (!words ? " waiting" : "")}
-                        edit={editWords}
-                        highlight={
-                          recording || mic.busy
-                            ? undefined
-                            : transcript || undefined
-                        }
-                      >
-                        {words ||
-                          (recording
-                            ? mic.delayed
-                              ? "Recording… Words will appear when you stop."
-                              : "Listening…"
-                            : mic.pending.current
-                              ? "Finishing…"
-                              : "Connecting…")}
-                      </CaptionText>
-                    </div>
-                    {mic.answer && (
-                      <div className="utterance live-reply">
-                        <span className="speaker">Agent</span>
-                        <CaptionText>{mic.answer}</CaptionText>
-                      </div>
-                    )}
-                    {recording && mic.offline && !mic.answer && (
-                      <div className="voice-fallback">
-                        Live replies unavailable. You can still send your plan.
-                      </div>
-                    )}
-                  </div>
-                )}
-                <div className="tool-row">
-                  {planning && !recording && !mic.busy && (
-                    <button
-                      className="reel"
-                      title={`Put string away (${keys.pull.toUpperCase()})`}
-                      aria-keyshortcuts={keys.pull + " Escape"}
-                      aria-label="Put string away"
-                      onClick={reset}
-                    >
-                      <X />
-                      {!showVoice && <kbd>{keys.pull}</kbd>}
-                    </button>
-                  )}
-                  {(planning || idle) && (
-                    <>
-                      <i className="divider" />
-                      <button
-                        className={recording ? "voice recording" : "voice"}
-                        onClick={() => toggleVoice()}
-                        disabled={mic.busy}
-                        aria-pressed={recording}
-                        aria-keyshortcuts={keys.voice}
-                        aria-label={recording ? "Stop recording" : "Voice"}
-                        title={`${recording ? "Stop recording" : "Voice"} (${keys.voice.toUpperCase()})`}
-                      >
-                        <Mic />
-                        {!showVoice && (
-                          <>
-                            <span>Voice</span>
-                            <kbd>{keys.voice}</kbd>
-                          </>
-                        )}
-                      </button>
-                      {!showVoice && (idle || annotating || !!marks.length) && (
-                        <button
-                          className="ink"
-                          aria-label="Annotate"
-                          aria-keyshortcuts={keys.annotate}
-                          aria-pressed={annotating}
-                          title={`Annotate (${keys.annotate.toUpperCase()})`}
-                          onClick={toggleInk}
-                        >
-                          <Pencil />
-                          <span>Draw</span>
-                          <kbd>{keys.annotate}</kbd>
-                        </button>
-                      )}
-                      {idle && canvas.picked.length === 1 && (
-                        <>
-                          <i className="divider" />
-                          <button
-                            className="inspect"
-                            aria-label="Inspect"
-                            title="Inspect (Space)"
-                            onClick={() =>
-                              openCard(canvas.picked[0], "inspect")
-                            }
-                            aria-keyshortcuts="Space Meta+I Control+I"
-                          >
-                            <SlidersHorizontal />
-                            <span>Inspect</span>
-                            <kbd>Space</kbd>
-                          </button>
-                        </>
-                      )}
-                      {idle &&
-                        chosen &&
-                        chosen.count > 0 &&
-                        chosen.cover >= 0 &&
-                        versionChoices(board, chosen).length > 0 && (
-                          <button
-                            className="make-version"
-                            onClick={createVersion}
-                            title="Make a linked version"
-                          >
-                            <Crop />
-                            <span>Version</span>
-                          </button>
-                        )}
-                      {idle && one && membership && (
-                        <button
-                          className="membership"
-                          aria-description={
-                            membership.read
-                              ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
-                              : undefined
-                          }
-                          title={
-                            (member
-                              ? "Move to scratch space"
-                              : "Include in playback") +
-                            (membership.read
-                              ? " with " + membership.read.name
-                              : "")
-                          }
-                          onClick={() => {
-                            const { next } = membership;
-                            const hint =
-                              !member && voiceHint(next.board, [one]);
-                            if (hint) return notice(hint);
-                            save(next);
-                            requestAnimationFrame(canvas.fit);
-                          }}
-                        >
-                          {member ? (
-                            <>
-                              <CircleMinus />
-                              <span>Set aside</span>
-                            </>
-                          ) : (
-                            <>
-                              <CirclePlus />
-                              <span>
-                                Add to{" "}
-                                {track(board, accepts(one)!)?.name ??
-                                  trackNames[accepts(one)!]}
-                              </span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                      {planning && !showVoice && !!marks.length && (
-                        <>
-                          <i className="divider" />
-                          <button
-                            className="icon"
-                            aria-label="Remove last mark"
-                            title="Remove last mark"
-                            onClick={undoMark}
-                          >
-                            <Undo2 />
-                          </button>
-                        </>
-                      )}
-                      {planning &&
-                        (showVoice || !!marks.length || !!typed.trim()) && (
-                          <button
-                            className="send"
-                            aria-label="Send"
-                            aria-keyshortcuts="Enter"
-                            title="Press Enter to send your plan"
-                            onClick={() => void send()}
-                            disabled={mic.busy && !mic.pending.current}
-                          >
-                            <ArrowUp />
-                          </button>
-                        )}
-                    </>
-                  )}
-                  {working && <button onClick={reset}>Cancel</button>}
-                  {(review || done) && (
-                    <>
-                      <button onClick={() => pullBack()}>
-                        <Undo2 />
-                        {writtenReply ? "Edit words" : "Pull back"}
-                      </button>
-                      <button onClick={() => pullBack(false)}>Redraw</button>
-                      {!writtenReply && (
-                        <button
-                          onClick={() => {
-                            pullBack();
-                            void mic.toggle();
-                          }}
-                        >
-                          <Mic />
-                          Correct
-                        </button>
-                      )}
-                      {!!changed.length && (
-                        <button className="dark" onClick={accept}>
-                          <Check />
-                          Keep
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-      {idle && saved.current && (
-        <button
-          className="recall floating"
-          aria-label="Pull back last string"
-          title="Pull back last string"
-          onClick={() => pullBack()}
-        >
-          <Undo2 />
-          Pull back last string
-        </button>
-      )}
+              <button
+                className="send"
+                aria-label="Send"
+                title="Send (Enter or /)"
+                aria-keyshortcuts="Enter /"
+                disabled={finishing}
+                onClick={() => void send()}
+              >
+                <ArrowUp />
+              </button>
+            </div>
+          </div>
+        ) : working ? (
+          <div className="working-tools" role="status">
+            <LoaderCircle className="spinner" />
+            <span>{label}</span>
+            <button onClick={reset} title="Cancel (Esc)" aria-label="Cancel">
+              <X />
+            </button>
+          </div>
+        ) : (
+          <Receipt
+            phase={review ? "review" : "done"}
+            summary={receipt}
+            reply={label}
+            typed={writtenReply}
+            canRevert={!!saved.current?.transaction}
+            hasProposal={!!tentative}
+            repair={
+              review && match?.to
+                ? "Drag from " + describe(board, match.to) + " to correct."
+                : undefined
+            }
+            back={reset}
+            keep={accept}
+            correct={() => pullBack()}
+            revert={revertResult}
+            redraw={() => pullBack(false)}
+            again={() => start(undefined, true, true, call)}
+            openLog={() => {
+              reset();
+              showHistory(true);
+            }}
+          >
+            {call && (
+              <button
+                className="end-call"
+                aria-label="End call"
+                title="End call"
+                onClick={toggleCall}
+              >
+                <CallOrb level={player.replyLevel} speaking={player.speaking} />
+                <PhoneOff />
+              </button>
+            )}
+          </Receipt>
+        )}
+      </ToolShelf>
       {error && (
         <div className="toast" role="status">
           {error}
@@ -2727,6 +2807,7 @@ function Studio({
           <div className="pop-head">Live agent & voice{close}</div>
           <input
             type="password"
+            autoFocus
             placeholder="Private demo code"
             aria-label="Private demo code"
             value={code}

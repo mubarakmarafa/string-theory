@@ -3,6 +3,7 @@ import { visibleCards as objects } from "./grounding.mjs";
 export type Point = { x: number; y: number };
 export type Mark = {
   points: Point[];
+  shape?: import("./annotation").Tool;
   from?: string;
   to?: string;
   through: string[];
@@ -20,7 +21,7 @@ export type Speech = {
   focus: { id: string; at: number; words?: string }[];
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review";
-export const keys = { pull: "s", voice: "v", annotate: "a" };
+export const keys = { pull: "/", voice: "/" };
 import { cast, pictures, summer } from "./sources.mjs";
 export { timings } from "./timing.mjs";
 export const voices = cast;
