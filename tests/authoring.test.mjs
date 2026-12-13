@@ -66,7 +66,14 @@ const draft = {
   shots: [],
   music: null,
 };
-const picture = { source: null, image: 0, duration: 8, words: "", voice: 0 };
+const picture = {
+  source: null,
+  image: 0,
+  duration: 8,
+  words: "",
+  voice: 0,
+  sourceMuted: true,
+};
 const catalog = [
   { id: "a1_board", name: "Summer", kind: "asset", groupId: "a1" },
   {

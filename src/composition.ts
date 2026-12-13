@@ -75,7 +75,7 @@ export function composition(board: Board, resolve?: Resolve) {
       if (shot) {
         pictures.push({ start, end, shot, trim: 0 });
         // Preserve the original speech-only mix on narrated pictures.
-        if (!line)
+        if (!line && !shot.sourceMuted)
           beds.push({
             file: file(shot),
             start,

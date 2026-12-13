@@ -171,6 +171,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
         image: shot.image,
         duration: shotDuration(board, shot.id),
         picture: footage[shot.image],
+        sourceMuted: shot.sourceMuted,
         line: shot.line || null,
         look: shot.look,
       })),

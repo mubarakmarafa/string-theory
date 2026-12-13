@@ -64,6 +64,7 @@ export function validScene(input) {
   if (
     !shots.every(
       (s) =>
+        (s.sourceMuted === undefined || typeof s.sourceMuted === "boolean") &&
         Number.isInteger(s.image) &&
         finite(s.image, 0, 3) &&
         (s.duration === undefined ||

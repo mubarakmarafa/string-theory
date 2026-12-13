@@ -236,3 +236,15 @@ test("music and clip sound taper at the picture end, even on a hard trim", () =>
   assert.equal(full.attack, 15);
   assert.equal(full.release, 0);
 });
+
+test("a silent picture stays silent even without a replacement voice or music", () => {
+  const b = board(["shot1", "shot2"]);
+  b.shots[0].sourceMuted = true;
+  const score = composition(b);
+  assert.equal(score.pictures.length, 2);
+  assert.equal(score.beds.length, 1);
+  assert.equal(score.beds[0].start, 8);
+  assert.equal(score.beds[0].file, "/clip-1.webm");
+  b.shots[1].sourceMuted = true;
+  assert.equal(composition(b).beds.length, 0);
+});

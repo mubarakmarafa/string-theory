@@ -33,6 +33,7 @@ export function readCatalog({ catalog: items = [], board }) {
       duration: Number.isFinite(entry.duration) ? entry.duration : undefined,
       order: Number.isInteger(entry.order) ? entry.order : undefined,
       line: short(entry.line, 120),
+      sourceMuted: entry.sourceMuted === true || undefined,
       text: entry.kind === "line" ? short(entry.text, 120) : undefined,
     }));
 }
@@ -68,6 +69,11 @@ const shot = {
     minimum: 0.25,
     maximum: 8,
     description: "How many seconds to show this shot.",
+  },
+  sourceMuted: {
+    type: "boolean",
+    description:
+      "Silence the camera audio on this shot. True for silent, muted or music-only cuts. Otherwise keep the source setting, false by default. A voiceover already replaces camera audio.",
   },
   words: {
     type: "string",
@@ -247,6 +253,7 @@ export function author(input, calls, catalog) {
     for (const s of shots) {
       if (
         !s ||
+        (s.sourceMuted !== undefined && typeof s.sourceMuted !== "boolean") ||
         !Number.isFinite(s.duration) ||
         s.duration < 0.25 ||
         s.duration > 8 ||
@@ -270,6 +277,7 @@ export function author(input, calls, catalog) {
         source: source?.id ?? null,
         image: s.image,
         duration: s.duration,
+        ...(s.sourceMuted !== undefined ? { sourceMuted: s.sourceMuted } : {}),
         words: s.words.trim(),
         voice: s.voice,
       });

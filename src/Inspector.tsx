@@ -815,6 +815,17 @@ export function Inspector({
                     </select>
                   </label>
                 </div>
+                {!shot.line && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => editShot({ sourceMuted: !shot.sourceMuted })}
+                  >
+                    {shot.sourceMuted
+                      ? "Restore source sound"
+                      : "Mute source sound"}
+                  </button>
+                )}
                 {wordingSwitch}
                 <p className="quote">{assigned?.text}</p>
                 {defaultVoice && shot.line !== defaultVoice.id && (

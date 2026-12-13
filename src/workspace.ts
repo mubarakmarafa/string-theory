@@ -34,6 +34,7 @@ export type Workspace = Record<string, Page>;
 type Ingredient = LibraryEntry & {
   groupId: string;
   source?: string;
+  sourceMuted?: boolean;
   duration?: number;
   order?: number;
   line?: string;
@@ -48,6 +49,7 @@ export type Draft = {
     image: number;
     duration: number;
     words: string;
+    sourceMuted?: boolean;
     voice: number;
   }[];
   music: number | null;
@@ -233,6 +235,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         detail: "Shot · " + time(duration),
         image: shot.image,
         look: shot.look,
+        sourceMuted: shot.sourceMuted,
         duration,
         order: index < 0 ? undefined : index + 1,
         line: board.lines.find((l) => l.id === cues[index]?.line)?.text,
@@ -339,6 +342,7 @@ export function catalog(items: Ingredient[]) {
         image,
         duration,
         order,
+        sourceMuted,
         line,
         text,
       }) => ({
@@ -351,6 +355,7 @@ export function catalog(items: Ingredient[]) {
         image,
         duration,
         order,
+        sourceMuted,
         line,
         text: kind === "line" ? text : undefined,
       }),
@@ -456,7 +461,14 @@ function compose(
       });
       track(b, "voice")!.items.push(line);
     }
-    b.shots.push({ ...shot, id, duration: part.duration, line, hidden: false });
+    b.shots.push({
+      ...shot,
+      id,
+      duration: part.duration,
+      line,
+      hidden: false,
+      sourceMuted: part.sourceMuted ?? shot.sourceMuted,
+    });
     track(b, "shots")!.items.push(id);
   }
   if (draft.music !== null)

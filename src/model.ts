@@ -122,6 +122,7 @@ export type Board = {
   shots: ((typeof prepared.shots)[number] & {
     duration?: number;
     hidden?: boolean;
+    sourceMuted?: boolean;
   })[];
   lines: ((typeof prepared.lines)[number] & { original?: string })[];
   cuts: (Cut & { line?: string })[];

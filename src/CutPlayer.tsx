@@ -239,6 +239,7 @@ function transport(
 
 type Shot = Board["shots"][number];
 const straight: CutMix = { offset: 0 };
+const silent: CutMix = { offset: 0, volume: 0 };
 
 // Only the inspector or the active canvas card owns a transport. Idle cards
 // use the opening picture without fetching video or creating an audio clock.
@@ -265,7 +266,7 @@ export function useClip(
   const { start, split, end }: Timing = cut
     ? cutTiming(board, cut)
     : { start: 0, split: duration, end: duration };
-  const settings = cut ?? straight;
+  const settings = cut ?? (first.sourceMuted ? silent : straight);
   const enabled = !inline || inline.preview === asset.id;
   const at = enabled ? Math.min(position, end) : 0;
   const autoPlay = !!inline;
