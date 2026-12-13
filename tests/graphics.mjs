@@ -28,7 +28,8 @@ const add = async () => {
   await dialog.waitFor();
 };
 const close = async (name = "Done") => {
-  await button(name, dialog).click();
+  if (name === "Cancel") await page.keyboard.press("Escape");
+  else await button(name, dialog).click();
   await dialog.waitFor({ state: "detached" });
 };
 const location = async (el) =>
@@ -47,7 +48,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/studio", (r) => {
     const { action } = r.request().postDataJSON();
-    if (action === "status") return r.continue();
+    if (action === "status") return r.fulfill({ json: { access: "locked" } });
     errors.push(action);
     return r.abort();
   });
@@ -98,20 +99,31 @@ try {
   assert.deepEqual((await state()).graphics[0], first);
   await button("Set aside").click();
   assert.ok(
-    !(await state()).sections.find((s) => s.kind === "graphics").items.length,
+    !(await state()).sections.find((s) => s.kind === "graphics")?.items.length,
   );
   await button("Undo").click();
   assert.deepEqual(
     (await state()).sections.find((s) => s.kind === "graphics").items,
     ["graphic1"],
   );
-  await page.locator(".preview").click();
-  await page.locator('[data-id="shot1"] [data-graphic]').waitFor();
-  await page.locator(".preview").click();
+  const reel = page.locator(".reel").filter({ has: card("asset1") });
+  const transport = reel.locator(".reel-transport");
+  const shown = reel.locator('.reel-screen [data-graphic="graphic1"]');
+  await reel.getByRole("slider", { name: "Scrub composition" }).press("Home");
+  await transport.click();
+  await shown.waitFor();
+  assert.equal(await shown.innerText(), first.text);
+  await transport.click();
+  await reel.locator('.reel-header button[aria-label^="Collapse"]').click();
+  await page.locator('.reel-face[aria-expanded="false"]').waitFor();
+  await page.waitForFunction(
+    () =>
+      !JSON.parse(localStorage.getItem("studio.workspace.1")).home.surface.open,
+  );
   await page.reload();
   await workspaceReady(page);
-  await page.locator('[data-card="asset1"] .asset-play').click();
-  const shown = page.locator('[data-id="asset1"] [data-graphic]');
+  await page.locator('.reel-face[aria-expanded="false"]').waitFor();
+  await transport.click();
   await shown.waitFor();
   assert.equal(await shown.innerText(), first.text);
   await snap("graphic-playing");
@@ -126,7 +138,7 @@ try {
   assert.equal(await page.locator(".composition-picture video").count(), 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Created and positioned a timed graphic. Cancel, removal, undo, inner playback, reload, outer positioning and end time passed.",
+    "Created and positioned a timed graphic. Cancel, removal, undo, expanded playback, collapse, reload, compact positioning and end time passed.",
   );
 } catch (e) {
   await snap("failed-art");

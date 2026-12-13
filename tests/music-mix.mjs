@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady, workspaceReady, solaURL } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -48,7 +48,8 @@ try {
   });
   await page.route("**/api/studio", (r) => {
     const input = r.request().postDataJSON();
-    if (input.action === "status") return r.continue();
+    if (input.action === "status")
+      return r.fulfill({ json: { access: "locked" } });
     errors.push("Unexpected " + input.action);
     return r.abort();
   });
@@ -56,9 +57,9 @@ try {
     timeout: 60000,
   });
   await boardReady(page);
-  await button("Assets").click();
+  await page.locator("#library-toggle").click();
   await button("Add a copy of Evening light").first().click();
-  await page.keyboard.press("Escape");
+  await page.locator("#library-toggle").click();
   await page.locator(".library").waitFor({ state: "hidden" });
   await card("music1").dblclick();
   const duck = dialog.getByRole("switch", { name: "Duck under voice" });
@@ -112,12 +113,12 @@ try {
   await dialog.waitFor({ state: "detached" });
   assert.equal((await song()).duck.lines, undefined);
   // An unplaced track can still be auditioned, including authored fades.
-  await button("Back to parent board").click();
-  await workspaceReady(page);
-  await button("Assets").click();
-  await button("Add a copy of Evening light").first().click();
-  await page.keyboard.press("Escape");
-  await page.locator(".library").waitFor({ state: "hidden" });
+  await button("Set aside").click();
+  await page.locator('.tile [data-id="music1"]').waitFor();
+  assert.equal(
+    await page.locator('.composition-tracks [data-id="music1"]').count(),
+    0,
+  );
   await card("music1").dblclick();
   await dialog.locator("summary").click();
   await slider("Fade in").fill("5");

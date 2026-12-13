@@ -25,17 +25,16 @@ try {
     const early = i === 0;
     const offset = trim ? -0.3 : early ? -1 : 1;
 
-    // Stub the decision and spoken confirmation. Both streams use the real clips.
+    // Only the decision is stubbed. Both audio streams use the real clips.
     await page.route("**/api/studio", (route) => {
       const body = route.request().postDataJSON();
       if (body.action === "status")
         return route.fulfill({ json: { access: "open" } });
-      if (body.action === "speak")
-        return route.fulfill({
-          path: "public/take-0-0.mp3",
-          contentType: "audio/mpeg",
-        });
-      assert.equal(body.action, "direct");
+      if (body.action !== "direct") {
+        errors.push("Unexpected request " + body.action);
+        return route.abort();
+      }
+      assert.equal(body.written, true);
       const result = joinClips(
         { ...body, layout: body.world ?? body.layout },
         { first, second, target: null, offset },
@@ -67,14 +66,33 @@ try {
         return gain;
       };
     });
+    await page.addInitScript(() => {
+      // Keep permission unresolved until typing has taken over.
+      navigator.mediaDevices.getUserMedia = () =>
+        new Promise((resolve) => {
+          window.letGo = () => resolve(new MediaStream());
+        });
+    });
     await page.goto(solaURL);
     await boardReady(page);
     await page.locator('[data-id="' + first + '"]').click();
     await page
       .locator('[data-id="' + second + '"]')
       .click({ modifiers: ["Shift"] });
-    await page.keyboard.press("s");
+    await page.keyboard.press("/");
+    await page.waitForFunction(() => !!window.letGo);
+    await page.keyboard.press("j");
+    await page
+      .getByLabel("Write on the board")
+      .fill(
+        "Join these clips with " +
+          (early ? "an early" : "a late") +
+          " audio cut.",
+      );
+    await page.evaluate(() => window.letGo());
     await page.keyboard.press("Enter");
+    await page.locator(".dock.done").waitFor();
+    await page.getByRole("button", { name: "Back to tools" }).click();
     await page.locator('[data-id="cut1"]').waitFor();
     await page.locator(".paper").waitFor({ state: "hidden" });
     await page.keyboard.press("f");
@@ -83,6 +101,7 @@ try {
     if (trim) {
       const toggle = page.locator('[data-card="cut1"] .clip-toggle');
       assert.equal(await toggle.innerText(), "4s");
+      await page.locator('[data-id="cut1"]').click();
       await toggle.click();
       await verify(0.35, 0, 0.8, 0);
       await toggle.click();
@@ -92,11 +111,18 @@ try {
       await toggle.click();
       await verify(2.6, 1, 0, 0.8);
       // Beginning an instruction freezes the active preview on that frame.
-      await page.keyboard.press("s");
-      await page.getByRole("button", { name: "Resume Cut 1" }).waitFor();
+      await page.evaluate(() => {
+        window.letGo = undefined;
+      });
+      await page.keyboard.press("/");
+      await page.waitForFunction(() => !!window.letGo);
+      await page.locator('.clip-toggle[aria-label="Resume Cut 1"]').waitFor();
       const frozen = Number(await frames.getAttribute("data-seconds"));
       assert.ok(frozen >= 2.6 && frozen < total);
+      await page.waitForTimeout(140);
+      assert.equal(Number(await frames.getAttribute("data-seconds")), frozen);
       await page.keyboard.press("Escape");
+      await page.evaluate(() => window.letGo());
     }
     await page.locator('[data-id="cut1"]').dblclick();
     const player = page.locator(".cut-player");
