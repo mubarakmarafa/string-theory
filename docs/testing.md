@@ -30,6 +30,12 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Watch the toolbar open
+
+`BROWSER=webkit MEASURE_MOTION=1 node tests/aperture.mjs` gives the canvas more room and holds an edit open long enough to sample the drawing work behind it. Run it again without `BROWSER=webkit` for Chromium. It prints the longest frame gap in each state and checks that the opening passes through intermediate heights. Frame times depend on the machine, so I compare runs at the same size with other tests stopped.
+
+The regular check looks at the first update too. As soon as a reply arrives, the toolbar should already know how much room it needs, even while the background is still moving.
+
 ## Live checks
 
 These can use paid services. Keep credentials on the server as described in [Run locally](../README.md#run-locally). With live tools enabled, `LIVE=1 npm run check:browser` exercises real calls. The script accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` destination. `LIVE=1 node tests/inspector.mjs` tries a real edit with a fixed transcript. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` takes a recorded request for a deeper voice followed by a few seconds of silence.
@@ -42,6 +48,7 @@ I repeated these directions on the [single surface](journal/README.md#one-surfac
 | Point at its thumbnail in **Convo log** and type “Same shot. Try minus 5 instead.” | The first shot reaches −5 with no fresh mark on the film. **Undo edit** brings back 15. |
 | Point at **Stay for dinner** in **Assets** and ask for a separate reference. | A folded version appears beside the current edit. **Ten more minutes** stays expanded. |
 | Select **Mina listens**, start a call and ask “Which shot is selected right now?” | The voice names the shot. Hanging up stops the microphone. Nothing has been edited. |
+| Select **First pass**, Shift-click **Jo laughs** and ask for half a second more with the audio left in place. | The shot grows from 3.25 to 3.75 seconds. All sixteen cards keep their positions. Open the log and undo the trim. |
 | Ask how to send the cut to a friend. | The reply points to **Download review video**. The board is unchanged. |
 
 The call used a prerecorded question through the browser microphone. I checked the transcript, the returned audio buffers and microphone release. Listening by ear is still useful for judging pace and delivery.

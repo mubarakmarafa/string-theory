@@ -220,9 +220,10 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await native(over);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await point();
+  // Keyboard focus can pan the card. Check the current hit point.
+  const reduced = await point();
   await key("/");
-  await aligned("circle", over);
+  await aligned("circle", reduced);
   await page.keyboard.press("Escape");
   if (!safari) {
     await page.emulateMedia({ forcedColors: "active" });

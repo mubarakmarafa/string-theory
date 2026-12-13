@@ -78,6 +78,8 @@ export function ToolShelf({
         );
       }
     };
+    // Measure a new tool state before its first paint. The observer then
+    // handles changes within that state, such as another line of speech.
     measure();
     // Updating the observed wrapper in its child's delivery callback can
     // cause a second measurement in the same layout on narrower windows.
@@ -93,7 +95,7 @@ export function ToolShelf({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [avoid]);
+  }, [avoid, state]);
   return (
     <div
       className={"dock " + phase}

@@ -110,24 +110,18 @@ function Activity({
   const [controller] = useState(createSurfaceFieldController);
   const root = useRef<HTMLDivElement>(null),
     silent = useRef<HTMLSpanElement>(null);
-  const [ripple, setRipple] = useState<{
-    x: number;
-    y: number;
-    at: number;
-  } | null>(null);
-  const [breathe, setBreathe] = useState(true);
   const { pitch } = grid(camera);
   const viewport = {
     x: camera.x - pitch / 2,
     y: camera.y - pitch / 2,
     zoom: 1,
   };
-  useEffect(() => {
-    const timer = setTimeout(() => setBreathe(false), 4000);
-    return () => clearTimeout(timer);
-  }, []);
   useLayoutEffect(() => {
-    if (!targets) return;
+    if (!targets) {
+      controller.setLinks(null);
+      return;
+    }
+    let pulsing = results;
     const field = root.current!;
     const pane = field.closest(".surface")!;
     const ids = new Set(targets.split(" "));
@@ -142,7 +136,7 @@ function Activity({
         320,
         Math.max(40, (results ? 140 : 80) * camera.zoom),
       );
-      for (const rect of boxes()) {
+      for (const [index, rect] of boxes().entries()) {
         const left = rect.left - origin.left,
           top = rect.top - origin.top;
         const right = rect.right - origin.left,
@@ -150,7 +144,14 @@ function Activity({
         const a = { x: left, y: top },
           b = { x: right, y: bottom };
         // Two open paths preserve both corners when the field simplifies its links.
-        const light = { width: 1.86 * reach, strength: 0.57 };
+        // Send the pulse along the changed edges. A radial wave from the
+        // centre also lights up every other card it passes on the way out.
+        const light: SurfaceFieldLink = {
+          width: 1.86 * reach,
+          strength: 0.57,
+          motion: pulsing && index < 3 ? "loop" : "still",
+          speed: Math.max(480, (rect.width + rect.height) * 1.6),
+        };
         links.push(
           { points: [a, { x: right, y: top }, b], ...light },
           { points: [b, { x: left, y: bottom }, a], ...light },
@@ -161,34 +162,17 @@ function Activity({
     update();
     const observer = new ResizeObserver(update);
     observer.observe(field);
-    return () => observer.disconnect();
+    const stop = pulsing
+      ? window.setTimeout(() => {
+          pulsing = false;
+          update();
+        }, 1000)
+      : undefined;
+    return () => {
+      observer.disconnect();
+      clearTimeout(stop);
+    };
   }, [camera.x, camera.y, camera.zoom, targets, results, controller]);
-  useEffect(() => {
-    if (!results) return;
-    const timers = targets
-      .split(" ")
-      .slice(0, 3)
-      .map((id, index) =>
-        setTimeout(
-          () => {
-            const field = root.current!;
-            const card = field
-              .closest(".surface")
-              ?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
-            if (!card) return;
-            const r = card.getBoundingClientRect(),
-              box = field.getBoundingClientRect();
-            setRipple({
-              x: r.x + r.width / 2 - box.x,
-              y: r.y + r.height / 2 - box.y,
-              at: performance.now(),
-            });
-          },
-          240 + index * 140,
-        ),
-      );
-    return () => timers.forEach(clearTimeout);
-  }, [results, targets]);
 
   return (
     <>
@@ -202,14 +186,14 @@ function Activity({
         gap={pitch}
         viewport={viewport}
         wander={false}
-        breathe={breathe ? 0.35 : 0}
+        // Animating the whole grid competes with the opening panel in WebKit.
+        breathe={0}
         focusRadius={0}
         cursorPush={0}
         baseOpacity={0.06}
         maxOpacity={0.41}
         tint={0.3}
         tintVar="--control-ink"
-        ripple={ripple}
         ripplePush={3.5}
         rippleBoost={0.218}
         rippleGrow={0.4}

@@ -632,6 +632,37 @@ I made two passes over the board and toolbar at desktop and laptop sizes. Adjust
 
 I gave the edges the same timing, let the rows fade inside the closing frame and kept the resting strand registered to its button. [The browser check](../../tests/campaign.mjs) now measures the centre **during** the fold. A row stops taking clicks as soon as it starts to disappear.
 
+#### Give the reply room to open
+
+On one run I saw the buttons arrive while the black background was still the size of “Reading your marks…”. I was waiting a frame to measure the words. On a slow frame that was enough to leave **Undo edit** floating on white.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/reply.png">
+  <img src="media/reply.gif" alt="The short progress bar opens into a reply about the colour of Mina listens. Undo edit returns the tools and the strand travels back into the microphone.">
+</picture>
+
+*An edit and its undo, cropped from a live run in WebKit.*
+
+The reply now measures itself before it appears. I also tried the same edit with different parts of the drawing switched off. Moving dots across the whole sheet was taking time away from the opening. I kept a brief pulse along the edges of the changed clips. That feels like a better place to look anyway.
+
+[Repeat the motion check](../testing.md#watch-the-toolbar-open)
+
+#### Half a second more
+
+The first yellow note asks if we can linger on Jo. I selected the note, Shift-clicked **Jo laughs** and pressed **/**. I typed “Try the First pass note here. Give Jo half a second more before we cut away. Keep the audio where it is.”
+
+Jo got the extra half-second. Three other clips moved across the board. Look at the night window in *After dark*. It started between the hug and the close-up of the ring. Somehow it ended up underneath the film.
+
+| First try | Same direction after the fix |
+| --- | --- |
+| ![After dark has moved underneath the cut, leaving a gap between the other two shots. The log says the only change was to Jo laughs.](media/half-second-jump.webp) | ![The night window is between the hug and the ring again. Jo laughs is 3.75 seconds long, and the note and clip both appear in the log.](media/half-second.webp) |
+
+Opening a film makes room around it. I send the agent those positions so “above this clip” makes sense. When the same coordinates came back, I compared them with the folded layout and accidentally saved a move. Now I compare them with the sheet the agent saw.
+
+I repeated the direction with the live editor. The third shot ran from 7.25 to 11 seconds. The soundtrack, voice lines and positions of all sixteen cards stayed put. **Undo** in the log put the cut back at 10.5 seconds.
+
+[Check the positions in both views](../../tests/surface.test.mjs) · [Try the edit in a browser](../../tests/written-reflow.mjs)
+
 **Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

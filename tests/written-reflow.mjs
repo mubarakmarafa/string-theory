@@ -5,6 +5,7 @@ import { chromium, webkit } from "playwright";
 import { author } from "../server/authoring.mjs";
 import { editGraphic } from "../server/graphics.mjs";
 import { mixMusic } from "../server/media.mjs";
+import { runPlan } from "../server/runtime.mjs";
 import { workspaceReady } from "./board-ready.mjs";
 
 const browser =
@@ -116,13 +117,20 @@ try {
       },
     });
   });
-  await page.route("**/api/studio", (r) => {
+  await page.route("**/api/studio", async (r) => {
     const input = r.request().postDataJSON();
     if (input.action === "status")
       return r.fulfill({ json: { access: "open" } });
     if (input.action !== "direct" || !input.written) {
       issues.push(input.action);
       return r.abort();
+    }
+    if (input.marks.some((mark) => mark.through.includes("note1"))) {
+      return r.fulfill({
+        json: await runPlan(input, [
+          { name: "trim_shot", args: { target: "shot3", duration: 3.75 } },
+        ]),
+      });
     }
     turn++;
     const json =
@@ -139,6 +147,29 @@ try {
             });
     return r.fulfill({ json });
   });
+  // The runtime returns all the coordinates it saw. The open film and
+  // loose cards must stay put when the only edit is a timing change.
+  await page.goto(url.href);
+  await workspaceReady(page);
+  await track("shot3").waitFor();
+  const positions = () =>
+    page
+      .locator("[data-card]")
+      .evaluateAll((tiles) =>
+        Object.fromEntries(
+          tiles.map((el) => [
+            el.dataset.card,
+            [el.style.left, el.style.top, el.style.transform],
+          ]),
+        ),
+      );
+  const before = await positions();
+  assert.ok(before.asset1[0] && before.shot6[2]);
+  await card("note1").click();
+  await track("shot3").click({ modifiers: ["Shift"] });
+  await direct("Give Jo half a second more.", 715, 465);
+  assert.match(await track("shot3").getAttribute("title"), /0:07\.25 – 0:11 /);
+  assert.deepEqual(await positions(), before);
   for (const [width, height] of [
     [1440, 900],
     [1280, 800],

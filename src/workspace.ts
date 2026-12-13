@@ -40,6 +40,7 @@ import {
   floatCard,
   enroll,
   positions,
+  onDropLayout,
   reconcile,
   sectionOf,
   sizeOf,
@@ -1003,10 +1004,13 @@ export function applyEdit(
   page: Page,
   board: Board,
   offsets?: Page["layout"],
+  shown?: Page["layout"],
 ): Page {
   const next = reconcile({ ...page, board }, page.board);
   if (!offsets) return next;
-  const original = positions(page);
+  // The agent echoes the entire sheet. Compare it with what we sent,
+  // including the temporary room made for an open composition.
+  const original = shown ?? positions(page);
   const moved = objects(board).filter(({ id }) => {
     const p = offsets[id],
       old = original[id];
@@ -1015,18 +1019,23 @@ export function applyEdit(
       (!old || Math.abs(old.x - p.x) > 0.01 || Math.abs(old.y - p.y) > 0.01)
     );
   });
+  if (page.surface) {
+    // Membership on the sheet changes only through the tracks.
+    const ids = moved
+      .map((card) => card.id)
+      .filter((id) => !sectionOf(next.board, id));
+    return ids.length
+      ? place(next, ids, undefined, onDropLayout(page, original, offsets, ids))
+      : next;
+  }
   let result = next;
   for (const { id } of moved) {
     const p = offsets[id];
     const { width, height } = sizeOf(id, !!sectionOf(board, id), board);
-    // The flat surface controls membership explicitly through the tracks.
-    if (page.surface && sectionOf(result.board, id)) continue;
-    const destination = page.surface
-      ? undefined
-      : findDrop(result.board, accepts(id), {
-          x: p.x + width / 2,
-          y: p.y + height / 2,
-        });
+    const destination = findDrop(result.board, accepts(id), {
+      x: p.x + width / 2,
+      y: p.y + height / 2,
+    });
     result = place(result, [id], destination, offsets);
   }
   return result;
