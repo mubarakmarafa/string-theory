@@ -1,14 +1,32 @@
 # A place for the string
 
-These five studies are proposals. They use stills from the spot to see how much of the work stays in view. The [running board](../workspace.md) still uses the earlier shell.
+I made five studies to see how much of the spot I could keep in view. The [running board](https://string-theory-psi.vercel.app) now has a first pass. The sketches below show where it started.
 
-## Leave the project outside the picture
+## What made it onto the board
+
+![The running board. The project title and playback sit above the light canvas. A white coil rests in a complete circle at the bottom.](../journal/media/canvas.png)
+
+**Decided.** I want a dark surface behind the canvas. The title, the way back and playback stay outside the work. One opening stretches from circle to pill. The strand itself reacts to my voice. The little waveforms on sound cards describe the recordings. Difference is the default ink.
+
+**Defaults I’m trying.** On a wide desktop the canvas has a 16 px inset, a 28 px radius and a 288 px library behind its left edge. The 60 px opening leaves 18 px of canvas below it. Allowing a second row for a reply makes it grow upwards. The library takes 240 ms to reveal and the opening takes 280 ms to change shape. The stroke is 1.5× its earlier weight. These dimensions and timings are still open.
+
+**Two ways to keep my place.** The canvas keeps a zoomed selection in reach. Closing Assets restores the previous framing unless I moved the camera myself. When I stop speaking, I can click into the latest transcript and correct a word. Escape discards the active text edit. Enter sends the plan. A correction within one timed phrase keeps its original target. If I rewrite across phrases, the board keeps the pointing times and passes along the full revised direction where the timing is uncertain.
+
+**The pointer.** I started with a small SVG. Its arrow tip and the centre of its ring share a point, so the hit stays put. Rive drives the strand. I’m trying the arrow again on selection. **Tune → Surface → System Cursor** keeps the system pointer everywhere. Pan, resize and text editing already use the system cursor. Reduced motion skips the morph.
+
+**The ink.** Difference inverts the colour under the white stroke. It can disappear on middle grey. The alternative in **Tune → String → Ink** chooses black or white. Its starting values are an 18 px sample, a 46% threshold and 7% softness. Only this alternative needs to sample pictures. The artwork stays sharp.
+
+[See the reveal and pickup in motion](../journal/README.md#watch-the-coast) · [Correcting a spoken number](../journal/README.md#one-number) · [Three strokes over the same pictures](../journal/README.md#whose-colour-is-it)
+
+## The five sketches
+
+### Leave the project outside the picture
 
 I want to recognise the edge of the canvas. The name of the piece, the way back and the transport stay on the dark surface. The inside belongs to the material I can move. The bottom edge runs straight across. A band of canvas separates it from a circular hole punched through the card.
 
 ![A loose coil sits in a circular hole inside the light canvas](surface-rest.png)
 
-## One opening, four widths
+### One opening, four widths
 
 I want to be able to find the strand by feel. At rest I can grab anywhere in the circle. As I pick up the strand, the circle stretches sideways into a pill. It gets wider when I have a selection and wider again for speech. The controls and words live in the same opening. The ends stay round and the strip of canvas below stays intact.
 
@@ -18,7 +36,7 @@ I drew a little meter beside the words. Then I had two things moving to the same
 
 The first sketch cut into the lower edge. That made the opening part of the frame. Keeping it inside the card gives the string a place of its own. I would try a fixed centre, 60 px height and 18 px of canvas underneath. The measurements are provisional. On release I want to see the strand travel back as the pill contracts into the circle.
 
-## Reveal what was behind it
+### Reveal what was behind it
 
 When I open Assets, I want to feel the left edge give way. The work stays in sight and the library is close enough to drag from. The opening follows the centre of the remaining canvas. Here it has stretched for a sentence.
 
@@ -30,7 +48,7 @@ I would start with thumbnails. A contact sheet works well for choosing a picture
 
 ![The same shot in a grid and in a compact list](surface-library.png)
 
-## Where is the point?
+### Where is the point?
 
 I want the tip of the arrow to become the centre of a ring when I pick up the strand. I would test going back to an arrow as soon as the selection holds. The wrap tells me what I picked. The arrow tells me I can still move it.
 
