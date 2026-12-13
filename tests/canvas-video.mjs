@@ -163,9 +163,22 @@ try {
   await page.evaluate(() => window.letGo());
   await page.keyboard.press("Enter");
   await page.locator(".dock.done").waitFor();
+  // Close the receipt immediately. The new card can start above the
+  // viewport. Its glide must complete even when the panel is gone.
   await page.getByRole("button", { name: "Back to tools" }).click();
   await card("cut1").waitFor();
   await page.locator(".paper").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () => {
+      const cut = document
+        .querySelector('[data-card="cut1"]')
+        .getBoundingClientRect();
+      const pane = document.querySelector(".surface").getBoundingClientRect();
+      return cut.top > pane.top && cut.bottom < pane.bottom;
+    },
+    null,
+    { timeout: 2000 },
+  );
   assert.equal(
     await tile("cut1").locator(".clip-poster").getAttribute("src"),
     "/clip-1.webp",

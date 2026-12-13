@@ -188,6 +188,17 @@ try {
   await tint.waitFor();
   assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
 
+  // The new cut can now be centred far above the original timeline.
+  // Bring the entire sheet back before pointing at a different shot.
+  await key("f");
+  await page.waitForFunction(() => {
+    const shot = document
+      .querySelector('[data-id="shot4"]')
+      .getBoundingClientRect();
+    return shot.top > 0 && shot.bottom < innerHeight;
+  });
+  assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
+
   // Undo the playback mark, then point elsewhere. A held slash should submit
   // exactly once, on release, and the old playhead must stay out of the plan.
   studio.answer = review;

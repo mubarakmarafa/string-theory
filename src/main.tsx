@@ -491,16 +491,21 @@ function Studio({
   }, [library, player.preview]);
   // A cut belongs to the composition it changes. A new card gets the
   // camera to itself, even if the tool also touched its source material.
-  const edit = done && saved.current?.transaction ? saved.current : undefined;
-  const result =
-    edit &&
-    (edit.created ? [edit.created] : changed).flatMap((id) => {
-      const target =
-        source && (sectionOf(board, id) || sectionOf(edit.before, id))
-          ? source.id
-          : id;
-      return rects[target] ? [rects[target]] : [];
-    });
+  const edit = saved.current;
+  const result = edit?.transaction
+    ? {
+        key: edit.transaction,
+        targets: done
+          ? (edit.created ? [edit.created] : changed).flatMap((id) => {
+              const target =
+                source && (sectionOf(board, id) || sectionOf(edit.before, id))
+                  ? source.id
+                  : id;
+              return rects[target] ? [rects[target]] : [];
+            })
+          : [],
+      }
+    : undefined;
   const canvas = useCanvas({
     layout: shown,
     result,
