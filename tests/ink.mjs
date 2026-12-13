@@ -150,6 +150,22 @@ try {
     assert.ok(line[1200].every((v, i) => Math.abs(v - [48, 146, 212][i]) < 3));
   }
   await checkDifference();
+  // Chromium can report dimensions as soon as the WebP header arrives.
+  // Let the other shots appear first, even on a local connection.
+  if (browser.browserType() === chromium) {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Network.emulateNetworkConditionsByRule", {
+      offline: false,
+      matchedNetworkConditions: [
+        {
+          urlPattern: new URL("/clip-2.webp", solaURL).href,
+          latency: 80,
+          downloadThroughput: 188_000,
+          uploadThroughput: -1,
+        },
+      ],
+    });
+  }
   await tune({}, "Black & white");
   await page.locator(".ink-sample").waitFor();
   const initial = await pixels(y);
@@ -160,6 +176,19 @@ try {
       JSON.stringify({ i, rgb: initial[i] }),
     );
   }
+  // A visible layer only confirms that *some* picture was sampled. Check
+  // for coverage on this shot before measuring the composited colours.
+  await page.waitForFunction(
+    ({ x, y }) => {
+      const sample = document.querySelector(".ink-sample");
+      const box = sample.getBoundingClientRect();
+      const px = ((x - box.left) * sample.width) / box.width;
+      const py = ((y - box.top) * sample.height) / box.height;
+      return sample.getContext("2d").getImageData(px, py, 1, 1).data[3] > 0;
+    },
+    { x: shot.x + shot.width / 2, y: row },
+    { polling: 80 },
+  );
   const smooth = reversals(await pixels(row));
   await tune({ "Sample Size": 0, Softness: 0 });
   await page.locator(".ink-sample").waitFor({ state: "hidden" });
