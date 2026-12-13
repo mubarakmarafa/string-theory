@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
   Plus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
@@ -99,18 +99,42 @@ export function CompositionSection({
   change,
   ...tracks
 }: Props) {
-  const [cue, park] = useState<number>();
+  const [cue, park] = useState<{ seconds: number; selecting: boolean }>();
   const { name, id, duration } = asset;
   const playing = player.playing === id || (open && player.playing === "board");
   const t =
     playing && !player.preparing
       ? player.elapsed
-      : Math.min(duration, cue ?? 0);
+      : Math.min(duration, cue?.seconds ?? 0);
   useEffect(() => park(undefined), [duration, asset.ref]);
-  function seek(seconds: number) {
+  function seek(seconds: number, selecting = false) {
     if (playing) player.stop();
-    park(Math.max(0, Math.min(duration, seconds)));
+    park({ seconds: Math.max(0, Math.min(duration, seconds)), selecting });
   }
+  // Preserve the painted frame on pickup. A later instruction can refer
+  // to a ruler position even when the composition has already been paused.
+  useLayoutEffect(() => {
+    if (
+      !player.monitor ||
+      (!playing && (!cue || cue.selecting || player.playing)) ||
+      player.preparing
+    )
+      return;
+    const frame = { id: open ? "board" : id, seconds: t, pause: () => seek(t) };
+    player.monitor.current = frame;
+    return () => {
+      if (player.monitor.current === frame) player.monitor.current = null;
+    };
+  }, [
+    player.monitor,
+    player.playing,
+    player.preparing,
+    playing,
+    cue,
+    open,
+    id,
+    t,
+  ]);
   function toggle() {
     if (playing) {
       seek(t);

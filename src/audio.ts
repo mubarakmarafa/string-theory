@@ -180,6 +180,9 @@ export function usePlayer(
   const clips = useRef(new Map<string, string>());
   const mix = useRef<Sound | undefined>(undefined);
   const transport = useRef<{ pause(): void } | null>(null);
+  const monitor = useRef<{ id: string; seconds: number; pause(): void } | null>(
+    null,
+  );
   const [preview, setPreview] = useState("");
   const [playing, setPlaying] = useState(""),
     [elapsed, setElapsed] = useState(0),
@@ -405,6 +408,7 @@ export function usePlayer(
     replyLevel,
     speaking,
     transport,
+    monitor,
     preview,
     previewClip,
     finishClip,

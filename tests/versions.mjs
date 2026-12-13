@@ -5,11 +5,22 @@ const browser =
   process.env.BROWSER === "webkit"
     ? await webkit.launch()
     : await chromium.launch({ channel: "chromium" });
-const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const p = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  reducedMotion: "reduce",
+});
 const errors = [];
 const btn = (name, root = p) => root.getByRole("button", { name, exact: true });
 const card = (id) => p.locator('[data-id="' + id + '"]');
-const play = (id) => p.locator('[data-card="' + id + '"] .asset-play');
+const play = (id) => card(id).locator(".reel-transport");
+const tracks = p.locator(".composition-tracks");
+const expand = async (id) => {
+  await card(id).locator('[title="Expand (Space)"]').click();
+  await p
+    .locator(`.reel-face[data-id="${id}"][aria-expanded="true"]`)
+    .waitFor();
+  await tracks.waitFor();
+};
 const dialog = p.getByRole("dialog");
 const slide = (name, n) =>
   dialog.getByRole("slider", { name, exact: true }).fill(String(n));
@@ -25,13 +36,12 @@ const submit = async (name = "Done") => {
   await btn(name, dialog).click();
   await dialog.waitFor({ state: "detached" });
 };
-const back = async () => {
-  await btn("Back to parent board").click();
-  await card("asset1").waitFor();
-  await p.waitForFunction(() => !document.documentElement.dataset.travel);
+const collapse = async () => {
+  await p.locator('.reel[data-expanded] [title="Collapse (Space)"]').click();
+  await tracks.waitFor({ state: "hidden" });
 };
 const start = async () => {
-  await card("asset1").click();
+  await card("asset1").locator(".reel-header strong").click();
   await btn("Version").click();
   await dialog.waitFor();
 };
@@ -40,7 +50,7 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   await p.route("**/api/studio", (r) => {
     const { action } = r.request().postDataJSON();
-    if (action === "status") return r.continue();
+    if (action === "status") return r.fulfill({ json: { access: "locked" } });
     errors.push(action);
     return r.abort();
   });
@@ -57,7 +67,7 @@ try {
   await slide("Vertical", 0);
   await submit("Add graphic");
   await card("graphic1").waitFor();
-  await back();
+  await collapse();
   await start();
   const box = dialog.locator(".frame-box");
   await box.locator("video").waitFor();
@@ -101,17 +111,28 @@ try {
   await card("asset3").waitFor();
   await p.waitForTimeout(900);
   await snap("formats");
-  await card("asset2").click();
-  await p.keyboard.press("Space");
+  await expand("asset2");
+  assert.equal(
+    await tracks.locator('[data-track-kind="shots"] [data-id]').count(),
+    4,
+  );
+  assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
+  const settings = card("asset2").locator('[title="Framing and layout"]');
+  await settings.click();
   await dialog.waitFor();
   await btn("Frame The coast", dialog).click();
   await btn("Reset", dialog).click();
   await submit("Cancel");
   assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
-  await card("asset2").dblclick();
+  await settings.click();
   await btn("Open original", dialog).click();
-  await p.locator("[data-section=graphics]").waitFor();
-  await p.waitForFunction(() => !document.documentElement.dataset.travel);
+  await dialog.waitFor({ state: "detached" });
+  await p
+    .locator('.reel-face[data-id="asset1"][aria-expanded="true"]')
+    .waitFor();
+  await tracks
+    .locator('[data-track-kind="graphics"] [data-id="graphic1"]')
+    .waitFor();
   await card("graphic1").dblclick();
   await dialog.getByLabel("On-screen text").fill("A sip of sunshine");
   await submit();
@@ -125,7 +146,7 @@ try {
   await btn("Undo").click();
   await card("graphic1").waitFor();
   assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
-  await back();
+  await collapse();
   await p.reload();
   await workspaceReady(p);
   const data = await workspace();
@@ -137,7 +158,7 @@ try {
     ["asset3", 1],
   ]) {
     const item = card(id);
-    const rect = await item.locator(".composition-cover").boundingBox();
+    const rect = await item.locator(".reel-picture").boundingBox();
     assert.ok(
       Math.abs(rect.width / rect.height - ratio) < 0.01,
       id + " " + JSON.stringify(rect),

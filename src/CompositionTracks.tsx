@@ -54,7 +54,7 @@ type Props = {
   seconds: number;
   playing?: boolean;
   reads?: ReadInterval[];
-  seek: (seconds: number) => void;
+  seek: (seconds: number, selecting?: boolean) => void;
   picked: string[];
   focus?: string;
   select: (id: string, shift: boolean) => void;
@@ -339,6 +339,14 @@ export function CompositionTracks({
       return;
     e.preventDefault();
     e.stopPropagation();
+    // preventDefault above stops the browser moving focus away from a
+    // previous inspector button. Transfer it explicitly so Space and the
+    // timing shortcuts belong to the strip just picked.
+    const focusTarget = target
+      ? (e.currentTarget as HTMLElement)
+      : ruler.current.querySelector<HTMLElement>('[role="slider"]');
+    focusTarget?.focus({ preventScroll: true });
+    if (target) focusTarget?.setAttribute("data-pointer-focus", "");
     e.currentTarget.setPointerCapture(e.pointerId);
     const box = ruler.current.getBoundingClientRect();
     drag.current = {
@@ -400,16 +408,11 @@ export function CompositionTracks({
     if (!g.target) return scrub(e.clientX, g.box);
     if (g.moved) return apply(g.target, intent(e, g, g.target));
     const { clip } = g.target;
-    if (!e.shiftKey && !g.target.row.waiting) seek(clip.start);
+    if (!e.shiftKey && !g.target.row.waiting) seek(clip.start, true);
     select(clip.id, e.shiftKey);
   }
   function shortcut(e: KeyboardEvent, target: Target) {
-    if (e.key === " " && e.currentTarget.matches(":focus-visible")) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!e.repeat) inspect(target.clip.id);
-      return;
-    }
+    // Space belongs to the whole sheet so holding it can still pan.
     if (!e.altKey) return;
     if (e.key === "Backspace" && remove) {
       e.preventDefault();

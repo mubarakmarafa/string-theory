@@ -558,6 +558,23 @@ function Studio({
       requestAnimationFrame(canvas.frameSelection);
     }
   }
+  const [showOriginal, setShowOriginal] = useState<string>();
+  useLayoutEffect(() => {
+    if (!showOriginal) return;
+    setShowOriginal(undefined);
+    const original = board.assets?.find(
+      (a) => a.ref === showOriginal && !a.frame && !sectionOf(board, a.id),
+    );
+    if (!original) {
+      showLibrary(true);
+      return;
+    }
+    if (source?.id !== original.id) expand(original.id);
+    else {
+      canvas.restoreSelection([original.id]);
+      requestAnimationFrame(canvas.frameSelection);
+    }
+  }, [showOriginal]);
   function create(form: Creator) {
     player.stop();
     select("");
@@ -1147,25 +1164,34 @@ function Studio({
       playhead.current = { id: clip, seconds: Number(seconds) };
       if (!ids.length) ids = [clip];
     } else {
-      if (usePlayback && player.playing === "board" && !player.preparing) {
-        const position = {
-          id: "board",
-          seconds: player.elapsed,
-          speaking: player.reads.some(
-            (r) =>
-              !r.scope &&
-              r.line &&
-              r.start <= player.elapsed &&
-              player.elapsed < r.end,
-          ),
+      const monitor = player.monitor.current;
+      if (usePlayback && !player.preview && monitor) {
+        const seconds = monitor.seconds;
+        const position: Playhead = {
+          id: monitor.id,
+          seconds,
+          speaking:
+            player.playing === "board"
+              ? player.reads.some(
+                  (r) =>
+                    !r.scope && r.line && r.start <= seconds && seconds < r.end,
+                )
+              : undefined,
         };
         const frame = frameAt(board, position);
+        const id = frame?.cue ?? frame?.picture;
         if (
-          frame &&
-          (!ids.length || ids.includes(frame.cue ?? frame.picture))
+          id &&
+          (!ids.length ||
+            ids.includes(id) ||
+            (monitor.id === "board" &&
+              source &&
+              ids.length === 1 &&
+              ids[0] === source.id))
         ) {
           playhead.current = position;
-          if (!ids.length) ids = [frame.cue ?? frame.picture];
+          if (!ids.includes(id)) ids = [id];
+          monitor.pause();
         }
       }
       player.stop();
@@ -2366,11 +2392,7 @@ function Studio({
               resolve={resolve}
               id={inspecting}
               record={log.record}
-              openShared={() => {
-                const id = inspecting;
-                inspectId("");
-                if (id !== source?.id) expand(id);
-              }}
+              openShared={setShowOriginal}
               creating={!!newCard}
               board={newCard?.page.board ?? board}
               locked={access !== "open"}
