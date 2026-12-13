@@ -57,6 +57,7 @@ const settings = {
   },
   surface: {
     _collapsed: true,
+    systemCursor: false,
     radius: [15, 0, 36, 1],
     paper: "#fbfbfb",
     dots: [0.6, 0, 1, 0.05],

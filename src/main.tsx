@@ -33,6 +33,7 @@ import { TuningRoot, tuningStyle, useTuning } from "./Tuning";
 import { Inspector } from "./Inspector";
 import { Board } from "./Board";
 import { Field } from "./Field";
+import { CanvasPointer } from "./CanvasPointer";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
 import {
@@ -1662,6 +1663,11 @@ function Studio() {
           save={createItem}
         />
       )}
+      <CanvasPointer
+        pointing={planning && (annotating || !anchored)}
+        paused={canvas.busy || inModal || (!planning && !idle)}
+        system={tune.surface.systemCursor}
+      />
       <Strand
         sidebar={library}
         phase={phase}
