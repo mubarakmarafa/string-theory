@@ -14,7 +14,7 @@ Try selecting **First look** and choosing **Set aside**. Play the ad again. The 
 
 - **New asset** starts another board. Start empty or describe a cut and choose **Draft with agent**. Try “Open in the grove, cut to the bubbles and finish on the coast. Five seconds each, completely silent.”
 - **Assets** opens the library at either level. Drag a shot into a section to include it, or onto open space to keep it nearby. Individual ingredients become editable copies. A whole composition stays linked to its original.
-- **Add** makes a note, text card, voice line or document. Import plain text or Markdown. Move a section by its header and double-click its title to rename it.
+- **Add** makes a note, text card, voice line, graphic or document. Import plain text or Markdown. Move a section by its header and double-click its title to rename it.
 
 The workspace saves in this browser on this site. A live agent turn can send the current board, including written material, and a catalog of available ingredients to the server. Keep private material out of the demo.
 
@@ -45,6 +45,14 @@ Click the small **▶** beside the duration to play a shot or a joined clip with
 Try making three short shots with one sentence. A read starts on its assigned picture and can carry through the next cuts. Turn over the voice card to choose where it begins and how far it can run. The player measures the recording before starting.
 
 Open **Assets**, add **Evening light**, then double-click its music card. Switch on **Duck under voice** and press **Play mix**. Drag the dip or set a different recovery time while listening. [See the timing, a deliberate overrun and a mix for just one line](docs/mix.md).
+
+## Fit the same edit into another frame
+
+In the original spot, select **The coast**, then **Add → Graphic**. Write a title, drag it into place and set its length to two seconds from the end. Play the last shot in the inspector to check the fade.
+
+Go back to the workspace. Select the spot, choose **Version** and try **9:16**. Drag the picture to reframe it. Choose the title under **Adjust** to move it for that size. **Open original** takes you back to the shared edit. [See how the layers and linked formats work](docs/formats.md).
+
+![One cut with a different crop and badge position in portrait](docs/formats/formats.png)
 
 ## Flip a card over
 
@@ -83,6 +91,8 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Move, tidy | Move selected cards or put lines back beneath their assigned pictures |
 | Place read, trim shot | Start one continuous read, limit its span or adjust the length of a picture |
 | Mix music | Set a level, fades and a reduction under all or specific reads |
+| Graphic | Add, style, position and time a layer over one or several pictures |
+| Versions, reframe | Make linked sizes or adjust one picture or title in an existing size |
 | Mix voice | Set a line’s pace, level or starting point, keeping the words and speaker |
 | Alternate take, handoff | Compare two readings or replace the shared phrase between consecutive spoken cues |
 | Join, edit cut | Create a two-shot cut, adjust its sound timing, trim either side or fade its outer edges |
@@ -129,6 +139,7 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/canvas-video.mjs` checks inline playback, pause, resume, moving a playing card, switching sound sources, replay and inspection.
 - `node tests/inspector.mjs` checks a custom dial, a two-shot circle, a follow-up and undo. `LIVE=1` uses paid edit calls with a fixed transcript. `node tests/cut-player.mjs` checks both sides of the sound cut, crossfade, replay and seeking in Chromium.
 - `node tests/continuous-voice.mjs` starts a short spot from scratch and takes one read across cuts. `node tests/music-mix.mjs` measures the gain during speech, between lines and while seeking or editing.
+- `node tests/graphics.mjs` checks a timed overlay in the inspector and on the playing card. `node tests/versions.mjs` checks independent crops, local title positions, undo, a shared rewrite and playback in three shapes. Both accept `BROWSER=webkit`.
 - `node tests/playback.mjs` runs a 30-second pass without WebGPU. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` exercises live speech with a recording asking for a deeper voice followed by a few seconds of silence. This makes paid calls.
 
 ## What I prepared
