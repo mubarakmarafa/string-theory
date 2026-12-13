@@ -67,8 +67,26 @@ export function Strand(props: Props) {
     const sheet = el.closest("main")!.querySelector<HTMLElement>(".surface")!;
     let pane = sheet.getBoundingClientRect();
     let measureOpening = true;
+    // The shelf can slide underneath the last Rive frame between paints.
+    // Register the resting ink with its button on those intervening frames.
+    // This translation never applies to a travelling or picked-up strand.
+    let prepared: DOMRect | undefined;
+    let painted: DOMRect | undefined;
+    function registerOpening() {
+      const target =
+        painted && dock.querySelector(".pull")?.getBoundingClientRect();
+      if (!painted || !target) {
+        el.style.removeProperty("translate");
+        return;
+      }
+      const dx = target.x + (target.width - painted.width) / 2 - painted.x;
+      const dy = target.y + (target.height - painted.height) / 2 - painted.y;
+      el.style.translate =
+        Math.abs(dx) + Math.abs(dy) > 0.1 ? dx + "px " + dy + "px" : "";
+    }
     const opening = new ResizeObserver(() => {
       measureOpening = true;
+      if (painted) registerOpening();
     });
     opening.observe(dock);
     opening.observe(sheet);
@@ -83,7 +101,13 @@ export function Strand(props: Props) {
       stateMachine: "Draw",
       autoBind: true,
       layout: new Layout({ fit: Fit.Fill }),
-      onAdvance: ink.advance,
+      onAdvance() {
+        ink.advance();
+        if (painted !== prepared) {
+          painted = prepared;
+          registerOpening();
+        }
+      },
       onLoad() {
         resize();
         const vm = rive.viewModelInstance!;
@@ -541,6 +565,7 @@ export function Strand(props: Props) {
             frozen[i] = undefined;
             if (paths[i].alpha.value !== 0) paths[i].alpha.value = 0;
           }
+          prepared = atRest ? disc : undefined;
           ink.finish(atRest);
         }
         tick(performance.now());
