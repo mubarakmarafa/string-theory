@@ -19,6 +19,7 @@ type Props = {
   phase: Phase;
   sidebar: boolean;
   history: boolean;
+  pen: { readonly current: Point | null };
   tune: Tuning;
   marquee?: Rect;
   annotating: boolean;
@@ -185,6 +186,7 @@ export function Strand(props: Props) {
           const dt = Math.min(48, t - last);
           if (
             !dirty &&
+            !state.pen.current &&
             phase === "idle" &&
             !strand.returning &&
             (reduced || t - last < 33)
@@ -407,7 +409,12 @@ export function Strand(props: Props) {
           }
           const coverage = hovering ? hover.coverage : 1;
           let path: Point[] = [];
-          if (box) {
+          const nib = state.pen.current;
+          if (nib) {
+            // The pen draws the stroke itself. Keep the traveller at its
+            // moving endpoint so pickup and return share the same line.
+            strand.follow(nib);
+          } else if (box) {
             path = strand.enclose(box);
           } else if (phase === "idle" && disc && !route) {
             const center = {
@@ -534,7 +541,7 @@ export function Strand(props: Props) {
               paint(slot, part, 1, width);
             }
           } else {
-            state.strandTip.current = null;
+            state.strandTip.current = nib ? { ...nib, energy } : null;
             light.draw([], t, 0);
             if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
           }
