@@ -1129,8 +1129,19 @@ function Studio() {
     function key(e: KeyboardEvent) {
       if (inModal || e.defaultPrevented) return;
       if (e.key === "Escape") {
-        if (selected) select("");
-        else if (annotating) {
+        if (selected) {
+          // Dismiss just the open menu. Keep both its button and the
+          // current selection in reach for the next keyboard action.
+          e.preventDefault();
+          const trigger =
+            document.activeElement?.closest(".popover")?.previousElementSibling;
+          if (
+            trigger instanceof HTMLButtonElement &&
+            trigger.getAttribute("aria-expanded") === "true"
+          )
+            trigger.focus({ preventScroll: true });
+          select("");
+        } else if (annotating) {
           live.current = null;
           setAnnotating(false);
           if (!marks.length && !mic.recording && !mic.busy && !said.length)

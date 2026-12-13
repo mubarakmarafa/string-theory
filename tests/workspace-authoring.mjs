@@ -64,6 +64,13 @@ try {
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await workspaceReady(page);
+  // Escape from a menu should keep the next keyboard action in its header.
+  const trigger = button("Add to board");
+  await trigger.press("Enter");
+  await button("Note").focus();
+  await page.keyboard.press("Escape");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement));
   const brief =
     "Make a silent cut from the grove, the slice and the coast. Five seconds each.";
   async function setup() {
