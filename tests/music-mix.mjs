@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, workspaceReady } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -111,6 +111,28 @@ try {
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   assert.equal((await song()).duck.lines, undefined);
+  // An unplaced track can still be auditioned, including authored fades.
+  await button("Back to parent board").click();
+  await workspaceReady(page);
+  await button("Assets").click();
+  await button("Add a copy of Evening light").first().click();
+  await page.keyboard.press("Escape");
+  await page.locator(".library").waitFor({ state: "hidden" });
+  await card("music1").dblclick();
+  await dialog.locator("summary").click();
+  await slider("Fade in").fill("5");
+  await slider("Mix position").fill("2");
+  await button("Preview", dialog).click();
+  await page.waitForFunction(
+    () => +document.querySelector(".mix-scrub")?.value > 2.2,
+  );
+  const partial = await current();
+  assert.ok(partial > 0.11 && partial < 0.18, String(partial));
+  await slider("Music volume").fill("0.05");
+  await page.waitForTimeout(120);
+  assert.ok((await current()) < 0.05);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log(
     "Browser gain under voice",

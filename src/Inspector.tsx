@@ -217,11 +217,7 @@ export function Inspector({
     setError("");
     if (player.playing && song) {
       const nextSong = next.music?.find((s) => s.id === id);
-      if (nextSong) {
-        if (player.playing === "board") player.updateMusic(nextSong);
-        else if (player.playing === id)
-          player.updateSound({ volume: nextSong.volume });
-      }
+      if (nextSong) player.updateMusic(nextSong);
     } else if (player.playing) {
       const take = next.lines.find(
         (item) => item.id === (shot ? next.shots[i].line : id),

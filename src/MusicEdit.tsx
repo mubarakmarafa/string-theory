@@ -231,7 +231,6 @@ export function MusicEdit({
               player.stop();
               setFrom(+e.target.value);
             }}
-            disabled={!placed}
           />
           <div className="score-key">
             <span>Voice</span>
@@ -249,20 +248,18 @@ export function MusicEdit({
             )}
             {playing ? "Stop" : placed ? "Play mix" : "Preview"}
           </button>
-          {placed && (
-            <button
-              type="button"
-              aria-label="Return to the start of this track"
-              title="Return to start"
-              className="icon"
-              onClick={() => {
-                player.stop();
-                setFrom(portions[0].start);
-              }}
-            >
-              <RotateCcw />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label="Return to the start of this track"
+            title="Return to start"
+            className="icon"
+            onClick={() => {
+              player.stop();
+              setFrom(portions[0].start);
+            }}
+          >
+            <RotateCcw />
+          </button>
           <span className="spacer" />
           {active && (
             <span>

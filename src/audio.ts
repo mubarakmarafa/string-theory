@@ -7,7 +7,7 @@ import {
   lines,
   alignSpeech,
 } from "./model";
-import { composition, type Resolve } from "./composition";
+import { composition, soloMusic, type Resolve } from "./composition";
 import { speechIntervals, type ReadInterval } from "./music";
 import { measuredRead } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
@@ -272,13 +272,7 @@ export function usePlayer(
     }
     const asset = board.assets?.find((a) => a.id === id);
     const music = board.music?.find((m) => m.id === id);
-    if (music) {
-      start(`/music-${music.track}.mp3`, id, { volume: music.volume }).catch(
-        fail,
-      );
-      return;
-    }
-    if (id !== "board" && !asset) {
+    if (id !== "board" && !asset && !music) {
       const picture =
         board.shots.find((s) => s.id === id) ??
         board.cuts.find((c) => c.id === id);
@@ -292,7 +286,8 @@ export function usePlayer(
     async function playSequence() {
       const scene = asset ? resolve?.(asset.ref) : board;
       if (!scene) throw Error("This composition is unavailable.");
-      const plan = composition(scene, resolve);
+      // An isolated song still has its own fades and a seekable clock.
+      const plan = music ? soloMusic(music) : composition(scene, resolve);
       if (!plan.duration)
         throw Error("Add a shot, voice or music to a section first.");
       setPreparing(true);

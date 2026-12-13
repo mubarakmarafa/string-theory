@@ -27,6 +27,25 @@ export type Bed = Span & {
 export const handle = 1.5;
 const file = (shot: Shot) => `/clip-${shot.image}.webm`;
 
+export function soloMusic(song: MusicCard) {
+  return composition({
+    shots: [],
+    cuts: [],
+    lines: [],
+    music: [song],
+    sections: [
+      {
+        id: "music",
+        kind: "music",
+        name: "Music",
+        x: 0,
+        y: 0,
+        items: [song.id],
+      },
+    ],
+  });
+}
+
 function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
   const attack = Math.min(fadeIn, end - start);
   const release = Math.min(fadeOut, end - start - attack);
