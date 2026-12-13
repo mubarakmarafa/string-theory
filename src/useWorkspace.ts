@@ -20,6 +20,9 @@ export function useWorkspace(notice: (message: string) => void) {
   const [path, setPath] = useState([home]);
   const current = path.at(-1)!;
   const page = pages[current];
+  // A link can still be in another board's undo stack after creation of
+  // its source was undone. Keep just those sources until a link returns.
+  const suspended = useRef(new Map<string, Page>());
   const histories = useRef(new Map<string, History>());
   const history = histories.current.get(current) ?? { past: [], future: [] };
   const entries = useMemo(() => contents(pages, current), [pages, current]);
@@ -43,7 +46,8 @@ export function useWorkspace(notice: (message: string) => void) {
     let tree = { ...pages, [current]: step.page };
     const inverse: Step = { page };
     if (step.add) {
-      tree[step.add.ref] = step.add.page;
+      // Another board may already have restored and edited the source.
+      tree[step.add.ref] ??= step.add.page;
       inverse.remove = step.add.ref;
     }
     if (
@@ -55,6 +59,19 @@ export function useWorkspace(notice: (message: string) => void) {
       inverse.add = { ref: step.remove, page: tree[step.remove] };
       delete tree[step.remove];
     }
+    const revived: string[] = [];
+    function restoreLinks(from: Page) {
+      for (const { ref } of from.board.assets ?? []) {
+        if (tree[ref]) continue;
+        const child = suspended.current.get(ref);
+        if (!child) continue;
+        tree[ref] = child;
+        revived.push(ref);
+        restoreLinks(child);
+      }
+    }
+    restoreLinks(step.page);
+    if (step.add) restoreLinks(tree[step.add.ref]);
     try {
       tree = refresh(tree);
     } catch {
@@ -71,6 +88,30 @@ export function useWorkspace(notice: (message: string) => void) {
             future: mode === "redo" ? future.slice(0, -1) : [],
           },
     );
+    if (inverse.add) suspended.current.set(inverse.add.ref, inverse.add.page);
+    for (const ref of revived) suspended.current.delete(ref);
+    if (step.add) suspended.current.delete(step.add.ref);
+    // An undone creation with no other references can be recovered directly
+    // from its own redo step. Drop these snapshots when history moves on.
+    if (suspended.current.size) {
+      const reachable = new Set<string>();
+      function collect(p: Page) {
+        for (const a of p.board.assets ?? []) {
+          const source = suspended.current.get(a.ref);
+          if (!source || reachable.has(a.ref)) continue;
+          reachable.add(a.ref);
+          collect(source);
+        }
+      }
+      for (const h of histories.current.values()) {
+        for (const entry of [...h.past, ...h.future]) {
+          collect(entry.page);
+          if (entry.add) collect(entry.add.page);
+        }
+      }
+      for (const ref of suspended.current.keys())
+        if (!reachable.has(ref)) suspended.current.delete(ref);
+    }
     setPages(tree);
     return true;
   }
