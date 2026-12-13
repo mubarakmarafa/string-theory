@@ -268,7 +268,7 @@ export function savedWorkspace(key: string): Workspace | undefined {
     if (raw) {
       const pages = JSON.parse(raw) as Workspace;
       if (
-        pages.home.board.workspace &&
+        (pages.home.board.workspace || pages.home.surface) &&
         Object.values(pages).every(
           (p) => p.layout && p.board.sections && p.board.assets,
         )
@@ -980,10 +980,14 @@ export function applyEdit(
   for (const { id } of moved) {
     const p = offsets[id];
     const { width, height } = sizeOf(id, !!sectionOf(board, id), board);
-    const destination = findDrop(result.board, accepts(id), {
-      x: p.x + width / 2,
-      y: p.y + height / 2,
-    });
+    // The flat surface controls membership explicitly through the tracks.
+    if (page.surface && sectionOf(result.board, id)) continue;
+    const destination = page.surface
+      ? undefined
+      : findDrop(result.board, accepts(id), {
+          x: p.x + width / 2,
+          y: p.y + height / 2,
+        });
     result = place(result, [id], destination, offsets);
   }
   return result;
