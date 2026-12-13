@@ -30,7 +30,7 @@ const sections = [
       ["Redo an edit", mod + " Shift Z"],
       ["Step back", "Esc"],
     ],
-    note: "Drag between cards to link them. Click empty space to free the string. Releasing the mic keeps your draft.",
+    note: "Point and type for a written reply. Shift + Enter adds a line. Drag between cards to link them. Click empty space to free the string. Pick a moment in History to refer back.",
   },
 ];
 

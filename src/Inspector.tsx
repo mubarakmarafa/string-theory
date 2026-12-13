@@ -1,3 +1,4 @@
+import type { HistoryCapture } from "./historyLog";
 import { track, Dial } from "./Dial";
 import { outputContext } from "./outputContext";
 import { AssetEdit } from "./AssetEdit";
@@ -119,6 +120,7 @@ export function Inspector({
   board,
   resolve,
   creating = false,
+  record,
   openShared,
   id,
   close,
@@ -126,6 +128,7 @@ export function Inspector({
   unlock,
 }: {
   creating?: boolean;
+  record?: (turn: HistoryCapture) => void;
   openShared: (ref: string) => void;
   locked: boolean;
   unlock: (code: string) => Promise<void>;
@@ -409,6 +412,23 @@ export function Inspector({
       );
       const result = await response.json();
       if (controller.signal.aborted) return;
+      record?.({
+        source: "inspector",
+        board: draft,
+        after: result.board,
+        selected: [id],
+        typed: !spoken.current,
+        text: direction,
+        speech: spoken.current ? [spoken.current] : undefined,
+        reply: result.report,
+        playhead: seconds === undefined ? undefined : { id, seconds },
+        changed: result.changed,
+        status: result.answer
+          ? "answered"
+          : result.review
+            ? "clarifying"
+            : "draft",
+      });
       if (spoken.current && result.report)
         void player.playText(result.report.slice(0, 160)).catch(() => {
           if (!controller.signal.aborted)

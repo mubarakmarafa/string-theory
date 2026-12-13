@@ -74,4 +74,4 @@ The edit lives with the shot. I can play it or change the assignment in its own 
 
 **Defaults to try** — 300 milliseconds of rest, a maximum cursor trail of 92 pixels and one active orbit at a time. The white disc sits below the board. S and V are temporary. The positioned React board and nine-mark limit are still experiments. Reduced motion keeps the curve still and shows the route without chasing it.
 
-**Still exploring** — [when a handwritten reply earns its space](handwriting.md).
+**Another way in** — [type where you point and get a handwritten reply](handwriting.md).

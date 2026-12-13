@@ -1,0 +1,146 @@
+.handwriting {
+  position: fixed;
+  z-index: 3;
+  pointer-events: none;
+  overflow: clip;
+  border-radius: var(--canvas-radius);
+  color: #19191b;
+  --ink-edge: #ffffffe0;
+}
+.handwriting[data-dark] {
+  color: #fafafa;
+  --ink-edge: #101010e0;
+}
+.handwriting-note,
+.handwriting textarea,
+.handwriting-dismiss {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.handwriting-note.editing {
+  cursor: text;
+  touch-action: none;
+  pointer-events: auto;
+}
+.handwriting .handwriting-ink {
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+  font:
+    17px/1 system-ui,
+    sans-serif;
+  filter: drop-shadow(0 0 0.9px var(--ink-edge))
+    drop-shadow(0 0 0.6px var(--ink-edge));
+}
+.handwriting-caret {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+  stroke-linecap: round;
+  animation: writing-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes writing-pulse {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0.22;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handwriting-caret {
+    animation: none;
+  }
+}
+.handwriting textarea {
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  resize: none;
+  font-size: 17px;
+  user-select: text;
+}
+.handwriting textarea:focus-visible {
+  outline: none;
+}
+.handwriting-input,
+.handwriting-accessible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.handwriting textarea.handwriting-input {
+  height: 22px;
+  white-space: pre;
+}
+.handwriting-plain {
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  user-select: text;
+  cursor: text;
+  font:
+    460 17px/26px "Inter Variable",
+    system-ui,
+    sans-serif;
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  text-shadow:
+    0 0 1px var(--ink-edge),
+    0 0 3px var(--ink-edge);
+}
+.handwriting [data-writer="agent"] .handwriting-plain::before {
+  content: "↳ ";
+}
+.handwriting textarea[readonly],
+main:has(> .paper) .handwriting-note .handwriting-plain {
+  pointer-events: none;
+}
+main:has(> .paper) .handwriting-dismiss {
+  display: none;
+}
+.handwriting-dismiss {
+  pointer-events: none;
+  padding: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--raised);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.handwriting .handwriting-dismiss svg {
+  width: 13px;
+  height: 13px;
+}
+.handwriting .handwriting-dismiss:hover {
+  color: #19191b;
+  background: #f0f0f0;
+}
+.handwriting-dismiss:is([data-near], :focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .handwriting-dismiss {
+    opacity: 0.77;
+    pointer-events: auto;
+  }
+}
+main:has(.inspector[open]) .handwriting {
+  visibility: hidden;
+}

@@ -8,11 +8,11 @@ main {
   --opening-height: 60px;
   --opening-width: min(
     var(--opening-length),
-    100vw - var(--canvas-left) - var(--canvas-inset) - var(--opening-sides)
+    100vw - var(--canvas-left) - var(--canvas-right) - var(--opening-sides)
   );
 }
 @media (max-width: 908px) {
-  main.library-open {
+  main:is(.library-open, .history-open) {
     --opening-sides: 24px;
   }
 }
@@ -84,7 +84,7 @@ main:has(> .dock[data-state="answer"] .pull):not(:has(> .dock .tools)) {
 }
 .dock {
   position: fixed;
-  left: calc((100% + var(--canvas-left) - var(--canvas-inset)) / 2);
+  left: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
   bottom: calc(var(--canvas-inset) + var(--opening-gap));
   transform: translateX(-50%);
   width: var(--opening-width);
@@ -441,4 +441,11 @@ main:has(> .dock.idle :is(.membership, .make-version)) {
   main {
     --opening-motion: 0ms;
   }
+}
+
+/* A written answer already lives beside the question. Leave just the
+   recovery controls in the opening, with no second copy of the reply. */
+main:has(> .dock[data-written]:is(.review, .done)) {
+  --opening-height: 60px;
+  --opening-length: 310px;
 }

@@ -38,10 +38,34 @@ import "./library.css";
 
 // Lay out the drawer and the camera once. Animate the browser's painted
 // copies so drag coordinates and fit measurements stay in the real layout.
-export function useLibraryDrawer() {
-  const [open, setOpen] = useState(false);
-  function show(next: boolean) {
-    if (next === open) return;
+export function useDrawers() {
+  const [open, setOpen] = useState({ library: false, history: false });
+  const last = useRef<keyof typeof open>("history");
+  useEffect(() => {
+    const narrow = matchMedia("(max-width: 1260px)");
+    function resize() {
+      if (narrow.matches)
+        setOpen((state) =>
+          state.history && state.library
+            ? {
+                history: last.current === "history",
+                library: last.current === "library",
+              }
+            : state,
+        );
+    }
+    narrow.addEventListener("change", resize);
+    return () => narrow.removeEventListener("change", resize);
+  }, []);
+  function show(which: keyof typeof open, next: boolean) {
+    if (next === open[which]) return;
+    if (next) last.current = which;
+    const update = () =>
+      setOpen((previous) =>
+        next && matchMedia("(max-width: 1260px)").matches
+          ? { history: which === "history", library: which === "library" }
+          : { ...previous, [which]: next },
+      );
     const root = document.documentElement;
     if (
       !document.startViewTransition ||
@@ -50,14 +74,14 @@ export function useLibraryDrawer() {
       root.dataset.travel ||
       root.dataset.drawer
     ) {
-      setOpen(next);
+      update();
       return;
     }
     const anchor = document.querySelector(".picked > [data-id], .pull .ball");
     const before = anchor?.getBoundingClientRect();
     root.dataset.drawer = next ? "open" : "close";
     const transition = document.startViewTransition(() => {
-      flushSync(() => setOpen(next));
+      flushSync(update);
       // The strand is drawn on a full-screen canvas. Its snapshot tracks
       // either the moving dock or the selected card, including any zoom.
       const after = anchor?.getBoundingClientRect();
@@ -75,7 +99,11 @@ export function useLibraryDrawer() {
       root.style.removeProperty("--strand-shift");
     });
   }
-  return [open, show] as const;
+  return {
+    ...open,
+    showLibrary: (open: boolean) => show("library", open),
+    showHistory: (open: boolean) => show("history", open),
+  };
 }
 
 const kinds = {

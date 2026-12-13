@@ -1,5 +1,6 @@
 import {
   studio,
+  historyGuide,
   help,
   exchange,
   navigation,
@@ -24,6 +25,11 @@ export function guide(input, tools) {
     ].join(" ");
   const { inspector, marks, speech } = input;
   const notes = [direction, studio, help];
+  if (input.history) notes.push(historyGuide);
+  if (input.written)
+    notes.push(
+      "Reply briefly in plain words that will be written on the canvas. No Markdown.",
+    );
   if (input.previous)
     notes.push(
       "Use previous only to resolve an explicit follow-up. A new selection takes priority. Never repeat an edit or execute an earlier suggestion without a new direction.",
@@ -115,6 +121,7 @@ export function reference(input, scene) {
   const focus = selectedIds(input.marks);
   return {
     previous,
+    history: input.history,
     board: scene,
     outputs,
     frame: activeFrame(input),

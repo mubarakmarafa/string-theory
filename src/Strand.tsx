@@ -18,6 +18,8 @@ RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
   sidebar: boolean;
+  history: boolean;
+  pen: { readonly current: Point | null };
   tune: Tuning;
   marquee?: Rect;
   annotating: boolean;
@@ -65,11 +67,14 @@ export function Strand(props: Props) {
     // The opening changes size independently of the viewport. Follow it
     // through a reply or a reversal without measuring the layout at rest.
     const dock = el.closest("main")!.querySelector<HTMLElement>(".dock")!;
+    const sheet = el.closest("main")!.querySelector<HTMLElement>(".surface")!;
+    let paneRight = sheet.getBoundingClientRect().right;
     let measureOpening = true;
     const opening = new ResizeObserver(() => {
       measureOpening = true;
     });
     opening.observe(dock);
+    opening.observe(sheet);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -147,6 +152,7 @@ export function Strand(props: Props) {
           const { orb, string } = state.tune;
           const controls = [
             state.sidebar,
+            state.history,
             dock.dataset.state,
             orb.diameter,
             orb.shape,
@@ -167,6 +173,7 @@ export function Strand(props: Props) {
           }
           if (measureOpening || dirty) {
             bounds = dock.getBoundingClientRect();
+            paneRight = sheet.getBoundingClientRect().right;
             measureOpening = false;
             if (phase === "idle") dirty = true;
           }
@@ -179,6 +186,7 @@ export function Strand(props: Props) {
           const dt = Math.min(48, t - last);
           if (
             !dirty &&
+            !state.pen.current &&
             phase === "idle" &&
             !strand.returning &&
             (reduced || t - last < 33)
@@ -232,6 +240,13 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
+          const inHistory =
+            state.history &&
+            phase === "plan" &&
+            !!pointerPoint &&
+            pointerPoint.x > paneRight;
+          if (inHistory !== el.hasAttribute("data-in-history"))
+            el.toggleAttribute("data-in-history", inHistory);
           const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.
@@ -394,7 +409,12 @@ export function Strand(props: Props) {
           }
           const coverage = hovering ? hover.coverage : 1;
           let path: Point[] = [];
-          if (box) {
+          const nib = state.pen.current;
+          if (nib) {
+            // The pen draws the stroke itself. Keep the traveller at its
+            // moving endpoint so pickup and return share the same line.
+            strand.follow(nib);
+          } else if (box) {
             path = strand.enclose(box);
           } else if (phase === "idle" && disc && !route) {
             const center = {
@@ -521,7 +541,7 @@ export function Strand(props: Props) {
               paint(slot, part, 1, width);
             }
           } else {
-            state.strandTip.current = null;
+            state.strandTip.current = nib ? { ...nib, energy } : null;
             light.draw([], t, 0);
             if (paths[tip].alpha.value) paths[tip].alpha.value = 0;
           }

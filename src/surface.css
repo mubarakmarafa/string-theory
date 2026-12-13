@@ -6,11 +6,16 @@
   --canvas-top: 70px;
   --canvas-radius: 28px;
   --library-width: 288px;
+  --history-width: 304px;
+  --canvas-right: var(--canvas-inset);
   --utility-bottom: calc(var(--canvas-inset) + 30px);
 }
 main {
   --canvas-left: var(--canvas-inset);
   background: var(--back-surface);
+}
+:root:has(main.history-open) {
+  --canvas-right: calc(var(--canvas-inset) + var(--history-width));
 }
 main.library-open {
   --canvas-left: calc(var(--canvas-inset) + var(--library-width));
@@ -28,7 +33,7 @@ main.library-open {
   border-radius: var(--canvas-radius);
 }
 main .paper {
-  inset: var(--canvas-top) var(--canvas-inset) var(--canvas-inset)
+  inset: var(--canvas-top) var(--canvas-right) var(--canvas-inset)
     var(--canvas-left);
   width: auto;
   height: auto;
@@ -36,7 +41,7 @@ main .paper {
 }
 main :is(.strand, .shimmer-frame) {
   clip-path: inset(
-    var(--canvas-top) var(--canvas-inset) var(--canvas-inset) var(--canvas-left)
+    var(--canvas-top) var(--canvas-right) var(--canvas-inset) var(--canvas-left)
       round var(--canvas-radius)
   );
 }
@@ -101,7 +106,7 @@ main .recall {
   left: calc(var(--canvas-left) + 152px);
 }
 main .help {
-  right: calc(var(--canvas-inset) + 22px);
+  right: calc(var(--canvas-right) + 22px);
 }
 main .guide {
   max-height: calc(100dvh - 64px);
@@ -109,10 +114,10 @@ main .guide {
 }
 main .toast {
   top: calc(var(--canvas-top) + 16px);
-  left: calc((100% + var(--canvas-left) - var(--canvas-inset)) / 2);
+  left: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
 }
 body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
-  right: calc(var(--canvas-inset) + 68px);
+  right: calc(var(--canvas-right) + 68px);
   bottom: calc(var(--utility-bottom) - 3px);
 }
 
@@ -125,6 +130,9 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
 }
 :root[data-drawer] .library {
   view-transition-name: drawer;
+}
+:root[data-drawer] .history {
+  view-transition-name: transcript;
 }
 :root[data-drawer] .surface {
   view-transition-name: sheet;
@@ -171,9 +179,11 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
 :root[data-drawer]::view-transition-old(*) {
   opacity: 0;
 }
+:root[data-drawer]::view-transition-old(transcript),
 :root[data-drawer]::view-transition-old(drawer) {
   opacity: 1;
 }
+:root[data-drawer]::view-transition-group(transcript),
 :root[data-drawer]::view-transition-group(drawer) {
   z-index: 0;
 }
@@ -215,6 +225,7 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
 @media (max-width: 1100px) {
   :root {
     --library-width: 244px;
+    --history-width: 260px;
     --canvas-inset: 12px;
     --canvas-top: 62px;
     --canvas-radius: 22px;
@@ -223,16 +234,16 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
 @media (max-width: 1180px) {
   main .recall {
     left: auto;
-    right: calc(var(--canvas-inset) + 120px);
+    right: calc(var(--canvas-right) + 120px);
     width: 36px;
     font-size: 0;
     gap: 0;
   }
 }
 @media (max-width: 1468px) {
-  main.library-open .recall {
+  main:is(.library-open, .history-open) .recall {
     left: auto;
-    right: calc(var(--canvas-inset) + 120px);
+    right: calc(var(--canvas-right) + 120px);
     width: 36px;
     font-size: 0;
     gap: 0;
@@ -253,7 +264,7 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
   }
 }
 @media (max-width: 908px) {
-  :root:has(main.library-open) {
+  :root:has(main:is(.library-open, .history-open)) {
     --utility-bottom: calc(var(--canvas-inset) + 116px);
   }
 }
@@ -268,4 +279,36 @@ body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
   main > header .add-item svg:last-child {
     display: none;
   }
+}
+
+/* Leave one removable quotation just above the opening. The board still
+   owns Enter. Reading the rest of the timeline cannot send a request. */
+main > .history-reference {
+  position: fixed;
+  left: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
+  transform: translateX(-50%);
+  bottom: calc(
+    var(--canvas-inset) + var(--opening-gap) + var(--opening-height) + 8px
+  );
+  transition: bottom var(--opening-motion);
+  z-index: 8;
+}
+main.library-open.history-open .recall {
+  font-size: 0;
+  gap: 0;
+  width: 36px;
+}
+@media (max-width: 1410px) {
+  main.library-open.history-open {
+    --opening-sides: 24px;
+  }
+  :root:has(main.library-open.history-open) {
+    --utility-bottom: calc(var(--canvas-inset) + 116px);
+  }
+}
+main.history-open .strand.plan[data-in-history] {
+  clip-path: inset(
+    var(--canvas-top) var(--canvas-inset) var(--canvas-inset) var(--canvas-left)
+      round var(--canvas-radius)
+  );
 }

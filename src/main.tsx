@@ -63,10 +63,21 @@ import { slots } from "./budget.mjs";
 import { dialogue, rememberScene, exchange } from "./direction.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
-import { CreateCard, Library, useLibraryDrawer } from "./Library";
+import { CreateCard, Library, useDrawers } from "./Library";
+import {
+  History,
+  HistoryButton,
+  HistoryReference,
+  useHistory,
+  historyPick,
+  type HistoryPick,
+  type HistoryCapture,
+} from "./History";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
+import { Handwriting, type HandwritingHandle } from "./Handwriting";
+import { useWritingKeys } from "./useWritingKeys";
 import { importPhotos, loadPhotos, photoTypes } from "./photos";
 import { useWorkspace } from "./useWorkspace";
 import {
@@ -273,7 +284,13 @@ function Studio({
   const source = siblings?.find((a) => !a.frame) ?? siblings?.[0];
   const layout = useMemo(() => positions(page), [page]);
   const sequence = useMemo(() => program(board), [board]);
-  const [library, showLibrary] = useLibraryDrawer();
+  const {
+    library,
+    history: historyOpen,
+    showLibrary,
+    showHistory,
+  } = useDrawers();
+  const log = useHistory(current, board);
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
   const [annotating, setAnnotating] = useState(false);
@@ -286,6 +303,16 @@ function Studio({
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
   const [editingWords, setEditingWords] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [writtenReply, setWrittenReply] = useState(false);
+  const writing = useRef<HandwritingHandle>(null);
+  const pen = useRef<Point | null>(null);
+  const writingStart = useRef<{
+    at: Point;
+    time: number;
+    pointed?: string;
+  } | null>(null);
+  const letters = useWritingKeys();
   const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
@@ -359,6 +386,8 @@ function Studio({
     created?: string;
     playhead?: Playhead;
     before: Scene;
+    reference?: HistoryPick;
+    written?: { at: Point; text: string; note?: number };
   } | null>(null);
   const planning = phase === "plan",
     working = phase === "working",
@@ -395,7 +424,7 @@ function Studio({
   const canvas = useCanvas({
     layout,
     page: current,
-    sidebar: library,
+    sidebar: library || historyOpen,
     commit: (next, ids, at) => {
       const destination = findDrop(board, commonKind(ids), at);
       const result = place(page, ids, destination, next);
@@ -602,6 +631,7 @@ function Studio({
       });
     } else {
       let action: Direction;
+      let brief: HistoryCapture | undefined;
       if (creator.kind === "asset") {
         if (draft) {
           const now = Date.now();
@@ -625,8 +655,16 @@ function Studio({
           );
           const result = await response.json();
           signal.throwIfAborted();
-          if (result.authoring?.type !== "compose")
+          brief = {
+            text: [name, text].filter(Boolean).join(" · "),
+            source: "create",
+            typed: true,
+            reply: result.report,
+          };
+          if (result.authoring?.type !== "compose") {
+            log.record({ ...brief, status: "clarifying" });
             throw Error(result.report || "Try a shorter description.");
+          }
           action = {
             ...result.authoring,
             type: "compose",
@@ -652,7 +690,16 @@ function Studio({
           include: !!creator.include,
         };
       }
-      stage(author(pages, current, action, entries));
+      const result = author(pages, current, action, entries);
+      stage(result);
+      if (brief)
+        log.record({
+          ...brief,
+          after: result.page.board,
+          changed: result.changed,
+          created: result.created,
+          status: "applied",
+        });
     }
     setCreator(undefined);
   }
@@ -683,6 +730,8 @@ function Studio({
   }
   function resetBoard() {
     reset();
+    log.clear();
+    writing.current?.clearPage();
     canvas.clearSelection();
     const original =
       current === "a1"
@@ -790,6 +839,7 @@ function Studio({
   }
   useLayoutEffect(remeasure, [
     library,
+    historyOpen,
     canvas.camera.x,
     canvas.camera.y,
     zoom,
@@ -841,11 +891,13 @@ function Studio({
           marks: Mark[],
           prior: Speech[],
           at?: Playhead,
+          history?: typeof log.payload,
         ) =>
           dialogue(
             {
               ...view,
-              previous: lastTurn.current,
+              previous: history ? undefined : lastTurn.current,
+              history,
               frame: frameAt(board, at),
               gestures: marks.map(({ kind, from, to, through }) => ({
                 kind,
@@ -886,15 +938,19 @@ function Studio({
         markList.current,
         speech.current,
         playhead.current,
+        log.payload,
       ),
   );
   const stringKey = useStringKey(
     () => {
+      letters.cancel();
       if (!planning || selected || inModal || mic.recording) return;
       return toggleVoice(true);
     },
     () => {
-      if (planning && !inModal) reset();
+      if (!planning || inModal) return;
+      if (letters.awaitingTap()) letters.queue(keys.pull, reset);
+      else reset();
     },
   );
   const recordFocus = mic.focus;
@@ -975,6 +1031,11 @@ function Studio({
   }
   function reset() {
     stringKey.cancel();
+    letters.cancel();
+    writing.current?.cancel();
+    writingStart.current = null;
+    setWrittenReply(false);
+    log.attach(undefined);
     active.current++;
     setAnswer("");
     mic.cancel();
@@ -1065,15 +1126,41 @@ function Studio({
     const last = saved.current;
     if (!last) return;
     if (last.before !== board) undo();
+    // Reopen the original words in place. History keeps the earlier try.
+    if (last.written?.note !== undefined)
+      writing.current?.dismiss(last.written.note);
     start(undefined, false, keep && last.playhead?.id === player.preview);
     if (keep) {
+      log.attach(last.reference);
       setMarks(last.marks);
       markList.current = last.marks;
       playhead.current = last.playhead;
       setSaid(last.said);
       speech.current = last.said;
+      if (last.written) {
+        const { at, text } = last.written;
+        const version = active.current;
+        requestAnimationFrame(() => {
+          if (active.current === version) writeAt(text, at);
+        });
+      }
     }
     saved.current = null;
+  }
+  function pickHistory(pick: HistoryPick) {
+    if (!idle && !planning) return;
+    if (idle) start(cursor.current ?? undefined);
+    log.attach(pick);
+  }
+  function takeReference(p: Point) {
+    if (!planning || !historyOpen) return false;
+    const excerpt = historyPick(document.elementFromPoint(p.x, p.y));
+    if (!excerpt) return false;
+    live.current = null;
+    setMarquee(undefined);
+    setFocus("");
+    pickHistory(excerpt);
+    return true;
   }
   function begin(p: Point, shift = false) {
     extending.current = shift;
@@ -1116,6 +1203,7 @@ function Studio({
   }
   function finish(p: Point, shift = false) {
     if (!live.current) return;
+    if (takeReference(p)) return;
     const gesture = live.current;
     if (gesture.kind === "marquee") {
       live.current = null;
@@ -1240,10 +1328,30 @@ function Studio({
     if (idle) start(cursor.current ?? undefined);
     setAnnotating(!annotating);
   }
+  function writeAt(first?: string, anchor?: Point) {
+    const box = canvas.viewport();
+    const at = anchor ??
+      cursor.current ?? {
+        x: box.left + box.width / 2 - 100,
+        y: box.top + box.height / 2,
+      };
+    if (!writing.current?.value) {
+      const pointed =
+        cursor.current && !anchor && !markList.current.length && !log.reference
+          ? hit(at, areas.current)
+          : undefined;
+      writingStart.current = { at, time: Date.now(), pointed };
+      if (pointed) setFocus(pointed);
+    }
+    player.stopReply();
+    writing.current?.begin(at, first);
+  }
+
   async function send() {
     if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
     if (access === "locked") return select("access");
     stringKey.cancel();
+    letters.cancel();
     const token = ++active.current;
     const count = speech.current.length;
     if (mic.recording) await mic.toggle();
@@ -1253,10 +1361,54 @@ function Studio({
       ((mic.recording || mic.busy) && speech.current.length === count)
     )
       return;
-    if (!markList.current.length && !speech.current.length)
-      return notice("Point to a card or speak before pressing Enter.");
-    const segments = speech.current;
-    const submitted = markList.current;
+    const text = writing.current?.value.trim() ?? "";
+    const written = !!text;
+    const first = writingStart.current;
+    if (log.payload && !written && !speech.current.length)
+      return notice("Type or say what you’d like to do with that moment.");
+    if (!markList.current.length && !speech.current.length && !written)
+      return notice("Point, type or speak before pressing Enter.");
+    const start = first?.time ?? Date.now();
+    const end = Date.now();
+    // Pin the object under the first letter. A later deliberate selection
+    // takes precedence over the place where the words were written.
+    const target =
+      written && !markList.current.length && !log.reference
+        ? first?.pointed
+        : undefined;
+    const submitted: Mark[] =
+      target && first
+        ? [
+            {
+              kind: "hover",
+              at: start,
+              end,
+              points: [first.at],
+              from: target,
+              to: target,
+              through: [target],
+            },
+          ]
+        : markList.current;
+    const segments: Speech[] = written
+      ? [
+          ...speech.current,
+          {
+            text,
+            start,
+            end,
+            focus: target ? [{ at: start, id: target, words: text }] : [],
+          },
+        ]
+      : speech.current;
+    if (target) setMarks(submitted);
+    const turn: HistoryCapture = {
+      board,
+      marks: submitted,
+      speech: segments,
+      playhead: playhead.current,
+      source: written ? "typed" : "board",
+    };
     const plan = submitted.map((m) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
@@ -1274,7 +1426,10 @@ function Studio({
     try {
       const res = await request("direct", {
         board,
-        previous: segments.length ? lastTurn.current : undefined,
+        previous:
+          segments.length && !log.payload ? lastTurn.current : undefined,
+        history: log.payload,
+        written: written || undefined,
         outputs: segments.length
           ? outputContext(
               board,
@@ -1318,7 +1473,24 @@ function Studio({
       const focus = submitted.flatMap((m) =>
         m.kind === "link" ? [m.from, m.to] : m.through,
       );
+      let note: number | undefined;
+      function report(
+        status: HistoryCapture["status"],
+        after?: Scene,
+        changed?: string[],
+        created?: string,
+      ) {
+        log.record({ ...turn, reply, status, after, changed, created });
+        if (written) {
+          note = writing.current?.commit();
+          writing.current?.reply(reply);
+          writingStart.current = null;
+          setWrittenReply(true);
+        }
+        log.attach(undefined);
+      }
       if (result.answer) {
+        report("answered");
         reset();
         if (
           submitted.length === 1 &&
@@ -1326,14 +1498,17 @@ function Studio({
         )
           canvas.restoreSelection(submitted[0].through);
         lastTurn.current = exchange(requestText, reply, focus, "answered");
-        setAnswer(reply);
-        player.playText(reply.slice(0, 160)).catch(() => {});
+        if (!written) {
+          setAnswer(reply);
+          player.playText(reply.slice(0, 160)).catch(() => {});
+        }
         return;
       }
       if (result.undo) {
+        report("undone");
         undo();
         reset();
-        notice(reply);
+        if (!written) notice(reply);
         return;
       }
       if (
@@ -1352,9 +1527,10 @@ function Studio({
         if (!workspace.addVersions(change.page))
           throw Error("Try another format.");
         staged.current = { board: parent, focus: change.created };
+        report("applied");
         back();
         notice(reply);
-        player.playText(reply.slice(0, 160)).catch(() => {});
+        if (!written) player.playText(reply.slice(0, 160)).catch(() => {});
         return;
       }
       if (result.authoring) {
@@ -1389,20 +1565,30 @@ function Studio({
         result.changed.length ? result.changed : focus,
         result.review ? "clarifying" : "applied",
       );
+      report(
+        result.review ? "clarifying" : "applied",
+        result.board,
+        result.changed,
+        result.created,
+      );
       saved.current = {
+        reference: log.reference,
         marks: accepted,
-        said: segments,
+        said: speech.current,
+        written: written && first ? { text, at: first.at, note } : undefined,
         label: reply,
         created: result.created,
         playhead: playhead.current,
         before: board,
       };
       setPhase(result.review ? "review" : "done");
-      player.playText(reply.slice(0, 160)).catch((e) => {
-        if (e.name !== "AbortError") notice(e.message);
-      });
+      if (!written)
+        player.playText(reply.slice(0, 160)).catch((e) => {
+          if (e.name !== "AbortError") notice(e.message);
+        });
     } catch (e) {
       if (token === active.current) {
+        log.record({ ...turn, status: "failed" });
         setPhase("plan");
         setLabel("");
         notice((e as Error).message);
@@ -1415,6 +1601,7 @@ function Studio({
       if (saved.current?.created)
         canvas.boardProps.canvas.pick(saved.current.created);
       setPhase("idle");
+      setWrittenReply(false);
       setMarks([]);
       setChanged([]);
       setSaid([]);
@@ -1432,10 +1619,46 @@ function Studio({
   // Install the new key owner in the same commit as a phase change.
   // A fresh S can arrive on the first frame of the result.
   useLayoutEffect(() => {
+    const editable =
+      "input,textarea,select,[contenteditable],.dialkit-root,.popover";
+    const canWrite = () =>
+      planning &&
+      !selected &&
+      !annotating &&
+      !live.current &&
+      !mic.recording &&
+      !mic.busy &&
+      !canvas.busy &&
+      !inModal;
+    function paste(e: ClipboardEvent) {
+      if (
+        e.defaultPrevented ||
+        !canWrite() ||
+        (e.target as HTMLElement)?.closest?.(editable)
+      )
+        return;
+      const text = e.clipboardData?.getData("text/plain");
+      if (!text) return;
+      e.preventDefault();
+      stringKey.cancel();
+      writeAt((letters.cancel()?.key ?? "") + text);
+    }
     function key(e: KeyboardEvent) {
-      if (inModal || e.defaultPrevented || e.isComposing || e.repeat) return;
+      if (inModal || e.defaultPrevented || e.repeat) return;
+      const target = e.target as HTMLElement;
+      if (
+        e.key === "Dead" ||
+        e.key === "Process" ||
+        e.isComposing ||
+        e.keyCode === 229
+      ) {
+        if (canWrite() && !target.closest(editable))
+          writeAt(letters.cancel()?.key);
+        return;
+      }
       if (e.key === "Escape") {
         stringKey.cancel();
+        letters.cancel();
         if (selected) {
           // Dismiss just the open menu. Keep both its button and the
           // current selection in reach for the next keyboard action.
@@ -1451,7 +1674,14 @@ function Studio({
         } else if (annotating) {
           live.current = null;
           setAnnotating(false);
-          if (!marks.length && !mic.recording && !mic.busy && !said.length)
+          if (
+            !marks.length &&
+            !mic.recording &&
+            !mic.busy &&
+            !said.length &&
+            !typed &&
+            !log.reference
+          )
             reset();
         } else if (review || done) pullBack();
         else if (!idle) reset();
@@ -1460,19 +1690,13 @@ function Studio({
           e.preventDefault();
           player.stop();
         } else if (!hasSelection && !canvas.busy) {
-          if (library) showLibrary(false);
+          if (historyOpen) showHistory(false);
+          else if (library) showLibrary(false);
           else if (!board.workspace) back();
         }
         return;
       }
-      const target = e.target as HTMLElement;
-      if (
-        target.closest(
-          "input,textarea,select,[contenteditable],.dialkit-root,.popover",
-        ) ||
-        canvas.busy
-      )
-        return;
+      if (target.closest(editable) || canvas.busy) return;
       const k = e.key.toLowerCase();
       if (
         (e.metaKey || e.ctrlKey) &&
@@ -1493,7 +1717,7 @@ function Studio({
         k === "a" &&
         idle &&
         !selected &&
-        !target.closest(".library")
+        !target.closest(".library,.history")
       ) {
         e.preventDefault();
         canvas.restoreSelection(
@@ -1513,7 +1737,40 @@ function Studio({
         } else if (idle) e.shiftKey ? redo() : undo();
         return;
       }
-      if (e.metaKey || e.altKey || e.ctrlKey) return;
+      if (e.metaKey || e.ctrlKey) return;
+      if (canWrite() && [...e.key].length === 1) {
+        const first = letters.cancel();
+        if (!first && !typed && e.key === " " && target.closest("button,a"))
+          return;
+        e.preventDefault();
+        if (
+          !first &&
+          !typed &&
+          (e.key === keys.pull ||
+            e.key === keys.voice ||
+            e.key === keys.annotate)
+        ) {
+          if (e.key === keys.pull) {
+            letters.queue(e.key);
+            stringKey.down(true);
+          } else
+            letters.queue(
+              e.key,
+              e.key === keys.voice ? () => toggleVoice() : toggleInk,
+            );
+        } else {
+          stringKey.cancel();
+          writeAt(
+            first
+              ? first.key + e.key
+              : e.key === " " && !typed
+                ? undefined
+                : e.key,
+          );
+        }
+        return;
+      }
+      if (e.altKey) return;
       if (
         k === "enter" &&
         target.closest("button:not([data-id]),a,[role=button]:not([data-id])")
@@ -1551,7 +1808,11 @@ function Studio({
       } else if (k === "?" && idle) select("help");
     }
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    document.addEventListener("paste", paste);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("paste", paste);
+    };
   });
   const drag = useRef<Point | null>(null);
   useEffect(() => {
@@ -1560,6 +1821,11 @@ function Studio({
     function follow(e: PointerEvent) {
       const target = e.target as Element;
       if (!planning || target.closest(".paper")) return;
+      if (target.closest(".history")) {
+        pointer.current = point(e);
+        setFocus("");
+        return;
+      }
       // The opening and the library can sit over cards. Visiting a control
       // must not attach spoken words to the card underneath it.
       if (!drag.current) {
@@ -1584,6 +1850,7 @@ function Studio({
       if (!drag.current) return;
       drag.current = null;
       const p = point(e);
+      if (e.type === "pointerup" && takeReference(p)) return;
       if (
         planning &&
         e.type === "pointerup" &&
@@ -1653,6 +1920,7 @@ function Studio({
     if (!planning) return phase;
     if (showVoice) return recording || mic.busy ? "listening" : "ready";
     if (annotating) return "drawing";
+    if (typed) return "writing";
     return marks.length ? "marked" : "pickup";
   }
   const take = said.at(-1);
@@ -1737,7 +2005,9 @@ function Studio({
   const undoMark = () => removeMark(marks.at(-1));
   return (
     <main
-      className={library ? "library-open" : undefined}
+      className={[library && "library-open", historyOpen && "history-open"]
+        .filter(Boolean)
+        .join(" ")}
       style={tuningStyle(tune)}
       onDragEnd={() => setExternal(undefined)}
       onPlayCapture={player.preview ? player.stopReply : undefined}
@@ -1762,6 +2032,13 @@ function Studio({
           restore={resetBoard}
         />
         <span className="spacer" />
+        <HistoryButton
+          open={historyOpen}
+          toggle={() => {
+            select("");
+            showHistory(!historyOpen);
+          }}
+        />
         <button
           className="icon"
           aria-label="Undo"
@@ -1975,6 +2252,16 @@ function Studio({
             />
           )}
         </section>
+        {historyOpen && (
+          <History
+            log={log}
+            close={() => showHistory(false)}
+            planning={planning}
+            recording={recording}
+            disabled={!idle && !planning}
+            onPick={pickHistory}
+          />
+        )}
       </div>
       {creator && (
         <CreateCard
@@ -1988,10 +2275,24 @@ function Studio({
           save={createItem}
         />
       )}
+      <Handwriting
+        ref={writing}
+        page={current}
+        camera={canvas.camera}
+        areas={areas}
+        targets={targets}
+        pen={pen}
+        strandTip={strandTip}
+        active={planning && !annotating && !recording && !mic.busy && !selected}
+        onSubmit={() => void send()}
+        onChange={setTyped}
+      />
       <Strand
+        pen={pen}
         pointing={planning && (annotating || !anchored)}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
-        sidebar={library}
+        sidebar={library || historyOpen}
+        history={historyOpen}
         phase={phase}
         tune={tune}
         marquee={marquee}
@@ -2063,6 +2364,7 @@ function Studio({
         <Inspector
           resolve={resolve}
           id={inspecting}
+          record={log.record}
           openShared={(ref) => enter(ref, inspecting)}
           creating={!!newCard}
           board={newCard?.page.board ?? board}
@@ -2111,7 +2413,12 @@ function Studio({
       >
         <CircleHelp />
       </button>
-      <div className={"dock " + phase} data-state={dockState()}>
+      {planning && !historyOpen && <HistoryReference log={log} />}
+      <div
+        className={"dock " + phase}
+        data-state={dockState()}
+        data-written={writtenReply || undefined}
+      >
         <span className="dock-center" aria-hidden />
         <div className="aperture-content">
           {idle && answer && (
@@ -2150,7 +2457,7 @@ function Studio({
           )}
           {(!idle || hasSelection) && (
             <>
-              {!idle && !marquee && !showVoice && (
+              {!idle && !marquee && !showVoice && !writtenReply && (
                 <div
                   className="hint"
                   aria-live="polite"
@@ -2158,6 +2465,11 @@ function Studio({
                   data-targets={targets.join(" ")}
                 >
                   {label ||
+                    (typed
+                      ? "Enter to send · Shift Enter for a new line"
+                      : log.reference
+                        ? "Type or speak to refer back"
+                        : "") ||
                     (annotating
                       ? `Draw on the board · ${keys.annotate.toUpperCase()} to finish`
                       : targets.length
@@ -2166,7 +2478,7 @@ function Studio({
                           : pick?.kind === "point"
                             ? "Shift-click to add another object"
                             : "Point to another object or press Enter to send"
-                        : "Point and speak, click a card or drag between two")}
+                        : "Point, type or speak · Drag between cards")}
                   {review && match?.to && (
                     <span className="repair">
                       Drag from {describe(board, match.to)} to correct
@@ -2350,18 +2662,19 @@ function Studio({
                           </button>
                         </>
                       )}
-                      {planning && (showVoice || !!marks.length) && (
-                        <button
-                          className="send"
-                          aria-label="Send"
-                          aria-keyshortcuts="Enter"
-                          title="Press Enter to send your plan"
-                          onClick={() => void send()}
-                          disabled={mic.busy && !mic.pending.current}
-                        >
-                          <ArrowUp />
-                        </button>
-                      )}
+                      {planning &&
+                        (showVoice || !!marks.length || !!typed.trim()) && (
+                          <button
+                            className="send"
+                            aria-label="Send"
+                            aria-keyshortcuts="Enter"
+                            title="Press Enter to send your plan"
+                            onClick={() => void send()}
+                            disabled={mic.busy && !mic.pending.current}
+                          >
+                            <ArrowUp />
+                          </button>
+                        )}
                     </>
                   )}
                   {working && <button onClick={reset}>Cancel</button>}
@@ -2369,18 +2682,20 @@ function Studio({
                     <>
                       <button onClick={() => pullBack()}>
                         <Undo2 />
-                        Pull back
+                        {writtenReply ? "Edit words" : "Pull back"}
                       </button>
                       <button onClick={() => pullBack(false)}>Redraw</button>
-                      <button
-                        onClick={() => {
-                          pullBack();
-                          void mic.toggle();
-                        }}
-                      >
-                        <Mic />
-                        Correct
-                      </button>
+                      {!writtenReply && (
+                        <button
+                          onClick={() => {
+                            pullBack();
+                            void mic.toggle();
+                          }}
+                        >
+                          <Mic />
+                          Correct
+                        </button>
+                      )}
                       {!!changed.length && (
                         <button className="dark" onClick={accept}>
                           <Check />

@@ -1,0 +1,390 @@
+main > header .history-toggle {
+  flex: none;
+  height: var(--ws-height);
+  margin-left: 12px;
+  padding: 0 13px;
+  border-radius: var(--ws-radius);
+  background: #ffffff0d;
+  box-shadow: inset 0 0 0 1px #ffffff0b;
+  font-size: var(--ws-type);
+}
+main > header .history-toggle[aria-expanded="true"]:enabled {
+  color: white;
+  background: #ffffff29;
+}
+.history-toggle svg,
+.history-heading svg {
+  width: 16px;
+  height: 16px;
+}
+
+.history {
+  --side: 22px;
+  --muted: #afafb7;
+  position: relative;
+  flex: none;
+  width: var(--history-width, 300px);
+  display: flex;
+  flex-direction: column;
+  color-scheme: dark;
+  color: #f6f6f7;
+  background: var(--back-surface);
+  font-size: var(--ws-type);
+}
+.history-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 1px 10px var(--side);
+  font-size: 17px;
+  font-weight: 560;
+}
+.history-heading .icon {
+  color: var(--muted);
+}
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 16px;
+  padding: 2px 2px 12px var(--side);
+}
+.history-list ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.history-entry {
+  position: relative;
+  padding-left: 9px;
+}
+.history-entry + .history-entry {
+  margin-top: 18px;
+}
+.history-entry::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 15px;
+  bottom: 8px;
+  border-left: 1px solid #ffffff23;
+}
+.history button:not(:disabled):hover {
+  color: white;
+  background: #ffffff11;
+}
+.history button:focus-visible {
+  outline: 1.5px solid #fff;
+  outline-offset: -1.5px;
+}
+.history-list button {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  border-radius: 9px;
+  padding: 6px 8px;
+}
+.history-list button:disabled {
+  opacity: 1;
+}
+.history-list button:not(:disabled):active {
+  transform: none;
+}
+.history-line {
+  white-space: normal;
+}
+.history-by {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 580;
+  line-height: 18px;
+}
+.history-by::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--back-surface);
+  box-shadow:
+    0 0 0 3px var(--back-surface),
+    inset 0 0 0 1px #acacb5;
+}
+[data-history-part="request"] .history-by::before {
+  background: #d3d3da;
+  box-shadow: 0 0 0 3px var(--back-surface);
+}
+.history-by small,
+.history-by time,
+.history-meta small,
+.history-tip,
+.history-list .history-more {
+  color: var(--muted);
+  font-weight: 450;
+  font-size: 11px;
+  line-height: 16px;
+}
+.history-by time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.history-by svg,
+.history-target > svg,
+.history-latest svg {
+  width: 14px;
+  height: 14px;
+  color: #d5d5db;
+}
+.history-by svg {
+  visibility: hidden;
+}
+.history-line:is(:hover:enabled, :focus-visible, [aria-pressed="true"]) svg {
+  visibility: visible;
+}
+.history-words {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  line-height: 1.48;
+  font-weight: 440;
+  color: #dadade;
+}
+.history-line[data-history-part="request"] .history-words {
+  color: #f6f6f7;
+}
+.history-list .history-target {
+  display: flex;
+  padding-block: 5px;
+  gap: 9px;
+}
+.history-meta {
+  flex: 1;
+  min-width: 0;
+}
+.history-meta > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-meta strong {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 520;
+}
+.history-target[data-missing] .history-thumb {
+  opacity: 0.64;
+}
+.history-list .history-more {
+  width: auto;
+}
+.history-thumb,
+.history-thumb > span {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.history-thumb {
+  flex: none;
+  width: 48px;
+  height: 32px;
+  color: #cccbd1;
+  border-radius: 7px;
+  background: #303035;
+  box-shadow: inset 0 0 0 1px #ffffff09;
+}
+.history-thumb > span {
+  flex: 1;
+  height: 100%;
+}
+/* The shared poster sheet assumes a full-width frame. Crop each half of a
+   joined clip at its centre instead of compressing both pictures. */
+.history-thumb > span:not(:only-child) .photo:not([data-source]) {
+  inset-inline: -50%;
+}
+.history-thumb > span + span {
+  border-left: 1px solid var(--back-surface);
+}
+.history-thumb .library-wave {
+  width: 82%;
+  height: 56%;
+}
+.history-thumb img {
+  width: 80%;
+  height: auto;
+}
+.history-thumb[data-style="vignette"] {
+  background: #bcbab1;
+}
+.history-thumb[data-style="vignette"] img {
+  width: 100%;
+  height: 100%;
+}
+.history-thumb b {
+  max-width: 90%;
+  font-size: 9px;
+  line-height: 13px;
+  letter-spacing: -0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.history-thumb[data-style="badge"] b {
+  padding-inline: 3px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.history-thumb[data-style="badge"] b span {
+  color: white;
+  mix-blend-mode: difference;
+}
+.history-thumb:is([data-style="dot"], [data-style="bar"]) b {
+  font-size: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 100px;
+  background: currentColor;
+}
+.history-thumb[data-style="bar"] b {
+  width: 65%;
+  height: 3px;
+}
+.history[data-planning] button[data-history-entry]:hover:enabled {
+  box-shadow: inset 0 0 0 1px #ffffff57;
+}
+.history-list button[data-history-entry][aria-pressed="true"] {
+  background: #ffffff17;
+  box-shadow: inset 0 0 0 1px #ffffff90;
+}
+.history-empty {
+  margin: 22px 14px 0 0;
+  color: var(--muted);
+  font-weight: 450;
+  text-wrap: pretty;
+}
+.history-tip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 0 0 var(--side);
+}
+.history-tip button {
+  flex: none;
+  padding: 0 8px;
+  height: 28px;
+  border-radius: 8px;
+  color: #dedee1;
+}
+.history .history-latest {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  translate: -50%;
+  gap: 5px;
+  height: 28px;
+  border-radius: 16px;
+  font-size: 12px;
+  box-shadow: 0 2px 8px #0004;
+  background: #424246;
+}
+.history .history-latest:not(:disabled):hover {
+  background: #505055;
+}
+
+/* Keep the quotation in the drawer while it is open. With the drawer
+   closed it travels with the plan. */
+.history-tip .history-reference {
+  width: 100%;
+  min-width: 0;
+  background: #343436;
+  box-shadow: inset 0 0 0 1px #ffffff0d;
+}
+.history-tip .history-reference button {
+  margin-left: auto;
+  padding: 0;
+}
+
+.history-reference {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: min(300px, 100%);
+  height: 34px;
+  border-radius: 18px;
+  padding: 0 4px 0 6px;
+  gap: 7px;
+  background: var(--back-surface);
+  box-shadow: 0 2px 8px #15151a1f;
+  color: #fafafa;
+  font-size: 12px;
+}
+.history-reference .history-thumb {
+  width: 29px;
+  height: 22px;
+  border-radius: 11px;
+}
+.history-reference .history-thumb + .history-thumb {
+  margin-left: -20px;
+  box-shadow: 0 0 0 2px var(--back-surface);
+}
+.history-reference > svg {
+  margin-left: 5px;
+}
+.history-reference svg {
+  width: 15px;
+  height: 15px;
+}
+.history-reference > [role="status"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-reference small {
+  font-size: inherit;
+  color: #b9b9c1;
+}
+.history-reference button {
+  flex: none;
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.history-reference button:not(:disabled):hover {
+  background: #ffffff1b;
+}
+.history-reference button:focus-visible {
+  outline: 1.5px solid white;
+  outline-offset: -1px;
+}
+@media (max-width: 1100px) {
+  .history {
+    --side: 15px;
+  }
+}
+@media (max-width: 890px) {
+  main > header .history-toggle {
+    padding: 0 9px;
+    gap: 0;
+    font-size: 0;
+    margin-left: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history button,
+  .history-reference button,
+  main > header .history-toggle {
+    transition: none;
+  }
+}
