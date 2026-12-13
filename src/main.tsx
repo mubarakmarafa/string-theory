@@ -35,6 +35,7 @@ import { KeyboardGuide } from "./KeyboardGuide";
 import { Inspector } from "./Inspector";
 import { InlineCard, NoteDetails, type CardEditor } from "./InlineCard";
 import { openInPlace, spreadCards, type Opening } from "./cardRoom";
+import { referenceButton } from "./drawerRim";
 import { Board } from "./Board";
 import { Field } from "./Field";
 import { Strand } from "./Strand";
@@ -387,6 +388,7 @@ function Studio({
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
   const cursor = useRef<Point | null>(null);
+  const drawer = useRef<HTMLButtonElement | null>(null);
   const shift = useRef(false);
   useEffect(() => {
     let last: Point | null = null,
@@ -398,6 +400,10 @@ function Studio({
     const trace = (event: PointerEvent) => {
       last = point(event);
       locate(event.target as Element);
+      // Scrolling and layout changes fire pointerover under a still hand.
+      // Only an actual gesture should change which reference we follow.
+      if (event.type !== "pointerover")
+        drawer.current = referenceButton(event.target as Element);
       if (event.type === "pointermove") shift.current = event.shiftKey;
     };
     const modifier = (e: KeyboardEvent) => {
@@ -412,10 +418,12 @@ function Studio({
     const leave = () => {
       last = null;
       cursor.current = null;
+      drawer.current = null;
       shift.current = false;
       setFocus("");
     };
     window.addEventListener("pointermove", trace, true);
+    window.addEventListener("pointerdown", trace, true);
     window.addEventListener("pointerover", trace, true);
     window.addEventListener("keydown", modifier, true);
     window.addEventListener("keyup", modifier, true);
@@ -424,6 +432,7 @@ function Studio({
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", trace, true);
+      window.removeEventListener("pointerdown", trace, true);
       window.removeEventListener("pointerover", trace, true);
       window.removeEventListener("keydown", modifier, true);
       window.removeEventListener("keyup", modifier, true);
@@ -1367,6 +1376,7 @@ function Studio({
     const excerpt = historyOpen ? historyPick(el) : undefined;
     const key = library ? libraryPick(el) : undefined;
     if (!excerpt && !key) return false;
+    drawer.current = referenceButton(el);
     live.current = null;
     setFocus("");
     if (excerpt) pickHistory(excerpt);
@@ -2259,6 +2269,10 @@ function Studio({
         .join(" ")}
       style={tuningStyle(tune)}
       onDragEnd={() => setExternal(undefined)}
+      onFocusCapture={(event) => {
+        if (event.target.matches(":focus-visible:not(.paper)"))
+          drawer.current = referenceButton(event.target);
+      }}
       onPlayCapture={player.preview ? player.stopReply : undefined}
       onPointerDown={(e) => {
         if (
@@ -2486,6 +2500,7 @@ function Studio({
       />
       <Strand
         pen={pen}
+        drawer={drawer}
         pointing={planning && !anchored}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}

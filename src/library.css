@@ -426,7 +426,7 @@
 }
 .library[data-view="grid"]
   .library-entry:is(:hover, [data-previewing])
-  .library-item:not(:disabled)
+  .library-item:not(:disabled, [data-wrapped])
   .library-thumb {
   box-shadow:
     0 0 0 1.5px var(--back-surface),
@@ -436,7 +436,7 @@
 .library[data-planning] .library-item:not(:disabled):active {
   cursor: pointer;
 }
-.library .library-item[aria-pressed="true"] .library-thumb {
+.library .library-item[aria-pressed="true"]:not([data-wrapped]) .library-thumb {
   box-shadow:
     0 0 0 1.5px var(--back-surface),
     0 0 0 3px white;

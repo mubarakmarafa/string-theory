@@ -331,11 +331,17 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   height: 3px;
 }
 .history[data-planning]
-  button[data-history-entry]:not([aria-pressed="true"]):hover:enabled {
+  button[data-history-entry]:not(
+    [aria-pressed="true"],
+    [data-wrapped]
+  ):hover:enabled {
   box-shadow: inset 0 0 0 1px #ffffff57;
 }
 .history-list button[data-history-entry][aria-pressed="true"] {
   background: #ffffff17;
+}
+.history-list
+  button[data-history-entry][aria-pressed="true"]:not([data-wrapped]) {
   box-shadow: inset 0 0 0 1px #ffffff90;
 }
 .history-empty {
