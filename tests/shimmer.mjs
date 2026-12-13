@@ -2,17 +2,23 @@
 // a paid request or a particular position of the travelling thread.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 try {
+  await page.route("**/api/**", (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === "status") return route.fulfill({ json: { access: "open" } });
+    errors.push("Unexpected API call " + action);
+    return route.abort();
+  });
   await page.route("**/light-test", (route) =>
     route.fulfill({ contentType: "text/html", body: "<canvas></canvas>" }),
   );
-  const url = process.env.STUDIO_URL || "http://127.0.0.1:5187";
-  await page.goto(new URL("/light-test", url).href);
+  await page.goto(new URL("/light-test", solaURL).href);
   const result = await page.evaluate(async () => {
     const { createShimmer } = await import("/src/shimmer.ts");
     const { knots } = await import("/src/budget.mjs");
@@ -92,13 +98,32 @@ try {
       const canvas = document.createElement("canvas");
       const layer = createShimmer(canvas);
       await new Promise(requestAnimationFrame);
-      layer.draw(Array(64).fill({ x: 80, y: 100 }), 0, 1);
+      const { knots } = await import("/src/budget.mjs");
+      layer.draw(Array(knots).fill({ x: 80, y: 100 }), 0, 1);
       const hidden = canvas.hidden && !canvas.dataset.engine;
       layer.dispose();
       return hidden && !requested;
     }, mode);
     assert.ok(hidden);
   }
+  // Switch to the actual composition and exercise a live preference change
+  // while the pointer is already out. Drawing must survive the shader teardown.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
+  await page.goto(solaURL);
+  await boardReady(page);
+  await page.mouse.move(210, 360);
+  await page.keyboard.press("/");
+  await page.locator(".strand.plan").waitFor();
+  if (result) await page.locator('.shimmer[data-engine="vgpu"]').waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page
+    .locator(".shimmer[hidden]:not([data-engine])")
+    .waitFor({ state: "attached" });
+  await page.locator(".strand.plan[data-engine=rive]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".dock.idle").waitFor();
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
