@@ -6,6 +6,7 @@ import {
   classify,
   sample,
   alignSpeech,
+  reviseSpeech,
   wordsAt,
 } from "../src/model.ts";
 const board = structuredClone(initial);
@@ -150,6 +151,26 @@ test("timed words follow successive visits and keep the full direction", () => {
     ),
     text,
   );
+});
+test("a corrected word follows its pointing visit, including repeated words", () => {
+  const original = {
+    text: "Lift this and lift this.",
+    start: 1000,
+    end: 3400,
+    focus: [
+      { id: "shot2", at: 1000, words: "Lift this" },
+      { id: "shot3", at: 1900, words: "and lift this." },
+    ],
+  };
+  const revised = reviseSpeech(original, "Lift this and soften this.");
+  const phrases = (s) =>
+    s.focus.map(({ id }) => wordsAt({ kind: "hover", to: id }, s));
+  assert.deepEqual(phrases(revised), ["Lift this", "and soften this."]);
+  assert.equal(revised.focus[1].at, 1900);
+  assert.equal(original.focus[1].words, "and lift this.");
+  assert.equal(reviseSpeech(original, "   "), original);
+  const rewrite = reviseSpeech(original, "  Keep both\n dim. ");
+  assert.deepEqual(phrases(rewrite), ["Keep both dim.", "Keep both dim."]);
 });
 test("a silent shot to line link cannot turn into a swap or drift to another line", () => {
   const swap = { name: "swap", args: { first: "shot1", second: "shot3" } };

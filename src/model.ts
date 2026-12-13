@@ -341,3 +341,39 @@ export function wordsAt(mark: Mark, segment: Speech) {
       .join(" … ") || segment.text
   );
 }
+
+// Keep the original pointing times. A correction inside one visit belongs
+// to that visit. Across a boundary we no longer know when the new words
+// were spoken, so let wordsAt use the full revised direction there.
+export function reviseSpeech(segment: Speech, input: string): Speech {
+  const text = input.replace(/\s+/g, " ").trim();
+  const before = segment.text;
+  if (!text || text === before) return segment;
+  const delta = text.length - before.length;
+  let first = 0,
+    last = before.length;
+  while (first < before.length && before[first] === text[first]) first++;
+  while (
+    last > first &&
+    last + delta > first &&
+    before[last - 1] === text[last + delta - 1]
+  )
+    last--;
+
+  let offset = 0;
+  const focus = segment.focus.map((visit) => {
+    if (!visit.words) return visit;
+    const start = before.indexOf(visit.words, offset);
+    if (start < 0) return { ...visit, words: undefined };
+    const end = start + visit.words.length;
+    offset = end;
+    if (start <= first && last <= end)
+      return {
+        ...visit,
+        words: text.slice(start, end + delta).trim() || undefined,
+      };
+    if (end <= first || start >= last) return visit;
+    return { ...visit, words: undefined };
+  });
+  return { ...segment, text, focus };
+}

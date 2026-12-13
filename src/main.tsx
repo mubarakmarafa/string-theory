@@ -51,6 +51,7 @@ import {
   time,
   sample,
   wordsAt,
+  reviseSpeech,
 } from "./model";
 import { slots } from "./budget.mjs";
 import { dialogue, rememberScene, exchange } from "./direction.mjs";
@@ -147,10 +148,12 @@ function CaptionText({
   children,
   className,
   highlight,
+  edit,
 }: {
   children: string;
   className?: string;
   highlight?: string;
+  edit?: { focus(): void; commit(text: string): string; send(): void };
 }) {
   const index = highlight ? children.indexOf(highlight) : -1;
   const caption = useRef<HTMLSpanElement>(null);
@@ -186,7 +189,38 @@ function CaptionText({
     return () => observer.disconnect();
   }, []);
   return (
-    <span ref={caption} className={className} onScroll={updateEdges}>
+    <span
+      ref={caption}
+      className={className}
+      onScroll={updateEdges}
+      role={edit && "textbox"}
+      aria-label={edit && "Edit transcript"}
+      title={edit && "Edit transcript"}
+      contentEditable={edit && "plaintext-only"}
+      suppressContentEditableWarning
+      onFocus={edit?.focus}
+      onInput={edit && updateEdges}
+      onBlur={(e) => {
+        if (!edit) return;
+        const field = e.currentTarget;
+        field.textContent = edit.commit(field.innerText);
+      }}
+      onKeyDown={(e) => {
+        if (!edit) return;
+        e.stopPropagation();
+        if (
+          e.nativeEvent.isComposing ||
+          (e.key !== "Enter" && e.key !== "Escape")
+        )
+          return;
+        e.preventDefault();
+        const field = e.currentTarget;
+        const submit = e.key === "Enter" && !!field.innerText.trim();
+        if (!submit) field.textContent = children;
+        field.blur();
+        if (submit) edit.send();
+      }}
+    >
       {index >= 0 && highlight && children !== highlight ? (
         <>
           {children.slice(0, index)}
@@ -223,6 +257,7 @@ function Studio() {
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
+  const [editingWords, setEditingWords] = useState(false);
   const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
@@ -864,6 +899,7 @@ function Studio() {
     setMarquee(undefined);
     setMarks([]);
     setSaid([]);
+    setEditingWords(false);
     speech.current = [];
     setFocus("");
     setLabel("");
@@ -1422,7 +1458,9 @@ function Studio() {
       ).values(),
     );
   }
-  const hovered = marks.findLast((m) => m.kind === "hover" && m.to === focus);
+  const hovered = editingWords
+    ? undefined
+    : marks.findLast((m) => m.kind === "hover" && m.to === focus);
   const segment =
     hovered &&
     said.findLast((s) => s.end >= hovered.at && s.start <= hovered.end);
@@ -1439,8 +1477,27 @@ function Studio() {
     if (annotating) return "drawing";
     return marks.length ? "marked" : "pickup";
   }
-  const words =
-    recording || mic.busy ? mic.partial : (segment ?? said.at(-1))?.text;
+  const take = said.at(-1);
+  const words = recording || mic.busy ? mic.partial : (segment ?? take)?.text;
+  const editWords =
+    take && !recording && !mic.busy && !segment
+      ? {
+          focus: () => setEditingWords(true),
+          commit(text: string) {
+            setEditingWords(false);
+            // Enter can submit in this same event, before the next React render.
+            const revised = reviseSpeech(take, text);
+            if (revised !== take) {
+              speech.current = speech.current.map((s) =>
+                s === take ? revised : s,
+              );
+              setSaid(speech.current);
+            }
+            return revised.text;
+          },
+          send,
+        }
+      : undefined;
   const boardPlaying = player.playing === "board";
   const close = (
     <button
@@ -1914,6 +1971,7 @@ function Studio() {
                       {mic.answer && <span className="speaker">You</span>}
                       <CaptionText
                         className={"user-words" + (!words ? " waiting" : "")}
+                        edit={editWords}
                         highlight={
                           recording || mic.busy
                             ? undefined
