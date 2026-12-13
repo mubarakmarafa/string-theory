@@ -11,15 +11,23 @@ main:has(.inspector[open]) .shimmer-frame {
   visibility: hidden;
 }
 
-/* White Difference ink inverts the picture underneath it. In black and
-   white mode, remove chroma and steepen the luma curve *inside* the ink
-   first. Burn sets the low end of the transition, dodge sets its width. */
-.strand {
+/* Invert the picture once where the solid pointer overlaps the strand. */
+.strand-ink {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
   mix-blend-mode: difference;
 }
-.strand[data-white] {
+.strand-ink:has(.strand.idle, .strand.plan) {
+  z-index: 7;
+}
+.strand-ink:has(.strand[data-white]) {
   mix-blend-mode: normal;
 }
+
+/* In black and white mode, remove chroma and steepen the luma curve
+   inside the ink. Burn sets the low end, dodge sets its width. */
 .ink-masks:not([hidden]) {
   display: contents;
 }
@@ -56,6 +64,8 @@ main:has(.inspector[open]) .ink-masks,
 :root[data-drawer] .ink-masks {
   display: none;
 }
-:root[data-drawer]::view-transition-group(dock-string) {
+:root[data-drawer]:has(.strand:not([data-white]))::view-transition-group(
+    dock-string
+  ) {
   mix-blend-mode: difference;
 }

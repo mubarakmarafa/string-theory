@@ -42,8 +42,8 @@ export function strandInk(source: HTMLCanvasElement, masks: HTMLElement) {
   }
 
   function finish(coiled: boolean) {
-    // The opening is always dark. A white coil needs no other passes.
-    source.toggleAttribute("data-white", active && coiled);
+    // Inverting the charcoal opening would make the resting coil grey.
+    source.toggleAttribute("data-white", coiled);
     pending =
       active &&
       !coiled &&

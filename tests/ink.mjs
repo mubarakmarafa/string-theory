@@ -46,6 +46,25 @@ try {
     await page.mouse.move(90, 446);
   }
 
+  async function checkCoil() {
+    await page.locator(".strand[data-white]").waitFor();
+    const box = await page.locator(".pull").boundingBox();
+    const row = await pixels(Math.round(box.y + box.height / 2));
+    const ink = row.slice(
+      Math.ceil(box.x + 6),
+      Math.floor(box.x + box.width - 6),
+    );
+    assert.ok(
+      ink.some((rgb) => rgb.every((channel) => channel === 255)),
+      "pure white at rest",
+    );
+    assert.ok(
+      ink.some((rgb) => rgb.every((channel) => channel < 50)),
+      "dark opening",
+    );
+  }
+
+  await checkCoil();
   const shot = await page.locator('[data-id="shot3"]').boundingBox();
   const row = Math.round(shot.y + shot.height * 0.45);
   const y = 112;
@@ -54,11 +73,27 @@ try {
     background:linear-gradient(90deg,#fafafa 25%,#808080 25% 50%,#222 50% 75%,#cf6d2b 75%) !important;
   } .field {opacity:0 !important}`,
   });
+  await page.mouse.move(1320, y - 6);
+  assert.ok(
+    (await pixels(y))[1326].every((c) => c === 0),
+    "black arrow",
+  );
   await page.keyboard.press("a");
   for (const height of [y, row]) {
     await page.mouse.move(114, height);
     await page.mouse.down();
     await page.mouse.move(1326, height, { steps: 42 });
+    if (height === y) {
+      // On the left of the centre the pointer overlaps the live stroke.
+      // Applying Difference twice there would punch an orange hole in it.
+      const across = (await pixels(y)).slice(1318, 1335);
+      assert.ok(
+        across.every((rgb) =>
+          rgb.every((c, i) => Math.abs(c - [48, 146, 212][i]) < 3),
+        ),
+        JSON.stringify(across),
+      );
+    }
     await page.mouse.up();
     await page.mouse.move(90, 446);
   }
@@ -136,7 +171,7 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".pull").waitFor();
   // The button is visible before the strand finishes travelling home.
-  await page.locator(".strand[data-white]").waitFor();
+  await checkCoil();
   assert.equal(await page.locator(".ink-masks canvas:visible").count(), 0);
   assert.deepEqual(errors, []);
   console.log(

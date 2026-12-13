@@ -5,6 +5,7 @@ import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
 import { strandInk } from "./strandInk";
+import { CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
 import type { Rect } from "./align";
@@ -21,6 +22,8 @@ type Props = {
   picked: string[];
   marquee?: Rect;
   annotating: boolean;
+  pointing: boolean;
+  pointerPaused: boolean;
   cursor: { current: Point | null };
   shift: { current: boolean };
   arranging: boolean;
@@ -62,7 +65,7 @@ export function Strand(props: Props) {
     motion.addEventListener("change", changeMotion);
     // The opening changes size independently of the viewport. Follow it
     // through a reply or a reversal without measuring the layout at rest.
-    const dock = el.parentElement!.querySelector<HTMLElement>(".dock")!;
+    const dock = el.closest("main")!.querySelector<HTMLElement>(".dock")!;
     let measureOpening = true;
     const opening = new ResizeObserver(() => {
       measureOpening = true;
@@ -563,7 +566,13 @@ export function Strand(props: Props) {
         <canvas className="ink-burn" />
         <canvas className="ink-dodge" />
       </div>
-      <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+      <CanvasPointer
+        pointing={props.pointing}
+        paused={props.pointerPaused}
+        system={props.tune.surface.systemCursor}
+      >
+        <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+      </CanvasPointer>
     </>
   );
 }
