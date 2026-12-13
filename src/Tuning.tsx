@@ -21,7 +21,7 @@ const settings = {
       ],
       default: "mic",
     },
-    diameter: [46, 40, 64, 1],
+    diameter: [45, 40, 64, 1],
     speed: [1, 0, 3, 0.05],
   },
   string: {
@@ -34,7 +34,7 @@ const settings = {
       ],
       default: "difference",
     },
-    stroke: [1.5, 0.5, 3, 0.05],
+    stroke: [1.25, 0.5, 3, 0.05],
     sampleSize: [18, 0, 40, 1],
     threshold: [46, 20, 80, 1],
     softness: [7, 0, 40, 1],
