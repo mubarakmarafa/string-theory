@@ -19,7 +19,7 @@ Here the bubbles come in half a second before the orange fills the frame. I can 
 ## Defaults I’m trying
 
 - One preview at a time. Playing a line, another clip or the ad stops the previous sound. Opening the inspector also stops canvas playback.
-- Each clip plays its own sound bed. **Play ad** keeps the voiceover sequence. A joined clip uses the trim, timing, volume and fades saved in its inspector. [See how I tested the two audio paths](creative-workflows.md).
+- Each clip plays its own sound bed. The play control above the canvas keeps the voiceover sequence. A joined clip uses the trim, timing, volume and fades saved in its inspector. [See how I tested the two audio paths](creative-workflows.md).
 - The number counts down while a thin line tracks progress. At the end, the opening frame returns. Seeking stays behind the card.
 
 The [browser test](../tests/canvas-video.mjs) uses a fixed edit response to create the same cut every time. The pictures, playback and timing are real. Only the active preview needs to fetch video.
