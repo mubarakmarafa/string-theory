@@ -204,8 +204,30 @@ try {
   await k.press("Escape");
   await closed();
 
+  // Hanging up stops capture even if a permission response arrives later.
+  const beforeHangUp = await page.evaluate(() => {
+    window.defer = true;
+    window.allow = undefined;
+    return window.tracks.length;
+  });
+  await tool("Start call").click();
+  await page.waitForFunction(() => !!window.allow);
+  await tool("End call").click();
+  await tool("Turn on microphone").waitFor();
+  await page.evaluate(() => window.allow());
+  await page.waitForFunction(
+    (n) => window.tracks.length === n + 1,
+    beforeHangUp,
+  );
+  await ended();
+  await state("plan");
+  await k.press("Escape");
+  await closed();
+  assert.equal(plans.length, 2);
+
   // Hiding while permission is pending must also release a late grant.
   const n = await page.evaluate(() => {
+    window.allow = undefined;
     window.defer = true;
     return window.tracks.length;
   });

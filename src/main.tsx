@@ -1385,6 +1385,11 @@ function Studio({
   }
   function toggleCall() {
     if (call) {
+      // Hang up both sides. Finalise captions for review, even when a
+      // permission prompt is still pending, without sending the plan.
+      wantsMic.current = false;
+      stringKey.cancel();
+      if (planning) void mic.finish();
       setCall(false);
       player.stopReply();
       select("");
@@ -2740,7 +2745,7 @@ function Studio({
                 aria-label={call ? "End call" : "Start call"}
                 title={
                   call
-                    ? "End spoken replies"
+                    ? "End call and stop microphone"
                     : "Start a call with spoken replies"
                 }
                 onClick={toggleCall}

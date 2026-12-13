@@ -160,14 +160,20 @@ try {
   assert.equal(count("speak"), 0);
   assert.equal(count("direct"), 0);
 
-  // Pickup and hangup change just the speaker. A user can continue
-  // dictating on the same microphone afterwards.
+  // Hangup releases capture, including when a call began inside dictation.
+  // It keeps the words available to review without submitting them.
   await button("Turn on microphone").click();
   await button("Mute microphone").waitFor();
   await button("Start call").click();
+  await volume(0.34);
   await button("End call").click();
-  assert.equal(await button("Mute microphone").isVisible(), true);
-  assert.equal(await page.evaluate(() => window.input.stream.active), true);
+  await button("Turn on microphone").waitFor();
+  await page.waitForFunction(() => !window.input.stream.active);
+  await page
+    .locator(".dock .user-words")
+    .filter({ hasText: "This one." })
+    .waitFor();
+  assert.equal(count("direct"), 0);
   await page.keyboard.press("Escape");
   await page.locator(".dock.idle").waitFor();
   await page.waitForFunction(() => !window.input.stream.active);
@@ -198,7 +204,7 @@ try {
   assert.ok(await closed());
   await page.evaluate(() => window.input.ctx.close());
   assert.equal(count("captionSession"), 3);
-  assert.equal(count("listen"), 2);
+  assert.equal(count("listen"), 3);
   assert.equal(count("direct"), 1);
   assert.deepEqual(
     calls.filter((c) => c.action === "voiceSession").map((c) => c.voice),
