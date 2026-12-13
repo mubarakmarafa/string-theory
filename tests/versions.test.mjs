@@ -311,3 +311,32 @@ test("the director addresses the selected version and preserves other local over
   assert.deepEqual(failed.board, original);
   assert.deepEqual(request.board, original);
 });
+
+test("setting aside a layer keeps its placement, deletion clears it and undo restores it", () => {
+  const pages = starter();
+  pages.a1 = addGraphic(pages.a1).page;
+  pages.home = versions(pages, "home", "asset1", ["9:16"]).page;
+  const position = { x: 88, y: 48 };
+  pages.home.board.assets[1].frame.placements.graphic1 = position;
+  const original = pages.a1;
+  const get = (tree) => tree.home.board.assets[1].frame.placements.graphic1;
+  const parked = place(pages.a1, ["graphic1"], undefined, {
+    graphic1: { x: 140, y: 250 },
+  });
+  assert.deepEqual(get(refresh({ ...pages, a1: parked })), position);
+  const removed = {};
+  const deleted = refresh(
+    { ...pages, a1: removeCards(pages.a1, ["graphic1"]) },
+    { removed },
+  );
+  assert.equal(get(deleted), undefined);
+  assert.deepEqual(
+    get(
+      refresh({ ...deleted, a1: original }, { restore: removed, removed: {} }),
+    ),
+    position,
+  );
+  const replacement = addGraphic(deleted.a1).page;
+  assert.equal(replacement.board.graphics[0].id, "graphic1");
+  assert.equal(get(refresh({ ...deleted, a1: replacement })), undefined);
+});

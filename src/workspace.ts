@@ -154,9 +154,62 @@ function assetInfo(
   };
 }
 
+// Local IDs can be used again after deletion. Drop just the overrides whose
+// cards disappeared. Parked cards still exist, so they keep their framing.
+export type RemovedFraming = Record<string, Framing>;
+function linkedFrame(
+  pages: Workspace,
+  owner: string,
+  asset: AssetCard,
+  history?: { restore?: RemovedFraming; removed: RemovedFraming },
+) {
+  const frame = asset.frame;
+  if (!frame) return;
+  const key = [owner, asset.id, asset.ref, frame.format].join("/");
+  const restore = history?.restore?.[key];
+  const removed: Framing = { format: frame.format, crops: {}, placements: {} };
+  function exists(path: string) {
+    let board = pages[asset.ref]?.board;
+    for (const id of path.split(".")) {
+      if (id.startsWith("asset")) {
+        const nested = board.assets?.find((a) => a.id === id);
+        if (!nested) return false;
+        board = pages[nested.ref].board;
+      } else return objects(board).some((c) => c.id === id);
+    }
+    return false;
+  }
+  let changed = false;
+  function keep<T>(
+    current: Record<string, T>,
+    saved: Record<string, T> | undefined,
+    lost: Record<string, T>,
+  ) {
+    const next = { ...saved, ...current };
+    for (const id in next)
+      if (!exists(id)) {
+        lost[id] = next[id];
+        delete next[id];
+        changed = true;
+      }
+    return next;
+  }
+  const crops = keep(frame.crops, restore?.crops, removed.crops);
+  const placements = keep(
+    frame.placements,
+    restore?.placements,
+    removed.placements,
+  );
+  if (changed && history) history.removed[key] = removed;
+  return changed || restore ? { ...frame, crops, placements } : frame;
+}
+
 // Refresh only the small description on each link. The contents live once,
 // so a second appearance of a composition never becomes a stale duplicate.
-export function refresh(pages: Workspace): Workspace {
+export function refresh(
+  pages: Workspace,
+  history?: { restore?: RemovedFraming; removed: RemovedFraming },
+): Workspace {
   const next = { ...pages },
     seen = new Set<string>(),
     active = new Set<string>();
@@ -168,7 +221,12 @@ export function refresh(pages: Workspace): Workspace {
     active.add(ref);
     let changed = false;
     const assets = page.board.assets?.map((a) => {
-      const current = assetInfo(a.ref, visit(a.ref), a.id, a.frame);
+      const current = assetInfo(
+        a.ref,
+        visit(a.ref),
+        a.id,
+        linkedFrame(next, ref, a, history),
+      );
       if (JSON.stringify(a) === JSON.stringify(current)) return a;
       changed = true;
       return current;

@@ -113,6 +113,16 @@ try {
   await card("graphic1").dblclick();
   await dialog.getByLabel("On-screen text").fill("A sip of sunshine");
   await submit();
+  await card("graphic1").click();
+  await p.keyboard.press("Backspace");
+  await card("graphic1").waitFor({ state: "hidden" });
+  assert.deepEqual(
+    (await workspace()).home.board.assets[1].frame.placements,
+    {},
+  );
+  await btn("Undo").click();
+  await card("graphic1").waitFor();
+  assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
   await back();
   await p.reload();
   await workspaceReady(p);

@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { flushSync } from "react-dom";
 import {
   type Change,
+  type RemovedFraming,
   home,
   loadWorkspace,
   refresh,
@@ -10,7 +11,12 @@ import {
 } from "./workspace";
 import type { Page } from "./sections";
 
-type Step = { page: Page; add?: Change["child"]; remove?: string };
+type Step = {
+  page: Page;
+  add?: Change["child"];
+  remove?: string;
+  framing?: RemovedFraming;
+};
 type History = { past: Step[]; future: Step[] };
 
 // Entering a card changes the camera and the scope of undo. A correction
@@ -78,7 +84,9 @@ export function useWorkspace(notice: (message: string) => void) {
     restoreLinks(step.page);
     if (step.add) restoreLinks(tree[step.add.ref]);
     try {
-      tree = refresh(tree);
+      const removed: RemovedFraming = {};
+      tree = refresh(tree, { restore: step.framing, removed });
+      if (Object.keys(removed).length) inverse.framing = removed;
     } catch {
       notice("That would create a circular link between assets.");
       return false;
