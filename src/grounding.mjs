@@ -82,18 +82,14 @@ export function frameAt(board, playhead) {
   if (!playhead || !Number.isFinite(playhead.seconds) || playhead.seconds < 0)
     return;
   const { id, seconds: at } = playhead;
-  const cue =
-    id === "board"
-      ? program(board).cues.find((c) => c.start <= at && at < c.end)
-      : undefined;
+  const cues = id === "board" ? program(board).cues : undefined;
+  const cue = cues?.find((c) => c.start <= at && at < c.end);
   if (id === "board" && !cue) return;
   const target = cue?.id ?? id;
   const voice =
-    cue && typeof playhead.speaking === "boolean"
-      ? playhead.speaking
-        ? voiceWindows(board).find((w) => w.start <= at && at < w.end)?.line
-        : undefined
-      : cue?.line;
+    cue && (playhead.speaking ?? cue.line)
+      ? voiceWindows(board, cues).find((w) => w.start <= at && at < w.end)?.line
+      : undefined;
   const elapsed = at - (cue?.start ?? 0);
   const cut = board.cuts?.find((c) => c.id === target);
   const linked = board.assets?.find((a) => a.id === target);
@@ -237,6 +233,10 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
           .filter((w) => w.line === line.id)
           .map((w) => ({
             startsOn: w.id,
+            ...(w.start > cues[w.index].start && {
+              delay: seconds(w.start - cues[w.index].start),
+              startsAt: seconds(w.start),
+            }),
             finishBy: cues[w.stop].id,
             availableSeconds: seconds(w.end - w.start),
           })),

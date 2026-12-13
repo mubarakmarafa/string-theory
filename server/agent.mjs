@@ -1,3 +1,4 @@
+import { assignLine } from "../src/narration.mjs";
 import { cast } from "../src/sources.mjs";
 import { boardTools, runPlan, withoutOverlap } from "./runtime.mjs";
 import {
@@ -363,8 +364,7 @@ export function perform(input, calls) {
         continue;
       }
       changes.add(s.id).add(l.id);
-      if (s.line !== l.id) delete s.voiceEnd;
-      s.line = l.id;
+      assignLine(s, l.id);
       reports.push(l.name + " over " + s.name);
     }
     if (name === "swap") {

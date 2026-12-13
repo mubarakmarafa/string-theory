@@ -2,7 +2,12 @@ import { levels, inRange, validTargets, initialDuck } from "../src/mixSpec.mjs";
 import { addTrack, track } from "../src/sectionLayout.mjs";
 import { isStill, pictureLimit } from "../src/sources.mjs";
 import { cueStart, isEffect } from "../src/tracks.mjs";
-import { placeRead, minimumDuration } from "../src/narration.mjs";
+import {
+  assignLine,
+  placeRead,
+  minimumDuration,
+  maxVoiceDelay,
+} from "../src/narration.mjs";
 import { editable, selectedIds } from "./scope.mjs";
 import { cutTiming } from "../src/timing.mjs";
 
@@ -68,7 +73,7 @@ function mediaTool(name, description, fields, type) {
 }
 export const voiceTool = mediaTool(
   "mix_voice",
-  "Adjust the pace, volume or start of a voice line, keeping words and speaker. For a shot use its assigned line ID. A pace or volume change needs no code.",
+  "Adjust pace, volume or trim words from the start of a recording. Use place_read for a later entrance. For a shot use its assigned line ID.",
   voice,
   "line",
 );
@@ -379,8 +384,13 @@ export function editCut(input, args, created) {
 
 export const narrationTool = mediaTool(
   "place_read",
-  "Move the start of an existing line or let one read continue across pictures. Use once, keeping the other reads.",
+  "Time a line on the board, including a pause after the cut or a read across pictures. Keep the first picture for a timing adjustment.",
   {
+    delay: field(
+      0,
+      maxVoiceDelay,
+      "Seconds after the start of the first picture. Delays the entire read without trimming it. Use 0 for an immediate start.",
+    ),
     first: {
       type: "string",
       description: "First shot or cut ID to speak over.",
@@ -407,7 +417,7 @@ export function timeVoice(input, args) {
               (through && !pictures.includes(through)))))
   )
     return ask("Select the read and the pictures it should cover.");
-  return placeRead(input.board, target, first, through);
+  return placeRead(input.board, target, first, through, args.delay);
 }
 export const trimShotTool = mediaTool(
   "trim_shot",
@@ -486,8 +496,7 @@ export function shotSound(input, { target, line, sourceMuted }) {
       return ask("Which voice line should play here?");
     const value = read?.id ?? "";
     if ((shot.line || "") !== value) {
-      next.line = value;
-      delete next.voiceEnd;
+      assignLine(next, value);
       parts.push(read ? read.name : "Voiceover removed");
     }
   }

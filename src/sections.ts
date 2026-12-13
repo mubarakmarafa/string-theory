@@ -1,3 +1,4 @@
+import { assignLine } from "./narration.mjs";
 import { formatSizes } from "./frames.mjs";
 import {
   objects,
@@ -305,19 +306,16 @@ function pair(board: Board, edited: SectionKind, inserted: string[]) {
       const old = slot.line;
       const previous = slots.find((s) => s.line === id);
       if (previous && previous !== slot) {
-        previous.line = old ?? "";
-        delete previous.voiceEnd;
+        assignLine(previous, old ?? "");
       }
-      if (slot.line !== id) delete slot.voiceEnd;
-      slot.line = id;
+      assignLine(slot, id);
     }
   }
   const available = lines.filter((id) => !slots.some((s) => s.line === id));
   for (const s of slots) {
     if (s.line && lines.includes(s.line)) continue;
     if (available.length && (edited === "voice" || inserted.includes(s.id))) {
-      s.line = available.shift()!;
-      delete s.voiceEnd;
+      assignLine(s, available.shift()!);
     }
   }
 }
@@ -455,8 +453,7 @@ export function enroll(page: Page, ids: string[], include: boolean): Page {
       if (index >= 0) {
         next = copyPage(next);
         const picture = voiceSlots(next.board)[index];
-        if (picture.line !== id) delete picture.voiceEnd;
-        picture.line = id;
+        assignLine(picture, id);
         bringBack(next, id, index);
         reflow(next);
         continue;

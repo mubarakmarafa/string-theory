@@ -6,6 +6,7 @@ import {
   pictureLimit,
 } from "../src/sources.mjs";
 import { isEffect, trackNames } from "../src/tracks.mjs";
+import { maxVoiceDelay, validDelay } from "../src/narration.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
@@ -234,9 +235,16 @@ export function authoringTools(input, catalog, tool) {
               items: {
                 type: "object",
                 additionalProperties: false,
-                required: ["line", "first", "through"],
+                required: ["line", "first", "through", "delay"],
                 properties: {
                   line: { type: "string", enum: lines },
+                  delay: {
+                    type: ["number", "null"],
+                    minimum: 0,
+                    maximum: maxVoiceDelay,
+                    description:
+                      "Optional pause in seconds after this picture starts. Null keeps the existing timing.",
+                  },
                   first: {
                     type: "string",
                     enum: pictures,
@@ -471,6 +479,7 @@ export function author(input, calls, catalog) {
     if (
       !board.lines.some((l) => l.id === r?.line) ||
       !inScope(r.line) ||
+      (r.delay != null && !validDelay(r.delay)) ||
       !canAnchor(r.first) ||
       (r.through != null && !canAnchor(r.through)) ||
       targets.has(r.line) ||
@@ -502,8 +511,9 @@ export function author(input, calls, catalog) {
       ids: selectedIds,
       include,
       ...(reads.length && {
-        reads: reads.map(({ line, first, through }) => ({
+        reads: reads.map(({ line, first, through, delay }) => ({
           line,
+          ...(delay != null && { delay }),
           first,
           through: through ?? null,
         })),

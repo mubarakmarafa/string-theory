@@ -1,10 +1,29 @@
 import { program, voiceWindows } from "./timing.mjs";
 
+// Offsets and endpoints describe a particular use of the recording.
+export function assignLine(clip, id) {
+  if (clip.line !== id) {
+    delete clip.voiceEnd;
+    delete clip.voiceDelay;
+  }
+  clip.line = id;
+}
+
+export const maxVoiceDelay = 600;
+export function validDelay(value) {
+  return Number.isFinite(value) && value >= 0 && value <= maxVoiceDelay;
+}
+
 // One placement starts a recording once, even when several pictures
 // appear beneath it. Keep other lines and deliberately repeated uses safe.
-/** @param {string | null} through */
-export function placeRead(board, target, first, through = null) {
+/**
+ * @param {string | null} through
+ * @param {number | null} delay
+ */
+export function placeRead(board, target, first, through = null, delay = null) {
   const ask = (report) => ({ review: true, report });
+  if (delay !== null && !validDelay(delay))
+    return ask("How many seconds after the cut should this voice start?");
   const line = board.lines.find((l) => l.id === target);
   const row = board.sections?.find((s) => s.kind === "voice");
   const { cues } = program(board);
@@ -34,23 +53,37 @@ export function placeRead(board, target, first, through = null) {
   const changed = new Set([target, first]);
   for (const s of [...next.shots, ...(next.cuts ?? [])]) {
     if (s.id === first) {
-      s.line = target;
+      assignLine(s, target);
+      if (delay === 0) delete s.voiceDelay;
+      else if (delay !== null) s.voiceDelay = delay;
       if (through) s.voiceEnd = through;
       else delete s.voiceEnd;
     } else if (s.line === target && cues.some((c) => c.id === s.id)) {
       changed.add(s.id);
-      s.line = "";
-      delete s.voiceEnd;
+      assignLine(s, "");
     }
   }
   const voices = next.sections.find((s) => s.kind === "voice");
   if (!voices.items.includes(target)) voices.items.push(target);
+  const window = voiceWindows(next).find((w) => w.id === first);
+  if (!window || window.end <= window.start)
+    return ask(
+      "That pause uses up the read. Start earlier or choose a longer range.",
+    );
+  const offset = +(window.start - cues[from].start).toFixed(2);
   const where =
     through && through !== first ? " through " + at.get(through).name : "";
   return {
     board: next,
     changed: [...changed],
-    report: line.name + " plays once from " + at.get(first).name + where + ".",
+    report:
+      line.name +
+      (offset
+        ? " starts " + offset + "s after the start of "
+        : " plays once from ") +
+      at.get(first).name +
+      where +
+      ".",
   };
 }
 

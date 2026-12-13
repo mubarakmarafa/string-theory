@@ -1,5 +1,6 @@
 import { cast, validPicture } from "../src/sources.mjs";
 import { trackLength } from "../src/tracks.mjs";
+import { validDelay } from "../src/narration.mjs";
 import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
@@ -85,7 +86,8 @@ export function validScene(input) {
   const pictures = new Set(shots.map((s) => s.id));
   const voices = new Set(lines.map((l) => l.id));
   const stops = new Set([...pictures, ...cuts.map((c) => c.id)]);
-  const hasLine = ({ line, voiceEnd }) =>
+  const hasLine = ({ line, voiceEnd, voiceDelay }) =>
+    (voiceDelay === undefined || (line && validDelay(voiceDelay))) &&
     (line === undefined || line === "" || voices.has(line)) &&
     (voiceEnd === undefined || (line && stops.has(voiceEnd)));
   if (

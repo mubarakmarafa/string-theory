@@ -15,7 +15,7 @@ import {
 import type { LibraryEntry } from "./Library";
 import { formats, formatName } from "./frames.mjs";
 import { newGraphic } from "./graphics.mjs";
-import { placeRead } from "./narration.mjs";
+import { assignLine, placeRead } from "./narration.mjs";
 import { isStill, pictures } from "./sources.mjs";
 import {
   trackNames as musicNames,
@@ -86,7 +86,12 @@ export type Direction =
   | Writing
   | {
       type: "place" | "reuse";
-      reads?: { line: string; first: string; through: string | null }[];
+      reads?: {
+        line: string;
+        first: string;
+        through: string | null;
+        delay?: number | null;
+      }[];
       ids: string[];
       include: boolean;
       duckDb?: number;
@@ -583,6 +588,7 @@ function copyTo(
       id,
       line: "",
       voiceEnd: undefined,
+      voiceDelay: undefined,
       duration: shotDuration(source, from),
       hidden,
     });
@@ -600,6 +606,7 @@ function copyTo(
       second: copyShot(cut.second, true),
       line: "",
       voiceEnd: undefined,
+      voiceDelay: undefined,
     });
     return id;
   }
@@ -677,6 +684,7 @@ function compose(
       duration: part.duration,
       line,
       voiceEnd: undefined,
+      voiceDelay: undefined,
       hidden: false,
       sourceMuted: part.sourceMuted ?? shot.sourceMuted,
     });
@@ -788,8 +796,8 @@ export function author(
     const changed = new Set(action.ids);
     if (reads.length) {
       addTrack(next.board, "voice");
-      for (const { line, first, through } of reads) {
-        const result = placeRead(next.board, line, first, through);
+      for (const { line, first, through, delay } of reads) {
+        const result = placeRead(next.board, line, first, through, delay);
         if (!("board" in result)) throw Error(result.report);
         for (const id of result.changed) changed.add(id);
         next = reconcile({ ...next, board: result.board }, next.board);
@@ -912,8 +920,7 @@ export function removeCards(current: Page, ids: string[]) {
     .map((s) => (keep(s) ? s : { ...s, hidden: true }));
   for (const s of [...b.shots, ...b.cuts]) {
     if (s.line && ids.includes(s.line)) {
-      s.line = "";
-      delete s.voiceEnd;
+      assignLine(s, "");
     }
     if (s.voiceEnd && ids.includes(s.voiceEnd)) s.voiceEnd = s.id;
   }

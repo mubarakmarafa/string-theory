@@ -109,7 +109,7 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
         const line = scene.lines.find((l) => l.id === read.line);
         if (line)
           voices.push({
-            start,
+            start: origin + read.start,
             end: origin + read.end,
             line,
             scope,

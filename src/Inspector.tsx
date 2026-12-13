@@ -1036,7 +1036,11 @@ export function Inspector({
                       aria-label="Voiceover"
                       value={shot.line}
                       onChange={(e) =>
-                        editShot({ line: e.target.value, voiceEnd: undefined })
+                        editShot({
+                          line: e.target.value,
+                          voiceEnd: undefined,
+                          voiceDelay: undefined,
+                        })
                       }
                     >
                       <option value="">No voiceover</option>
@@ -1065,7 +1069,11 @@ export function Inspector({
                   <button
                     className="text-button"
                     onClick={() =>
-                      editShot({ line: defaultVoice.id, voiceEnd: undefined })
+                      editShot({
+                        line: defaultVoice.id,
+                        voiceEnd: undefined,
+                        voiceDelay: undefined,
+                      })
                     }
                   >
                     Restore {defaultVoice.name}

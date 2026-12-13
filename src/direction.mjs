@@ -2,7 +2,7 @@
 // user's creative intent out of the client. Tools are scoped on the server.
 export const studio = [
   "A workspace holds assets. Open an original to edit its composition.",
-  "Only ordered section members play. Loose cards are scratch. Shots set the clock. Reordering a shot carries its assigned voice. A voice starts with its assigned shot or cut and can span pictures until the next voice, a linked asset or the end.",
+  "Only ordered section members play. Loose cards are scratch. Shots set the clock. Reordering a shot carries its assigned voice. A voice can start on a shot or a few seconds into it, then span pictures until the next voice, a linked asset or the end.",
   "Versions share the edit and sound. Each size can override picture crops and graphic placement. An independent recut is a new asset.",
   "Use the available footage, photos, music and sounds. People can add their own images. New spoken takes are possible. No file export or generation of pictures, footage or music.",
 ].join(" ");
@@ -15,14 +15,14 @@ export const navigation =
 export const help = [
   "For how-to answers, name the actual controls. A missing card can be added first.",
   "The play button beside the duration plays the entire edit with sound. The play button on a shot or cut previews that clip.",
-  "Double-click a shot for Voiceover → No voiceover. To span pictures, first free the next shot of its read. Inspect the line for Timing, Start on and Finish by.",
+  "Double-click a shot for Voiceover → No voiceover. To span pictures, first free the next shot of its read. In the line inspector use Timing, Start on, Delay and Finish by. Delay moves the entrance. Start trim cuts audio from the recording.",
   "Add music from Assets. In its inspector, enable Duck under voice to reveal Reduction and the line menu. Choose one line or All voiceover and check with Play mix. For one speaker or several lines, ask the agent in that inspector. It targets the matching reads.",
   "Choose Add → Image or drop a local photo. It can be timed in Shots. A wordmark or vignette belongs in Graphics. Sound effects in Music play once at their start time over the song. Add → Graphic places a layer. For a social size select the asset, choose Version and use Adjust on that version to reframe or move a graphic.",
 ].join(" ");
 
 const inspectors = {
   shot: "Picture grade, sliders, shot length, camera sound, voice assignment and alternate wording for an assigned read.",
-  line: "Words, speaker (Mara warm, Leo deep or Nell dry), an alternate take switch, pace, level, start trim and which pictures the read spans.",
+  line: "Words, speaker (Mara warm, Leo deep or Nell dry), an alternate take switch, pace, level, start trim, entrance delay and which pictures the read spans.",
   cut: "Joined clip length, J or L sound timing, internal crossfade, volume and outer fades. Clip preview plays source sound. At the playhead frame.picture is visible and frame.sound names the source heard, which can be different.",
   music:
     "Music level, fades, ducking depth, lead, recovery, minimum gain and which reads trigger the dip. A sound effect has a level and start time instead.",

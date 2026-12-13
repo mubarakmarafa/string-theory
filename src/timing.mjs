@@ -136,11 +136,14 @@ export function voiceWindows(board, cues = program(board).cues) {
     // A removed end or one moved before the start can't reserve more
     // pictures. Putting that end back restores the chosen range.
     const stop = limit ? Math.min(last, Math.max(index, explicit)) : last;
+    // A pause belongs to this pairing. A later trim may use up the
+    // available room, but it must never push this read over the next one.
+    const delay = anchor?.voiceDelay ?? 0;
     return [
       {
         id: cue.id,
         line: cue.line,
-        start: cue.start,
+        start: Math.min(cues[stop].end, cue.start + delay),
         end: cues[stop].end,
         index,
         stop,
