@@ -18,12 +18,19 @@ import { Photo } from "./Photo";
 import { ArtworkStack } from "./Artwork";
 import { composition, type Resolve } from "./composition";
 import { coverShot } from "./workspace";
+import {
+  barHeight,
+  foldedSize,
+  frameMargin,
+  screenHeight,
+  tracksTop,
+} from "./surfaceLayout";
 import { type AssetCard, type Board, preciseTime } from "./model";
 import type { Player } from "./AssetFace";
 import { cropStyle } from "./frames.mjs";
 import { poster } from "./photos";
 import { lookStyle } from "./Photo";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import "./composition-section.css";
 
 export type TrackControls = Omit<
@@ -215,9 +222,24 @@ export function CompositionSection({
   }
   const mode = open ? "Collapse" : "Expand";
   const format = asset.frame?.format ?? "16:9";
+  const inset = open ? frameMargin : 10;
+  const header = open ? barHeight : 44;
+  // Keep both endpoints explicit. Removing the tracks must not release
+  // their space to the picture while its parent is still folding.
+  const height = open
+    ? screenHeight
+    : foldedSize(asset).height - header - inset;
   return (
     <div
       className="reel"
+      style={
+        {
+          "--shell-pad": inset + "px",
+          "--reel-bar": header + "px",
+          "--reel-screen": height + "px",
+          "--tracks-gap": tracksTop - barHeight - screenHeight + "px",
+        } as CSSProperties
+      }
       data-expanded={open || undefined}
       data-drop={!!tracks.drop || undefined}
       data-format={format}

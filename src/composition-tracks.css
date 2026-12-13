@@ -2,6 +2,8 @@
   --ct-gap: 6px;
   --ct-radius: 8px;
   --ct-ink: var(--control-ink);
+  --ct-type: clamp(12px, 10.5px / var(--board-zoom), 24px);
+  --ct-target: clamp(28px, 24px / var(--board-zoom), 40px);
   position: relative;
   width: 100%;
   min-width: 0;
@@ -21,11 +23,15 @@
 }
 .ct-ruler {
   position: relative;
-  height: 100%;
+  /* Use some of the gap above the ruler, keeping the first row fixed. */
+  bottom: 8px;
+  height: calc(100% + 8px);
+  container-type: inline-size;
   overflow: hidden;
   cursor: ew-resize;
-  color: #67676b;
-  line-height: 15px;
+  color: var(--muted);
+  font-size: var(--ct-type);
+  line-height: 1;
   font-weight: 520;
 }
 .ct-ruler[aria-disabled="true"] {
@@ -34,16 +40,20 @@
 .ct-tick,
 .ct-end {
   position: absolute;
-  bottom: 3px;
-  height: 19px;
+  bottom: 0;
+  height: calc(1em + 7px);
   white-space: nowrap;
+}
+.ct-tick > span {
+  /* Only paint complete labels, with a digit of air before the next. */
+  opacity: sign(var(--room) - var(--clock) - 1ch);
 }
 .ct-tick::before,
 .ct-tick i,
 .ct-end::before {
   content: "";
   position: absolute;
-  bottom: 0;
+  bottom: 1px;
   width: 1px;
   height: 4px;
   background: #bababc;
@@ -63,22 +73,27 @@
 .ct-row {
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: 100%;
   align-items: center;
 }
 .ct-label,
 .composition-tracks .ct-add {
-  width: 28px;
-  height: 28px;
-  color: #626266;
+  width: var(--ct-target);
+  height: min(100%, var(--ct-target));
+  margin-left: min(0px, var(--rail) - 4px - var(--ct-target));
+  color: var(--ws-secondary);
   display: grid;
   place-items: center;
   padding: 0;
   border-radius: 7px;
 }
+.composition-tracks .ct-add:focus-visible {
+  outline-offset: -2px;
+}
 .ct-label svg,
 .ct-add svg {
-  width: 16px;
-  height: 16px;
+  width: clamp(16px, 14px / var(--board-zoom), 26px);
+  height: auto;
   grid-area: 1 / 1;
 }
 .ct-add svg:last-child,
@@ -98,7 +113,11 @@
   cursor: ew-resize;
 }
 .composition-tracks .ct-empty {
-  color: #59595c;
+  color: var(--ws-secondary);
+  font-size: var(--reel-label);
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
   border: 1px dashed #d4d4d5;
   cursor: pointer;
 }
@@ -141,7 +160,8 @@
 }
 .ct-row[data-lane="shots"] .ct-face {
   background: #1e1e20;
-  color: white;
+  color: var(--inverse-ink);
+  font-size: var(--ct-type);
 }
 .composition-tracks[data-mode="storyboard"]
   .ct-row[data-lane="shots"]
@@ -169,8 +189,10 @@
   position: absolute;
   bottom: 6px;
   left: 6px;
-  color: white;
-  padding: 2px 5px;
+  color: var(--inverse-ink);
+  font-size: min(1em, 18cqi);
+  line-height: 1.25;
+  padding: 2px max(5px, 0.32em);
   background: #111113b8;
   border-radius: 5px;
   font-weight: 550;
@@ -179,11 +201,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0 8px;
+  font-size: var(--ct-type);
+  line-height: 1.2;
 }
 .ct-face .library-wave {
   width: calc(100% - 8px);
   height: 24px;
-  color: #59595d;
+  color: var(--ws-secondary);
 }
 .ct-face .library-wave path {
   stroke-width: 1.8;
@@ -234,7 +258,7 @@
 }
 .ct-playbar {
   position: absolute;
-  inset: 14px 0 -2px var(--rail);
+  inset: calc(var(--ruler) - 7px) 0 -2px var(--rail);
   pointer-events: none;
   z-index: 2;
 }
@@ -292,7 +316,7 @@
 .composition-tracks[data-edit] .ct-clip:not(:disabled):active {
   cursor: grabbing;
 }
-@container (width < 58px) {
+@container (width < 3.5em) {
   .ct-length {
     display: none;
   }

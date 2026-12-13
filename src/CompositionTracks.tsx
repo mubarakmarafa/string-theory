@@ -127,6 +127,12 @@ function markers(axis: Axis) {
   return Array.from({ length: Math.ceil(duration / step) }, (_, i) => i * step);
 }
 
+// Budget one tabular digit per character and half a digit per separator.
+// The label can disappear at a tight fit without moving its tick or the
+// pointer's time axis. Always reserve the end clock at the right edge.
+const clockWidth = (label: string) =>
+  label.length - (label.includes(".") ? 1 : 0.5);
+
 function Ruler({
   axis,
   seconds,
@@ -134,6 +140,7 @@ function Ruler({
 }: Pick<Props, "seconds" | "seek"> & { axis: Axis }) {
   const { duration, slots } = axis;
   const steps = markers(axis);
+  const end = preciseTime(duration);
   const fine = slots.length ? 0 : 5;
   function adjust(e: KeyboardEvent) {
     const step = e.shiftKey ? 1 : 0.1;
@@ -165,15 +172,30 @@ function Ruler({
     >
       {steps.map((t, i) => {
         const position = fractionAt(axis, t);
-        const next = steps[i + 1] ?? t + (steps[1] || duration);
+        const next =
+          steps[i + 1] ??
+          (slots.length ? duration : t + (steps[1] || duration));
+        const width = slots.length
+          ? fractionAt(axis, next) - position
+          : (next - t) / duration;
+        const label = preciseTime(t);
         return (
           <span
             key={i}
             className="ct-tick"
-            style={{ left: pct(position), width: pct((next - t) / duration) }}
+            style={{ left: pct(position), width: pct(width) }}
             aria-hidden
           >
-            {position < 0.91 && <span>{preciseTime(t)}</span>}
+            <span
+              style={
+                {
+                  "--clock": clockWidth(label) + "ch",
+                  "--room": `min(${100 * width}cqi, ${100 * (1 - position)}cqi - ${clockWidth(end)}ch)`,
+                } as CSSProperties
+              }
+            >
+              {label}
+            </span>
             {Array.from({ length: fine ? fine - 1 : 0 }, (_, j) => (
               <i key={j} style={{ left: pct((j + 1) / fine) }} />
             ))}
@@ -182,7 +204,7 @@ function Ruler({
       })}
       {!!duration && (
         <span className="ct-end" aria-hidden>
-          {preciseTime(duration)}
+          {end}
         </span>
       )}
     </div>
