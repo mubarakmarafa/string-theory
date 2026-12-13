@@ -295,6 +295,9 @@ test("the timing tool applies a precise pause and rejects an empty window withou
     );
   const result = await apply(1.25);
   assert.equal(result.board.shots[0].voiceDelay, 1.25);
+  assert.equal(result.review, true);
+  assert.match(result.report, /Only 2.75s available/);
+  assert.equal((await apply(0.05)).review, false);
   assert.equal(
     validScene({ board: result.board, marks: [], speech: [] }),
     true,

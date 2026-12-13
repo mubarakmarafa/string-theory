@@ -82,6 +82,7 @@ export function inspectorView(scene, id) {
             voice: l.voice,
             section: l.section,
             usedBy: l.usedBy,
+            readSeconds: l.readSeconds,
             readWindows: l.readWindows,
           },
     );

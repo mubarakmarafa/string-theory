@@ -24,7 +24,12 @@ import {
   archivedTrack,
 } from "./tracks.mjs";
 import { initialDuck } from "./mixSpec.mjs";
-import { program, cutTiming, shotDuration } from "./timing.mjs";
+import {
+  program,
+  cutTiming,
+  shotDuration,
+  placementProblem,
+} from "./timing.mjs";
 import {
   centerSections,
   copyPage,
@@ -710,11 +715,9 @@ function compose(
 // Creating a fifth read is useful even when all four shots have a voice.
 // Keep it available and tell the editor how to choose a replacement.
 export function voiceHint(board: Board, ids: string[]) {
-  if (
-    board.workspace ||
-    !ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id))
-  )
-    return;
+  if (board.workspace) return;
+  if (!ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id)))
+    return placementProblem(board, ids);
   return track(board, "voice")?.items.length
     ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
     : "That take is in scratch. Add a shot or a cut to give it a place to play.";

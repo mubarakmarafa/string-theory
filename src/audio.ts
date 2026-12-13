@@ -8,7 +8,7 @@ import {
 } from "./model";
 import { composition, soloMusic, type Resolve } from "./composition";
 import { speechIntervals, type ReadInterval } from "./music";
-import { measuredRead } from "./timing.mjs";
+import { measuredRead, preparedSeconds } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
@@ -82,7 +82,11 @@ async function loadTake(text: string, voice: number): Promise<Take> {
       };
       probe.src = url;
     });
-    return { source, duration };
+    // Some browsers count the MP3 encoder padding as part of the line.
+    // The prepared takes have exact decoded lengths. New speech uses the
+    // measured media duration until there is a recording to compare.
+    const decoded = preparedSeconds({ text, voice });
+    return { source, duration: decoded ?? duration };
   } finally {
     if (source instanceof Blob) URL.revokeObjectURL(url);
   }

@@ -58,7 +58,7 @@ function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
 // playback, so two linked compositions can both have a "shot1" or "line1".
 export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
   const pictures: Picture[] = [];
-  const voices: (Span & { line: Line; scope?: string })[] = [];
+  const voices: (Span & { line: Line; scope?: string; delay?: number })[] = [];
   const beds: Bed[] = [];
   const layers: Layer[] = [];
   const path = new Set<string>();
@@ -110,6 +110,7 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
         if (line)
           voices.push({
             start: origin + read.start,
+            ...(read.delay && { delay: read.delay }),
             end: origin + read.end,
             line,
             scope,

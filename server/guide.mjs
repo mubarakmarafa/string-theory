@@ -25,6 +25,10 @@ export function guide(input, tools) {
     ].join(" ");
   const { inspector, marks, speech } = input;
   const notes = [direction, studio, help];
+  if (has("place_read") || has("place"))
+    notes.push(
+      "For timing, readSeconds is the recorded length after trim and pace. Leave that much time after any delay. A read can cross cuts until its finish picture or the next voice.",
+    );
   if (input.history) notes.push(historyGuide);
   if (input.written)
     notes.push(

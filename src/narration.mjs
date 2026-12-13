@@ -70,7 +70,7 @@ export function placeRead(board, target, first, through = null, delay = null) {
     return ask(
       "That pause uses up the read. Start earlier or choose a longer range.",
     );
-  const offset = +(window.start - cues[from].start).toFixed(2);
+  const offset = +(window.start - cues[from].start).toFixed(3);
   const where =
     through && through !== first ? " through " + at.get(through).name : "";
   return {

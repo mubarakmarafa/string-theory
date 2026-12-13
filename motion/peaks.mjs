@@ -27,12 +27,14 @@ function decode(file) {
 }
 
 const takes = {};
+const seconds = {};
 for (const name of readdirSync("public").sort((a, b) =>
   a.localeCompare(b, "en", { numeric: true }),
 )) {
   const match = /^take-(\d+-\d+)\.mp3$/.exec(name);
   if (!match) continue;
   const samples = decode(name);
+  seconds[match[1]] = +(samples.length / rate).toFixed(4);
   const peaks = Array.from({ length: 62 }, (_, i) => {
     const part = samples.subarray(
       (i * samples.length) / 62,
@@ -60,5 +62,6 @@ const tracks = trackNames.map((name, i) => {
   const max = Math.max(...peaks) || 1;
   return peaks.map((p) => Math.round((100 * p) / max));
 });
+writeFileSync("src/take-seconds.json", JSON.stringify(seconds) + "\n");
 writeFileSync("src/peaks.json", JSON.stringify(takes) + "\n");
 writeFileSync("src/music-peaks.json", JSON.stringify(tracks) + "\n");

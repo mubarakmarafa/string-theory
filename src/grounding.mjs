@@ -1,4 +1,10 @@
-import { cutTiming, shotDuration, program, voiceWindows } from "./timing.mjs";
+import {
+  cutTiming,
+  shotDuration,
+  program,
+  voiceWindows,
+  preparedSeconds,
+} from "./timing.mjs";
 
 import {
   cast,
@@ -75,6 +81,10 @@ export function neighbors(layout, id) {
 }
 
 const seconds = (n) => Math.round(n * 1000) / 1000;
+function readLength(line) {
+  const length = preparedSeconds(line);
+  return length === undefined ? undefined : seconds(length);
+}
 
 // The player knows whether speech is still audible. Derive the actual
 // line ID from the clock so a playhead cannot invent another target.
@@ -227,6 +237,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       },
       text: line.text,
       voice: cast[line.voice],
+      readSeconds: readLength(line),
       usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
       ...(board.sections && {
         readWindows: windows

@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { campaign } from "../src/campaign.ts";
 import { composition } from "../src/composition.ts";
-import { program, voiceWindows } from "../src/timing.mjs";
+import {
+  program,
+  voiceWindows,
+  preparedSeconds,
+  measuredRead,
+} from "../src/timing.mjs";
 import { readBoard, visibleCards } from "../src/grounding.mjs";
 import {
   pictures,
@@ -146,6 +151,7 @@ function finish() {
   const input = structuredClone(pages);
   const proposal = place(pages.film.board, ending);
   const result = author(pages, "film", proposal.authoring, []);
+  assert.equal(result.hint, undefined);
   assert.deepEqual(pages, input);
   return refresh({ ...pages, film: result.page });
 }
@@ -172,7 +178,35 @@ test("a request to finish a rough cut preserves intentional silence and names th
     voiceWindows(board).map((w) => w.start),
     [0.5, 3.75, 14.55, 18.91, 24.47],
   );
+  for (const cue of composition(board).voices) {
+    const length = preparedSeconds(cue.line);
+    assert.ok(length > 0);
+    const played = measuredRead(cue, length);
+    assert.ok(played.end <= cue.end);
+  }
   checkLayout(pages.film);
+});
+
+test("a recorded journal entry can miss by a fraction of a second", () => {
+  const pages = campaign();
+  const { board } = pages.film;
+  const entry = board.lines[2];
+  assert.equal(readBoard(board).lines[2].readSeconds, 4.04);
+  assert.equal(preparedSeconds({ ...entry, voice: 2 }), 3.85);
+  assert.equal(
+    preparedSeconds({ ...entry, sound: { start: 0.04, rate: 1.25 } }),
+    3.2,
+  );
+  assert.equal(
+    preparedSeconds({ ...entry, text: "Another Sunday." }),
+    undefined,
+  );
+  board.shots[5].duration = 3;
+  const result = author(pages, "film", place(board, ending).authoring, []);
+  assert.match(result.hint, /Sunday needs 4.04s. Only 3.95s available/);
+  assert.match(result.hint, /Delay to 1.46s/);
+  assert.equal(result.page.board.shots[4].voiceDelay, 1.55);
+  assert.equal(board.shots[4].voiceDelay, undefined);
 });
 
 test("a disputed picture or an out-of-scope read cannot leave a half-finished edit", () => {

@@ -1,5 +1,10 @@
 import type { Board } from "./model";
-import { program, voiceWindows } from "./timing.mjs";
+import {
+  program,
+  voiceWindows,
+  preparedSeconds,
+  readProblem,
+} from "./timing.mjs";
 import { maxVoiceDelay, placeRead } from "./narration.mjs";
 import { Photo } from "./Photo";
 
@@ -67,6 +72,9 @@ export function ReadTiming({
       </div>
     );
   }
+  const line = board.lines.find((l) => l.id === id);
+  const length = preparedSeconds(line);
+  const problem = active && readProblem({ ...active, line }, length);
   const options = items.filter((_, i) => pictures[i]);
   const end = active && anchor?.voiceEnd ? cues[active.stop].id : "";
   const limit = active
@@ -154,17 +162,25 @@ export function ReadTiming({
               );
             })}
           </div>
-          <p className="quote">
-            {!!anchor.voiceDelay &&
-              "Starts at " + +active.start.toFixed(2) + "s. "}
-            {+(active.end - active.start).toFixed(2)}s available
-            {active.stop > active.index
-              ? " across " + (active.stop - active.index + 1) + " shots"
-              : ""}
-            .{" "}
-            {end
-              ? "The read must finish within this range."
-              : "The voice can continue until the next read or the end of this sequence."}
+          <p className="quote" aria-live="polite">
+            {problem ? (
+              <strong>{problem}</strong>
+            ) : (
+              <>
+                {!!anchor.voiceDelay &&
+                  "Starts at " + +active.start.toFixed(3) + "s. "}
+                {+(active.end - active.start).toFixed(3)}s available
+                {active.stop > active.index
+                  ? " across " + (active.stop - active.index + 1) + " shots"
+                  : ""}
+                .{" "}
+                {length !== undefined
+                  ? "The recording takes " + +length.toFixed(3) + "s."
+                  : end
+                    ? "The read must finish within this range."
+                    : "The voice can continue until the next read or the end of this sequence."}
+              </>
+            )}
           </p>
         </>
       )}

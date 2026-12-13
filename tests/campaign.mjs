@@ -124,7 +124,11 @@ try {
   await edit("line1");
   const delay = dialog.getByLabel("Delay (seconds)");
   assert.equal(await delay.inputValue(), "0.5");
+  await delay.fill("0.9");
+  await dialog.getByText(/Only 2.85s available.*Delay to 0.65s/).waitFor();
+  await snap("sisters-too-late");
   await delay.fill("0.35");
+  await dialog.getByText(/recording takes 3.095s/).waitFor();
   await dialog.getByText(/Starts at 0.35s/).waitFor();
   await snap("sisters-pause");
   await button("Done", dialog).click();
