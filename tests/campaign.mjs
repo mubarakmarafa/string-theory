@@ -74,9 +74,9 @@ try {
   await workspaceReady(page);
   const title = page.locator(".trail .title");
   assert.equal(await title.textContent(), "Alder Ring");
-  await snap("alder-board");
-  await button("Play One more chair").click();
-  for (const id of [4, 5, 6, 7]) {
+  await snap("sisters-board");
+  await button("Play Ten more minutes").click();
+  for (const id of [15, 6, 16, 8]) {
     await page.waitForFunction((i) => {
       const v = document.querySelector(
         '[data-ref="film"] video[data-clip="/clip-' + i + '.webm"]',
@@ -84,25 +84,26 @@ try {
       return v?.readyState >= 2 && !v.paused && v.currentTime > 1.6;
     }, id);
   }
-  await button("Play One more chair").waitFor();
+  await button("Play Ten more minutes").waitFor();
   const { cues, takes } = await page.evaluate(() => ({
     cues: window.cues,
     takes: window.takes,
   }));
-  assert.deepEqual(takes, ["/take-2-4.mp3", "/take-0-5.mp3"]);
+  assert.deepEqual(takes, ["/take-2-8.mp3", "/take-0-9.mp3"]);
   const ordered = cues
     .filter(([at]) => Number.isFinite(at))
     .sort((a, b) => a[0] - b[0]);
   assert.equal(ordered.length, 3);
   assert.deepEqual(
     ordered.map(([at]) => Math.round((at - ordered[0][0]) * 100) / 100),
-    [0, 8.62, 9.32],
+    [0, 4.72, 6.84],
   );
   assert.ok(
     ordered[0][1] >= 29.9 &&
       ordered[1][1] > 0.28 &&
       ordered[1][1] < 0.4 &&
-      ordered[2][1] > 1.3,
+      ordered[2][1] > 3.4 &&
+      ordered[2][1] < 3.6,
   );
   for (const id of ["asset2", "asset3"]) {
     const play = page.locator('[data-card="' + id + '"] .asset-play');
@@ -119,10 +120,28 @@ try {
   await card("asset1").dblclick();
   await page.locator("[data-section=shots]").waitFor();
   await idle();
-  await snap("alder-rough");
+  await snap("sisters-rough");
+  await edit("line1");
+  const delay = dialog.getByLabel("Delay (seconds)");
+  assert.equal(await delay.inputValue(), "0.5");
+  await delay.fill("0.35");
+  await dialog.getByText(/Starts at 0.35s/).waitFor();
+  await snap("sisters-pause");
+  await button("Done", dialog).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.equal((await saved()).film.board.shots[0].voiceDelay, 0.35);
+  await key("Meta+z");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(localStorage.getItem("studio.workspace.recent")).film.board
+        .shots[0].voiceDelay === 0.5,
+  );
+  console.log(
+    "Delayed the entrance without trimming the line, then restored the original pause.",
+  );
   await edit("graphic1");
   await button("Add to Graphics", dialog).waitFor();
-  await snap("alder-wordmark");
+  await snap("sisters-wordmark");
   await button("Add to Graphics", dialog).click();
   await button("Done", dialog).click();
   await dialog.waitFor({ state: "detached" });
@@ -132,27 +151,27 @@ try {
     ["graphic1"],
   );
   await edit("graphic2");
-  await button("Over The hug", dialog).click();
+  await button("Over Press and hold", dialog).click();
   await button("Add to Graphics", dialog).click();
   await button("Done", dialog).click();
   await dialog.waitFor({ state: "detached" });
   assert.deepEqual((await saved()).film.board.graphics[1].over, ["shot2"]);
   await edit("music3");
-  await dialog.getByLabel("Start at (seconds)").fill("9.1");
+  await dialog.getByLabel("Start at (seconds)").fill("7.05");
   await button("Play cue alone", dialog).click();
   await page.waitForFunction(() =>
     document.querySelector(".cue-wave .mix-now"),
   );
   await button("Done", dialog).click();
   await dialog.waitFor({ state: "detached" });
-  assert.equal((await saved()).film.board.music[2].at, 9.1);
+  assert.equal((await saved()).film.board.music[2].at, 7.05);
   console.log(
     "Two loose layers entered Graphics, and an adjusted sound auditioned from its first frame.",
   );
   await tune("Reset to blank");
   await button("New asset").first().waitFor();
   assert.equal(await page.locator(".surface [data-id]").count(), 0);
-  await snap("alder-blank");
+  await snap("sisters-blank");
   await button("Add to board").click();
   const chooser = page.waitForEvent("filechooser");
   await button("Image").click();
@@ -183,7 +202,7 @@ try {
   );
 } catch (error) {
   console.log("Browser errors", problems);
-  await snap("alder-failure");
+  await snap("sisters-failure");
   throw error;
 } finally {
   await browser.close();
