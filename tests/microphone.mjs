@@ -2,19 +2,22 @@ import { boardReady, solaURL } from "./board-ready.mjs";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-if (!process.env.TEST_WAV)
-  throw Error("Set TEST_WAV to a spoken direction for a deeper voice.");
+
+// Supplying a recording keeps the end-to-end speech check available.
+// The ordinary run uses a synthetic mic and never connects to a provider.
+const wav = process.env.TEST_WAV;
 const browser = await chromium.launch({
   channel: "chromium",
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
-    "--use-file-for-fake-audio-capture=" + process.env.TEST_WAV,
+    ...(wav ? ["--use-file-for-fake-audio-capture=" + wav] : []),
   ],
 });
 const page = await browser.newPage({
   permissions: ["microphone"],
   viewport: { width: 1440, height: 900 },
+  serviceWorkers: "block",
 });
 const shoot = async (name) => {
   if (!process.env.SCREENSHOTS) return;
@@ -23,92 +26,226 @@ const shoot = async (name) => {
     path: process.env.SCREENSHOTS + "/" + name + ".png",
   });
 };
-let uploads = 0,
-  audioFrames = 0;
-page.on("websocket", (socket) => {
-  socket.on("framereceived", ({ payload }) => {
-    try {
-      const event = JSON.parse(payload);
-      if (event.type === "response.output_audio.delta") audioFrames++;
-      if (event.message_type && !event.message_type.includes("partial"))
-        console.log(event.message_type);
-      if (event.type === "error")
-        console.log("Voice session error", event.error?.code);
-    } catch {}
-  });
-});
-let directs = 0;
-page.on("pageerror", (e) => console.error(e.message));
+const direction = "Use a deeper voice on this line.";
+const actions = [],
+  plans = [],
+  errors = [];
+const count = (name) => actions.filter((action) => action === name).length;
+page.on("pageerror", (e) => errors.push(e.message));
 page.on("request", (req) => {
-  if (
-    req.url().endsWith("/api/studio") &&
-    req.postDataJSON()?.action === "listen"
-  )
-    uploads++;
-  if (
-    req.url().endsWith("/api/studio") &&
-    req.postDataJSON()?.action === "direct"
-  ) {
-    directs++;
-    console.log(JSON.stringify(req.postDataJSON().speech));
-  }
+  if (!req.url().endsWith("/api/studio")) return;
+  const body = req.postDataJSON();
+  actions.push(body.action);
+  if (body.action === "direct") plans.push(body);
 });
+const press = (key) => page.keyboard.press(key);
+const button = (name) =>
+  page.locator(".dock").getByRole("button", { name, exact: true });
+const idle = page.locator(".dock.idle");
+const recording = page.locator(".dock.plan .recording");
+const line = page.locator('.composition-tracks [data-id="line2"]');
+const allStopped = () =>
+  page.waitForFunction(() =>
+    window.captureTest.tracks.every((track) => track.readyState === "ended"),
+  );
+async function selectLine() {
+  if ((await line.getAttribute("aria-pressed")) !== "true") await line.click();
+  await page.mouse.move(45, 130);
+  await page
+    .locator('.composition-tracks [data-id="line2"][aria-pressed="true"]')
+    .waitFor();
+}
+
+async function mockSpeech() {
+  await page.addInitScript(() => {
+    const probe = (window.captureTest = { tracks: [] });
+    const media = navigator.mediaDevices;
+    const acquire = media.getUserMedia.bind(media);
+    media.getUserMedia = async (options) => {
+      if (probe.denied) throw new DOMException("Denied", "NotAllowedError");
+      const stream = await acquire(options);
+      probe.tracks.push(...stream.getAudioTracks());
+      if (probe.delay)
+        await new Promise((resolve) => {
+          probe.grant = resolve;
+        });
+      return stream;
+    };
+  });
+  const url = "wss://example.invalid/captions";
+  await page.routeWebSocket(url, (socket) => {
+    let heard = false;
+    const send = (message_type, fields) =>
+      socket.send(JSON.stringify({ message_type, ...fields }));
+    socket.onMessage((raw) => {
+      const frame = JSON.parse(raw);
+      if (!heard && frame.audio_base_64) {
+        heard = true;
+        send("partial_transcript", { text: direction });
+      }
+      if (frame.commit) {
+        send("committed_transcript", { text: direction });
+        send("committed_transcript_with_timestamps", {
+          words: [{ text: direction, start: 0 }],
+        });
+      }
+    });
+    send("session_started");
+  });
+  await page.route("**/api/**", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "status")
+      return route.fulfill({ json: { access: "open" } });
+    if (body.action === "captionSession")
+      return route.fulfill({ json: { url } });
+    if (body.action === "direct") {
+      const board = body.board;
+      const line = board.lines.find((l) => l.id === "line2");
+      const changed = line.voice === 1 ? [] : [line.id];
+      line.voice = 1;
+      return route.fulfill({
+        json: {
+          board,
+          changed,
+          report: "Leo reads the second line.",
+          review: false,
+        },
+      });
+    }
+    errors.push("Unexpected action " + body.action);
+    return route.abort();
+  });
+}
+
+async function pendingPermission() {
+  for (const action of ["cancel", "release", "type"]) {
+    await page.evaluate(() => {
+      window.captureTest.delay = true;
+      window.captureTest.grant = undefined;
+    });
+    if (action === "release") await page.keyboard.down("/");
+    else await press("/");
+    await page.waitForFunction(
+      () => typeof window.captureTest.grant === "function",
+    );
+    if (action === "release") {
+      await page.waitForTimeout(360);
+      await page.keyboard.up("/");
+    } else if (action === "type") {
+      await press("t");
+      assert.equal(
+        await page.getByLabel("Write on the board").inputValue(),
+        "t",
+      );
+    } else await press("Escape");
+    if (action !== "type") await idle.waitFor();
+    await page.evaluate(() => {
+      window.captureTest.delay = false;
+      window.captureTest.grant();
+    });
+    await allStopped();
+    if (action === "type") await press("Escape");
+    await idle.waitFor();
+    assert.equal(count("captionSession"), 0);
+    assert.equal(plans.length, 0);
+  }
+  await page.evaluate(() => {
+    window.captureTest.denied = true;
+  });
+  await press("/");
+  await page.getByText(/Microphone unavailable/).waitFor();
+  await page.locator(".dock.plan").waitFor();
+  await press("t");
+  assert.equal(await page.getByLabel("Write on the board").inputValue(), "t");
+  await press("Escape");
+  await idle.waitFor();
+  await page.evaluate(() => {
+    window.captureTest.denied = false;
+  });
+}
+
 try {
+  if (!wav) await mockSpeech();
   await page.goto(solaURL);
   await boardReady(page);
-  if (process.env.DEMO_CODE) {
+  if (!wav) await pendingPermission();
+  await selectLine();
+  await press("/");
+  if (
+    wav &&
+    process.env.DEMO_CODE &&
+    (await page.locator(".unlock").isVisible())
+  ) {
     await page.locator(".unlock").click();
     await page.locator(".access input").fill(process.env.DEMO_CODE);
     await page.locator(".access input").press("Enter");
-    await page.waitForSelector(".unlock", { state: "hidden" });
+    await page.locator(".unlock").waitFor({ state: "hidden" });
   }
-  await page.locator('[data-id="line2"]').click();
-  await page.keyboard.press("v");
-  await page.waitForSelector(".recording");
-  await page
-    .locator(".tools .user-words")
-    .filter({ hasText: /deeper/i })
-    .waitFor({ timeout: 10000 });
+  await recording.waitFor();
+  const words = page
+    .locator(".dock .user-words")
+    .filter({ hasText: /deeper/i });
+  await words.waitFor({ timeout: 10000 });
   await shoot("listening");
-  await page.locator(".tools .live-reply").waitFor({ timeout: 12000 });
-  await page.waitForTimeout(1600);
-  console.log("Live reply", await page.locator(".live-reply").innerText());
-  assert.ok(audioFrames > 0);
-  await shoot("reply");
-  assert.equal(directs, 0);
-  await page.keyboard.press("v");
-  await page.locator(".tools .voice:enabled:not(.recording)").waitFor();
-  console.log("Plan", await page.locator(".hint").innerText());
+  assert.equal(plans.length, 0);
+  assert.equal(count("voiceSession"), 0);
+  assert.equal(count("speak"), 0);
+  await press("/");
+  await page.locator(".dock.done").waitFor();
+  assert.equal(plans.length, 1);
+  assert.match(plans[0].speech[0].text, /deeper/i);
+  assert.ok(plans[0].marks.some((m) => m.through.includes("line2")));
+  assert.equal(count("listen"), 0);
   await shoot("ready");
-  assert.equal(uploads, 0);
-  assert.equal(directs, 0);
-  const reply = page.waitForResponse(
-    (r) =>
-      r.url().endsWith("/api/studio") &&
-      r.request().postDataJSON()?.action === "speak",
-  );
-  await page.keyboard.press("Enter");
-  const r = await reply;
-  console.log("Agent:", r.request().postDataJSON().text, r.status());
-  assert.equal(directs, 1);
-  assert.equal(r.status(), 200);
-  await page.waitForSelector(".pull", { timeout: 6000 });
-  await page.getByRole("button", { name: "History", exact: true }).click();
-  const turn = page.locator(".history-entry");
+  await button("Open Convo log").click();
+  const turn = page.locator(".history-entry").first();
   await turn.waitFor();
   assert.match(await turn.innerText(), /deeper/i);
   await turn.locator('[data-history-part="target"]').first().waitFor();
   await turn.locator('[data-history-part="reply"]').first().waitFor();
-  await page.waitForTimeout(480);
-  await shoot("speech-history");
-  await page.getByRole("button", { name: "Close history" }).click();
-  await page.waitForTimeout(480);
-  await page.locator('[data-id="line2"]').click();
-  await page.keyboard.press("Meta+i");
-  const inspector = page.locator("dialog");
+  await shoot("speech-log");
+  await page.getByRole("button", { name: "Close Convo log" }).click();
+  await selectLine();
+  await line.press("Space");
+  const inspector = page.locator("dialog[open]");
   assert.equal(
     await inspector.getByLabel("Voice", { exact: true }).inputValue(),
     "1",
+  );
+  await press("Escape");
+  await inspector.waitFor({ state: "hidden" });
+
+  if (!wav) {
+    // A held key commits exactly once, on release. Escape while held
+    // must prevent a stray keyup from submitting the next plan.
+    await selectLine();
+    await page.keyboard.down("/");
+    await words.waitFor();
+    await page.waitForTimeout(360);
+    assert.equal(plans.length, 1);
+    await page.keyboard.up("/");
+    await page.locator(".dock.done").waitFor();
+    assert.equal(plans.length, 2);
+    assert.equal(plans[1].speech[0].text, direction);
+    await button("Back to tools").click();
+    await page.keyboard.down("/");
+    await words.waitFor();
+    await page.waitForTimeout(360);
+    await press("Escape");
+    await page.keyboard.up("/");
+    await idle.waitFor();
+    await allStopped();
+    assert.equal(plans.length, 2);
+    assert.equal(count("captionSession"), 3);
+  }
+  assert.equal(count("voiceSession"), 0);
+  assert.equal(count("speak"), 0);
+  assert.equal(count("listen"), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    wav
+      ? "Live dictation passed"
+      : "Quiet dictation, permissions, tap and hold passed",
   );
 } finally {
   await browser.close();

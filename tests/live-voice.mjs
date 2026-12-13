@@ -125,7 +125,8 @@ async function check(width, height) {
       };
     }
   });
-  const plans = [];
+  const plans = [],
+    actions = [];
   await page.route("**/*", (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -134,6 +135,7 @@ async function check(width, height) {
     if (url.pathname !== "/api/studio") return route.abort();
     const body = request.postDataJSON();
     index.mockedActions.push(body.action);
+    actions.push(body);
     switch (body.action) {
       case "status":
         return route.fulfill({ json: { access: "open" } });
@@ -166,6 +168,7 @@ async function check(width, height) {
   });
 
   let voice, captions, context, voiceFrame, captionFrame;
+  const captured = new Set();
   let commits = 0;
   const commit = (text, start) => {
     captions("committed_transcript", { text });
@@ -191,7 +194,10 @@ async function check(width, height) {
       socket.onMessage((data) => {
         const event = JSON.parse(data);
         if (event.message_type !== "input_audio_chunk") return;
-        if (event.audio_base_64) captionFrame ||= event;
+        if (event.audio_base_64) {
+          captionFrame ||= event;
+          captured.add(event.audio_base_64);
+        }
         if (event.commit) {
           commits++;
           if (commits === 1) commit(question, 0);
@@ -203,66 +209,95 @@ async function check(width, height) {
   });
 
   const press = (key) => page.keyboard.press(key);
-  const words = page.locator(".tools .user-words");
-  const answer = page.locator(".tools .live-reply");
-  const recording = page.locator(".tools .recording");
+  const dock = page.locator(".dock");
+  const button = (name) => dock.getByRole("button", { name, exact: true });
+  const words = dock.locator(".user-words");
+  const answer = dock.locator(".live-reply");
+  const recording = dock.locator(".recording");
   const tracks = () =>
     page.evaluate(() => window.tracks.map((track) => track.readyState));
+  const count = (key) => actions.filter((a) => a.action === key).length;
   const unsent = () => {
     assert.equal(plans.length, 0);
-    assert.ok(!index.mockedActions.includes("listen"));
+    assert.equal(count("listen"), 0);
+    assert.equal(count("speak"), 0);
   };
-  async function start(animate = false) {
-    voiceFrame = captionFrame = context = undefined;
-    if (animate) await motion("listening", () => press("v"));
-    else await press("v");
-    await recording.waitFor();
-    await page.locator('.hint[data-targets="line2"][data-marks="1"]').waitFor();
-    // Wait for real worklet audio on both sockets before sending any captions.
+  async function until(check, description) {
     const deadline = Date.now() + 8000;
-    while (!(voiceFrame && captionFrame) && Date.now() < deadline)
-      await page.waitForTimeout(20);
-    assert.ok(voiceFrame && captionFrame, "No live microphone frames");
-    assert.equal(voiceFrame, captionFrame.audio_base_64);
-    assert.equal(Buffer.from(voiceFrame, "base64").length, 1920 * 2);
+    while (!check() && Date.now() < deadline) await page.waitForTimeout(20);
+    assert.ok(check(), description);
+  }
+  const line = page.locator('.composition-tracks [data-id="line2"]');
+  async function selectLine() {
+    if ((await line.getAttribute("aria-pressed")) !== "true")
+      await line.click();
+    await page.mouse.move(45, 130);
+    await page
+      .locator('.composition-tracks [data-id="line2"][aria-pressed="true"]')
+      .waitFor();
+  }
+  async function start(animate = false) {
+    captionFrame = undefined;
+    captured.clear();
+    if (animate) await motion("listening", () => press("/"));
+    else await press("/");
+    await recording.waitFor();
+    await until(() => captionFrame, "No live captions input");
+    assert.equal(
+      Buffer.from(captionFrame.audio_base_64, "base64").length,
+      1920 * 2,
+    );
     assert.equal(captionFrame.sample_rate, 24000);
-    const scene = JSON.parse(context.slice(context.indexOf("{")));
-    assert.ok(scene.lines.some((line) => line.id === "line2"));
-    assert.ok(scene.shots.some((shot) => shot.id === "shot3"));
-    assert.deepEqual(scene.focus, [{ id: "line2", name: "Line 2" }]);
-    assert.deepEqual(scene.gestures, [{ kind: "group", through: ["line2"] }]);
-    voice("input_audio_buffer.speech_started");
+    assert.equal(count("voiceSession"), 0);
+    assert.equal(await answer.isVisible(), false);
+    unsent();
   }
   await page.goto(host, { timeout: 60000 });
   await boardReady(page);
   await save("idle");
-  await page.locator('[data-id="line2"]').click();
-  await page.mouse.move(45, 130);
-  await page.locator('[data-id="line2"][aria-pressed="true"]').waitFor();
+  await selectLine();
   assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
   await save("selection");
 
-  // Stopping explicitly leaves a reviewable transcript without sending it.
+  // Mute preserves the words for review without committing an edit.
   await start();
   captions("partial_transcript", { text: "Can we change" });
   await words.filter({ hasText: "Can we change" }).waitFor();
-  await press("v");
+  await button("Mute microphone").click();
   await recording.waitFor({ state: "hidden" });
-  await page.locator(".dock").getByText(question, { exact: true }).waitFor();
+  await words.filter({ hasText: question }).waitFor();
+  await button("Turn on microphone").waitFor();
   assert.deepEqual(await tracks(), ["ended"]);
   assert.equal(commits, 1);
   unsent();
   await save("ready");
   await press("Escape");
-  await page.locator(".pull").waitFor();
-  await page.locator('[data-id="line2"]').click();
-  await page.mouse.move(45, 130);
-  await press("s");
-  await page.locator('.hint[data-targets="line2"]').waitFor();
-  await save("planning");
-
+  await page.locator(".dock.idle").waitFor();
+  await selectLine();
   await start(true);
   await save("listening");
+
+  // The same mic stays open when the user explicitly asks for a conversation.
+  await button("Start call").click();
+  await button("End call").waitFor();
+  await until(
+    () => context && voiceFrame && captured.has(voiceFrame),
+    "Missing shared call audio or context",
+  );
+  assert.equal(count("voiceSession"), 1);
+  assert.equal(count("captionSession"), 2);
+  assert.equal(actions.find((a) => a.action === "voiceSession").voice, 0);
+  assert.equal(Buffer.from(voiceFrame, "base64").length, 1920 * 2);
+  const scene = () => JSON.parse(context.slice(context.indexOf("{")));
+  assert.ok(scene().lines.some((line) => line.id === "line2"));
+  assert.ok(scene().shots.some((shot) => shot.id === "shot3"));
+  assert.deepEqual(
+    scene().focus.map((f) => f.id),
+    ["line2"],
+  );
+  assert.deepEqual(scene().gestures, [{ kind: "group", through: ["line2"] }]);
+  await save("call");
+  voice("input_audio_buffer.speech_started");
   captions("partial_transcript", { text: "Can we change" });
   await words.filter({ hasText: "Can we change" }).waitFor();
   assert.ok(await recording.isVisible());
@@ -282,7 +317,7 @@ async function check(width, height) {
   });
   await answer.filter({ hasText: reply }).waitFor();
   await page.waitForFunction(() => window.playback.includes("start"));
-  assert.equal(await words.innerText(), question);
+  assert.ok((await words.innerText()).includes(question));
   await save("reply");
   unsent();
 
@@ -301,6 +336,29 @@ async function check(width, height) {
     "start",
     "stop",
   ]);
+  // Reconsider the target while talking. A gesture updates the current call
+  // without a new microphone or a new voice session.
+  const shot = await page
+    .locator('.composition-tracks [data-id="shot3"]')
+    .boundingBox();
+  const toggle = async () => {
+    await page.keyboard.down("Shift");
+    await page.mouse.click(shot.x + shot.width / 2, shot.y + shot.height / 2);
+    await page.keyboard.up("Shift");
+    await page.mouse.move(45, 130);
+  };
+  await toggle();
+  await until(
+    () => scene().focus.some((f) => f.id === "shot3"),
+    "The speaker never saw the added picture",
+  );
+  await toggle();
+  await until(
+    () => scene().focus?.length === 1 && scene().focus[0].id === "line2",
+    "The speaker kept a removed picture",
+  );
+  assert.equal(count("voiceSession"), 1);
+  assert.equal(count("captionSession"), 2);
   captions("partial_transcript", { text: followUp.slice(0, -12) });
   await words.filter({ hasText: "including the timing" }).waitFor();
   await save("long");
@@ -323,7 +381,13 @@ async function check(width, height) {
     [["line2"]],
   );
   assert.deepEqual(marks[0].speech, [transcript]);
-  assert.ok(!index.mockedActions.includes("listen"));
+  assert.equal(count("listen"), 0);
+  await until(
+    () => count("speak") === 1,
+    "No confirmation for the explicit call",
+  );
+  assert.equal(actions.find((a) => a.action === "speak").voice, 0);
+  await save("review");
   assert.deepEqual(index.errors, []);
   await page.close();
   console.log("Live voice passed at", width, "x", height);

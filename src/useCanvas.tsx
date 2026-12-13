@@ -670,7 +670,8 @@ export function useCanvas({
     canvas: {
       view,
       layout: preview?.kind === "move" ? preview.layout : layout,
-      picked: enabled ? picked : [],
+      // A reply can restore its subject while the receipt still owns input.
+      picked,
       pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
       lift: preview?.kind === "move" ? preview : undefined,

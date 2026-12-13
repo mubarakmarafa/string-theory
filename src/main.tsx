@@ -1201,6 +1201,8 @@ function Studio({
       if (lastTurn.current)
         lastTurn.current = { ...lastTurn.current, status: "applied" };
     }
+    if (saved.current?.created)
+      canvas.restoreSelection([saved.current.created]);
     reset();
   }
   function pullBack(keep = true) {
@@ -1595,6 +1597,11 @@ function Studio({
       }
       if (result.answer || result.undo) {
         if (result.undo) undo();
+        else if (
+          submitted.length === 1 &&
+          ["point", "group"].includes(submitted[0].kind)
+        )
+          canvas.restoreSelection(submitted[0].through);
         result.changed = [];
         result.board = board;
       } else if (
