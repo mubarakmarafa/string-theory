@@ -26,7 +26,7 @@ Hover over **Set aside** to see which read will come along. I tried putting one 
 
 ![A seven-second shot and its read set aside while the shorter edit remains playable](workspace/aside.png)
 
-While I was dragging a shot back in, the picture in my hand covered the very line I was aiming for. I made the other cards slide apart to show the proposed slot. The clock previews the change. **Esc** cancels the drag.
+While I was dragging a shot back in, the picture in my hand covered the very line I was aiming for. I made the other cards slide apart to show the proposed slot. That exposed a different problem. Moving the pointer six pixels across a slot boundary could make the shot jump over two hundred. Now the opening moves independently, and the picture stays under the exact spot where I picked it up. The clock previews the change. **Esc** cancels the drag.
 
 ![A lifted shot and a numbered space between two pictures for the drop](workspace/insert.png)
 
