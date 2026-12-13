@@ -133,3 +133,49 @@ test("an added music section participates in the same placement geometry", () =>
   const start = slot(music, 0);
   assert.ok(start.y > sectionBox(track(page.board, "voice")).y);
 });
+
+test("an exclusive read leaves and returns with its shot without activating unrelated lines", () => {
+  const page = setup();
+  const out = place(page, ["shot2"]);
+  assert.deepEqual(track(out.board, "voice").items, [
+    "line1",
+    "line3",
+    "line4",
+  ]);
+  assert.ok(out.layout.line2);
+  const back = place(out, ["shot2"], { kind: "shots", index: 1 });
+  assert.deepEqual(
+    track(back.board, "voice").items,
+    track(page.board, "voice").items,
+  );
+  assert.equal(back.layout.line2, undefined);
+  const withoutVoice = place(place(page, ["line3"]), ["shot3"]);
+  const silent = place(withoutVoice, ["shot3"], { kind: "shots", index: 2 });
+  assert.ok(silent.layout.line3);
+  assert.equal(sectionOf(silent.board, "line3"), undefined);
+});
+
+test("replacing a read keeps an editable alternate, and a shared take stays in the mix", () => {
+  const page = setup();
+  const edited = structuredClone(page);
+  edited.board.shots[0].line = "line2";
+  const next = reconcile(edited, page.board);
+  assert.ok(next.layout.line1);
+  assert.equal(sectionOf(next.board, "line1"), undefined);
+  const out = place(next, ["shot1"]);
+  assert.equal(sectionOf(out.board, "line2").kind, "voice");
+});
+
+test("an explicit voice drop replaces the read in that slot and preserves the old one outside", () => {
+  const page = setup();
+  page.board.lines.push({ ...page.board.lines[0], id: "line5" });
+  const replaced = place(page, ["line5"], { kind: "voice", index: 2 });
+  assert.equal(replaced.board.shots[2].line, "line5");
+  assert.deepEqual(track(replaced.board, "voice").items, [
+    "line1",
+    "line2",
+    "line5",
+    "line4",
+  ]);
+  assert.ok(replaced.layout.line3);
+});

@@ -47,7 +47,12 @@ async function scratchPair() {
   const [x, y] = await center("shot2");
   await drag([x, y], [x, row.y - (await rect("shot2")).height]);
   await card("shot2").click();
-  assert.equal(await page.locator(".loose").count(), 2);
+  assert.deepEqual(
+    await page
+      .locator(".loose")
+      .evaluateAll((els) => els.map((e) => e.dataset.card).sort()),
+    ["line2", "line3", "shot2", "shot3"],
+  );
   close((await rect("shot2")).y, (await rect("shot3")).y);
 }
 const link = page.locator(".field-link");
@@ -133,7 +138,7 @@ try {
   await page.getByLabel("Zoom out").click();
   await moveSection("shots", -42, -86);
   const from = await rect("shot2");
-  await moveSection("voice", 42, 46);
+  await moveSection("voice", 144, 46);
   const to = await rect("line3");
   const tune = page.getByRole("button", { name: "Tune", exact: true });
   await tune.click();
@@ -162,13 +167,18 @@ try {
   await page.waitForSelector(".strand[data-returning]", { state: "detached" });
   await link.waitFor();
   const previous = await link.boundingBox();
-  await moveSection("voice", -51, -35);
+  await moveSection("voice", -110, -35);
   await wait(160);
-  assert.ok((await link.boundingBox()).width < previous.width - 38);
+  // The displaced read moves aside and the assigned one now occupies
+  // the same column as the shot. Its vertical link follows their overlap.
+  const after = await link.boundingBox();
+  close(after.x, previous.x - 55);
+  close(after.height, previous.height - 35);
   assert.ok((await dotCount()) > 35);
   await show("arranged");
   await key("Meta+z");
-  close((await link.boundingBox()).width, previous.width);
+  close((await link.boundingBox()).x, previous.x);
+  close((await link.boundingBox()).height, previous.height);
   await key("Meta+z");
   await link.waitFor({ state: "detached" });
   close((await rect("line3")).x, to.x);

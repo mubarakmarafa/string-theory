@@ -8,7 +8,14 @@ import {
 import type { Layout } from "./useCanvas";
 import type { Rect } from "./align";
 
-export type Page = { board: Board; layout: Layout; description: string };
+export type Page = {
+  board: Board;
+  layout: Layout;
+  description: string;
+  // An exclusive read set aside with a picture can travel back with it.
+  // Moving a read out by hand does not opt into that behavior.
+  parked?: Record<string, string>;
+};
 export type Drop = { kind: SectionKind; index: number };
 export const names = { shots: "Shots", voice: "Voiceover", music: "Music" };
 export const width = 270,
@@ -264,6 +271,7 @@ export function copyPage(page: Page): Page {
       music: b.music?.slice(),
     },
     layout: { ...page.layout },
+    parked: { ...page.parked },
   };
 }
 
@@ -301,6 +309,42 @@ function pair(board: Board, edited: SectionKind, inserted: string[]) {
   }
 }
 
+// A narration in the section should be audible. When its last picture
+// leaves or is given a new read, set the displaced line aside for reuse.
+// Boards created for voice alone play every line in section order.
+function setAsideUnused(page: Page, before: Board) {
+  const { board } = page;
+  const voice = track(board, "voice");
+  if (!voice?.items.length) return;
+  const playing = voiceSlots(board);
+  const previous = voiceSlots(before);
+  const pictures = !!track(board, "shots")?.items.length;
+  const old = new Set(previous.map((s) => s.line));
+  const unused = voice.items.filter(
+    (id) => (pictures || old.has(id)) && !playing.some((s) => s.line === id),
+  );
+  if (!unused.length) return;
+  const slots = positions(page);
+  voice.items = voice.items.filter((id) => !unused.includes(id));
+  for (const id of unused) {
+    for (const shot of previous) {
+      if (shot.line !== id || playing.some((p) => p.id === shot.id)) continue;
+      const source = [...board.shots, ...board.cuts].find(
+        (p) => p.id === shot.id,
+      );
+      if (source?.line === id) (page.parked ??= {})[shot.id] = id;
+    }
+    const { x, y } = slots[id];
+    floatCard(page, id, { x: x + width / 2, y: y + heights.voice / 2 });
+  }
+}
+
+function bringBack(page: Page, id: string, index: number) {
+  const voice = addTrack(page.board, "voice");
+  if (!voice.items.includes(id)) voice.items.splice(index, 0, id);
+  delete page.layout[id];
+}
+
 // Only a deliberate drop or an explicit section action changes membership.
 // Source clips, draft controls and the other boards stay intact.
 export function place(
@@ -328,6 +372,16 @@ export function place(
   if (target) {
     target.items.splice(index, 0, ...ids);
     for (const id of ids) delete next.layout[id];
+    if (target.kind === "shots") {
+      const slots = voiceSlots(board);
+      for (const [i, shot] of slots.entries()) {
+        const read = next.parked?.[shot.id];
+        if (!read) continue;
+        if (read === shot.line && board.lines.some((l) => l.id === read))
+          bringBack(next, read, i);
+        delete next.parked![shot.id];
+      }
+    }
     if (target.kind !== "music") pair(board, target.kind, ids);
   } else {
     for (const id of ids) {
@@ -341,6 +395,7 @@ export function place(
         );
     }
   }
+  setAsideUnused(next, page.board);
   reflow(next);
   return next;
 }
@@ -374,7 +429,9 @@ export function reconcile(page: Page, before: Board): Page {
     if (!ids.has(k)) delete next.layout[k];
   for (const s of board.sections ?? [])
     s.items = s.items.filter((id) => ids.has(id));
-  for (const s of voiceSlots(board)) {
+  for (const [id, line] of Object.entries(next.parked ?? {}))
+    if (!ids.has(id) || !ids.has(line)) delete next.parked![id];
+  for (const [i, s] of voiceSlots(board).entries()) {
     const prior = [...before.shots, ...before.cuts].find((c) => c.id === s.id);
     if (
       s.line &&
@@ -382,8 +439,9 @@ export function reconcile(page: Page, before: Board): Page {
       prior?.line !== s.line &&
       !sectionOf(board, s.line)
     )
-      addTrack(board, "voice").items.push(s.line);
+      bringBack(next, s.line, i);
   }
+  setAsideUnused(next, before);
   for (const id of ids)
     if (!sectionOf(board, id) && !next.layout[id]) floatCard(next, id);
   reflow(next);
