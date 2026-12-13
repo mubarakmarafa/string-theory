@@ -31,6 +31,7 @@ export const pictures = [
   },
   {
     name: "One more chair",
+    archived: true,
     seconds: 4,
     content:
       "Mina draws a bentwood chair out for her guest, silver ring visible",
@@ -63,13 +64,39 @@ export const pictures = [
   {
     name: "Silver on linen",
     seconds: 4,
-    content: "A moving close-up of the ring beside a glass at sunset",
+    content:
+      "A small silver ring on a striped tea towel beside a teaspoon and cup",
   },
   {
     name: "Alder Ring",
     seconds: 4,
     still: true,
-    content: "Product photograph of the silver ring on a fold of linen",
+    content:
+      "Product still of the silver ring beside a teaspoon and cup on striped linen",
+  },
+  {
+    name: "Mina listens",
+    seconds: 4,
+    content:
+      "Mina in her indigo apron smiles at her sister Jo across the dinner table and looks down",
+  },
+  {
+    name: "Jo laughs",
+    seconds: 4,
+    content:
+      "Jo in denim breaks into a laugh, bows her head and looks up at her sister Mina",
+  },
+  {
+    name: "Play it back",
+    seconds: 4,
+    content:
+      "Later in the blue kitchen, Mina touches the silver ring again beside a striped tea towel",
+  },
+  {
+    name: "Kitchen light",
+    seconds: 6,
+    content:
+      "Alone beside the sink at night, Mina looks up from washing the dishes, listens and smiles",
   },
 ];
 
@@ -101,8 +128,16 @@ export const dinner = [
   "Well, you weren’t going to eat standing up.",
 ];
 
+export const sisters = [
+  "Right. Ten more minutes, then I’m going.",
+  "Jo, you said that three hours ago.",
+  "Sunday. Last dinner before Jo moves to Lisbon.",
+  "I know we’ll talk every day.",
+  "I’m going to miss this bit.",
+];
+
 const words = (text) => text.replaceAll("’", "'").trim().replace(/\s+/g, " ");
-const recorded = [...summer, ...dinner].map(words);
+const recorded = [...summer, ...dinner, ...sisters].map(words);
 export function recordedTake(text, voice) {
   const i = recorded.indexOf(words(text));
   if (i >= 0 && (voice === 0 || voice === (i < summer.length ? 1 : 2)))

@@ -39,12 +39,12 @@ const spans = (plan) =>
   plan.beds.map(({ music, start, end }) => [music.track, start, end]);
 
 test("each recording has its own duration and 50 ms waveform peaks", () => {
-  const seconds = [30, 30, 30, 28, 1.36, 0.33, 4.8];
+  const seconds = [30, 30, 30, 28, 1.36, 0.33, 4.8, 30, 3.495, 3.68, 15];
   assert.equal(trackNames.length, seconds.length);
   assert.equal(peaks.length, seconds.length);
   seconds.forEach((length, i) => {
     assert.equal(trackLength(i), length);
-    assert.equal(isEffect(i), i >= 4);
+    assert.equal(isEffect(i), [4, 5, 6, 8, 9].includes(i));
     assert.equal(peaks[i].length, Math.ceil(length * 20));
     assert.equal(Math.max(...peaks[i]), 100);
     assert.equal(soloMusic(card(i)).beds[0].file, `/music-${i}.mp3`);

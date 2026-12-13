@@ -11,6 +11,7 @@ import {
   takeFile,
   recordedTake,
   dinner,
+  sisters,
 } from "../src/sources.mjs";
 import { trackNames } from "../src/tracks.mjs";
 import {
@@ -108,7 +109,7 @@ test("both casts have prepared reads, and no photo asks for a video file", () =>
     if (!isStill(id)) exists("/clip-" + id + ".webm");
   }
   for (const id of trackNames.keys()) exists("/music-" + id + ".mp3");
-  for (const text of dinner)
+  for (const text of [...dinner, ...sisters])
     for (const voice of [0, 2]) {
       exists(takeFile(text, voice));
       assert.ok(peaks[recordedTake(text, voice)].length);

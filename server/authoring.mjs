@@ -267,12 +267,18 @@ export function authoringTools(input, catalog, tool) {
 export function authoringContext(catalog) {
   return {
     catalog,
-    footage: footage.map((picture, image) => ({
-      image,
-      picture,
-      seconds: pictures[image].seconds,
-      still: pictures[image].still,
-    })),
+    footage: footage.flatMap((picture, image) =>
+      pictures[image].archived
+        ? []
+        : [
+            {
+              image,
+              picture,
+              seconds: pictures[image].seconds,
+              still: pictures[image].still,
+            },
+          ],
+    ),
     scores: scores.map((track) => ({ track, name: trackNames[track] })),
   };
 }

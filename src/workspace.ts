@@ -16,8 +16,13 @@ import type { LibraryEntry } from "./Library";
 import { formats, formatName } from "./frames.mjs";
 import { newGraphic } from "./graphics.mjs";
 import { placeRead } from "./narration.mjs";
-import { isStill } from "./sources.mjs";
-import { trackNames as musicNames, trackLength, isEffect } from "./tracks.mjs";
+import { isStill, pictures } from "./sources.mjs";
+import {
+  trackNames as musicNames,
+  trackLength,
+  isEffect,
+  archivedTrack,
+} from "./tracks.mjs";
 import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
@@ -435,7 +440,12 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
   const citrus = !!pages.a1;
   musicNames.forEach((name, i) => {
     const originalTrack = i < 2;
-    if (originalTrack !== citrus || items.some((o) => o.track === i)) return;
+    if (
+      originalTrack !== citrus ||
+      archivedTrack(i) ||
+      items.some((o) => o.track === i)
+    )
+      return;
     const duration = trackLength(i);
     items.push({
       key: "builtin_music" + i,
@@ -458,7 +468,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
     });
   });
   material.shots.forEach((s) => {
-    if (s.image < 4 !== citrus) return;
+    if (s.image < 4 !== citrus || pictures[s.image].archived) return;
     if (!items.some((o) => o.kind === "shot" && o.image === s.image)) {
       const duration = shotDuration(material, s.id);
       items.push({
