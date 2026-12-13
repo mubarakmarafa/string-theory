@@ -44,12 +44,52 @@ export type LibraryEntry = {
   disabled?: string;
 };
 
-function Item({ entry, add }: { entry: LibraryEntry; add(key: string): void }) {
+// Keep the match in the visible part of a narrow row, including matches
+// deep in a document. Let CSS ellipsize only the remaining suffix.
+function matchText(value: string, term: string) {
+  if (!term) return value;
+  const index = value.toLowerCase().indexOf(term);
+  if (index < 0) return value;
+  const before = value.slice(0, index);
+  const room = Math.max(0, Math.floor((22 - term.length) / 2));
+  const prefix =
+    before.length <= room
+      ? before
+      : "…" + before.slice(before.length - room).replace(/^\S*\s*/, "");
+  const end = index + term.length;
+  return (
+    <>
+      {prefix}
+      <mark>{value.slice(index, end)}</mark>
+      {value.slice(end, end + 50)}
+    </>
+  );
+}
+
+function Item({
+  entry,
+  add,
+  term,
+}: {
+  entry: LibraryEntry;
+  add(key: string): void;
+  term: string;
+}) {
   const { name, key, image, kind, disabled } = entry;
   const Icon = kinds[kind].icon;
   const action = kind === "asset" ? "Link " : "Add a copy of ";
+  const type = kinds[kind].label;
+  const at = term ? entry.detail.toLowerCase().indexOf(term) : -1;
+  const start = Math.max(0, at - 40);
+  const end = Math.max(start + 160, at + term.length);
   const detail =
-    entry.detail.length > 160 ? entry.detail.slice(0, 160) + "…" : entry.detail;
+    (start ? "…" : "") +
+    entry.detail.slice(start, end) +
+    (end < entry.detail.length ? "…" : "");
+  const description =
+    term && at < 0 && type.toLowerCase().includes(term)
+      ? type + " · " + detail
+      : detail;
   return (
     <button
       type="button"
@@ -76,8 +116,8 @@ function Item({ entry, add }: { entry: LibraryEntry; add(key: string): void }) {
         )}
       </span>
       <span className="library-label">
-        <span>{name}</span>
-        <small>{disabled || detail}</small>
+        <span>{matchText(name, term)}</span>
+        <small>{matchText(disabled || description, term)}</small>
       </span>
       {!disabled &&
         (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
@@ -99,6 +139,7 @@ export function Library({
   add(key: string): void;
 }) {
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryEntry["kind"] | "">("");
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -127,6 +168,25 @@ export function Library({
     if (document.querySelector("#library-toggle:focus-visible"))
       search.current?.focus();
   }, []);
+  useLayoutEffect(() => {
+    const panel = list.current!;
+    const edges = () => {
+      const { scrollTop, clientHeight, scrollHeight } = panel;
+      panel.toggleAttribute("data-above", scrollTop > 1);
+      panel.toggleAttribute(
+        "data-below",
+        scrollTop + clientHeight < scrollHeight - 1,
+      );
+    };
+    edges();
+    const resize = new ResizeObserver(edges);
+    resize.observe(panel);
+    panel.addEventListener("scroll", edges);
+    return () => {
+      resize.disconnect();
+      panel.removeEventListener("scroll", edges);
+    };
+  }, [filter, query, collapsed, entries]);
   function dismiss() {
     close();
     document.getElementById("library-toggle")?.focus({ preventScroll: true });
@@ -226,7 +286,7 @@ export function Library({
           <X />
         </button>
       )}
-      <div className="library-list" key={filter + ":" + query}>
+      <div ref={list} className="library-list" key={filter + ":" + query}>
         {[...groups].map(([id, items]) => {
           const { group: name, groupId } = items[0];
           const here = currentId ? groupId === currentId : name === current;
@@ -246,13 +306,13 @@ export function Library({
                 }
               >
                 <ChevronRight />
-                <span title={name}>{name}</span>
+                <span title={name}>{matchText(name, term)}</span>
                 {here && <small>· Current</small>}
                 <span className="count">{items.length}</span>
               </button>
               {open &&
                 items.map((entry) => (
-                  <Item key={entry.key} entry={entry} add={add} />
+                  <Item key={entry.key} entry={entry} add={add} term={term} />
                 ))}
             </div>
           );
@@ -272,9 +332,9 @@ export function Library({
           </div>
         )}
       </div>
-      <div className="library-tip">
-        Click or drag to add. Whole assets stay linked. Other items are copied.
-      </div>
+      <footer className="library-tip">
+        Click or drag to link assets or copy items.
+      </footer>
     </aside>
   );
 }
