@@ -72,8 +72,8 @@ export function neighbors(layout, id) {
 
 const seconds = (n) => Math.round(n * 1000) / 1000;
 
-// Only the card ID and elapsed seconds cross the wire. Derive both sources
-// from this board so a frame cannot name a different card or a removed take.
+// The player knows whether speech is still audible. Derive the actual
+// line ID from the clock so a playhead cannot invent another target.
 export function frameAt(board, playhead) {
   if (!playhead || !Number.isFinite(playhead.seconds) || playhead.seconds < 0)
     return;
@@ -84,11 +84,17 @@ export function frameAt(board, playhead) {
       : undefined;
   if (id === "board" && !cue) return;
   const target = cue?.id ?? id;
+  const voice =
+    cue && typeof playhead.speaking === "boolean"
+      ? playhead.speaking
+        ? voiceWindows(board).find((w) => w.start <= at && at < w.end)?.line
+        : undefined
+      : cue?.line;
   const elapsed = at - (cue?.start ?? 0);
   const cut = board.cuts?.find((c) => c.id === target);
   const linked = board.assets?.find((a) => a.id === target);
   let picture = target,
-    sound = cue?.line ?? target,
+    sound = voice ?? target,
     local = elapsed;
   if (cut) {
     const { start, split, end } = cutTiming(board, cut);
@@ -103,7 +109,7 @@ export function frameAt(board, playhead) {
   if (face && (!face.hidden || cut))
     return {
       card: id,
-      ...(cue && { cue: target, voice: cue.line }),
+      ...(cue && { cue: target, voice }),
       seconds: seconds(at),
       picture,
       name: face.name,

@@ -27,6 +27,8 @@ import {
   describe,
 } from "./model";
 import { readBoard } from "./grounding.mjs";
+import { ReadTiming } from "./ReadTiming";
+import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
 import { CutPlayer } from "./CutPlayer";
@@ -797,6 +799,18 @@ export function Inspector({
                       }
                     />
                   ))}
+                {draft.sections && (
+                  <Dial
+                    label="Duration"
+                    value={shotDuration(draft, id)}
+                    min={minimumDuration(draft, id)}
+                    max={8}
+                    step={0.05}
+                    reset={shotDuration(board, id)}
+                    change={(duration) => editShot({ duration })}
+                    display={shotDuration(draft, id) + " s"}
+                  />
+                )}
                 <div className="inspect-audio">
                   {play}
                   <label>
@@ -804,7 +818,9 @@ export function Inspector({
                     <select
                       aria-label="Voiceover"
                       value={shot.line}
-                      onChange={(e) => editShot({ line: e.target.value })}
+                      onChange={(e) =>
+                        editShot({ line: e.target.value, voiceEnd: undefined })
+                      }
                     >
                       <option value="">No voiceover</option>
                       {draft.lines.map((l) => (
@@ -831,7 +847,9 @@ export function Inspector({
                 {defaultVoice && shot.line !== defaultVoice.id && (
                   <button
                     className="text-button"
-                    onClick={() => editShot({ line: defaultVoice.id })}
+                    onClick={() =>
+                      editShot({ line: defaultVoice.id, voiceEnd: undefined })
+                    }
                   >
                     Restore {defaultVoice.name}
                   </button>
@@ -917,22 +935,7 @@ export function Inspector({
                     Reset playback
                   </button>
                 )}
-                <div className="line-shots">
-                  <strong>Used in</strong>
-                  {draft.shots
-                    .filter((s) => s.line === line.id)
-                    .map((s) => (
-                      <div key={s.id}>
-                        <span className="related">
-                          <Photo image={s.image} look={s.look} />
-                        </span>
-                        {s.name}
-                      </div>
-                    ))}
-                  {!draft.shots.some((s) => s.line === line.id) && (
-                    <p className="quote">No shots use this line yet.</p>
-                  )}
-                </div>
+                <ReadTiming board={draft} id={line.id} change={change} />
               </div>
             </div>
           )}

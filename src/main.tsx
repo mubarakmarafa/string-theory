@@ -93,7 +93,7 @@ const point = (e: { clientX: number; clientY: number }) => ({
   y: e.clientY,
 });
 
-type Playhead = { id: string; seconds: number };
+type Playhead = { id: string; seconds: number; speaking?: boolean };
 // A grade changes what a paused frame looks like. Replacing a recording or
 // trimming a cut changes which source frame that position would refer to.
 function sameFootage(before: Scene, after: Scene, id: string) {
@@ -829,7 +829,14 @@ function Studio() {
       if (!ids.length) ids = [clip];
     } else {
       if (usePlayback && player.playing === "board" && !player.preparing) {
-        const position = { id: "board", seconds: player.elapsed };
+        const position = {
+          id: "board",
+          seconds: player.elapsed,
+          speaking: player.reads.some(
+            (r) =>
+              r.line && r.start <= player.elapsed && player.elapsed < r.end,
+          ),
+        };
         const frame = frameAt(board, position);
         if (
           frame &&

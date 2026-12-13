@@ -17,6 +17,7 @@ import {
   type NoteCard,
   type MusicCard,
   time,
+  preciseTime,
 } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
@@ -80,7 +81,9 @@ export function AssetFace({
   const cover = coverShot(content);
   const brief = !asset.duration && !facts ? asset.description : "";
   const label = asset.duration
-    ? time(Math.ceil(asset.duration - (playing ? player.elapsed : 0)))
+    ? playing
+      ? time(Math.ceil(asset.duration - player.elapsed))
+      : preciseTime(asset.duration)
     : "";
   return (
     <>

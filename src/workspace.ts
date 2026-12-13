@@ -1,7 +1,7 @@
 import {
   initial,
   objects,
-  time,
+  preciseTime,
   voices,
   type AssetCard,
   type Board,
@@ -210,7 +210,8 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "asset",
         name: group,
         detail:
-          "Whole asset · " + (info.duration ? time(info.duration) : "Empty"),
+          "Whole asset · " +
+          (info.duration ? preciseTime(info.duration) : "Empty"),
         duration: info.duration,
         disabled: cyclic
           ? "Contains this board"
@@ -232,7 +233,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "shot",
         source: shot.id,
         name: shot.name,
-        detail: "Shot · " + time(duration),
+        detail: "Shot · " + preciseTime(duration),
         image: shot.image,
         look: shot.look,
         sourceMuted: shot.sourceMuted,
@@ -251,7 +252,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "cut",
         source: cut.id,
         name: cut.name,
-        detail: "Joined clip · " + time(duration),
+        detail: "Joined clip · " + preciseTime(duration),
         image: s?.image,
         look: s?.look,
         duration,
@@ -316,7 +317,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         source: s.id,
         image: s.image,
         duration,
-        detail: "Shot · " + time(duration),
+        detail: "Shot · " + preciseTime(duration),
       });
     }
   });

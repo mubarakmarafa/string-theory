@@ -145,6 +145,10 @@ export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 export const time = (t: number) =>
   Math.floor(t / 60) + ":" + String(Math.floor(t) % 60).padStart(2, "0");
+export function preciseTime(t: number) {
+  const seconds = Math.round(t * 100) / 100;
+  return time(seconds) + String(seconds).replace(/^\d+/, "");
+}
 export const mix = (a: Point, b: Point, k: number) => ({
   x: a.x + (b.x - a.x) * k,
   y: a.y + (b.y - a.y) * k,

@@ -182,3 +182,14 @@ test("copying a clip across boards never carries an end marker into a new ID spa
   );
   assert.equal(result.page.board.shots[0].voiceEnd, undefined);
 });
+
+import { frameAt } from "../src/grounding.mjs";
+test("a pause midway through a carried sentence grounds the read in the active board", () => {
+  const { board } = shortCut();
+  const at = { id: "board", seconds: 2.6, speaking: true, voice: "line9" };
+  assert.equal(frameAt(board, at).voice, "line1");
+  assert.equal(frameAt(board, at).picture, "shot2");
+  assert.equal(frameAt(board, { ...at, speaking: false }).voice, undefined);
+  board.shots[0].voiceEnd = "shot1";
+  assert.equal(frameAt(board, at).voice, undefined);
+});

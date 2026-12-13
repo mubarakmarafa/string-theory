@@ -38,6 +38,7 @@ export function editable(input, id, created) {
   return (
     !ids ||
     ids.includes(id) ||
+    (input.playhead?.speaking === true && activeFrame(input)?.voice === id) ||
     voiceTargets(input.board).some((s) => ids.includes(s.id) && s.line === id)
   );
 }
