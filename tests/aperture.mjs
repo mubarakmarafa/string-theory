@@ -48,14 +48,21 @@ try {
   const card = (id) => page.locator('[data-id="' + id + '"]');
   async function check(state) {
     await page.locator('.dock[data-state="' + state + '"]').waitFor();
-    await page.waitForTimeout(250);
-    const box = await dock.evaluate(async (el) => {
+    // A slow frame can postpone the start of a CSS transition. Wait for
+    // the actual outline to reach its controls before testing hit targets.
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".dock");
+      const body = el.querySelector(".shelf-body");
       const sheet = document.querySelector(".surface");
-      await Promise.all(
-        [...el.getAnimations(), ...sheet.getAnimations()].map(
-          (a) => a.finished,
-        ),
+      return (
+        Math.abs(el.offsetWidth - body.offsetWidth) <= 1 &&
+        Math.abs(el.offsetHeight - body.offsetHeight) <= 1 &&
+        !el.getAnimations().length &&
+        !sheet.getAnimations().length
       );
+    });
+    const box = await dock.evaluate((el) => {
+      const sheet = document.querySelector(".surface");
       const { left, right, bottom, top, width, height } =
         el.getBoundingClientRect();
       const surface = sheet.getBoundingClientRect();
@@ -139,8 +146,28 @@ try {
   await check("working");
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].marks[0].through, ["shot1"]);
+  // The background can ease into place, but it needs the new dimensions
+  // in the same commit as the reply, before the browser paints a frame.
+  await dock.evaluate((el) => {
+    const observer = new MutationObserver(() => {
+      if (el.dataset.state !== "review") return;
+      observer.disconnect();
+      const body = el.querySelector(".shelf-body");
+      window.reviewSize = {
+        target: [parseFloat(el.style.width), parseFloat(el.style.height)],
+        content: [body.offsetWidth, body.offsetHeight],
+      };
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ["data-state"] });
+  });
   reply.resolve();
   await check("review");
+  const size = await page.evaluate(() => window.reviewSize);
+  assert.deepEqual(
+    size.target,
+    size.content,
+    "The response should begin resizing immediately",
+  );
   await dock.getByText("Edit words", { exact: true }).click();
   await check("writing");
   await dock.getByRole("button", { name: "Cancel" }).click();
