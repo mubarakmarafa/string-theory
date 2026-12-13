@@ -81,6 +81,31 @@ export function positions(page: Page): Layout {
   return layout;
 }
 
+// A composition is stored by its folded corner. A drag or agent move
+// translates that corner by the same distance as the open preview.
+export function onDropLayout(
+  page: Page,
+  shown: Layout,
+  dragged: Layout,
+  ids: string[],
+) {
+  const next = { ...page.layout };
+  for (const id of ids) {
+    const p = dragged[id],
+      original = page.layout[id];
+    if (!p) continue;
+    next[id] =
+      id === page.surface?.open && original && shown[id]
+        ? {
+            x: original.x + p.x - shown[id].x,
+            y: original.y + p.y - shown[id].y,
+            z: p.z,
+          }
+        : p;
+  }
+  return next;
+}
+
 export function findDrop(
   board: Board,
   kind: SectionKind | undefined,

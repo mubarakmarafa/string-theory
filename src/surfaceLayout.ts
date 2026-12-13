@@ -96,26 +96,3 @@ export function surfaceLayout(
   }
   return { layout, rects };
 }
-
-export function onDropLayout(
-  page: Page,
-  shown: Layout,
-  dragged: Layout,
-  ids: string[],
-) {
-  const next = { ...page.layout };
-  for (const id of ids) {
-    const p = dragged[id],
-      original = page.layout[id];
-    if (!p) continue;
-    next[id] =
-      id === page.surface?.open && original
-        ? {
-            x: original.x + p.x - shown[id].x,
-            y: original.y + p.y - shown[id].y,
-            z: p.z,
-          }
-        : p;
-  }
-  return next;
-}

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campaign } from "../src/campaign.ts";
+import { campaign, workingDay } from "../src/campaign.ts";
+import { runPlan } from "../server/runtime.mjs";
 import {
   initialSurface,
   showComposition,
@@ -9,6 +10,7 @@ import {
 } from "../src/surface.ts";
 import { editLedger } from "../src/editLedger.ts";
 import {
+  applyEdit,
   author,
   contents,
   refresh,
@@ -175,6 +177,77 @@ test("a blank canvas can make an empty composition and put a picture in it", () 
   );
   check(next);
 });
+test("lengthening Jo’s laugh leaves the composition and the loose work in place", async () => {
+  const pages = initialSurface(workingDay());
+  const page = pages.home;
+  for (const timeline of [false, true]) {
+    const { layout } = surfaceLayout(page, timeline);
+    assert.notEqual(layout.asset1.x, page.layout.asset1.x);
+    const reply = await runPlan(
+      {
+        board: page.board,
+        offsets: structuredClone(layout),
+        marks: [{ kind: "group", through: ["note1", "shot3"] }],
+        speech: [{ text: "Give Jo half a second more.", focus: [] }],
+      },
+      [{ name: "trim_shot", args: { target: "shot3", duration: 3.75 } }],
+    );
+    assert.deepEqual(reply.changed, ["shot3"]);
+    assert.deepEqual(reply.offsets, layout);
+    const edit = applyEdit(page, reply.board, reply.offsets, layout);
+    const updated = saveSurface(pages, edit);
+    assert.equal(expanded(updated.home).duration, 13.5);
+    assert.deepEqual(updated.home.layout, page.layout);
+    assert.deepEqual(updated.home.surface, page.surface);
+    assert.deepEqual(showComposition(updated).home.layout, page.layout);
+  }
+});
+
+test("an agent can move an open film by the distance it saw on the sheet", () => {
+  const page = initialSurface(workingDay()).home;
+  const { layout } = surfaceLayout(page, true);
+  const offsets = structuredClone(layout);
+  offsets.asset1.x += 84;
+  offsets.asset1.y -= 32;
+  const edit = applyEdit(page, page.board, offsets, layout);
+  assert.deepEqual(edit.layout, {
+    ...page.layout,
+    asset1: {
+      ...page.layout.asset1,
+      x: page.layout.asset1.x + 84,
+      y: page.layout.asset1.y - 32,
+    },
+  });
+});
+
+test("an echoed neighbour stays temporary while an explicit position sticks", () => {
+  const page = initialSurface(workingDay()).home;
+  const under = { x: -90, y: -50, z: 81 };
+  page.layout.shot6 = under;
+  const { layout } = surfaceLayout(page, false);
+  assert.notDeepEqual(layout.shot6, under);
+
+  const unchanged = applyEdit(
+    page,
+    page.board,
+    structuredClone(layout),
+    layout,
+  );
+  assert.equal(unchanged.surface.placed, undefined);
+  assert.deepEqual(unchanged.layout.shot6, under);
+
+  // Sending a card to the same point as its folded position is a real
+  // move while an open film has pushed it aside.
+  const moved = applyEdit(
+    page,
+    page.board,
+    { ...layout, shot6: under },
+    layout,
+  );
+  assert.deepEqual(moved.surface.placed, ["shot6"]);
+  assert.deepEqual(surfaceLayout(moved, false).layout.shot6, under);
+});
+
 test("moving a group takes precedence over the temporary space around a film", () => {
   const pages = initialSurface(campaign());
   const page = pages.home;

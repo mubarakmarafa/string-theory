@@ -27,7 +27,7 @@ import {
 import "@fontsource-variable/inter";
 import { useCanvas, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
-import { surfaceLayout, onDropLayout } from "./surfaceLayout";
+import { surfaceLayout } from "./surfaceLayout";
 import { trackDrop, trackSeconds } from "./CompositionTracks";
 import {
   TuningRoot,
@@ -104,7 +104,7 @@ import {
 } from "./workspace";
 import {
   place,
-  positions,
+  onDropLayout,
   floatCard,
   findDrop,
   moveSection,
@@ -402,6 +402,7 @@ function Studio({
   }, []);
   const [tentative, setTentative] = useState<{
     board: Scene;
+    shown: Layout;
     offsets?: Layout;
   }>();
   const active = useRef(0),
@@ -1094,7 +1095,7 @@ function Studio({
     return true;
   }
   function replace(next: Scene, offsets?: Layout) {
-    return save(applyEdit(page, next, offsets));
+    return save(applyEdit(page, next, offsets, layout));
   }
   function undo() {
     restore(workspace.undo());
@@ -1215,7 +1216,12 @@ function Studio({
   }
   function accept() {
     if (tentative) {
-      const next = applyEdit(page, tentative.board, tentative.offsets);
+      const next = applyEdit(
+        page,
+        tentative.board,
+        tentative.offsets,
+        tentative.shown,
+      );
       if (!workspace.change(next)) return;
       showBoard(next.board);
       log.promote(saved.current?.entry, {
@@ -1223,7 +1229,7 @@ function Studio({
         after: next.board,
         changed,
         scope: board.title,
-        beforeOffsets: layout,
+        beforeOffsets: tentative.shown,
         afterOffsets: tentative.offsets,
         transaction: workspace.lastTransaction.current,
       });
@@ -1670,7 +1676,11 @@ function Studio({
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
         if (result.review && !result.created)
-          setTentative({ board: result.board, offsets: result.offsets });
+          setTentative({
+            board: result.board,
+            offsets: result.offsets,
+            shown: layout,
+          });
         else {
           if (!replace(result.board, result.offsets))
             throw Error(
