@@ -215,8 +215,19 @@ try {
   assert.ok(await ancestor.isDisabled());
   assert.equal(await ancestor.getAttribute("draggable"), "false");
   await card("shot1").click();
+  await button("Set aside").hover();
+  assert.match(
+    await button("Set aside").getAttribute("aria-description"),
+    /Line 1/,
+  );
+  assert.equal(
+    await page.locator(".companion").getAttribute("data-card"),
+    "line1",
+  );
   await button("Set aside").click();
   await duration(22);
+  await member("shot1", null);
+  await member("line1", null);
   await button("Back to parent board").click();
   await location(edit);
   await duration(37);

@@ -155,6 +155,25 @@ test("an exclusive read leaves and returns with its shot without activating unre
   assert.equal(sectionOf(silent.board, "line3"), undefined);
 });
 
+test("Set aside keeps the pair next to its rows and respects explicit drag positions", () => {
+  const page = setup();
+  const aside = enroll(page, ["shot2"], false);
+  const p = positions(aside);
+  const shots = sectionBox(track(aside.board, "shots"));
+  assert.equal(p.shot2.x, p.line2.x);
+  assert.ok(p.shot2.x > shots.x + shots.width);
+  assert.equal(p.shot2.y, p.shot1.y);
+  assert.equal(p.line2.y, p.line1.y);
+
+  const point = { x: -1060, y: -160, z: 2 };
+  const dragged = place(page, ["shot2"], undefined, { shot2: point });
+  assert.deepEqual(positions(dragged).shot2, point);
+  assert.equal(sectionOf(dragged.board, "line2"), undefined);
+  const restored = enroll(aside, ["shot2"], true);
+  assert.equal(sectionOf(restored.board, "line2")?.kind, "voice");
+  assert.deepEqual(restored.layout, {});
+});
+
 test("replacing a read keeps an editable alternate, and a shared take stays in the mix", () => {
   const page = setup();
   const edited = structuredClone(page);
