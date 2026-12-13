@@ -483,31 +483,39 @@ export function perform(input, calls) {
   return { board: next, changed: [...changes], report, review: ambiguous };
 }
 
-export async function direct(input, key) {
-  const library = libraryItem(input);
-  if (input.library !== undefined) {
-    if (!library || !input.speech.some((s) => s.text?.trim()))
-      return {
-        board: input.board,
-        changed: [],
-        review: true,
-        report: library
-          ? "What should I do with " + library.name + "?"
-          : "I can’t find that item in Assets. Point to it again.",
-      };
-    if (library.local) {
-      const selected = selectedIds(input.marks) ?? [];
-      if (!selected.includes(library.local))
-        input = {
-          ...input,
-          marks: [
-            ...input.marks,
-            { kind: "group", through: [...selected, library.local] },
-          ],
-        };
-    }
-  }
-  input = referencedPlan(input);
+// A tool can use a local source alongside the selection, for example to
+// join two clips. Keep this extra scope out of the gesture transcript.
+function withSource(plan, local) {
+  if (!local) return plan;
+  const selected = selectedIds(plan.marks) ?? [];
+  if (selected.includes(local)) return plan;
+  // Pair tools need one unambiguous set of operands. Preserve every
+  // directed link, including any uncertain endpoint that needs review.
+  const rest = plan.marks.filter(
+    (m) => !["group", "circle", "point"].includes(m.kind),
+  );
+  return {
+    ...plan,
+    marks: [...rest, { kind: "group", through: [...selected, local] }],
+  };
+}
+
+export async function direct(request, key) {
+  const library = libraryItem(request);
+  if (
+    request.library !== undefined &&
+    (!library || !request.speech.some((s) => s.text?.trim()))
+  )
+    return {
+      board: request.board,
+      changed: [],
+      review: true,
+      report: library
+        ? "What should I do with " + library.name + "?"
+        : "I can’t find that item in Assets. Point to it again.",
+    };
+  const gestures = referencedPlan(request);
+  const input = withSource(gestures, library?.local);
   if (input.history) {
     const missing = input.history.targets[input.history.pointed]?.missing;
     const silent = !input.speech.some((s) => s.text?.trim());
@@ -555,10 +563,10 @@ export async function direct(input, key) {
     addressedIds(input.marks),
   );
   const context = {
-    ...reference(input, scene),
+    ...reference(gestures, scene),
     library,
     ...(creating && authoringContext(catalog)),
-    string: readString(input),
+    string: readString(gestures),
   };
   if (creating) choices.push(...authoringTools(input, catalog, tool));
   const { tools, pair } = choicesFor(input, choices, {
@@ -578,7 +586,7 @@ export async function direct(input, key) {
       key,
       model,
       tier,
-      instructions: guide(input, scopedTools),
+      instructions: guide(gestures, scopedTools),
       tools: scopedTools,
       parallel: !input.brief && batch,
       input: JSON.stringify({ ...context, feedback }),

@@ -289,7 +289,8 @@ test("a shelf reference to a loose card places the original and keeps track edit
     { ids: [key], include: true },
   ]);
   assert.equal(request.input.library.local, loose.created);
-  assert.deepEqual(request.input.selection, [loose.created]);
+  assert.equal(request.input.selection, undefined);
+  assert.deepEqual(request.input.string.marks, []);
   assert.deepEqual(proposed(result), {
     type: "place",
     ids: [loose.created],
@@ -311,6 +312,37 @@ test("a shelf reference to a loose card places the original and keeps track edit
   rejected((await grade(loose.created)).result, board);
 });
 
+test("a local reference can supply a second clip without adding a second selection", async (t) => {
+  const run = director(t);
+  const pages = initialSurface(starter());
+  const board = pages.home.board;
+  const library = "a1_shot1";
+  const input = {
+    ...turn(board, "Use that one after my selection", "shot2"),
+    world: { shot2: [0, 0, 180, 100], shot1: [200, 0, 180, 100] },
+    library,
+    catalog: shelf(contents(pages, "home"), [], library),
+  };
+  const { request, result } = await run(input, ["join", { offset: 0 }]);
+  assert.deepEqual(request.input.selection, ["shot2"]);
+  assert.equal(request.input.library.local, "shot1");
+  assert.equal(request.input.string.marks.length, 1);
+  assert.deepEqual(
+    request.input.string.marks[0].objects,
+    readString(input).marks[0].objects,
+  );
+  assert.equal(result.created, "cut1");
+  const [cut] = result.board.cuts;
+  assert.equal(cut.first, "shot2");
+  assert.equal(cut.second, "shot1");
+  const { request: same } = await run(
+    { ...input, marks: [{ kind: "group", through: ["shot1"] }] },
+    ["report", { purpose: "answer", message: "The same shot." }],
+  );
+  assert.deepEqual(same.input.selection, ["shot1"]);
+  assert.equal(same.input.string.marks.length, 1);
+});
+
 test("an existing composition stays addressable without linking another copy", async (t) => {
   const run = director(t);
   const pages = starter();
@@ -326,7 +358,8 @@ test("an existing composition stays addressable without linking another copy", a
     { ids: [library], include: false },
   ]);
   assert.equal(request.input.library.local, "asset1");
-  assert.deepEqual(request.input.selection, ["asset1"]);
+  assert.equal(request.input.selection, undefined);
+  assert.deepEqual(request.input.string.marks, []);
   assert.ok(result.unchanged);
   assert.deepEqual(result.changed, []);
   assert.equal(result.authoring, undefined);
