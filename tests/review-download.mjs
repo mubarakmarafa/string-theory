@@ -38,38 +38,48 @@ try {
     assert.ok(bytes.byteLength > 50000);
     // Play the actual saved bytes. File presence alone does not prove that the
     // recorder captured decodable pictures in the requested format.
-    const video = await page.evaluate(async (encoded) => {
-      const el = document.createElement("video");
-      el.muted = true;
-      el.playsInline = true;
-      const url = URL.createObjectURL(
-        new Blob([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))]),
-      );
-      el.src = url;
-      try {
-        await el.play();
-        await new Promise((resolve, reject) => {
-          const guard = setTimeout(
-            () => reject(Error("No frames played")),
-            8000,
-          );
-          el.ontimeupdate = () => {
-            if (el.currentTime > 0.25) {
-              clearTimeout(guard);
-              resolve();
-            }
+    const video = await page.evaluate(
+      async ({ encoded, type }) => {
+        const el = document.createElement("video");
+        el.muted = true;
+        el.playsInline = true;
+        const url = URL.createObjectURL(
+          new Blob([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))], {
+            type,
+          }),
+        );
+        el.src = url;
+        try {
+          await el.play();
+          await new Promise((resolve, reject) => {
+            const guard = setTimeout(
+              () => reject(Error("No frames played")),
+              8000,
+            );
+            el.ontimeupdate = () => {
+              if (el.currentTime > 0.25) {
+                clearTimeout(guard);
+                resolve();
+              }
+            };
+          });
+          return {
+            width: el.videoWidth,
+            height: el.videoHeight,
+            duration: el.duration,
           };
-        });
-        return {
-          width: el.videoWidth,
-          height: el.videoHeight,
-          duration: el.duration,
-        };
-      } finally {
-        el.pause();
-        URL.revokeObjectURL(url);
-      }
-    }, bytes.toString("base64"));
+        } finally {
+          el.pause();
+          URL.revokeObjectURL(url);
+        }
+      },
+      {
+        encoded: bytes.toString("base64"),
+        type: file.suggestedFilename().endsWith(".mp4")
+          ? "video/mp4"
+          : "video/webm",
+      },
+    );
     assert.equal(video.width, width);
     assert.equal(video.height, height);
     // A streamed WebM may advertise a duration only once it reaches the end.
