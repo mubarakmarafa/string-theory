@@ -190,7 +190,14 @@ export function Strand(props: Props) {
           )
             return;
           last = t;
-          if (!reduced) seconds += (dt * orb.speed) / 1000;
+          // On return the incoming end draws the whole microphone. Only
+          // start its idle loop once that end has reached the other arm.
+          if (
+            orb.shape === "mic" &&
+            (phase !== "idle" || strand.returning || reduced || !orb.speed)
+          )
+            seconds = 0;
+          else if (!reduced) seconds += (dt * orb.speed) / 1000;
           if (dirty) {
             frozen.length = 0;
             if (phase === "idle") {
@@ -437,7 +444,12 @@ export function Strand(props: Props) {
               document.documentElement.dataset.drawer
             )
               strand.rest(path);
-            else path = strand.home(t, path);
+            else
+              path = strand.home(
+                t,
+                path,
+                orb.shape === "mic" ? 440 : undefined,
+              );
           } else if (drawing) {
             strand.follow(stroke.points.at(-1)!);
           } else if (route || p) {

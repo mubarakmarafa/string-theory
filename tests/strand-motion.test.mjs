@@ -168,33 +168,70 @@ test("doubling back folds the string without snapping it short or whipping it ou
   }
 });
 
-test("the microphone keeps a free cable end for pickup inside the toolbar", () => {
+test("one continuous stroke passes over the microphone and redraws it without a jump", () => {
   const center = { x: 512.5, y: 666.25 };
-  for (const diameter of [40, 46, 64]) {
+  for (const diameter of [40, 45, 64]) {
     for (const lift of [0, 0.5, 1]) {
       const at = (t) => variant("mic", center, diameter * 0.335, t, lift);
       const first = at(0);
+      assert.deepEqual(at(4), first);
+      assert.ok(first[0].x < center.x && first.at(-1).x > center.x);
+      assert.ok(Math.abs(first[0].y - first.at(-1).y) < 0.01);
+      const scale = diameter / 45;
       let prior = first;
-      for (let frame = 1; frame <= 180; frame++) {
-        const path = at(frame / 30);
+      let overhead = false;
+      for (let frame = 1; frame <= 360; frame++) {
+        const path = at(frame / 60);
         assert.equal(path.length, knots);
-        assert.ok(
-          path.every(
-            (p, i) =>
-              distance(center, p) < diameter / 2 - 6 &&
-              distance(prior[i], p) < 0.2,
-          ),
-        );
-        assert.ok(path.slice(0, -7).every((p) => distance(p, path.at(-1)) > 4));
+        let length = 0;
+        for (const [i, p] of path.entries()) {
+          assert.ok(distance(center, p) < diameter / 2 - 5);
+          assert.ok(distance(prior[i], p) < 3.4 * scale);
+          if (i) {
+            const step = distance(path[i - 1], p);
+            assert.ok(step < 1.7 * scale);
+            length += step;
+          }
+        }
+        assert.ok(length > 20 * scale);
+        if (path.every((p) => p.y < center.y)) overhead = true;
         prior = path;
       }
-      assert.ok(prior.every((p, i) => distance(first[i], p) < 1e-6));
-      const strand = new Traveller();
-      strand.rest(first);
-      for (let ms = 0; ms < 135; ms += 16) {
-        const path = strand.step(ms, 16, { x: 200, y: 170 }, undefined, 0);
-        assert.deepEqual(path.at(-1), first.at(-1));
-      }
+      assert.ok(overhead);
+      assert.deepEqual(prior, first);
     }
+  }
+});
+
+test("pickup can interrupt the sweep and the return draws the whole microphone", () => {
+  const center = { x: 640, y: 710 };
+  const at = (t) => variant("mic", center, 45 * 0.335, t, 0);
+  const home = at(0);
+  for (const second of [0, 4.48, 4.94, 5.12, 5.4, 5.71, 5.97]) {
+    const strand = new Traveller();
+    const idle = at(second);
+    strand.rest(idle);
+    const point = { x: 380, y: 250 };
+    for (let t = 0; t < 640; t += 16) {
+      const path = strand.step(t, 16, point, undefined, 0);
+      if (t < 135) assert.deepEqual(path.at(-1), idle.at(-1));
+    }
+    const tip = strand.path.at(-1);
+    assert.deepEqual(strand.home(640, home, 440).at(-1), tip);
+    assert.ok(strand.returning);
+    let left = false,
+      crown = false;
+    for (let t = 656; t < 1830; t += 16) {
+      const before = strand.path.at(-1);
+      const path = strand.home(t, home, 440);
+      const end = path.at(-1);
+      assert.ok(distance(before, end) < 30);
+      if (distance(end, home[0]) < 4) left = true;
+      if (left && end.y < center.y - 9 && Math.abs(end.x - center.x) < 3)
+        crown = true;
+    }
+    assert.ok(left && crown);
+    assert.equal(strand.returning, false);
+    assert.deepEqual(strand.path, home);
   }
 });

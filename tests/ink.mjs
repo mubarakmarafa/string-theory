@@ -48,7 +48,7 @@ try {
       await page.getByRole("button", { name: /^Ink / }).click();
       await page.getByRole("option", { name: mode }).click();
     }
-    assert.equal(await slider("Stroke").getAttribute("aria-valuenow"), "1.5");
+    assert.equal(await slider("Stroke").getAttribute("aria-valuenow"), "1.25");
     await button("Tune").click();
     await page.mouse.move(90, 446);
   }

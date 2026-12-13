@@ -215,7 +215,12 @@ function tangent(a: Point, b: Point, reach: number) {
 
 // Leave the rim along its tangent and bend into the first turn of the coil.
 // The coil keeps moving, so use its current coordinates on every frame.
-function tripHome(path: Point[], destination: Point[], start: number) {
+function tripHome(
+  path: Point[],
+  destination: Point[],
+  start: number,
+  drawTime: number,
+) {
   const a = path.at(-1)!;
   const span = distance(a, destination[0]);
   const b = tangent(a, path.at(-2) ?? a, Math.min(112, span * 0.32));
@@ -224,7 +229,7 @@ function tripHome(path: Point[], destination: Point[], start: number) {
   const trailing = Math.min(165, 65 + span * 0.2);
   return (t: number, home: Point[]) => {
     const fly = Math.min(1, (t - start) / travel);
-    const wind = Math.max(0, (t - start - travel) / 320);
+    const wind = Math.max(0, (t - start - travel) / drawTime);
     if (wind >= 1) return home;
     const d = home[0];
     const c = tangent(d, home[1], Math.min(64, span * 0.22));
@@ -356,11 +361,11 @@ export class Traveller {
     return !!this.trip;
   }
 
-  home(t: number, points: Point[]) {
+  home(t: number, points: Point[], drawTime = 320) {
     this.redraw = undefined;
     this.box = undefined;
     if (this.lead && this.path.length) {
-      this.trip ??= tripHome(this.path, points, t);
+      this.trip ??= tripHome(this.path, points, t, drawTime);
       this.path = this.trip(t, points);
       if (this.path !== points) return this.path;
     }
