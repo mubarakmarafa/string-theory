@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-surface-two-ways-to-listen)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#the-first-pixel)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five) · [The first pixel](#the-first-pixel)
 
 ### Going inside the ad
 
@@ -665,4 +665,37 @@ I repeated the direction with the live editor. The third shot ran from 7.25 to 1
 
 **Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
 
-[Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
+### The first pixel
+
+> it should look like it's naturally trailing behind not wagging off of the cursor.
+
+I liked the [pause before the orbit came back](#following-a-slow-hand). Then I tried moving just one pixel. In the next tenth of a second the loose end reached about 88 pixels from the dot. I’d barely moved and I was already pulling a whole length of string.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/loose-strand.png">
+  <img src="media/loose-strand.gif" alt="Above, the first movement flicks the string straight and a sharp turn swings it wide. Below, the coil opens gradually and doubles back in a small fold.">
+</picture>
+
+*Two details from the running board. A slow start at actual speed on the left, a reversal at quarter speed on the right.* [Watch the whole gesture at speed](media/loose-strand.mp4)
+
+I let the first pixel interrupt the orbit. How far I move away from the coil determines how much string comes out. A bend reaches the near end first, then the middle, then the far end. That same one-pixel test now leaves the ink within about 24 pixels of the dot.
+
+The first time I doubled back, I liked the way it gathered. On the recording I saw the fold almost disappear, then flick open. I kept more length in the bend and let my hand draw it back out. I can still start a mark in the middle of a turn. The first bit of ink goes exactly where I press.
+
+I’m keeping **Follow Lag** at **56** and **Follow Damping** at **0.88** in **Tune → String** for now. The next thing I’d try is making very small, fast circles. The loose end still swings wider there.
+
+#### Whose cursor is it?
+
+I stopped on Jo’s laugh at 8.76 seconds. On that strip the hand tells me I can pick up the shot. One row up the sideways arrows tell me I can scrub. I was drawing my own arrow over both of them.
+
+| Ready to move the clip | Ready to point at it |
+| --- | --- |
+| ![The playhead rests on Jo laughs. The string is wound into the microphone at the bottom of the board.](media/clip-grab.webp) | ![The pointer stays over the same frame. The dot and strand appear on the clip and the shelf opens to the drawing tools.](media/clip-point.webp) |
+
+*Same mouse position. The browser capture leaves out the system hand. I checked which cursor the browser chose and whether either layer of my pointer was still visible.*
+
+The control keeps its cursor until I let go, even if I cross a loose card. If I press **/** while hovering, I can point at that exact frame. **Esc** hands it back to the clip.
+
+I used the round outlined set from [Central Icons](https://iconists.co/central) for the controls, with a corner radius of 2 and a 1.5 stroke. The microphone in the opening is still a drawing. I like that I can follow the end of its cable all the way out onto the paper.
+
+[Repeat the gesture and cursor checks](../testing.md#follow-the-loose-end) · [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
