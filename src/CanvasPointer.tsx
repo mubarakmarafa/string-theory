@@ -39,6 +39,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const inverseRef = useRef<SVGSVGElement>(null);
   const pathId = useId();
+  const waitingForCanvas = useRef(false);
   const shape = useSpring(pointing ? 1 : 0, {
     // Critically damped. A quick re-pickup keeps its velocity.
     stiffness: 1024,
@@ -53,10 +54,15 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
   const white = useTransform(shape, [0, 0.18], [0, 1]);
   useLayoutEffect(() => {
     const next = pointing ? 1 : 0;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
-      shape.jump(next);
-    else shape.set(next);
-  }, [shape, pointing]);
+    const instant =
+      system || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // A click can leave the mouse parked over the controls. Save this
+    // pickup for the first visible frame, then let the shape persist.
+    waitingForCanvas.current =
+      pointing && !instant && !ref.current?.hasAttribute("data-present");
+    if (instant) shape.jump(next);
+    else if (!waitingForCanvas.current) shape.set(next);
+  }, [shape, pointing, system]);
   useLayoutEffect(() => {
     const pointer = ref.current;
     const inverse = inverseRef.current;
@@ -84,6 +90,10 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       pointer.style.transform = at;
       inverse.style.transform = at;
       pointer.toggleAttribute("data-present", true);
+      if (waitingForCanvas.current) {
+        waitingForCanvas.current = false;
+        shape.set(1);
+      }
     };
     const options = { capture: true, passive: true, signal };
     window.addEventListener("pointerover", follow, options);
@@ -101,7 +111,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       options,
     );
     return () => events.abort();
-  }, [system]);
+  }, [shape, system]);
   const viewport = {
     viewBox: "-12 -12 34 34",
     "aria-hidden": true,

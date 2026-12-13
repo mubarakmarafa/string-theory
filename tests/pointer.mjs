@@ -141,6 +141,31 @@ try {
   await page.clock.runFor(760);
   await page.clock.resume();
   await aligned("arrow", origin);
+
+  // Clicking the coil and pausing on the control used to play the whole
+  // morph out of sight. Reveal it only once, on the first move onto paper.
+  await page.locator(".pull").click();
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 440)),
+  );
+  await cursor.waitFor({ state: "hidden" });
+  await page.mouse.move(origin.x, origin.y);
+  await page.clock.runFor(64);
+  const revealed = await leadingEdge();
+  assert.ok(
+    revealed > origin.y - 9 && revealed < origin.y - 2,
+    "visible pickup",
+  );
+  await page.clock.runFor(420);
+  await aligned("circle", origin);
+  await page.mouse.move(720, 830);
+  await cursor.waitFor({ state: "hidden" });
+  await page.mouse.move(origin.x, origin.y);
+  await page.clock.runFor(32);
+  assert.ok(Math.abs((await leadingEdge()) - origin.y + 10) < 0.01);
+  await page.clock.resume();
+  await page.keyboard.press("Escape");
+  await aligned("arrow", origin);
   const zooms = new Set();
   for (const zoom of [null, "Zoom out", "Zoom in", "Zoom in"]) {
     if (zoom) await button(zoom).click();
