@@ -5,6 +5,7 @@ main {
   --shelf-x: calc((100% + var(--canvas-left) - var(--canvas-right)) / 2);
 }
 .dock {
+  --shelf-muted: #c4c4cb;
   --morph: 210ms cubic-bezier(0.2, 0.82, 0.22, 1);
   position: fixed;
   z-index: 6;
@@ -26,7 +27,23 @@ main {
     width var(--morph),
     height var(--morph),
     border-radius var(--morph),
-    background 140ms;
+    background 100ms ease-out;
+}
+/* Keep the controls at their final hit positions. The opening gets a
+   small head start so new captions don't flash on the white paper. */
+@keyframes show-shelf-tools {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.dock .plan-tools,
+.dock .working-tools,
+.dock .receipt,
+.dock .home-tools > :is(.inspect, .make-version, .membership, .divider) {
+  animation: show-shelf-tools 90ms 65ms ease-out backwards;
 }
 .dock[hidden] {
   display: none;
@@ -209,7 +226,7 @@ main {
   align-items: center;
 }
 .dock .conversation .cancel {
-  color: #c4c4cb;
+  color: var(--shelf-muted);
   --size: 32px;
 }
 .dock .cancel svg {
@@ -263,17 +280,25 @@ main {
   line-height: 17px;
   color: #c9c9cd;
 }
-.dock .drawing-tools button[aria-pressed="true"],
-.dock .voice.recording,
-.dock .call-button[aria-pressed="true"] {
-  background: #ffffff25;
+.dock
+  .tool-row
+  :is(
+    .drawing-tools button[aria-pressed="true"],
+    .voice.recording,
+    .call-button[aria-pressed="true"],
+    .setting-trigger > button[aria-expanded="true"]
+  ) {
   color: white;
+  background: #ffffff20;
+  box-shadow: inset 0 0 0 1px #ffffff78;
 }
-.dock .voice.recording {
-  box-shadow: inset 0 0 0 1px #ffffff25;
-}
-.dock .drawing-tools button[aria-pressed="true"]:hover,
-.dock .voice.recording:hover {
+.dock
+  .tool-row
+  :is(
+    .drawing-tools button[aria-pressed="true"],
+    .voice.recording,
+    .call-button[aria-pressed="true"]
+  ):hover {
   background: #ffffff38;
 }
 .dock .ingredient-chip,
@@ -299,14 +324,14 @@ main {
   width: 15px;
 }
 .dock .setting-trigger {
-  position: relative;
+  display: flex;
 }
 .dock:has(.call-settings) {
   z-index: 8;
 }
 .dock .call-settings {
-  right: -40px;
-  bottom: calc(100% + 22px);
+  right: 0;
+  bottom: calc(100% + 8px);
   width: 232px;
   background: #28282c;
   border-radius: 17px;
@@ -323,9 +348,13 @@ main {
   border-radius: 10px;
   color: #e5e5e9;
 }
-.dock .call-settings .cast-list [aria-pressed="true"] {
+.dock .call-settings .cast-list button[aria-pressed="true"] {
   background: #ffffff28;
   color: white;
+}
+.dock .call-settings :is(button, input):focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 2px;
 }
 .dock .call-settings output {
   float: right;
@@ -397,6 +426,11 @@ main {
   user-select: text;
   overflow-wrap: anywhere;
 }
+.dock .receipt-text:focus-visible {
+  outline: 2px solid var(--inverse-ink);
+  outline-offset: 1px;
+  border-radius: 5px;
+}
 .receipt-text p {
   margin: 0;
   line-height: 1.43;
@@ -411,6 +445,9 @@ main {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.receipt[data-typed] .request-line {
+  -webkit-line-clamp: 1;
 }
 .receipt-text .agent-line {
   margin-top: 7px;
@@ -440,7 +477,7 @@ main {
 .receipt-text li svg {
   width: 14px;
   height: 17px;
-  color: #c4c4ca;
+  color: var(--shelf-muted);
 }
 .dock .more-actions {
   padding: 0 5px;
@@ -449,6 +486,7 @@ main {
 }
 .receipt-actions {
   gap: 4px;
+  flex-wrap: wrap;
 }
 .receipt-actions button {
   background: #ffffff0c;
@@ -458,12 +496,19 @@ main {
 .receipt-actions .send {
   margin-left: auto;
 }
+.receipt-actions .send kbd {
+  font-size: 11px;
+  min-width: 16px;
+  height: 16px;
+  color: inherit;
+  border-color: #0002;
+}
 .dock button.next-plan {
   display: flex;
   width: 100%;
   --size: 28px;
   margin-top: 7px;
-  color: #c6c6cc;
+  color: var(--shelf-muted);
   font-size: 12px;
 }
 .next-plan kbd {

@@ -214,6 +214,31 @@ async function check(width, height) {
   const words = dock.locator(".user-words");
   const answer = dock.locator(".live-reply");
   const recording = dock.locator(".recording");
+  async function checkCallSettings() {
+    await button("Voice settings").click();
+    await dock.locator(".call-settings").waitFor();
+    await page.waitForFunction(() => {
+      const pop = document
+        .querySelector(".call-settings")
+        .getBoundingClientRect();
+      const tools = document.querySelector(".dock").getBoundingClientRect();
+      return (
+        pop.bottom <= tools.top - 7.5 && Math.abs(pop.right - tools.right) < 1
+      );
+    });
+    assert.ok(
+      await button("Cancel").evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2),
+        );
+      }),
+    );
+    await save("voice-settings");
+    await press("Escape");
+    await dock.locator(".call-settings").waitFor({ state: "hidden" });
+    await button("End call").waitFor();
+  }
   const tracks = () =>
     page.evaluate(() => window.tracks.map((track) => track.readyState));
   const count = (key) => actions.filter((a) => a.action === key).length;
@@ -297,6 +322,7 @@ async function check(width, height) {
   );
   assert.deepEqual(scene().gestures, [{ kind: "group", through: ["line2"] }]);
   await save("call");
+  await checkCallSettings();
   voice("input_audio_buffer.speech_started");
   captions("partial_transcript", { text: "Can we change" });
   await words.filter({ hasText: "Can we change" }).waitFor();
@@ -319,6 +345,7 @@ async function check(width, height) {
   await page.waitForFunction(() => window.playback.includes("start"));
   assert.ok((await words.innerText()).includes(question));
   await save("reply");
+  await checkCallSettings();
   unsent();
 
   await motion("interrupt", () => {

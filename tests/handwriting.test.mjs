@@ -197,6 +197,22 @@ test("the reply grows from the same notepad without displacing the question", ()
   assert.ok(inside(both.sheet, pane));
 });
 
+test("a first letter low on the left of the film leaves the picture clear", () => {
+  const pane = { x: 16, y: 70, width: 1120, height: 634 };
+  const pointer = { x: 454, y: 418 };
+  const dock = { x: 400, y: 488, width: 352, height: 198 };
+  const before = place(column(pane, pointer, []), pointer, 2 * leading);
+  const after = place(
+    column(pane, pointer, [dock]),
+    pointer,
+    2 * leading,
+    3 * leading,
+  );
+  assert.equal(right(before.sheet), pointer.x - 16);
+  assert.equal(before.sheet.x, after.sheet.x);
+  assert.ok(bottom(after.sheet) < dock.y);
+});
+
 test("a growing toolbar leaves the question and answer together above it", () => {
   const point = { x: 502, y: 505 };
   for (const y of [460, 384, 300]) {

@@ -237,6 +237,7 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
 }
 .history-controls .history-undo {
   width: auto;
+  margin-left: 8px;
   padding-inline: 10px;
   background: #ffffff0e;
   box-shadow: inset 0 0 0 1px #ffffff0a;
@@ -329,7 +330,8 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   width: 65%;
   height: 3px;
 }
-.history[data-planning] button[data-history-entry]:hover:enabled {
+.history[data-planning]
+  button[data-history-entry]:not([aria-pressed="true"]):hover:enabled {
   box-shadow: inset 0 0 0 1px #ffffff57;
 }
 .history-list button[data-history-entry][aria-pressed="true"] {
@@ -343,6 +345,8 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   text-wrap: pretty;
 }
 .history-tip {
+  font-size: 12px;
+  line-height: 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;

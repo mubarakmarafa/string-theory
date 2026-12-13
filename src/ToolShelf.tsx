@@ -9,7 +9,6 @@ import {
   X,
   Check,
   RotateCcw,
-  CornerDownLeft,
 } from "lucide-react";
 import { voices, type Phase } from "./model";
 import type { Tool } from "./annotation";
@@ -225,7 +224,11 @@ export function Receipt({
       ? "Edited"
       : "Reply";
   return (
-    <section className="receipt" aria-label="Agent response">
+    <section
+      className="receipt"
+      data-typed={typed || undefined}
+      aria-label="Agent response"
+    >
       <div className="receipt-top">
         {children}
         <strong>{title}</strong>
@@ -248,7 +251,7 @@ export function Receipt({
         <p className="request-line" title={summary?.request}>
           {summary?.request}
         </p>
-        <p className="agent-line">{reply}</p>
+        {(!typed || !actions.length) && <p className="agent-line">{reply}</p>}
         {actions.length > 0 && (
           <ul>
             {actions.slice(0, 3).map((action, i) => (
@@ -295,13 +298,15 @@ export function Receipt({
         ) : (
           <button className="send" onClick={again}>
             Continue
-            <CornerDownLeft />
+            <kbd aria-hidden>/</kbd>
           </button>
         )}
       </div>
-      <button className="next-plan" onClick={again}>
-        <kbd>/</kbd> Continue with the string
-      </button>
+      {(hasProposal || canRevert) && (
+        <button className="next-plan" onClick={again}>
+          <kbd>/</kbd> Continue with the string
+        </button>
+      )}
     </section>
   );
 }

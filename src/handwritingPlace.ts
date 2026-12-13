@@ -19,7 +19,13 @@ export function column(pane: Rect, point: Point, controls: readonly Rect[]) {
   const start = pane.y + pad;
   const after = edge - point.x - gap,
     before = point.x - gap - left;
-  const forward = after >= 248 || after >= before;
+  // Near the lower edge of the film, grow towards the outside from
+  // the very first letter. A later response stays on that same side.
+  const opensLeft =
+    before >= 316 &&
+    point.x < pane.x + pane.width * 0.45 &&
+    point.y > pane.y + pane.height * 0.44;
+  const forward = !opensLeft && (after >= 248 || after >= before);
   const width = Math.min(
     316,
     edge - left,

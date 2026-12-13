@@ -112,7 +112,13 @@ try {
   assert.equal(await field.inputValue(), "show me\nthe opening");
   assert.equal(plans.length, 0);
   const draft = await pad.boundingBox();
-  assert.ok(Math.abs(draft.x - start[0]) <= 24);
+  assert.ok(
+    Math.min(
+      Math.abs(draft.x - start[0]),
+      Math.abs(draft.x + draft.width - start[0]),
+    ) <= 24,
+    "The first keystroke should start the pad beside the pointer.",
+  );
   assert.ok(draft.y < start[1] && start[1] < draft.y + draft.height);
   await page.mouse.move(...(await center(shot("shot3"))));
   await press("Enter");
