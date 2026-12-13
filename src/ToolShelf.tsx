@@ -4,12 +4,12 @@ import {
   Circle,
   Pencil,
   Square,
-  MessagesSquare,
-  Undo2,
+  Messages,
+  Undo,
   X,
   Check,
-  RotateCcw,
-} from "lucide-react";
+  Reset,
+} from "./icons";
 import { voices, type Phase } from "./model";
 import type { Tool } from "./annotation";
 
@@ -239,7 +239,7 @@ export function Receipt({
           title="Open Convo log"
           onClick={openLog}
         >
-          <MessagesSquare />
+          <Messages />
         </button>
         <button
           aria-label="Back to tools"
@@ -274,13 +274,13 @@ export function Receipt({
       <div className="receipt-actions">
         {canRevert && (
           <button onClick={revert} title="Undo this edit">
-            <Undo2 />
+            <Undo />
             Undo edit
           </button>
         )}
         {review && (
           <button onClick={redraw}>
-            <RotateCcw />
+            <Reset />
             Redraw
           </button>
         )}

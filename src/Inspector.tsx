@@ -19,20 +19,20 @@ import {
   ArrowLeftRight,
   ArrowUp,
   Mic,
-  Square,
+  Stop,
   LockKeyhole,
   Scissors,
-  LoaderCircle,
+  Spinner,
   AudioLines,
   Check,
-  Columns2,
+  Columns,
   Pause,
   Play,
-  RotateCcw,
-  SlidersHorizontal,
+  Reset,
+  Sliders,
   Sparkles,
   X,
-} from "lucide-react";
+} from "./icons";
 import {
   type AssetCard,
   type Board,
@@ -615,7 +615,7 @@ export function Inspector({
       aria-label={isPlaying ? "Stop preview" : "Play preview"}
       onClick={() => player.play(id)}
     >
-      {isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+      {isPlaying ? <Pause /> : <Play />}
     </button>
   );
   const reset = (
@@ -626,7 +626,7 @@ export function Inspector({
       disabled={!shot?.look && !shot?.dials?.length}
       onClick={() => editShot({ look: undefined, dials: undefined })}
     >
-      <RotateCcw />
+      <Reset />
     </button>
   );
   return (
@@ -874,7 +874,7 @@ export function Inspector({
                       })
                     }
                   >
-                    <RotateCcw />
+                    <Reset />
                   </button>
                 </div>
                 <div className="cut-mode">
@@ -1058,18 +1058,14 @@ export function Inspector({
                     aria-pressed={compare}
                     onClick={() => setCompare(!compare)}
                   >
-                    <Columns2 />
+                    <Columns />
                     {compare ? "Edited" : "Original"}
                   </button>
                 </div>
               </div>
               <div className="parameters">
                 <div className="section-title">
-                  {look.name === neutral.name ? (
-                    <SlidersHorizontal />
-                  ) : (
-                    <Sparkles />
-                  )}
+                  {look.name === neutral.name ? <Sliders /> : <Sparkles />}
                   <strong>{look.name}</strong>
                   <span className="spacer" />
                   {reset}
@@ -1287,7 +1283,7 @@ export function Inspector({
               }}
             >
               {asking ? (
-                <LoaderCircle className="spin" />
+                <Spinner className="spin" />
               ) : locked ? (
                 <LockKeyhole />
               ) : (
@@ -1300,7 +1296,7 @@ export function Inspector({
                   disabled={mic.busy}
                   onClick={() => voice()}
                 >
-                  {mic.recording ? <Square fill="currentColor" /> : <Mic />}
+                  {mic.recording ? <Stop /> : <Mic />}
                 </button>
               )}
               {locked ? (

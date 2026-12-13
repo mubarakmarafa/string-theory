@@ -3,13 +3,13 @@ import {
   Check,
   ChevronDown,
   Clapperboard,
-  Clock3,
+  Clock,
   GripVertical,
   Layers,
-  Music2,
+  MusicNote,
   Plus,
   X,
-} from "lucide-react";
+} from "./icons";
 import { useRef, type ReactNode } from "react";
 import { isEffect } from "./tracks.mjs";
 import { delivery } from "./sources.mjs";
@@ -19,7 +19,7 @@ import { sectionBox, slot, gap, width, type Drop } from "./sections";
 const icons = {
   shots: Clapperboard,
   voice: AudioLines,
-  music: Music2,
+  music: MusicNote,
   graphics: Layers,
 };
 
@@ -74,7 +74,7 @@ export function SectionFrame({
   if (s.kind === "shots")
     meta = (
       <span className="duration">
-        <Clock3 />
+        <Clock />
         {Number(duration.toFixed(2))} sec
       </span>
     );

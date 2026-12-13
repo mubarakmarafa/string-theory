@@ -13,10 +13,10 @@ import {
   Clapperboard,
   Layers,
   Mic,
-  Music2,
+  MusicNote,
   Plus,
   TriangleAlert,
-} from "lucide-react";
+} from "./icons";
 import { type Board, type SectionKind, preciseTime } from "./model";
 import { type Resolve } from "./composition";
 import { type ReadInterval } from "./music";
@@ -79,7 +79,7 @@ const headings = {
 const icons = {
   shots: Clapperboard,
   voice: Mic,
-  music: Music2,
+  music: MusicNote,
   effects: AudioLines,
   graphics: Layers,
 };

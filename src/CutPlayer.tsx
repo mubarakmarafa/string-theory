@@ -1,7 +1,7 @@
 import { isStill } from "./sources.mjs";
 import { poster } from "./photos";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { LoaderCircle, Pause, Play, Scissors } from "lucide-react";
+import { Spinner, Pause, Play, Scissors } from "./icons";
 import { time, type Board, type Cut, type CutMix } from "./model";
 import type { usePlayer } from "./audio";
 import { lookStyle } from "./Photo";
@@ -410,11 +410,11 @@ export function useCardPreview(
       }}
     >
       {state === "loading" ? (
-        <LoaderCircle className="cut-loading" />
+        <Spinner className="cut-loading" />
       ) : playing ? (
-        <Pause fill="currentColor" />
+        <Pause />
       ) : (
-        <Play fill="currentColor" />
+        <Play />
       )}
       {enabled ? Math.ceil(end - at) : +end.toFixed(2)}s
     </button>
@@ -463,11 +463,11 @@ export function CutPlayer({
           }
         >
           {state === "loading" ? (
-            <LoaderCircle className="cut-loading" />
+            <Spinner className="cut-loading" />
           ) : playing ? (
-            <Pause fill="currentColor" />
+            <Pause />
           ) : (
-            <Play fill="currentColor" />
+            <Play />
           )}
         </button>
         <span className="cut-time">

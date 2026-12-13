@@ -3,13 +3,13 @@ import {
   Clapperboard,
   FileText,
   ImagePlus,
-  Music2,
+  MusicNote,
   Layers,
   PanelLeft,
   Plus,
   StickyNote,
   Type,
-} from "lucide-react";
+} from "./icons";
 import type { useWorkspace } from "./useWorkspace";
 import { names, track } from "./sections";
 import type { SectionKind, NoteCard } from "./model";
@@ -122,7 +122,7 @@ export function AddMenu({
               const Icon = {
                 shots: Clapperboard,
                 voice: AudioLines,
-                music: Music2,
+                music: MusicNote,
               }[kind];
               return (
                 <button

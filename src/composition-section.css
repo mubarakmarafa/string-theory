@@ -94,7 +94,6 @@
   width: calc(15px * var(--reel-scale));
   height: auto;
   flex-shrink: 0;
-  stroke-width: 1.75;
 }
 .reel-header button,
 .reel-fill {

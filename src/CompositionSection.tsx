@@ -5,12 +5,12 @@ import {
   AudioLines,
   Play,
   Pause,
-  LoaderCircle,
-  SlidersHorizontal,
+  Spinner,
+  Sliders,
   Download,
   X,
   Plus,
-} from "lucide-react";
+} from "./icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
@@ -289,7 +289,7 @@ export function CompositionSection({
         }}
       >
         <div className="reel-header">
-          <Clapperboard aria-hidden />
+          <Clapperboard />
           <strong title={name}>{asset.frame ? content.title : name}</strong>
           {open && (
             <span>
@@ -316,7 +316,7 @@ export function CompositionSection({
               title={asset.frame ? "Framing and layout" : "Composition details"}
               onClick={() => details(id)}
             >
-              <SlidersHorizontal />
+              <Sliders />
             </button>
           )}
           <button
@@ -359,11 +359,11 @@ export function CompositionSection({
               onClick={toggle}
             >
               {playing && player.preparing ? (
-                <LoaderCircle className="cut-loading" />
+                <Spinner className="cut-loading" />
               ) : playing ? (
-                <Pause fill="currentColor" />
+                <Pause />
               ) : (
-                <Play fill="currentColor" />
+                <Play />
               )}
               {playing || cue != null ? preciseTime(t) + " / " : ""}
               {preciseTime(duration)}

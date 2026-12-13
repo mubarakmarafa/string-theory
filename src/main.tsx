@@ -2,28 +2,23 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowUp,
-  Check,
   Crop,
   CirclePlus,
   CircleMinus,
   CircleHelp,
-  Clapperboard,
   LockKeyhole,
-  LoaderCircle,
+  Spinner,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
   Minus,
-  Pencil,
-  Play,
   Plus,
-  Redo2,
-  Square,
-  SlidersHorizontal,
-  Undo2,
+  Redo,
+  Sliders,
+  Undo,
   X,
-} from "lucide-react";
+} from "./icons";
 import "@fontsource-variable/inter";
 import { useCanvas, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
@@ -2486,7 +2481,7 @@ function Studio({
               onClick={undo}
               disabled={!canUndo}
             >
-              <Undo2 />
+              <Undo />
             </button>
             <button
               title="Redo"
@@ -2494,7 +2489,7 @@ function Studio({
               onClick={redo}
               disabled={!canRedo}
             >
-              <Redo2 />
+              <Redo />
             </button>
             <button
               className="pull"
@@ -2562,7 +2557,7 @@ function Studio({
                   onClick={() => openCard(canvas.picked[0], "inspect")}
                   aria-keyshortcuts="Space Meta+I Control+I"
                 >
-                  <SlidersHorizontal />
+                  <Sliders />
                   <span>
                     {chosen
                       ? source?.id === chosen.id
@@ -2728,7 +2723,7 @@ function Studio({
                 title="Undo mark"
                 aria-label="Undo mark"
               >
-                <Undo2 />
+                <Undo />
               </button>
               <i className="divider" />
               <button
@@ -2742,7 +2737,7 @@ function Studio({
                 onClick={toggleVoice}
               >
                 {mic.busy ? (
-                  <LoaderCircle className="spinner" />
+                  <Spinner className="spinner" />
                 ) : recording ? (
                   <Mic />
                 ) : (
@@ -2770,7 +2765,7 @@ function Studio({
                     aria-label="Voice settings"
                     onClick={() => select(selected === "call" ? "" : "call")}
                   >
-                    <SlidersHorizontal />
+                    <Sliders />
                   </button>
                   {selected === "call" && (
                     <CallSettings
@@ -2796,7 +2791,7 @@ function Studio({
           </div>
         ) : working ? (
           <div className="working-tools" role="status">
-            <LoaderCircle className="spinner" />
+            <Spinner className="spinner" />
             <span>{label}</span>
             <button onClick={reset} title="Cancel (Esc)" aria-label="Cancel">
               <X />

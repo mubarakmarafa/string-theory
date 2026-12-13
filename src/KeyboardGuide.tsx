@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { X } from "./icons";
 import { keys } from "./model";
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";

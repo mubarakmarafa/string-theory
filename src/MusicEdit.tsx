@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import {
-  AudioLines,
-  Play,
-  Square,
-  LoaderCircle,
-  RotateCcw,
-} from "lucide-react";
+import { AudioLines, Play, Stop, Spinner, Reset } from "./icons";
 import { composition, type Resolve } from "./composition";
 import { program, soundtrack } from "./timing.mjs";
 import { cueStart, isEffect, maxCueStart, trackLength } from "./tracks.mjs";
@@ -57,11 +51,11 @@ function MixPlay({
       }
     >
       {player.preparing ? (
-        <LoaderCircle className="spin" />
+        <Spinner className="spin" />
       ) : player.playing ? (
-        <Square fill="currentColor" />
+        <Stop />
       ) : (
-        <Play fill="currentColor" />
+        <Play />
       )}
       {player.playing ? "Stop" : target === "board" ? "Play mix" : "Preview"}
     </button>
@@ -383,7 +377,7 @@ function BedEdit({ board, song, resolve, player, preview, edit }: Props) {
               setFrom(portions[0].start);
             }}
           >
-            <RotateCcw />
+            <Reset />
           </button>
           <span className="spacer" />
           {active && (

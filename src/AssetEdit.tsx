@@ -3,13 +3,13 @@ import {
   ArrowUpRight,
   AudioLines,
   Clapperboard,
-  Link2,
-  LoaderCircle,
-  Music2,
+  Link,
+  Spinner,
+  MusicNote,
   Pause,
   Play,
-  RotateCcw,
-} from "lucide-react";
+  Reset,
+} from "./icons";
 import { type AssetCard, type Board, preciseTime } from "./model";
 import { composition, type Resolve } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
@@ -94,7 +94,7 @@ export function AssetEdit({
             <ArtworkStack layers={layers} seconds={seconds} />
           ) : (
             <div className="blank-cover">
-              {read ? <AudioLines /> : song ? <Music2 /> : <Clapperboard />}
+              {read ? <AudioLines /> : song ? <MusicNote /> : <Clapperboard />}
               <p>
                 {read?.line.text ??
                   song?.name ??
@@ -118,11 +118,11 @@ export function AssetEdit({
                 }
               >
                 {running ? (
-                  <Pause fill="currentColor" />
+                  <Pause />
                 ) : playing ? (
-                  <LoaderCircle className="spin" />
+                  <Spinner className="spin" />
                 ) : (
-                  <Play fill="currentColor" />
+                  <Play />
                 )}
               </button>
               <input
@@ -145,7 +145,7 @@ export function AssetEdit({
                 title="Return to start"
                 onClick={() => seek(0)}
               >
-                <RotateCcw />
+                <Reset />
               </button>
             </div>
             <p className="quote">{facts}</p>
@@ -180,7 +180,7 @@ export function AssetEdit({
           />
         </label>
         <p className="quote">
-          <Link2 /> Changes apply wherever this composition is linked.
+          <Link /> Changes apply wherever this composition is linked.
         </p>
         <button
           className="shared-open"

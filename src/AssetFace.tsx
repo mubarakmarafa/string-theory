@@ -3,14 +3,14 @@ import {
   Crop,
   Clapperboard,
   FileText,
-  LoaderCircle,
-  Music2,
+  Spinner,
+  MusicNote,
   Layers,
   Play,
-  Square,
+  Stop,
   StickyNote,
   Type,
-} from "lucide-react";
+} from "./icons";
 import type { ReactNode } from "react";
 import type { usePlayer } from "./audio";
 import {
@@ -170,7 +170,7 @@ export function AssetFace({
             !asset.frame && <Photo image={asset.cover} look={cover?.look} />
           ) : (
             <div className="blank-cover" title={brief || undefined}>
-              {asset.duration ? <Music2 /> : <Clapperboard />}
+              {asset.duration ? <MusicNote /> : <Clapperboard />}
               {brief && <p>{brief}</p>}
             </div>
           )}
@@ -238,11 +238,11 @@ export function AssetFace({
           onClick={() => player.play(asset.id)}
         >
           {playing && player.preparing ? (
-            <LoaderCircle className="cut-loading" />
+            <Spinner className="cut-loading" />
           ) : playing ? (
-            <Square fill="currentColor" />
+            <Stop />
           ) : (
-            <Play fill="currentColor" />
+            <Play />
           )}
           {label}
         </button>
@@ -279,7 +279,7 @@ export function MusicFace({
       </div>
       <Waveform samples={peaks[music.track]} music bars={72} />
       <div className="music-info">
-        <Music2 />
+        <MusicNote />
         {isEffect(music.track)
           ? "Cue at " + preciseTime(cueStart(music.at))
           : music.duck
