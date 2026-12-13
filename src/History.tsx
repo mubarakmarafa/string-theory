@@ -621,7 +621,9 @@ export function History({
         </button>
       )}
       <footer className="history-tip">
-        {!entries.length || disabled ? (
+        {planning && reference ? (
+          <HistoryReference log={log} />
+        ) : !entries.length || disabled ? (
           "This board only · Until you reload"
         ) : recording ? (
           "Pause over a line or card to refer to it."
@@ -638,6 +640,9 @@ export function History({
               type="button"
               aria-label={confirm ? "Confirm clear history" : "Clear history"}
               title="Clear this board’s history for this session"
+              // Safari drops button focus before the second click. Keep the
+              // confirmation until the user actually moves somewhere else.
+              onMouseDown={(event) => event.preventDefault()}
               onBlur={() => ask(false)}
               onClick={(e) => {
                 if (!confirm) {

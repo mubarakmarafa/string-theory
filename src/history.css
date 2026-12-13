@@ -302,7 +302,19 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   background: #505055;
 }
 
-/* The board positions this one-line reference beside its plan controls. */
+/* Keep the quotation in the drawer while it is open. With the drawer
+   closed it travels with the plan. */
+.history-tip .history-reference {
+  width: 100%;
+  min-width: 0;
+  background: #343436;
+  box-shadow: inset 0 0 0 1px #ffffff0d;
+}
+.history-tip .history-reference button {
+  margin-left: auto;
+  padding: 0;
+}
+
 .history-reference {
   display: inline-flex;
   align-items: center;

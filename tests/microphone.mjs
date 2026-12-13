@@ -93,6 +93,16 @@ try {
   assert.equal(directs, 1);
   assert.equal(r.status(), 200);
   await page.waitForSelector(".pull", { timeout: 6000 });
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const turn = page.locator(".history-entry");
+  await turn.waitFor();
+  assert.match(await turn.innerText(), /deeper/i);
+  await turn.locator('[data-history-part="target"]').first().waitFor();
+  await turn.locator('[data-history-part="reply"]').first().waitFor();
+  await page.waitForTimeout(480);
+  await shoot("speech-history");
+  await page.getByRole("button", { name: "Close history" }).click();
+  await page.waitForTimeout(480);
   await page.locator('[data-id="line2"]').click();
   await page.keyboard.press("Meta+i");
   const inspector = page.locator("dialog");
