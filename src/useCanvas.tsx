@@ -115,7 +115,7 @@ export function marqueeSelection(
 }
 
 // Read layout at the start of a gesture only. Captions travel with their shot.
-function measure(pane: HTMLElement, camera: Camera) {
+function measure(pane: HTMLElement, camera: Camera, framing = false) {
   const screen = pane.getBoundingClientRect();
   function world(el: Element) {
     const b = el.getBoundingClientRect();
@@ -128,7 +128,23 @@ function measure(pane: HTMLElement, camera: Camera) {
   }
   const cards = Array.from(
     pane.querySelectorAll<HTMLElement>("[data-card]"),
-    (el) => ({ id: el.dataset.card!, ...world(el) }),
+    (el) => {
+      const id = el.dataset.card!;
+      // The very first frame of a fold can still show the old footprint.
+      // Frame the destination, but let a drag grab the visible pixels.
+      if (framing && el.classList.contains("reel-tile")) {
+        const { left, top, width, height } = el.style;
+        if (left && top && width && height)
+          return {
+            id,
+            x: parseFloat(left),
+            y: parseFloat(top),
+            width: parseFloat(width),
+            height: parseFloat(height),
+          };
+      }
+      return { id, ...world(el) };
+    },
   );
   const sections = Array.from(
     pane.querySelectorAll("[data-section], .board-brief"),
@@ -185,7 +201,7 @@ export function useCanvas({
     if (!pane) return;
     manual.current = false;
     beforeDrawer.current = null;
-    const { screen, cards, sections } = measure(pane, camera);
+    const { screen, cards, sections } = measure(pane, camera, true);
     if (!cards.length && !sections.length) {
       setView(home);
       return;
@@ -209,7 +225,7 @@ export function useCanvas({
   function revealSelection() {
     const pane = surface.current;
     if (!pane || !picked.length) return;
-    const { cards } = measure(pane, camera);
+    const { cards } = measure(pane, camera, true);
     const selected = cards.filter((card) => picked.includes(card.id));
     if (!selected.length) return;
     const box = bounds(selected);

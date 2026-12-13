@@ -202,7 +202,15 @@ export function Board({
       style: {
         width,
         height,
-        transform: p ? "translate3d(" + p.x + "px," + p.y + "px,0)" : undefined,
+        // Folding changes size as well as position. Animate those four
+        // dimensions together so the compositor can't move a stale frame.
+        ...(kind === "reel-tile"
+          ? { left: p?.x, top: p?.y }
+          : {
+              transform: p
+                ? "translate3d(" + p.x + "px," + p.y + "px,0)"
+                : undefined,
+            }),
         zIndex: (p?.z ?? 0) + 1,
       } as CSSProperties,
     };

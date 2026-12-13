@@ -76,6 +76,15 @@ try {
   await asset.press("Space");
   await tracks.waitFor();
   await quiet();
+  // Fit must use the open section's final footprint on the first frame.
+  // A stale folded rectangle can leave the last row under the toolbar.
+  await page.waitForFunction(() => {
+    const section = document
+      .querySelector(".composition-tracks")
+      ?.getBoundingClientRect();
+    const shelf = document.querySelector(".dock")?.getBoundingClientRect();
+    return section && shelf && section.bottom < shelf.top;
+  });
   await settings.click();
   await dialog.getByLabel("Composition position").press("End");
   assert.ok(

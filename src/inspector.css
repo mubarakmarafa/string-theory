@@ -603,6 +603,9 @@ main:has(.inspector[open]:not(.inline-inspector)) .strand {
   flex: 1;
   overflow-wrap: anywhere;
 }
+.inline-inspector .swap-strip + .spacer {
+  display: none;
+}
 .inline-inspector .asset-foot .swap-strip {
   flex: 1;
   scroll-snap-type: x mandatory;

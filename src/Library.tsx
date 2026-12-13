@@ -189,6 +189,7 @@ export function libraryPick(element: Element | null) {
 
 function Item({
   entry,
+  list,
   add,
   onPick,
   picked,
@@ -197,6 +198,7 @@ function Item({
   resolve,
 }: {
   entry: Entry;
+  list: boolean;
   add(key: string): void;
   onPick?(key: string): void;
   picked: boolean;
@@ -314,7 +316,7 @@ function Item({
             />
           ) : samples ? (
             <Waveform samples={samples} music={kind === "music"} />
-          ) : entry.text ? (
+          ) : entry.text && !list ? (
             <span className="library-excerpt">
               {matchText(entry.text, term)}
             </span>
@@ -635,6 +637,7 @@ export function Library({
                     <Item
                       key={entry.key}
                       entry={entry}
+                      list={view === "list"}
                       add={add}
                       onPick={pick}
                       picked={entry.key === reference}

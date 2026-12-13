@@ -300,11 +300,6 @@
   line-height: 15px;
   overflow-wrap: anywhere;
 }
-.library[data-view="list"] .library-excerpt {
-  -webkit-line-clamp: 2;
-  font-size: 9px;
-  line-height: 11px;
-}
 .library[data-view="list"] .library-item {
   padding-right: 32px;
 }
