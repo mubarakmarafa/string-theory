@@ -12,11 +12,11 @@ I made five studies to see how much of the spot I could keep in view. The [runni
 
 **Two ways to keep my place.** The canvas keeps a zoomed selection in reach. Closing Assets restores the previous framing unless I moved the camera myself. When I stop speaking, I can click into the latest transcript and correct a word. Escape discards the active text edit. Enter sends the plan. A correction within one timed phrase keeps its original target. If I rewrite across phrases, the board keeps the pointing times and passes along the full revised direction where the timing is uncertain.
 
-**The pointer.** I started with a small SVG. Its arrow tip and the centre of its ring share a point, so the hit stays put. Rive drives the strand. I’m trying the arrow again on selection. **Tune → Surface → System Cursor** keeps the system pointer everywhere. Pan, resize and text editing already use the system cursor. Reduced motion skips the morph.
+**The pointer.** The rounded black arrow opens into a solid circle. Both SVGs are drawn in a 24 px square. The centre of the 20 px circle takes the exact place of the arrow tip. Rive drives the strand. I’m trying a spring with no bounce for the morph and returning to the arrow when a selection holds. **Tune → Surface → System Cursor** keeps the system pointer everywhere. Pan, resize and text editing already use the system cursor. Reduced motion skips the morph.
 
-**The ink.** Difference inverts the colour under the white stroke. It can disappear on middle grey. The alternative in **Tune → String → Ink** chooses black or white. Its starting values are an 18 px sample, a 46% threshold and 7% softness. Only this alternative needs to sample pictures. The artwork stays sharp.
+**The ink.** The coil rests in pure white. On the canvas, Difference inverts the colour under the strand and circle together. It can disappear on middle grey. The alternative in **Tune → String → Ink** chooses black or white. Its starting values are an 18 px sample, a 46% threshold and 7% softness. Only this alternative needs to sample pictures. The artwork stays sharp.
 
-[See the reveal and pickup in motion](../journal/README.md#watch-the-coast) · [Correcting a spoken number](../journal/README.md#one-number) · [Three strokes over the same pictures](../journal/README.md#whose-colour-is-it)
+[See the reveal and pickup in motion](../journal/README.md#watch-the-coast) · [Correcting a spoken number](../journal/README.md#one-number) · [Three strokes over the same pictures](../journal/README.md#whose-colour-is-it) · [The pointer in slow motion](../journal/README.md#a-point-you-can-see)
 
 ## The five sketches
 

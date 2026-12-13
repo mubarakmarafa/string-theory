@@ -30,7 +30,7 @@ Open the summer spot and play it once to hear which lines go with which pictures
 
 You can ask a question first. Select **First look** and try “What would another 18 points of warmth do?” Send the question. The selection stays, so you can say “go ahead” or pick another shot and ask for the same treatment. The board remembers one exchange in this view. [See how questions and corrections work](docs/asking.md).
 
-To point as you talk, press **S** or pull the strand from the circle at the bottom of the canvas, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
+To point as you talk, press **S** or pull the strand from the white coil at the bottom of the canvas. The [arrow rounds into a solid circle](docs/journal/README.md#a-point-you-can-see) centred on the same point. Press **V** and rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
 While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving an entire section keeps its order. Reordering shots changes the ad.
 

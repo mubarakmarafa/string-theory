@@ -4,7 +4,7 @@
 
 I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#whose-colour-is-it)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#a-point-you-can-see)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see)
 
 ### Going inside the ad
 
@@ -298,5 +298,30 @@ For a while, every picture I put on the board ended up next to the same violet. 
 ![The same curve borrows its colours from the four pictures, turning orange over the sea and blue over the fruit.](media/ink-difference.png)
 
 I’m keeping **Difference** as the default. The place I still lose it is half-grey. I left **Black & white** in **Tune → String → Ink** so I can try both on a different edit.
+
+### A point you can see
+
+> the string looks grey
+
+It was. The strand was white, but Difference was still running inside the opening. The inverse of the charcoal behind it is a pale grey. I know what’s under the coil while it’s home, so I let it stay white there.
+
+| First pass | This pass |
+| --- | --- |
+| ![Grey coil, outlined arrow and a ring with a dot in the middle.](media/pointer-before.png) | ![White coil, rounded black arrow and a solid circle inverting the sky.](media/pointer-after.png) |
+
+The pointer was wearing a white border, a second stroke and a shadow. The ring had a dot inside it. I took all of that away and tried two filled shapes.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/pointer-morph.png">
+  <img src="media/pointer-morph.gif" alt="The tip of a rounded black arrow becomes the centre of a solid circle. It turns blue on the can and orange on the sky, then folds back into an arrow.">
+</picture>
+
+*Slowed down on the edge of the can. The mouse stays still for the whole recording.*
+
+The part I wanted to keep was the point. If the arrow is touching a seam when I press **S**, the centre of the circle should land exactly on that seam. I split the curves so the little notch in the arrow can open up into the far side of the circle.
+
+I nearly missed a difference between the shortcut and clicking the coil. When I paused on the button, the whole change happened out of sight. Now it waits for my hand to come back onto the canvas. Passing over the controls again leaves it alone.
+
+The circle and strand invert the picture together. If I do that twice where they meet, a sliver of the original picture cuts into the circle. Once is enough.
 
 [What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)
