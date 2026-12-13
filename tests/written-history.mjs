@@ -94,7 +94,13 @@ try {
   );
   await page.mouse.up();
   await select(".history-reference").waitFor();
-  await type("a little warmer");
+  // A WebKit run paused for a second between keydown and keyup here.
+  // Drawing must wait until we know this isn't the start of a sentence.
+  await page.keyboard.down("a");
+  await page.waitForTimeout(1080);
+  assert.equal(await select(".paper.annotating").count(), 0);
+  await page.keyboard.up("a");
+  await type(" little warmer");
   assert.equal(await field.inputValue(), "a little warmer");
   mode = "review";
   await press("Enter");
@@ -132,7 +138,10 @@ try {
 
   await select('[data-history-part="reply"]').first().click();
   await plan();
-  await type("very gently");
+  await page.keyboard.down("v");
+  await page.waitForTimeout(350);
+  await page.keyboard.up("v");
+  await type("ery gently");
   assert.equal(await field.inputValue(), "very gently");
   await press("Escape");
   await idle();
