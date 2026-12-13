@@ -27,7 +27,14 @@ type Options = {
 };
 type Preview =
   | { kind: "pan" }
-  | { kind: "move"; layout: Layout; guides: Guide[]; at: Point; ids: string[] }
+  | {
+      kind: "move";
+      layout: Layout;
+      guides: Guide[];
+      at: Point;
+      ids: string[];
+      grip: Point;
+    }
   | { kind: "section"; section: SectionKind; delta: Point }
   | { kind: "marquee"; box: Rect };
 type Gesture = {
@@ -41,7 +48,14 @@ type Gesture = {
   | { kind: "pan" }
   | { kind: "section"; section: SectionKind }
   | { kind: "marquee"; faces: Map<string, DOMRect> }
-  | { kind: "move"; id: string; moving: Card[]; others: Card[]; bounds: Rect }
+  | {
+      kind: "move";
+      id: string;
+      origin: Point;
+      moving: Card[];
+      others: Card[];
+      bounds: Rect;
+    }
 );
 
 const home: Camera = { x: 0, y: 0, zoom: 1 };
@@ -383,6 +397,7 @@ export function useCanvas({
         ...start,
         kind: "move",
         id,
+        origin: toWorld(here(e)),
         moving,
         others: cards.filter((c) => !ids.includes(c.id)),
         bounds: bounds(moving),
@@ -454,11 +469,14 @@ export function useCanvas({
         z: ++z,
       };
     }
+    // Describe the press in the moving group's coordinates. The lifted
+    // preview can shrink about this point without changing hit testing.
     setPreview({
       kind: "move",
       layout: next,
       guides: snap.guides,
       at: toWorld(here(e)),
+      grip: { x: g.origin.x + dx + snap.dx, y: g.origin.y + dy + snap.dy },
       ids: g.moving.map((c) => c.id),
     });
     return next;
@@ -527,6 +545,7 @@ export function useCanvas({
       picked: enabled ? picked : [],
       pick: (id: string) => setPicked([id]),
       dragging: preview?.kind === "move",
+      lift: preview?.kind === "move" ? preview : undefined,
     },
   };
   return {

@@ -204,20 +204,19 @@ export function Board({
   }
   function tile(id: string, kind = "") {
     const moving = dragging && picked.includes(id);
-    const p = moving ? layout[id] : (proposed?.layout[id] ?? layout[id]);
-    const destination = moving && proposed?.layout[id];
+    const p = proposed?.layout[id] ?? layout[id];
     const section = sectionOf(board, id);
     const size = sizeOf(id, !!section);
-    const compact = sizeOf(id, true);
-    // Keep the full-size grab box on the pointer. Inside a valid slot,
-    // draw the lifted face a little closer to its landing position.
-    const offset =
-      destination && p
-        ? [
-            (destination.x - p.x) * 0.75 + (compact.width - size.width) / 2,
-            (destination.y - p.y) * 0.75 + (compact.height - size.height) / 2,
-          ]
-        : undefined;
+    // Put the tile in the provisional slot but keep its face under the
+    // cursor. Releasing it animates that offset back to zero.
+    const lift = moving && proposed && canvas.lift;
+    const scale = (0.68 * sizeOf(id, true).width) / size.width;
+    const offset = lift &&
+      p &&
+      layout[id] && {
+        x: lift.at.x + (layout[id].x - lift.grip.x) * scale - p.x,
+        y: lift.at.y + (layout[id].y - lift.grip.y) * scale - p.y,
+      };
     const className = [
       "tile",
       kind,
@@ -236,8 +235,8 @@ export function Board({
       "data-member": section?.kind,
       style: {
         ...size,
-        "--pickup": offset && `${offset[0]}px ${offset[1]}px`,
-        "--pickup-scale": offset && (0.68 * compact.width) / size.width,
+        "--pickup": offset && `${offset.x}px ${offset.y}px`,
+        "--pickup-scale": offset && scale,
         transform: p ? "translate3d(" + p.x + "px," + p.y + "px,0)" : undefined,
         zIndex: (p?.z ?? 0) + 1,
       } as CSSProperties,

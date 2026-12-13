@@ -645,7 +645,10 @@ function Studio() {
       face
         .getAnimations()
         .filter(
-          (a) => a instanceof CSSTransition && a.transitionProperty === "scale",
+          (a) =>
+            a instanceof CSSTransition &&
+            (a.transitionProperty === "scale" ||
+              a.transitionProperty === "translate"),
         ),
     );
     if (!settling.length) return;

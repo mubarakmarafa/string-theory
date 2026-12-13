@@ -60,7 +60,7 @@ async function drag(from, to, beforeDrop) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 12 });
-  await beforeDrop?.();
+  await beforeDrop?.(endX, endY);
   await page.mouse.up();
 }
 
@@ -163,11 +163,14 @@ try {
     return [box.x + box.width * 0.8, box.y + box.height / 2];
   };
   // A preview reserves the new slot. Cancelling leaves both rows intact.
-  await drag(card("shot1"), afterSecond, async () => {
+  await drag(card("shot1"), afterSecond, async (x, y) => {
     assert.equal(
       await section("shots").locator(".insert-slot").innerText(),
       "02",
     );
+    const face = await card("shot1").boundingBox();
+    assert.ok(Math.abs(face.x + face.width / 2 - x) < 2);
+    assert.ok(Math.abs(face.y + face.height / 2 - y) < 2);
     await press("Escape");
   });
   assert.equal(await page.locator(".insert-slot").count(), 0);

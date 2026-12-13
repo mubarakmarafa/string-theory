@@ -140,9 +140,13 @@ main:has(> .workspace) {
     0 5px 12px #26185814,
     0 14px 36px #22194125;
 }
+.workspace-board .picked > [data-id] {
+  transform-origin: top left;
+}
 .workspace-board .picked:not(.dragged) > [data-id] {
   transition:
     box-shadow 160ms,
+    translate 140ms ease-out,
     scale 140ms ease-out;
 }
 .workspace-board .picked:not(.dragged) > :is(.clip-toggle, .asset-play) {
@@ -160,7 +164,7 @@ main:has(> .workspace) {
   transition: transform 140ms cubic-bezier(0.2, 0.72, 0.2, 1);
 }
 .workspace-board:has(.receiving) .dragged > [data-id] {
-  scale: var(--pickup-scale, 0.68);
+  scale: var(--pickup-scale, 1);
   translate: var(--pickup, none);
 }
 .workspace-board .tile:has(> .shot) {
@@ -607,8 +611,7 @@ header .dark.create-asset {
   font-variant-numeric: tabular-nums;
 }
 /* Wait for the outgoing caption to clear this slot before numbering it. */
-.insert-slot span,
-.insert-slot ~ .insert-line {
+.insert-slot span {
   animation: show-position 55ms 75ms both;
 }
 @keyframes show-position {
@@ -618,7 +621,8 @@ header .dark.create-asset {
 }
 .insert-line {
   position: absolute;
-  z-index: 100001;
+  /* The guide sits in the slot, behind the card held in the hand. */
+  z-index: 99999;
   box-shadow: 0 0 0 1.5px white;
   background: var(--purple);
   border-radius: 2px;
