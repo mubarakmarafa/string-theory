@@ -23,6 +23,7 @@ export class LooseStrand {
   private age = 0;
   private travel = 0;
   private pull = 0;
+  private length = Infinity;
 
   constructor(pointer: Point, from: Point, radius: number, tail: number) {
     this.previous = pointer;
@@ -59,7 +60,10 @@ export class LooseStrand {
     const memory = Math.exp(-step / 5);
     const ease = 1 - Math.exp(-h / (lag * 0.5));
     const rest = arcLength(radius);
-    let drag = 0;
+    let drag = 0,
+      moving = 0,
+      curl = 0,
+      heading = 0;
     const a = this.angles;
     for (let j = 1; j <= n; j++) {
       const x = prev.x + stepX * j;
@@ -71,12 +75,13 @@ export class LooseStrand {
       const reach = Math.hypot(m.x - x, m.y - y);
       drag = 34 * Math.tanh(reach / 76);
 
-      // A single pixel stops the orbit. It takes sustained displacement
-      // to open the coil. Let the hand gradually take up slack on a pause.
+      // A single pixel stops the orbit. Only motion away from the
+      // existing strand pays it out. Slow, steady travel still counts.
       this.still = step ? 0 : this.still + h;
+      const away = -stepX * Math.cos(a[0]) - stepY * Math.sin(a[0]);
       this.travel = Math.min(
         Math.max(0, 1 - this.still / 210),
-        this.travel * Math.exp(-h / 350) + step / (radius * 2.25),
+        this.travel * Math.exp(-h / 4000) + Math.max(0, away) / rest,
       );
       this.pull += (this.travel - this.pull) * ease;
 
@@ -91,7 +96,7 @@ export class LooseStrand {
         const slack = 4 * Math.exp((-reach * reach) / 1.5) - 0.3;
         const turnRadius = radius * (1 + (1 - this.pull) * slack);
         a[0] +=
-          Math.min(step / turnRadius, h / 22) *
+          Math.min((1.25 * step) / turnRadius, h / 22) *
           Math.tanh((turn * turnRadius) / (gap / 2 - 4));
       } else if (this.still >= settle) {
         this.aimX = this.aimY = 0;
@@ -107,33 +112,37 @@ export class LooseStrand {
         a[i] += (a[i - 1] - a[i]) * (step / (span + step));
         a[i] += (a[0] - a[i]) * relax;
       }
+
+      // Gather at a tight turn. Pay the length back as the two ends
+      // line up, or let the returning coil take it up when stopped.
+      const turn = a[0] - a[count];
+      const bend = Math.min(1, Math.abs(turn) / Math.PI);
+      const fold = bend ** 4;
+      moving = this.pull * (1 - fold);
+      curl = 1 - this.pull + this.pull * fold * Math.sign(turn);
+      // Ease into a bend while the middle is catching up. Once the
+      // strand has folded, let the two ends point back along the path.
+      const skew = a[0] + a[count] - 2 * a[count / 2];
+      heading = a[0] + (1 - this.pull) * wind - (moving * skew * bend) / 2;
+      const payout =
+        Math.max(0, step * Math.cos(turn)) +
+        ((1 - this.pull) * h * rest) / settle;
+      this.length = Math.min(
+        tail,
+        this.length + payout,
+        rest * (1 - 0.16 * moving - 0.4 * bend * bend) + drag * 1.55 * moving,
+      );
     }
     this.previous = p;
-
-    // A tight turn takes up the surplus in a compact arc between the
-    // incoming and outgoing sections before paying out on the new course.
-    const turn = a[0] - a[count];
-    const skew = a[0] + a[count] - 2 * a[count / 2];
-    const bend = Math.min(1, Math.abs(turn) / Math.PI);
-    const fold = bend ** 5;
-    const moving = this.pull * (1 - fold);
-    const curl = 1 - this.pull + this.pull * fold * Math.sign(turn);
+    const length = this.length;
     const r = radius + 3.5 * voice + Math.sin(t * 0.0032);
-    const length = Math.min(
-      tail,
-      rest * (1 - 0.16 * moving - 0.52 * bend * bend) + drag * 1.55 * moving,
-    );
     this.age += dt;
     const drawn = Math.min(1, this.age / 220);
     const arc = length / r;
-    const base =
-      a[0] +
-      (1 - this.pull) * wind -
-      this.pull * (0.5 * turn * fold + 0.25 * skew * bend) +
-      curl * arc * (drawn - 0.5);
+    const base = heading + curl * arc * (drawn - 0.5);
 
-    // Anchor to the spring in world space. Only allow more than three
-    // pixels of separation when the spring pulls away from the dot.
+    // The spring can open up a gap behind the dot. As the hand passes
+    // back through the curl, keep that offset from pulling either tip in.
     const dx = m.x - p.x,
       dy = m.y - p.y;
     const d = Math.max(0.001, Math.hypot(dx, dy));
@@ -142,7 +151,7 @@ export class LooseStrand {
     const along = Math.max(0, (dx * cos + dy * sin) / d);
     const offset = drag * 0.75;
     const follow =
-      (Math.min(3, offset) + moving * along * Math.max(0, offset - 3)) / d;
+      (along * (Math.min(3, offset) + moving * Math.max(0, offset - 3))) / d;
     let x = p.x + dx * follow + r * cos,
       y = p.y + dy * follow + r * sin;
     const ds = (drawn * length) / count;

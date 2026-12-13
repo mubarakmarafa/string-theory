@@ -141,17 +141,29 @@ test("the near end, middle and far end take the same bend in turn", () => {
   assert.ok(far - near >= 64);
 });
 
-test("doubling back gathers the strand within one orbit width of the stroke", () => {
-  for (const direction of [-1, 1]) {
-    const strand = new Traveller();
-    strand.follow({ x: 0, y: 0 });
-    for (let t = 0; t <= 1920; t += 16) {
-      const x = direction * Math.max(0, 480 - Math.abs(t - 1440)) * 0.75;
-      const dot = { x, y: 0 };
-      const path = strand.step(t, 16, dot, undefined, 0);
-      if (t <= 1440) continue;
-      assert.ok(path.every((q) => Math.abs(q.y) < 2 * defaultOrbitRadius));
-      assert.ok(path.every((q) => distance(q, dot) > 14));
+test("doubling back folds the string without snapping it short or whipping it out", () => {
+  for (const dt of [8, 16, 32]) {
+    for (const direction of [-1, 1]) {
+      const strand = new Traveller();
+      strand.follow({ x: 0, y: 0 });
+      let length = 0;
+      const speed = 0.75;
+      for (let t = 0; t <= 1920; t += dt) {
+        const x = direction * Math.max(0, 480 - Math.abs(t - 1440)) * speed;
+        const dot = { x, y: 0 };
+        const path = strand.step(t, dt, dot, undefined, 0);
+        if (t < 1440) continue;
+        const before = length;
+        length = 0;
+        for (let i = 1; i < path.length; i++)
+          length += distance(path[i - 1], path[i]);
+        // Even at the tightest point there's a full diameter to see.
+        // As the fold opens, pay out only as much as the hand draws away.
+        assert.ok(length >= 2 * defaultOrbitRadius);
+        if (before) assert.ok(length - before <= speed * dt + 1);
+        assert.ok(path.every((q) => Math.abs(q.y) < 2 * defaultOrbitRadius));
+        assert.ok(path.every((q) => distance(q, dot) > 14));
+      }
     }
   }
 });
