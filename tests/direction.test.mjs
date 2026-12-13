@@ -187,6 +187,29 @@ function model(t, ...plans) {
   });
   return requests;
 }
+
+test("the editor and the live voice explain the same manual download", async (t) => {
+  const q = turn([], "How do I send someone this cut?");
+  const calls = model(t, [
+    [
+      "report",
+      {
+        purpose: "answer",
+        message: "Use Download review video in the composition header.",
+      },
+    ],
+  ]);
+  const answer = await direct(q, "test");
+  assert.ok(answer.answer);
+  assert.deepEqual(answer.changed, []);
+  for (const guide of [calls[0].instructions, dialogue(readBoard(q.board))]) {
+    assert.match(guide, /Download review video/);
+    assert.match(guide, /tab visible/);
+    assert.match(guide, /no hosted link/i);
+    assert.doesNotMatch(guide, /No export/i);
+  }
+});
+
 test("the line inspector can dub and recast its own read in a single decision", async (t) => {
   const q = turn(["line2"], "Dilo en español con la voz más grave.");
   q.inspector = "line2";

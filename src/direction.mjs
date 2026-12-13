@@ -2,17 +2,18 @@
 export const studio = [
   "One canvas holds loose cards and compositions (assets). At most one composition is expanded, with its preview and tracks together. Level workspace means all collapsed. Only track members play. A collapsed composition can play inside another.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
-  "Versions share the edit and sound with local crops and graphic placement. A recut is independent. Use existing footage, photos, music and sounds. Users can import images. New spoken takes are possible. No export or picture, footage or music generation.",
+  "Versions share the edit and sound with local crops and graphic placement. A recut is independent. Use existing footage, photos, music and sounds. Users can import images. New spoken takes are possible. No live picture, footage or music generation.",
 ].join(" ");
 
 export const navigation = [
   "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
-  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing at the cursor pauses the mic. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call restores silence.",
+  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing at the cursor pauses the mic. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
 ].join(" ");
 
 export const help = [
-  "Name real controls. Play previews even a collapsed composition. Drag media into its expanded tracks, reorder clips or scrub the ruler. Loose cards stay outside playback. DialKit → Surface → Timeline switches from thumbnails to timed rows.",
+  "Name real controls. Play previews even a collapsed composition. Drag media into its expanded tracks, reorder clips or scrub the ruler. Loose cards stay outside playback. Tune → Surface → Timeline switches from thumbnails to timed rows.",
+  "To share a cut, the user chooses Download review video in the expanded composition header and keeps the tab visible. Preview new reads first. It saves a file locally. No hosted link or agent download tool.",
   "For a longer read, free the next shot via Voiceover → No voiceover. On the line, Timing has Start on, Delay and Finish by. Start trim cuts the recording.",
   "Add music from Assets. Duck under voice reveals Reduction and the line menu. Choose one line or All voiceover, then Play mix. Effects play once at their start time.",
   "Add (+) offers Composition, Image and Graphic. Wordmarks and vignettes go in Graphics. For a social size ask for a linked version, then adjust its framing in composition settings.",
