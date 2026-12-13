@@ -14,7 +14,7 @@ The board opens a few days into **Ten more minutes**, a launch film for a fictio
 
 1. **Play** the wide composition. Listen for the second part of Jo’s laugh. The piano is my arrangement of *Daisy Bell*.
 2. Drag **The hug** from the left of the preview to the end of the picture row. Listen again. The clock gains two and a half seconds. **Undo** puts the shot back on the table.
-3. Select **The hug** and tap **Space**. Try the warmth slider. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft. I can also ask the agent to put a new control here.
+3. Select **The hug** and tap **Space**. The cards around it slide aside. Try the warmth slider or ask the agent for another control. Hold **Space** and drag to pan with the controls open. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft.
 4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move or go into another composition. Expand it again to work on the cut.
 
 The public board supports arranging, manual controls, playback and review downloads. Live editing, voice and new readings require a private demo code. To enter it, press **/** and choose **Unlock live tools**.
@@ -26,6 +26,7 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | While holding the string | What happens |
 | --- | --- |
 | Point and speak | The words travel with the things I visited. A pause leaves the plan open. |
+| Point into **Assets** or **Convo log** | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
 | Type | A small pad opens beside the cursor. The mic pauses. The agent writes its answer on the same paper. |
 | Press **/** again or **Enter** | Send the whole plan. For a short direction, hold **/** from rest and release to send. |
@@ -36,7 +37,7 @@ Try this with the live tools. Press **/**, circle the first shot and type “Set
 
 ![A handwritten correction, the change on the first shot and both exchanges in the Convo log.](docs/journal/media/pad-correction.webp)
 
-The log keeps what I said, what I pointed at, the answer and [what actually changed](src/historyActions.ts). The pad fades when I leave the tool. **Undo edit** restores 15. I can also undo an older change from the log if it’s still independent of later work. [See the whole exchange](docs/journal/README.md#same-shot-try-minus-five).
+The log keeps what I said, what I pointed at, the answer and [what actually changed](src/historyActions.ts). The pad fades when I leave the tool. **Undo edit** restores 15. I can also undo an older change from the log if it’s still independent of later work. [See the whole exchange](docs/journal/README.md#same-shot-try-minus-five) or [watch the string visit both drawers](docs/journal/media/on-the-board.mp4).
 
 ## The edge of a composition
 
