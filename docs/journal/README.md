@@ -775,4 +775,14 @@ I pointed at the earlier thumbnail and asked it to match the warmth. Only **Afte
 
 There are two shots called **Play it back** in Assets. The one I pointed to runs 2.25 seconds. I got the 3.25 seconds of **After dark** first, then those 2.25 seconds. **Undo** took just the new cut off the board.
 
+#### The orange came in late
+
+I went back to the orange to check the thinner string. On the public board I could see the tiny white flecks again in **Black & white**. Moving the sample size slider a little made them disappear.
+
+| After a slow load | Same stroke, same settings |
+| --- | --- |
+| ![The black stroke breaks up around the glints on the fruit.](media/ink-arrival-before.png) | ![A continuous dark stroke changes to white across the darker centre of the orange.](media/ink-arrival-after.png) |
+
+The browser knew the size of the photo before it had the pixels. I was saving that empty first sample and using it over and over. I now wait for the photo to load before keeping a sample. The [check](../../tests/ink.mjs) slows down just this shot in Chromium. The other three can arrive first.
+
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

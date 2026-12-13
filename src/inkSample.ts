@@ -83,7 +83,12 @@ export function inkSample(layer: HTMLCanvasElement) {
         const frame = source(el);
         if (!frame) continue;
         const video = frame instanceof HTMLVideoElement;
-        if (video ? frame.readyState < 2 : !frame.naturalWidth) continue;
+        // Dimensions can arrive before the pixels. Caching that first
+        // empty draw would leave the strand unsmoothed until the next resize.
+        if (
+          video ? frame.readyState < 2 : !frame.complete || !frame.naturalWidth
+        )
+          continue;
         const fw = video ? frame.videoWidth : frame.naturalWidth;
         const fh = video ? frame.videoHeight : frame.naturalHeight;
         const box = el.getBoundingClientRect();
