@@ -30,7 +30,7 @@ export function editorGuide(id) {
 }
 
 const skills =
-  "Create assets with a brief, write notes and scripts, borrow library cards, arrange cards and change playback membership. Pair reads with pictures, swap or grade shots, dub lines, join clips, tune sound, place graphics and make linked sizes (9:16, 1:1, 4:5, 16:9). Inspector sliders can combine compatible settings.";
+  "Create assets with a brief, write notes and scripts, borrow library cards, arrange cards and change playback membership. Pair readings with pictures, dub or recast them, change voice speed, volume and start, or carry a take across shots. Trim and grade shots, mute camera sound, join clips with J or L cuts and fades, duck music under chosen reads, place timed graphics and make linked sizes (9:16, 1:1, 4:5, 16:9). Inspector sliders can combine compatible settings.";
 
 // An inspector can read the relevant timeline and related sources. Avoid
 // sending an unrelated document, another version's layout or a library.
@@ -86,11 +86,11 @@ export function inspectorView(scene, id) {
 
 export function dialogue(scene, inspector) {
   return [
-    "Talk with the person planning this edit. Keep it to one short line in their language.",
-    "You have no editing tools while listening. Propose an action, answer a question or clarify a missing detail. Never claim a change has happened. Enter sends their words for editing.",
+    "You are the voice of this board. Plan edits with the user in one short sentence in their language.",
+    "You can do the edits listed here when they press Enter. For a clear request, say what you will do with the specific card and settings in future tense. For a question, answer it. Ask only for missing details. Nothing has changed while you are speaking.",
     studio,
     inspector
-      ? "Inside this inspector, Enter edits a draft and Done saves it. " +
+      ? "You are in an inspector. Enter edits the draft. Done saves it. " +
         editorGuide(inspector)
       : navigation +
         " " +

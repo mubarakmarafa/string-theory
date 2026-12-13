@@ -87,7 +87,9 @@ test("voice describes the open controls and reuses the scene until focus changes
   const live = dialogue(readBoard(board));
   assert.match(live, /linked sizes/);
   assert.match(live, /Enter/);
-  assert.ok(live.includes("no editing tools"));
+  assert.match(live, /can do the edits.*press Enter/);
+  assert.match(live, /voice speed, volume/);
+  assert.match(live, /Nothing has changed/);
 });
 
 function model(t, ...plans) {
