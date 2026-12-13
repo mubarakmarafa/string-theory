@@ -18,7 +18,7 @@ const settings = {
       ],
       default: "coil",
     },
-    diameter: [62, 44, 96, 1],
+    diameter: [60, 44, 96, 1],
     speed: [1, 0, 3, 0.05],
   },
   string: {
@@ -98,7 +98,6 @@ export function tuningStyle({ orb, string, surface }: Tuning) {
   const alpha = Math.max(surface.dots, links, 0.001);
   return {
     "--orb-diameter": orb.diameter + "px",
-    "--disc-size": "var(--orb-diameter)",
     "--card-radius": surface.radius + "px",
     "--paper": surface.paper,
     "--field-opacity": alpha,

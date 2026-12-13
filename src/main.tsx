@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  AudioLines,
+  ArrowUp,
   Check,
   ArrowUpRight,
   Crop,
@@ -9,7 +9,6 @@ import {
   CircleMinus,
   CircleHelp,
   Clapperboard,
-  CornerDownLeft,
   LockKeyhole,
   Mic,
   Minus,
@@ -95,6 +94,7 @@ import {
 import { program } from "./timing.mjs";
 import "./workspace.css";
 import "./surface.css";
+import "./aperture.css";
 
 const point = (e: { clientX: number; clientY: number }) => ({
   x: e.clientX,
@@ -162,7 +162,7 @@ function CaptionText({
       el.scrollHeight - el.clientHeight - el.scrollTop > 1,
     );
   }
-  useLayoutEffect(() => {
+  function followWords() {
     const el = caption.current!;
     // A visit can point back to words that scrolled away while recording.
     // Move this caption alone, leaving the board and its camera in place.
@@ -176,7 +176,15 @@ function CaptionText({
       el.scrollTop = el.scrollHeight;
     }
     updateEdges();
-  }, [children, highlight]);
+  }
+  useLayoutEffect(followWords, [children, highlight]);
+  useLayoutEffect(() => {
+    // A reply or a narrower canvas can rewrap the same words without a
+    // new transcript arriving. Keep the most recent line in view.
+    const observer = new ResizeObserver(followWords);
+    observer.observe(caption.current!);
+    return () => observer.disconnect();
+  }, []);
   return (
     <span ref={caption} className={className} onScroll={updateEdges}>
       {index >= 0 && highlight && children !== highlight ? (
@@ -1424,6 +1432,13 @@ function Studio() {
     marks.findLast((m) => m.kind === "link");
   const recording = mic.recording;
   const showVoice = planning && (recording || mic.busy || !!said.length);
+  function dockState() {
+    if (idle) return answer ? "answer" : hasSelection ? "selected" : "rest";
+    if (!planning) return phase;
+    if (showVoice) return recording || mic.busy ? "listening" : "ready";
+    if (annotating) return "drawing";
+    return marks.length ? "marked" : "pickup";
+  }
   const words =
     recording || mic.busy ? mic.partial : (segment ?? said.at(-1))?.text;
   const boardPlaying = player.playing === "board";
@@ -1821,275 +1836,319 @@ function Studio() {
       >
         <CircleHelp />
       </button>
-      <div className={"dock " + phase} hidden={!!canvas.marquee}>
-        {idle && answer && (
-          <div className="hint answer" role="status">
-            {answer}
-          </div>
-        )}
-        {idle && !hasSelection ? (
-          <button
-            className="pull"
-            onPointerDown={(e) => {
-              if (e.button === 0) {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                drag.current = point(e);
-              }
-            }}
-            onPointerMove={(e) => {
-              if (!drag.current) return;
-              const p = point(e);
-              if (idle && distance(drag.current, p) > 6) start(p, false);
-            }}
-            onPointerUp={(e) => {
-              drag.current = null;
-              if (idle) start(point(e));
-            }}
-            onClick={(e) => {
-              if (!e.detail) start();
-            }}
-          >
-            <span className="ball" aria-hidden />
-            <span>
-              Pull string <kbd>{keys.pull}</kbd>
-            </span>
-          </button>
-        ) : (
-          <>
-            {planning && !marks.length && !recording && !annotating && (
-              <span className="ball departing" aria-hidden />
-            )}
-            {!idle && !marquee && !showVoice && (
-              <div
-                className="hint"
-                aria-live="polite"
-                data-marks={marks.length}
-                data-targets={targets.join(" ")}
-              >
-                {label ||
-                  (annotating
-                    ? `Draw on the board · ${keys.annotate.toUpperCase()} to finish`
-                    : targets.length
-                      ? pick?.kind === "group"
-                        ? "Shift-click to adjust the selection"
-                        : pick?.kind === "point"
-                          ? "Shift-click to add another object"
-                          : "Point to another object or press Enter to send"
-                      : "Point and speak, click a card or drag between two")}
-                {review && match?.to && (
-                  <span className="repair">
-                    Drag from {describe(board, match.to)} to correct
-                  </span>
-                )}
-              </div>
-            )}
-            <div
-              className={"tools floating" + (showVoice ? " with-voice" : "")}
+      <div
+        className={"dock " + phase}
+        data-state={dockState()}
+        hidden={!!canvas.marquee}
+      >
+        <span className="dock-center" aria-hidden />
+        <div className="aperture-content">
+          {idle && answer && (
+            <div className="hint answer" role="status">
+              {answer}
+            </div>
+          )}
+          {idle && !hasSelection ? (
+            <button
+              className="pull"
+              aria-label="Pull string"
+              aria-keyshortcuts={keys.pull}
+              title={`Pull string (${keys.pull.toUpperCase()})`}
+              onPointerDown={(e) => {
+                if (e.button === 0) {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  drag.current = point(e);
+                }
+              }}
+              onPointerMove={(e) => {
+                if (!drag.current) return;
+                const p = point(e);
+                if (idle && distance(drag.current, p) > 6) start(p, false);
+              }}
+              onPointerUp={() => {
+                if (!drag.current) return;
+                drag.current = null;
+                if (idle) start();
+              }}
+              onClick={(e) => {
+                if (!e.detail) start();
+              }}
             >
-              {showVoice && (
+              <span className="ball" aria-hidden />
+            </button>
+          ) : (
+            <>
+              {!idle && !marquee && !showVoice && (
                 <div
-                  className="hint conversation"
+                  className="hint"
+                  aria-live="polite"
                   data-marks={marks.length}
                   data-targets={targets.join(" ")}
-                  aria-live="polite"
                 >
-                  <div className="utterance">
-                    <span className="speaker">You</span>
-                    <CaptionText
-                      className={"user-words" + (!words ? " waiting" : "")}
-                      highlight={
-                        recording || mic.busy
-                          ? undefined
-                          : transcript || undefined
-                      }
-                    >
-                      {words ||
-                        (recording
-                          ? mic.delayed
-                            ? "Recording… Words will appear when you stop."
-                            : "Listening…"
-                          : mic.pending.current
-                            ? "Finishing…"
-                            : "Connecting…")}
-                    </CaptionText>
-                  </div>
-                  {mic.answer && (
-                    <div className="utterance live-reply">
-                      <AudioLines aria-label="Agent" />
-                      <CaptionText>{mic.answer}</CaptionText>
-                    </div>
-                  )}
-                  {recording && mic.offline && !mic.answer && (
-                    <div className="voice-fallback">
-                      Live replies unavailable. You can still send your plan.
-                    </div>
+                  {label ||
+                    (annotating
+                      ? `Draw on the board · ${keys.annotate.toUpperCase()} to finish`
+                      : targets.length
+                        ? pick?.kind === "group"
+                          ? "Shift-click to adjust the selection"
+                          : pick?.kind === "point"
+                            ? "Shift-click to add another object"
+                            : "Point to another object or press Enter to send"
+                        : "Point and speak, click a card or drag between two")}
+                  {review && match?.to && (
+                    <span className="repair">
+                      Drag from {describe(board, match.to)} to correct
+                    </span>
                   )}
                 </div>
               )}
-              <div className="tool-row">
-                <button
-                  className="reel"
-                  title="Put string away"
-                  disabled={working}
-                  onClick={() => {
-                    if (idle) {
-                      canvas.clearSelection();
-                      select("");
-                    } else if (review || done) pullBack();
-                    else reset();
-                  }}
-                >
-                  <X />
-                </button>
-                {(planning || idle) && (
-                  <>
-                    <button
-                      className={recording ? "voice recording" : "voice"}
-                      onClick={toggleVoice}
-                      disabled={mic.busy}
-                    >
-                      <Mic />
-                      {recording ? "Stop" : "Voice"}
-                      <kbd>{keys.voice}</kbd>
-                    </button>
-                    <button
-                      className="ink"
-                      aria-label="Annotate"
-                      aria-pressed={annotating}
-                      title={`Annotate (${keys.annotate.toUpperCase()})`}
-                      onClick={toggleInk}
-                    >
-                      <Pencil />
-                      <kbd>{keys.annotate}</kbd>
-                    </button>
-                    {idle && canvas.picked.length === 1 && (
-                      <button
-                        className="inspect"
-                        onClick={() => inspect(canvas.picked[0])}
-                        aria-keyshortcuts="Meta+I Control+I"
-                      >
-                        {chosen && !chosen.frame ? (
-                          <>
-                            <ArrowUpRight />
-                            Open <kbd>Space</kbd>
-                          </>
-                        ) : (
-                          <>
-                            <SlidersHorizontal />
-                            Inspect <kbd>⌘I</kbd>
-                          </>
-                        )}
-                      </button>
-                    )}
-                    {idle &&
-                      chosen &&
-                      chosen.count > 0 &&
-                      chosen.cover >= 0 &&
-                      versionChoices(board, chosen).length > 0 && (
-                        <button
-                          className="make-version"
-                          onClick={createVersion}
-                          title="Make a linked version"
-                        >
-                          <Crop />
-                          Version
-                        </button>
-                      )}
-                    {idle && one && membership && (
-                      <button
-                        className="membership"
-                        aria-description={
-                          membership.read
-                            ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
-                            : undefined
+              <div className={"tools" + (showVoice ? " with-voice" : "")}>
+                {showVoice && (
+                  <div
+                    className="hint conversation"
+                    data-marks={marks.length}
+                    data-targets={targets.join(" ")}
+                    aria-live="polite"
+                  >
+                    <div className="utterance">
+                      {mic.answer && <span className="speaker">You</span>}
+                      <CaptionText
+                        className={"user-words" + (!words ? " waiting" : "")}
+                        highlight={
+                          recording || mic.busy
+                            ? undefined
+                            : transcript || undefined
                         }
-                        title={
-                          (member
-                            ? "Move to scratch space"
-                            : "Include in playback") +
-                          (membership.read
-                            ? " with " + membership.read.name
-                            : "")
-                        }
-                        onClick={() => {
-                          const { next } = membership;
-                          const hint = !member && voiceHint(next.board, [one]);
-                          if (hint) return notice(hint);
-                          save(next);
-                          requestAnimationFrame(canvas.fit);
-                        }}
                       >
-                        {member ? (
-                          <>
-                            <CircleMinus />
-                            Set aside
-                          </>
-                        ) : (
-                          <>
-                            <CirclePlus />
-                            Add to{" "}
-                            {track(board, accepts(one)!)?.name ??
-                              trackNames[accepts(one)!]}
-                          </>
-                        )}
-                      </button>
+                        {words ||
+                          (recording
+                            ? mic.delayed
+                              ? "Recording… Words will appear when you stop."
+                              : "Listening…"
+                            : mic.pending.current
+                              ? "Finishing…"
+                              : "Connecting…")}
+                      </CaptionText>
+                    </div>
+                    {mic.answer && (
+                      <div className="utterance live-reply">
+                        <span className="speaker">Agent</span>
+                        <CaptionText>{mic.answer}</CaptionText>
+                      </div>
                     )}
-                    {planning && (
-                      <>
-                        <i className="divider" />
-                        <button
-                          className="icon"
-                          aria-label="Remove last mark"
-                          disabled={!marks.length}
-                          onClick={undoMark}
-                        >
-                          <Undo2 />
-                        </button>
-                        <span
-                          className="send"
-                          title="Press Enter to send your plan"
-                        >
-                          <kbd>
-                            Enter <CornerDownLeft />
-                          </kbd>{" "}
-                          to send
-                        </span>
-                      </>
+                    {recording && mic.offline && !mic.answer && (
+                      <div className="voice-fallback">
+                        Live replies unavailable. You can still send your plan.
+                      </div>
                     )}
-                  </>
+                  </div>
                 )}
-                {working && <button onClick={reset}>Cancel</button>}
-                {(review || done) && (
-                  <>
-                    <button onClick={() => pullBack()}>
-                      <Undo2 />
-                      Pull back
-                    </button>
-                    <button onClick={() => pullBack(false)}>Redraw</button>
+                <div className="tool-row">
+                  {(idle || (planning && !recording && !mic.busy)) && (
                     <button
+                      className="reel"
+                      title="Put string away"
+                      aria-label="Put string away"
                       onClick={() => {
-                        pullBack();
-                        void mic.toggle();
+                        if (idle) {
+                          setAnswer("");
+                          canvas.clearSelection();
+                          select("");
+                        } else reset();
                       }}
                     >
-                      <Mic />
-                      Correct
+                      <X />
                     </button>
-                    {!!changed.length && (
-                      <button className="dark" onClick={accept}>
-                        <Check />
-                        Keep
+                  )}
+                  {(planning || idle) && (
+                    <>
+                      <i className="divider" />
+                      <button
+                        className={recording ? "voice recording" : "voice"}
+                        onClick={toggleVoice}
+                        disabled={mic.busy}
+                        aria-pressed={recording}
+                        aria-keyshortcuts={keys.voice}
+                        aria-label={recording ? "Stop recording" : "Voice"}
+                        title={`${recording ? "Stop recording" : "Voice"} (${keys.voice.toUpperCase()})`}
+                      >
+                        <Mic />
+                        {!showVoice && (
+                          <>
+                            <span>Voice</span>
+                            <kbd>{keys.voice}</kbd>
+                          </>
+                        )}
                       </button>
-                    )}
-                  </>
-                )}
+                      {!showVoice && (idle || annotating || !!marks.length) && (
+                        <button
+                          className="ink"
+                          aria-label="Annotate"
+                          aria-keyshortcuts={keys.annotate}
+                          aria-pressed={annotating}
+                          title={`Annotate (${keys.annotate.toUpperCase()})`}
+                          onClick={toggleInk}
+                        >
+                          <Pencil />
+                          <span>Draw</span>
+                          <kbd>{keys.annotate}</kbd>
+                        </button>
+                      )}
+                      {idle && canvas.picked.length === 1 && (
+                        <>
+                          <i className="divider" />
+                          <button
+                            className="inspect"
+                            aria-label={
+                              chosen && !chosen.frame ? "Open" : "Inspect"
+                            }
+                            title={
+                              chosen && !chosen.frame
+                                ? "Open (Space)"
+                                : "Inspect (⌘I)"
+                            }
+                            onClick={() => inspect(canvas.picked[0])}
+                            aria-keyshortcuts={
+                              chosen && !chosen.frame
+                                ? "Space"
+                                : "Meta+I Control+I"
+                            }
+                          >
+                            {chosen && !chosen.frame ? (
+                              <>
+                                <ArrowUpRight />
+                                <span>Open</span>
+                              </>
+                            ) : (
+                              <>
+                                <SlidersHorizontal />
+                                <span>Inspect</span>
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )}
+                      {idle &&
+                        chosen &&
+                        chosen.count > 0 &&
+                        chosen.cover >= 0 &&
+                        versionChoices(board, chosen).length > 0 && (
+                          <button
+                            className="make-version"
+                            onClick={createVersion}
+                            title="Make a linked version"
+                          >
+                            <Crop />
+                            <span>Version</span>
+                          </button>
+                        )}
+                      {idle && one && membership && (
+                        <button
+                          className="membership"
+                          aria-description={
+                            membership.read
+                              ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
+                              : undefined
+                          }
+                          title={
+                            (member
+                              ? "Move to scratch space"
+                              : "Include in playback") +
+                            (membership.read
+                              ? " with " + membership.read.name
+                              : "")
+                          }
+                          onClick={() => {
+                            const { next } = membership;
+                            const hint =
+                              !member && voiceHint(next.board, [one]);
+                            if (hint) return notice(hint);
+                            save(next);
+                            requestAnimationFrame(canvas.fit);
+                          }}
+                        >
+                          {member ? (
+                            <>
+                              <CircleMinus />
+                              <span>Set aside</span>
+                            </>
+                          ) : (
+                            <>
+                              <CirclePlus />
+                              <span>
+                                Add to{" "}
+                                {track(board, accepts(one)!)?.name ??
+                                  trackNames[accepts(one)!]}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      {planning && !showVoice && !!marks.length && (
+                        <>
+                          <i className="divider" />
+                          <button
+                            className="icon"
+                            aria-label="Remove last mark"
+                            title="Remove last mark"
+                            onClick={undoMark}
+                          >
+                            <Undo2 />
+                          </button>
+                        </>
+                      )}
+                      {planning && (showVoice || !!marks.length) && (
+                        <button
+                          className="send"
+                          aria-label="Send"
+                          aria-keyshortcuts="Enter"
+                          title="Press Enter to send your plan"
+                          onClick={() => void send()}
+                          disabled={mic.busy && !mic.pending.current}
+                        >
+                          <ArrowUp />
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {working && <button onClick={reset}>Cancel</button>}
+                  {(review || done) && (
+                    <>
+                      <button onClick={() => pullBack()}>
+                        <Undo2 />
+                        Pull back
+                      </button>
+                      <button onClick={() => pullBack(false)}>Redraw</button>
+                      <button
+                        onClick={() => {
+                          pullBack();
+                          void mic.toggle();
+                        }}
+                      >
+                        <Mic />
+                        Correct
+                      </button>
+                      {!!changed.length && (
+                        <button className="dark" onClick={accept}>
+                          <Check />
+                          Keep
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
       {idle && saved.current && (
-        <button className="recall floating" onClick={() => pullBack()}>
+        <button
+          className="recall floating"
+          aria-label="Pull back last string"
+          title="Pull back last string"
+          onClick={() => pullBack()}
+        >
           <Undo2 />
           Pull back last string
         </button>

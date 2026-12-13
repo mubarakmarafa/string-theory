@@ -10,6 +10,7 @@ import type { Rect } from "./align";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
 import { coil, track, Traveller, tail } from "./thread";
+import "./strand.css";
 
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
@@ -46,8 +47,24 @@ export function Strand(props: Props) {
       prev: Phase = "idle",
       since = 0;
     let dirty = true;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const light = createShimmer(shine.current!);
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let reduced = motion.matches;
+    let light = createShimmer(shine.current!);
+    const changeMotion = () => {
+      reduced = motion.matches;
+      light.dispose();
+      light = createShimmer(shine.current!);
+      dirty = true;
+    };
+    motion.addEventListener("change", changeMotion);
+    // The opening changes size independently of the viewport. Follow it
+    // through a reply or a reversal without measuring the layout at rest.
+    const dock = el.parentElement!.querySelector<HTMLElement>(".dock")!;
+    let measureOpening = true;
+    const opening = new ResizeObserver(() => {
+      measureOpening = true;
+    });
+    opening.observe(dock);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -84,6 +101,7 @@ export function Strand(props: Props) {
           changedAt = 0;
         let button: Element | null = null;
         let disc: DOMRect | undefined;
+        let bounds = dock.getBoundingClientRect();
         let lift = 0;
         let route: ReturnType<typeof track> | undefined;
         let box: ReturnType<typeof track> | undefined,
@@ -125,6 +143,7 @@ export function Strand(props: Props) {
           const picked = state.picked.join(" ");
           const controls = [
             state.sidebar,
+            dock.dataset.state,
             orb.diameter,
             orb.shape,
             orb.speed,
@@ -142,6 +161,11 @@ export function Strand(props: Props) {
             dirty = true;
             lastPicked = picked;
             lastControls = controls;
+          }
+          if (measureOpening || dirty) {
+            bounds = dock.getBoundingClientRect();
+            measureOpening = false;
+            if (phase === "idle" && !picked) dirty = true;
           }
           if (prev !== phase) {
             since = t;
@@ -162,9 +186,11 @@ export function Strand(props: Props) {
           if (dirty) {
             frozen.length = 0;
             if (phase === "idle") {
-              button = document.querySelector(".pull");
-              disc = button?.querySelector(".ball")?.getBoundingClientRect();
-              lift = 0;
+              button = dock.querySelector(".pull");
+              disc = dock
+                .querySelector(".dock-center")
+                ?.getBoundingClientRect();
+              if (!button) lift = 0;
             }
           }
 
@@ -200,7 +226,19 @@ export function Strand(props: Props) {
               );
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
-          const p = pointer.current;
+          const pointerPoint = pointer.current;
+          // A loose end waits above the controls while the mouse is over
+          // them. Snaps and ink still use the original pointer coordinates.
+          const p =
+            pointerPoint &&
+            !stroke &&
+            phase === "plan" &&
+            pointerPoint.x > bounds.left - 14 &&
+            pointerPoint.x < bounds.right + 14 &&
+            pointerPoint.y > bounds.top - 22 &&
+            pointerPoint.y < bounds.bottom + 14
+              ? { x: pointerPoint.x, y: bounds.top - 22 }
+              : pointerPoint;
 
           // Only the annotation tool leaves freehand ink.
           const preview = drawing && state.annotating ? stroke : null;
@@ -365,7 +403,11 @@ export function Strand(props: Props) {
                 : variant(orb.shape, center, radius, seconds, lift);
             // A selection belongs to its board. During navigation, the
             // destination starts with the string already at the dock.
-            if (reduced || document.documentElement.dataset.travel)
+            if (
+              reduced ||
+              document.documentElement.dataset.travel ||
+              document.documentElement.dataset.drawer
+            )
               strand.rest(path);
             else path = strand.home(t, path);
           } else if (drawing && state.annotating) {
@@ -392,12 +434,13 @@ export function Strand(props: Props) {
               );
             }
           }
+          if (reduced && strand.returning) strand.rest(path);
           if (strand.returning !== el.hasAttribute("data-returning"))
             el.toggleAttribute("data-returning", strand.returning);
           const tip = slots - 1;
+          const atRest =
+            phase === "idle" && !strand.returning && !route && !box;
           if (path.length) {
-            const atRest =
-              phase === "idle" && !strand.returning && !route && !box;
             // Long wraps share a few adjacent Rive slots to keep tight turns
             // intact. Each slot ends exactly where the next one begins.
             const extent = box?.length ?? (route?.wrap ? route.length : 0);
@@ -443,7 +486,7 @@ export function Strand(props: Props) {
               ? null
               : { ...pts.at(-1)!, energy };
             light.draw(
-              atRest && !energy
+              reduced || (atRest && !energy)
                 ? []
                 : pieces > 1
                   ? sample(tail(pts, 280), knots)
@@ -487,6 +530,8 @@ export function Strand(props: Props) {
     });
     return () => {
       window.removeEventListener("resize", resize);
+      motion.removeEventListener("change", changeMotion);
+      opening.disconnect();
       cancelAnimationFrame(raf);
       light.dispose();
       rive.cleanup();
@@ -494,7 +539,9 @@ export function Strand(props: Props) {
   }, []);
   return (
     <>
-      <canvas aria-hidden ref={shine} className="shimmer" hidden />
+      <div aria-hidden className="shimmer-frame">
+        <canvas ref={shine} className="shimmer" hidden />
+      </div>
       <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
     </>
   );

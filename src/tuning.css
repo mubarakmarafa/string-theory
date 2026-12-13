@@ -18,13 +18,6 @@ main .shimmer {
   filter: var(--light-filter);
 }
 
-@media (max-height: 780px) {
-  main .dock,
-  main .strand {
-    --disc-size: calc(var(--orb-diameter, 62px) - 8px);
-  }
-}
-
 /* Keep the closed dial beside Help, clear of both the cards and playback. */
 .dialkit-root .dialkit-panel-wrapper {
   display: flex;

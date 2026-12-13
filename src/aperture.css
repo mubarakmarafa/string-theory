@@ -1,0 +1,412 @@
+/* Measure the opening once for both the sheet and the controls. Keep the
+   bottom edge fixed so a reply can grow upward without moving the mic. */
+main {
+  --opening-gap: 18px;
+  --opening-sides: 320px;
+  --opening-motion: 280ms cubic-bezier(0.2, 0.78, 0.22, 1);
+  --opening-length: 256px;
+  --opening-height: 60px;
+  --opening-width: min(
+    var(--opening-length),
+    100vw - var(--canvas-left) - var(--canvas-inset) - var(--opening-sides)
+  );
+}
+@media (max-width: 908px) {
+  main.library-open {
+    --opening-sides: 24px;
+  }
+}
+@media (max-width: 664px) {
+  main {
+    --opening-sides: 24px;
+  }
+}
+main:has(> .dock[data-state="rest"]) {
+  --opening-length: var(--orb-diameter);
+  --opening-height: var(--orb-diameter);
+}
+main:has(> .dock[data-state="pickup"]) {
+  --opening-length: 166px;
+}
+main:has(> .dock .inspect),
+main:has(> .dock .send) {
+  --opening-length: 358px;
+}
+main:has(> .dock :is(.membership, .make-version)) {
+  --opening-length: 482px;
+}
+main:has(> .dock .with-voice) {
+  --opening-length: 494px;
+}
+main:has(> .dock :is(.live-reply, .voice-fallback)) {
+  --opening-height: 108px;
+}
+main:has(> .dock.working) {
+  --opening-length: 290px;
+}
+main:has(> .dock:is(.review, .done, [data-state="answer"])) {
+  --opening-length: 510px;
+  --opening-height: 114px;
+}
+main:has(> .dock[data-state="answer"] .pull) {
+  --opening-height: max(80px, var(--orb-diameter));
+}
+
+/* Cut through the whole canvas, including dots, cards and playback. For
+   older engines and the independently moving drawer snapshots, fill the
+   opening with the same material as the back of the workspace. */
+@supports (clip-path: shape(from 0 0, hline to 100%, close)) {
+  :root:not([data-drawer])
+    main:has(> .dock:not([hidden]))
+    .workspace
+    > .surface {
+    --radius: calc(var(--opening-height) / 2);
+    --run: calc(var(--opening-width) - var(--opening-height));
+    clip-path: shape(
+      evenodd from 0 0,
+      hline to 100%,
+      vline to 100%,
+      hline to 0,
+      close,
+      move to calc(50% - var(--run) / 2)
+        calc(100% - var(--opening-gap) - var(--opening-height)),
+      hline by var(--run),
+      arc by 0 var(--opening-height) of var(--radius) cw,
+      hline by calc(-1 * var(--run)),
+      arc by 0 calc(-1 * var(--opening-height)) of var(--radius) cw,
+      close
+    );
+    transition: clip-path var(--opening-motion);
+  }
+  :root:not([data-drawer]) main > .dock {
+    background: transparent;
+  }
+}
+.dock {
+  position: fixed;
+  left: calc((100% + var(--canvas-left) - var(--canvas-inset)) / 2);
+  bottom: calc(var(--canvas-inset) + var(--opening-gap));
+  transform: translateX(-50%);
+  width: var(--opening-width);
+  height: var(--opening-height);
+  transition:
+    width var(--opening-motion),
+    height var(--opening-motion);
+  z-index: 6;
+  overflow: clip;
+  border-radius: 999px;
+  color: #fafafa;
+  background: var(--back-surface);
+  box-shadow: inset 0 1px 3px #0005;
+  --muted: #b9b8c1;
+}
+.dock[hidden] {
+  display: none;
+}
+.dock:has(.with-voice) {
+  z-index: 8;
+}
+.aperture-content {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: var(--opening-width);
+  height: var(--opening-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  container: opening / inline-size;
+}
+/* Rive can follow the same centre throughout a pickup and return, including
+   the frames where the pull button itself isn't mounted. */
+.dock-center,
+.dock .pull {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--orb-diameter);
+  height: var(--orb-diameter);
+  border-radius: 50%;
+}
+.dock-center {
+  pointer-events: none;
+}
+.dock[data-state="answer"]:has(.pull) :is(.dock-center, .pull) {
+  left: calc(var(--opening-height) / 2);
+}
+.dock .pull {
+  padding: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.dock .pull .ball {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.dock .pull:not(:disabled):hover {
+  background: #ffffff08;
+}
+.dock .pull:not(:disabled):active {
+  transform: translate(-50%, -50%);
+  cursor: grabbing;
+}
+.dock button:focus-visible {
+  outline-color: #c1afff;
+  outline-offset: 1px;
+}
+.dock .pull:focus-visible {
+  outline-offset: -4px;
+}
+
+.dock .tools {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 135ms 135ms;
+}
+@starting-style {
+  .dock .tools {
+    opacity: 0;
+  }
+}
+.dock .hint {
+  font-size: 13px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.dock.plan .hint:not(.conversation) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.dock .tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: calc(100% - 20px);
+}
+.dock .tools button {
+  padding: 0 6px;
+  border-radius: 18px;
+  font-size: 13px;
+  gap: 6px;
+  min-width: 32px;
+  color: inherit;
+}
+.dock .tools button:not(:disabled):hover {
+  background: #ffffff17;
+}
+.dock .tools :is(.icon, .reel, .send, .recording),
+.dock .with-voice .voice {
+  width: 32px;
+  padding: 0;
+}
+.dock .divider {
+  margin: 0 3px;
+  flex: none;
+  background: #ffffff29;
+}
+.dock kbd {
+  border-color: #ffffff40;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.dock .tools .ink[aria-pressed="true"] {
+  background: #b7a5fc2b;
+  color: #c6b8ff;
+}
+.dock .tools .membership {
+  min-width: 34px;
+}
+.dock .membership span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock .tools :is(.send, .dark) {
+  background: #fafafa;
+  color: var(--back-surface);
+}
+.dock .tools :is(.send, .dark):not(:disabled):hover {
+  background: #e7e7eb;
+}
+.dock .send svg {
+  width: 18px;
+  stroke-width: 2;
+}
+
+/* Speech has a single meter, the strand on the canvas. The words take the
+   full leading edge of the opening. Both voices keep their own scroll. */
+.dock .tools.with-voice {
+  padding: 0 30px 0 31px;
+  gap: 10px;
+}
+.with-voice .tool-row {
+  flex: none;
+  align-self: flex-end;
+  height: 60px;
+  gap: 7px;
+}
+.dock .with-voice .recording {
+  color: #ffb6ac;
+  background: #ff958718;
+}
+.dock .with-voice .recording:hover {
+  background: #ff95872a;
+}
+.dock .hint.conversation {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  font-size: 15px;
+  line-height: 20px;
+}
+.dock .conversation:has(.live-reply, .voice-fallback) {
+  font-size: 14px;
+}
+.dock .utterance {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.dock .utterance > span:last-child {
+  display: block;
+  max-height: 40px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  user-select: text;
+}
+.utterance [data-above] {
+  --top-ink: transparent;
+}
+.utterance [data-below] {
+  --bottom-ink: transparent;
+}
+.utterance :is([data-above], [data-below]) {
+  mask-image: linear-gradient(
+    var(--top-ink, #000),
+    #000 14px,
+    #000 calc(100% - 14px),
+    var(--bottom-ink, #000)
+  );
+}
+.dock .waiting {
+  color: var(--muted);
+}
+.dock .speaker {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 0 0 36px;
+}
+.dock .live-reply {
+  margin-top: 5px;
+  color: #c4b7ff;
+}
+.dock .voice-fallback {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  max-height: 48px;
+  overflow: auto;
+}
+.dock:has(.recording) .user-words:not(.waiting)::after {
+  content: "";
+  display: inline-block;
+  vertical-align: -3px;
+  height: 17px;
+  width: 2px;
+  margin-left: 3px;
+  background: #b6a3ff;
+}
+.dock .user-words mark {
+  background: #bba5ff45;
+  color: #fff;
+  border-radius: 3px;
+}
+
+/* Reports and corrections share one opening with their actions. */
+.dock.working .aperture-content {
+  flex-direction: row;
+  gap: 12px;
+}
+.dock.working .tools {
+  width: auto;
+}
+.dock.working .tool-row {
+  max-width: none;
+}
+.dock:is(.review, .done, [data-state="answer"]) .hint {
+  max-height: 60px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  width: calc(100% - 100px);
+  user-select: text;
+}
+.dock .repair {
+  display: block;
+  font-size: 12px;
+  color: #ffb6ac;
+}
+.dock:is(.review, .done, [data-state="answer"]) .tools {
+  margin-top: 4px;
+  height: 32px;
+}
+.dock[data-state="answer"]:has(.pull) .hint {
+  padding: 0 35px 0 var(--opening-height);
+  width: 100%;
+  text-align: left;
+}
+
+/* Compact utility rows in a narrow window or beside an open library. */
+@container opening (max-width: 465px) {
+  .tool-row:has(.membership, .make-version) kbd {
+    display: none;
+  }
+  .dock .tools button {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+@container opening (max-width: 389px) {
+  .tool-row:has(.membership, .make-version) :is(.voice, .ink) span,
+  .tool-row:has(.membership, .make-version) .inspect span,
+  .dock:is(.review, .done, [data-state="answer"]) .tool-row kbd {
+    display: none;
+  }
+  .dock .tools.with-voice {
+    padding-inline: 20px;
+  }
+  .dock .with-voice .divider {
+    display: none;
+  }
+}
+@container opening (max-width: 340px) {
+  .tool-row:has(.inspect, .send) kbd {
+    display: none;
+  }
+  .dock:is(.review, .done) .tool-row svg {
+    display: none;
+  }
+}
+@container opening (max-width: 284px) {
+  .tool-row:has(.inspect, .send) :is(.voice, .ink, .inspect) span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main {
+    --opening-motion: 0ms;
+  }
+}

@@ -1,0 +1,11 @@
+/* The shader draws into a small moving tile. Clip its stationary parent in
+   the same viewport coordinates as the full-size strand. */
+.shimmer-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+main:has(.inspector[open]) .shimmer-frame {
+  visibility: hidden;
+}
