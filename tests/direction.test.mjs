@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { direct } from "../server/agent.mjs";
 import { starter } from "../src/workspace.ts";
+import { dialogue, rememberScene, inspectorView } from "../src/direction.mjs";
+import { readBoard } from "../src/grounding.mjs";
 const turn = (ids = [], speech = "") => ({
   board: starter().a1.board,
   speech: speech ? [{ text: speech, focus: [] }] : [],
@@ -42,4 +44,42 @@ test("explicit silent pairings use the same validators without paying for a deci
     assert.deepEqual(result.changed, []);
     assert.deepEqual(result.board, input.board);
   }
+});
+
+test("voice describes the open controls and reuses the scene until focus changes", () => {
+  let reads = 0;
+  const { board } = turn();
+  board.notes = [
+    {
+      id: "note1",
+      kind: "note",
+      name: "Old brief",
+      text: "An unrelated private document",
+    },
+  ];
+  board.music = [
+    { id: "music1", name: "Evening light", track: 1, volume: 0.4 },
+  ];
+  const plan = rememberScene((id) => {
+    reads++;
+    return dialogue(inspectorView(readBoard(board), id), id);
+  });
+  const mix = plan("music1");
+  assert.match(mix, /ducking/);
+  assert.match(mix, /Evening light/);
+  assert.match(mix, /readWindows/);
+  assert.doesNotMatch(mix, /unrelated private document/);
+  for (let i = 0; i < 60; i++) assert.equal(plan("music1"), mix);
+  assert.equal(reads, 1);
+  assert.match(plan("shot1"), /Picture grade/);
+  assert.doesNotMatch(plan("shot1"), /Evening light/);
+  assert.equal(reads, 2);
+  assert.match(plan("graphic1"), /badge/);
+  assert.match(plan("asset1"), /crop/);
+  assert.match(plan("line3"), /speaker/);
+  assert.match(plan("cut1"), /J or L/);
+  const live = dialogue(readBoard(board));
+  assert.match(live, /linked sizes/);
+  assert.match(live, /Enter/);
+  assert.ok(live.includes("no editing tools"));
 });
