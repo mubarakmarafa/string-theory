@@ -96,7 +96,8 @@ main:has(> .workspace) {
   font-size: var(--meta-type);
 }
 .workspace-board .caption .assigned {
-  min-width: 0;
+  flex: none;
+  max-width: 40%;
   height: var(--tap-size);
   font-size: var(--small-type);
   overflow: hidden;
@@ -128,6 +129,7 @@ main:has(> .workspace) {
   color: var(--muted);
 }
 .workspace-board .caption .clip-name,
+.workspace-board .assigned span,
 .line-name,
 .written-card strong {
   overflow: hidden;
@@ -154,7 +156,15 @@ main:has(> .workspace) {
 .workspace-board[data-compact] .caption {
   gap: 6px;
 }
+.workspace-board[data-compact] .assigned {
+  width: var(--tap-size);
+  padding: 0;
+}
 .workspace-board[data-compact] .assigned svg {
+  display: block;
+  width: var(--meta-type);
+}
+.workspace-board[data-compact] .assigned span {
   display: none;
 }
 .workspace-board .script-card .meta {

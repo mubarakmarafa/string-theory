@@ -278,14 +278,15 @@ export function Board({
               <button
                 className="assigned"
                 onClick={() => player.play(id)}
-                title="Hear the assigned line"
+                title={"Hear " + linked.name}
+                aria-label={"Hear " + linked.name}
               >
                 {player.playing === id ? (
                   <Square fill="currentColor" />
                 ) : (
                   <AudioLines />
                 )}
-                {linked.name}
+                <span>{linked.name}</span>
               </button>
             )}
           <span className="spacer" />
@@ -404,7 +405,9 @@ export function Board({
             >
               <div className="meta">
                 {play(line.id)}
-                <span className="line-name">{line.name}</span>
+                <span className="line-name" title={line.name}>
+                  {line.name}
+                </span>
                 <span className="spacer" />
                 <span className="assignment">{assignment(line.id)}</span>
               </div>
