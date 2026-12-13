@@ -123,7 +123,8 @@ try {
   const onBoard = get('.strand[data-orbit="shot6"]');
   await onBoard.waitFor();
   // The alternate edit has a card with the same title.
-  const grid = get('[data-library-key="home_shot7"]');
+  const key = "home_shot7";
+  const grid = get(`[data-library-key="${key}"]`);
   await visit(grid);
   const list = get(".library-list");
   const before = await grid.boundingBox();
@@ -137,9 +138,12 @@ try {
   await list.evaluate((el) => (el.scrollTop = 0));
   const asset = get('[data-library-key="home_shot8"]');
   await visit(asset);
-  const key = await asset.getAttribute("data-library-key");
   await get(".library-search input").hover();
   await get("[data-wrapped]").waitFor({ state: "detached" });
+  assert.equal(await asset.getAttribute("aria-pressed"), "true");
+  await grid.click();
+  await wrapped(grid);
+  assert.equal(await asset.getAttribute("aria-pressed"), "false");
   console.log(
     "Grid and list wrap one asset. Scrolling tracks its pixels and search never becomes a target.",
   );
