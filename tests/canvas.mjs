@@ -32,6 +32,24 @@ const move = async (id, dx, dy, hold) => {
   const [x, y] = await center(id);
   await drag([x, y], [x + dx, y + dy], hold);
 };
+const moveSection = async (kind, dx, dy) => {
+  const r = await page.locator(`[data-handle="${kind}"]`).boundingBox();
+  const x = r.x + r.width / 2,
+    y = r.y + r.height / 2;
+  await drag([x, y], [x + dx, y + dy]);
+};
+async function scratchPair() {
+  // Make room to drag both shots fully above the section and its handle.
+  await page.getByLabel("Zoom out").dblclick();
+  await card("shot2").click();
+  await card("shot3").click({ modifiers: ["Shift"] });
+  const row = await page.locator("[data-section=shots]").boundingBox();
+  const [x, y] = await center("shot2");
+  await drag([x, y], [x, row.y - (await rect("shot2")).height]);
+  await card("shot2").click();
+  assert.equal(await page.locator(".loose").count(), 2);
+  close((await rect("shot2")).y, (await rect("shot3")).y);
+}
 const link = page.locator(".field-link");
 const dotCount = () =>
   link.evaluate((canvas) => {
@@ -67,8 +85,9 @@ try {
   });
   await page.goto(host);
   await boardReady(page);
+  await scratchPair();
+  await page.getByLabel("Zoom out").dblclick();
   const original = await rect("shot2");
-  await card("shot2").click();
   assert.equal(await card("shot2").getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator(".board .popover, dialog[open]").count(), 0);
   await move("shot2", 0, -76, true);
@@ -95,26 +114,27 @@ try {
   close((await rect("shot3")).y, other.y - 88);
   await key("Meta+z");
   close((await rect("shot3")).y, other.y);
+  await key("Meta+z");
+  await key("f");
+  assert.equal(await page.locator(".loose").count(), 0);
+  const fitted = await rect("shot2");
   await page.getByLabel("Zoom in").click();
   const scaled = await rect("shot2");
-  close(scaled.width, original.width * 1.15);
+  close(scaled.width, fitted.width * 1.15);
   await page.keyboard.down("Space");
   await move("shot2", 60, 30);
   await page.keyboard.up("Space");
   close((await rect("shot2")).x, scaled.x + 60);
   assert.equal(await page.locator(".progress").count(), 0);
   await key("f");
-  close((await rect("shot2")).x, original.x);
+  close((await rect("shot2")).x, fitted.x);
   await page.mouse.click(36, 155);
-  // Bring a shot above its neighbours and separate the two endpoints.
+  // Separate the endpoints without changing either card's playback order.
   await page.getByLabel("Zoom out").click();
-  await move("shot1", -76, 0);
-  await move("line4", 76, 0);
-  await move("shot2", -42, -86);
+  await moveSection("shots", -42, -86);
   const from = await rect("shot2");
-  await move("line3", 42, 46);
+  await moveSection("voice", 42, 46);
   const to = await rect("line3");
-  await key("Escape"); // Finish moving, then start a fresh link.
   const tune = page.getByRole("button", { name: "Tune", exact: true });
   await tune.click();
   await page.getByRole("button", { name: "Surface", exact: true }).click();
@@ -142,7 +162,7 @@ try {
   await page.waitForSelector(".strand[data-returning]", { state: "detached" });
   await link.waitFor();
   const previous = await link.boundingBox();
-  await move("line3", -51, -35);
+  await moveSection("voice", -51, -35);
   await wait(160);
   assert.ok((await link.boundingBox()).width < previous.width - 38);
   assert.ok((await dotCount()) > 35);
@@ -183,7 +203,10 @@ try {
   );
   await page.reload();
   await boardReady(page);
-  await move("shot2", other.x - original.x, 0);
+  await scratchPair();
+  await drag(await center("shot2"), await center("shot3"));
+  close((await rect("shot2")).x, (await rect("shot3")).x);
+  close((await rect("shot2")).y, (await rect("shot3")).y);
   await key("Escape");
   await key("s");
   await page.mouse.click(...(await center("shot3")));

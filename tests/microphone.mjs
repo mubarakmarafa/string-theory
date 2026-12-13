@@ -1,3 +1,4 @@
+import { boardReady } from "./board-ready.mjs";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -54,7 +55,7 @@ page.on("request", (req) => {
 });
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   if (process.env.DEMO_CODE) {
     await page.locator(".unlock").click();
     await page.locator(".access input").fill(process.env.DEMO_CODE);

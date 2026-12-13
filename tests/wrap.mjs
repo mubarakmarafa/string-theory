@@ -1,3 +1,4 @@
+import { boardReady } from "./board-ready.mjs";
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -79,7 +80,7 @@ try {
     });
   });
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
-  await page.waitForSelector(".strand[data-engine=rive]");
+  await boardReady(page);
   await page.evaluate(() => document.fonts.ready);
   await card("shot2").click();
   await extend("shot3");

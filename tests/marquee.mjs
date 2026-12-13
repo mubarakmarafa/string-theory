@@ -35,10 +35,12 @@ const annotating = page.locator(".paper.annotating");
 // Cut across both pictures. The four sides of the drag are well away from
 // the card edges, so a pair of card orbits cannot pass this pixel check.
 async function sweep(a, b, reverse, name, ids = ["shot2", "shot3"]) {
+  // Start and end in the gutters, clear of the section's drag handle.
+  const row = await page.locator("[data-section=shots]").boundingBox();
   const left = Math.round(a.x + 52),
-    top = Math.round(a.y - 42);
+    top = Math.round(row.y - 10);
   const right = Math.round(b.x + b.width - 52),
-    bottom = Math.round(b.y + b.height + 55);
+    bottom = Math.round(row.y + row.height + 10);
   const corners = [
     [left, top],
     [right, bottom],
