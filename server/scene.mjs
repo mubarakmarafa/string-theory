@@ -1,3 +1,5 @@
+import { cast, validPicture } from "../src/sources.mjs";
+import { trackLength } from "../src/tracks.mjs";
 import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
@@ -89,8 +91,7 @@ export function validScene(input) {
     !shots.every(
       (s) =>
         (s.sourceMuted === undefined || typeof s.sourceMuted === "boolean") &&
-        Number.isInteger(s.image) &&
-        finite(s.image, 0, 3) &&
+        validPicture(s.image) &&
         (s.duration === undefined ||
           (s.duration > 0 && finite(s.duration, 0, 8))) &&
         hasLine(s),
@@ -107,7 +108,8 @@ export function validScene(input) {
       (l) =>
         typeof l.text === "string" &&
         l.text.length <= 120 &&
-        [0, 1].includes(l.voice),
+        Number.isInteger(l.voice) &&
+        !!cast[l.voice],
     ) ||
     !notes.every(
       (n) =>
@@ -116,7 +118,12 @@ export function validScene(input) {
         n.text.length <= 8000,
     ) ||
     !graphics.every((g) => validGraphic(g, board)) ||
-    !music.every((m) => [0, 1].includes(m.track) && validMix(m, voices)) ||
+    !music.every(
+      (m) =>
+        Number.isInteger(m.track) &&
+        trackLength(m.track) > 0 &&
+        validMix(m, voices),
+    ) ||
     !assets.every(
       (a) =>
         typeof a.ref === "string" &&

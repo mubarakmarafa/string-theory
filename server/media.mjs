@@ -1,4 +1,6 @@
 import { levels, inRange, validTargets, initialDuck } from "../src/mixSpec.mjs";
+import { addTrack, track } from "../src/sectionLayout.mjs";
+import { cueStart, isEffect } from "../src/tracks.mjs";
 import { placeRead, minimumDuration } from "../src/narration.mjs";
 import { editable, selectedIds } from "./scope.mjs";
 import { cutTiming } from "../src/timing.mjs";
@@ -71,7 +73,7 @@ export const voiceTool = mediaTool(
 );
 export const musicTool = mediaTool(
   "mix_music",
-  "Set level, ducking or fades. For ducking, set depth, keeping overall volume. Use line IDs for chosen reads or a particular speaker.",
+  "For a sound cue, use only at and volume. Set at to play it once over the edit, including a loose cue. For music beds, set level, ducking or fades. For ducking, set depth, keeping overall volume. Use line IDs for chosen reads or a particular speaker.",
   {
     ...Object.fromEntries(
       Object.entries(levels).map(([k, values]) => [k, field(...values)]),
@@ -124,7 +126,14 @@ export function mixMusic(input, args) {
     return ask("Which music card should I adjust?");
   const { lines, ...fields } = args;
   delete fields.target;
-  const askMix = () => ask("What music level or reduction should I use?");
+  const cue = isEffect(target.track);
+  const askMix = () =>
+    ask(
+      cue
+        ? "What start time or volume should I use for this cue?"
+        : "What music level or reduction should I use?",
+    );
+  if (Number.isFinite(fields.at)) fields.at = cueStart(fields.at);
   if (
     Object.entries(fields).some(
       ([k, v]) => !Object.hasOwn(levels, k) || (v != null && !inRange(k, v)),
@@ -135,6 +144,12 @@ export function mixMusic(input, args) {
     return askMix();
   const changes = Object.entries(fields).filter(([, v]) => v != null);
   if (!changes.length && lines == null) return askMix();
+  if (
+    cue
+      ? lines != null || changes.some(([k]) => k !== "volume" && k !== "at")
+      : fields.at != null
+  )
+    return askMix();
   const next = { ...target };
   const reduce = { ...initialDuck, ...target.duck };
   let changedDuck = lines != null;
@@ -156,6 +171,7 @@ export function mixMusic(input, args) {
     ([k, v]) =>
       ({
         depth: v ? v + " dB under voice" : "ducking off",
+        at: "at " + v + "s",
         volume: Math.round(v * 100) + "% volume",
         floor: Math.round(v * 100) + "% minimum",
         attack: v + "s attack",
@@ -175,16 +191,25 @@ export function mixMusic(input, args) {
         : "following all voices",
     );
   const report = target.name + " · " + summary.join(", ") + ".";
-  if (JSON.stringify(next) === JSON.stringify(target))
+  const place =
+    fields.at != null &&
+    board.sections &&
+    !board.workspace &&
+    !track(board, "music")?.items.includes(target.id);
+  if (!place && JSON.stringify(next) === JSON.stringify(target))
     return { board, report, changed: [] };
-  return {
-    board: {
-      ...board,
-      music: board.music.map((m) => (m === target ? next : m)),
-    },
-    changed: [target.id],
-    report,
+  const updated = {
+    ...board,
+    music: board.music.map((m) => (m === target ? next : m)),
   };
+  if (place) {
+    updated.sections = board.sections.map((s) => ({
+      ...s,
+      items: [...s.items],
+    }));
+    addTrack(updated, "music").items.push(target.id);
+  }
+  return { board: updated, changed: [target.id], report };
 }
 
 function syncDial(dial, changes, sound) {

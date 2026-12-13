@@ -7,6 +7,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { composition, type Resolve } from "./composition";
+import { program, soundtrack } from "./timing.mjs";
+import { cueStart, isEffect, maxCueStart, trackLength } from "./tracks.mjs";
 import { knownReads, type usePlayer } from "./audio";
 import { type Board, type MusicCard, type Ducking, preciseTime } from "./model";
 import {
@@ -28,20 +30,150 @@ type Props = {
   edit: (next: MusicCard) => void;
 };
 
-export function MusicEdit({
-  board,
-  song,
-  resolve,
+export function MusicEdit(props: Props) {
+  return isEffect(props.song.track) ? (
+    <CueEdit {...props} />
+  ) : (
+    <BedEdit {...props} />
+  );
+}
+
+function MixPlay({
   player,
-  preview,
-  edit,
-}: Props) {
+  target,
+  from,
+}: {
+  player: Props["player"];
+  target: string;
+  from: number;
+}) {
+  return (
+    <button
+      type="button"
+      className="mix-play"
+      data-preview-toggle
+      onClick={() =>
+        player.playing ? player.stop() : player.play(target, from)
+      }
+    >
+      {player.preparing ? (
+        <LoaderCircle className="spin" />
+      ) : player.playing ? (
+        <Square fill="currentColor" />
+      ) : (
+        <Play fill="currentColor" />
+      )}
+      {player.playing ? "Stop" : target === "board" ? "Play mix" : "Preview"}
+    </button>
+  );
+}
+
+function CueEdit({ board, song, resolve, player, preview, edit }: Props) {
+  const start = cueStart(song.at);
+  const length = trackLength(song.track);
+  const samples = waves[song.track];
+  const placed = soundtrack(board).some((m) => m.id === song.id);
+  const duration = useMemo(
+    () => program(board, resolve).duration,
+    [board, resolve],
+  );
+  const inMix = placed && start < duration;
+  const mixing = player.playing === "board";
+  const playing = mixing || player.playing === song.id;
+  const elapsed = player.elapsed - (mixing ? start : 0);
+  // A new start needs a new schedule. Volume still changes live.
+  useEffect(() => {
+    if (mixing) player.stop();
+  }, [start]);
+  return (
+    <div className="inspect-body music-body">
+      <div className="visual">
+        <div className="music-score" ref={preview}>
+          <div className="score-meta">
+            <strong>Sound cue</strong>
+            <span>{length} s</span>
+          </div>
+          <div className="cue-wave">
+            <svg
+              viewBox={`0 -105 ${samples.length} 210`}
+              preserveAspectRatio="none"
+              className="level-chart"
+              aria-label="Cue waveform"
+            >
+              <path
+                d={samples
+                  .map((h, i) => `M${i + 0.5} -${h}v${2 * h}`)
+                  .join(" ")}
+              />
+            </svg>
+            {playing &&
+              !player.preparing &&
+              elapsed >= 0 &&
+              elapsed < length && (
+                <span
+                  className="mix-now"
+                  style={{ left: (100 * elapsed) / length + "%" }}
+                />
+              )}
+          </div>
+        </div>
+        <div className="asset-foot">
+          <MixPlay
+            player={player}
+            target={inMix ? "board" : song.id}
+            from={inMix ? Math.max(0, start - 1) : 0}
+          />
+          {inMix && !playing && (
+            <button type="button" onClick={() => player.play(song.id)}>
+              Play cue alone
+            </button>
+          )}
+          {placed && !inMix && <span>Outside this edit</span>}
+          {!placed && !board.workspace && (
+            <span>Add to Music to hear it in the edit</span>
+          )}
+        </div>
+      </div>
+      <div className="parameters">
+        <div className="section-title">
+          <AudioLines />
+          <strong>Mix</strong>
+        </div>
+        <label className="cue-start">
+          Start at (seconds)
+          <input
+            type="number"
+            min={0}
+            max={maxCueStart}
+            step={0.01}
+            value={start}
+            onChange={(e) =>
+              edit({ ...song, at: cueStart(e.target.valueAsNumber) })
+            }
+          />
+        </label>
+        <Dial
+          label="Cue volume"
+          min={0}
+          max={1}
+          step={0.01}
+          value={song.volume}
+          reset={1}
+          display={Math.round(song.volume * 100) + "%"}
+          change={(volume) => edit({ ...song, volume })}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BedEdit({ board, song, resolve, player, preview, edit }: Props) {
   const { duck, volume } = song;
   const plan = useMemo(() => composition(board, resolve), [board, resolve]);
   const slots = plan.beds.filter((b) => !b.scope && b.music?.id === song.id);
   const placed = slots.length > 0;
-  const span = placed ? plan.duration : 30;
-  const portions = placed ? slots : [{ start: 0, end: 30 }];
+  const span = placed ? plan.duration : trackLength(song.track);
+  const portions = placed ? slots : [{ start: 0, end: span }];
   const [prior, setPrior] = useState<Ducking>(duck ?? initialDuck);
   const [from, setFrom] = useState(portions[0].start);
   const [known, setKnown] = useState<{
@@ -68,8 +200,6 @@ export function MusicEdit({
   const change = (patch: Partial<MusicCard>) => edit({ ...song, ...patch });
   const adjust = (patch: Partial<Ducking>) =>
     change({ duck: { ...initialDuck, ...duck, ...patch } });
-  const toggle = () =>
-    playing ? player.stop() : player.play(placed ? "board" : song.id, from);
   const x = (t: number) => (t / span) * 1000;
   const y = (v: number) => 97 - (v / Math.max(volume, 0.01)) * 82;
   const selected = duck?.lines;
@@ -238,21 +368,11 @@ export function MusicEdit({
           </div>
         </div>
         <div className="asset-foot">
-          <button
-            type="button"
-            className="mix-play"
-            data-preview-toggle
-            onClick={toggle}
-          >
-            {player.preparing ? (
-              <LoaderCircle className="spin" />
-            ) : playing ? (
-              <Square fill="currentColor" />
-            ) : (
-              <Play fill="currentColor" />
-            )}
-            {playing ? "Stop" : placed ? "Play mix" : "Preview"}
-          </button>
+          <MixPlay
+            player={player}
+            target={placed ? "board" : song.id}
+            from={from}
+          />
           <button
             type="button"
             aria-label="Return to the start of this track"

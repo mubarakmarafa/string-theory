@@ -4,7 +4,6 @@ import {
   type MusicCard,
   type Sound,
   type Speech,
-  lines,
   alignSpeech,
 } from "./model";
 import { composition, soloMusic, type Resolve } from "./composition";
@@ -13,6 +12,7 @@ import { measuredRead } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
+import { takeFile as prepared } from "./sources.mjs";
 
 export async function request(
   action: string,
@@ -36,11 +36,6 @@ export async function request(
   return response;
 }
 type Take = { source: string | Blob; duration: number };
-
-function prepared(text: string, voice: number) {
-  const i = lines.indexOf(text);
-  return i >= 0 ? "/take-" + voice + "-" + i + ".mp3" : undefined;
-}
 
 // Cache the in-flight work too. Two shots can share a line, and stopping a
 // preview then starting the ad should only pay for a single reading.

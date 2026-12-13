@@ -1,12 +1,9 @@
 import { cutTiming, shotDuration, program, voiceWindows } from "./timing.mjs";
 
-// Descriptions travel with the prepared footage when two slots trade places.
-export const footage = [
-  "Sunlit oranges on a tree in a grove",
-  "An orange Sola can in close-up",
-  "A slice of orange in fizzy bubbles",
-  "A Sola can on the coast by the sea",
-];
+import { cast, describePicture, isStill, pictures } from "./sources.mjs";
+import { isEffect, trackLength } from "./tracks.mjs";
+
+export const footage = pictures.map((p) => p.content);
 
 // Imported cuts can bring private source dependencies. Their visible face
 // is the cut. Only that card can be picked, moved or named as a target.
@@ -172,6 +169,8 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
     music: board.music?.map((bed) => ({
       ...card(bed, "music"),
       track: bed.track,
+      duration: trackLength(bed.track),
+      ...(isEffect(bed.track) && { type: "sound effect", at: bed.at ?? 0 }),
       volume: bed.volume,
       duck: bed.duck,
       fadeIn: bed.fadeIn,
@@ -183,7 +182,8 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
         ...card(shot, "shot"),
         image: shot.image,
         duration: shotDuration(board, shot.id),
-        picture: footage[shot.image],
+        picture: describePicture(shot.image),
+        ...(isStill(shot.image) && { still: true }),
         sourceMuted: shot.sourceMuted,
         line: shot.line || null,
         look: shot.look,
@@ -199,7 +199,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
               {
                 id,
                 name: source.name,
-                picture: footage[source.image],
+                picture: describePicture(source.image),
                 look: source.look,
                 hidden: true,
               },
@@ -223,7 +223,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
         alternate: line.wording.on ? line.text : line.wording.other,
       },
       text: line.text,
-      voice: ["Mara", "Leo"][line.voice],
+      voice: cast[line.voice],
       usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
       ...(board.sections && {
         readWindows: windows
