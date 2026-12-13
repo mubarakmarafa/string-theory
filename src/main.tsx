@@ -53,7 +53,7 @@ import {
   wordsAt,
 } from "./model";
 import { slots } from "./budget.mjs";
-import { dialogue, rememberScene } from "./direction.mjs";
+import { dialogue, rememberScene, exchange } from "./direction.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
 import { CreateCard, Library, useLibraryDrawer } from "./Library";
@@ -275,6 +275,7 @@ function Studio() {
   const previous = useRef<Scene | null>(null),
     active = useRef(0),
     noticeTimer = useRef(0);
+  const lastTurn = useRef<ReturnType<typeof exchange>>(undefined);
   const saved = useRef<{
     marks: Mark[];
     said: Speech[];
@@ -377,6 +378,7 @@ function Studio() {
     player.stop();
     reset();
     saved.current = null;
+    lastTurn.current = undefined;
     setError("");
     canvas.clearSelection();
   }
@@ -712,6 +714,7 @@ function Studio() {
           dialogue(
             {
               ...view,
+              previous: lastTurn.current,
               frame: frameAt(board, at),
               gestures: marks.map(({ kind, from, to, through }) => ({
                 kind,
@@ -807,6 +810,8 @@ function Studio() {
     if (!workspace.change(next, child)) return false;
     showBoard(next.board);
     saved.current = null;
+    lastTurn.current = undefined;
+    setAnswer("");
     setChanged([]);
     return true;
   }
@@ -825,6 +830,8 @@ function Studio() {
     showBoard(next.board);
     setChanged([]);
     saved.current = null;
+    lastTurn.current = undefined;
+    setAnswer("");
   }
   function reset() {
     active.current++;
@@ -1069,6 +1076,7 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
+        previous: segments.length ? lastTurn.current : undefined,
         outputs: segments.length
           ? outputContext(
               board,
@@ -1108,8 +1116,18 @@ function Studio() {
       const result = await res.json();
       if (token !== active.current) return;
       let reply = result.report as string;
+      const requestText = segments.map((s) => s.text).join(" ");
+      const focus = submitted.flatMap((m) =>
+        m.kind === "link" ? [m.from, m.to] : m.through,
+      );
       if (result.answer) {
         reset();
+        if (
+          submitted.length === 1 &&
+          ["group", "point"].includes(submitted[0].kind)
+        )
+          canvas.restoreSelection(submitted[0].through);
+        lastTurn.current = exchange(requestText, reply, focus, "answered");
         setAnswer(reply);
         player.playText(reply.slice(0, 160)).catch(() => {});
         return;
@@ -1161,6 +1179,12 @@ function Studio() {
       if (accepted !== submitted) setMarks(accepted);
       setChanged(result.changed);
       setLabel(reply);
+      lastTurn.current = exchange(
+        requestText,
+        reply,
+        result.changed.length ? result.changed : focus,
+        result.review ? "clarifying" : "applied",
+      );
       saved.current = {
         marks: accepted,
         said: segments,

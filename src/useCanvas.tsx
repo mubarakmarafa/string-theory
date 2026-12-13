@@ -568,6 +568,7 @@ export function useCanvas({
     marquee: preview?.kind === "marquee" ? preview.box : undefined,
     overlay,
     busy: !!preview || hand,
+    restoreSelection: (members: string[]) => setPicked(members),
     clearSelection: () => setPicked([]),
   };
 }

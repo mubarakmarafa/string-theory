@@ -1,5 +1,6 @@
 import {
   studio,
+  exchange,
   navigation,
   editorGuide,
   inspectorView,
@@ -22,6 +23,10 @@ export function guide(input, tools) {
     ].join(" ");
   const { inspector, marks, speech } = input;
   const notes = [direction];
+  if (input.previous)
+    notes.push(
+      "Use previous only to resolve an explicit follow-up. A new selection takes priority. Never repeat an edit or execute an earlier suggestion without a new direction.",
+    );
   if (inspector) {
     notes.push(
       "Work only on the open inspector draft. Done saves and Esc cancels.",
@@ -82,8 +87,14 @@ export function guide(input, tools) {
 // gestures, and just the related information that its tools can address.
 export function reference(input, scene) {
   const { inspector, outputs, adjusting } = input;
+  const p = input.previous;
+  const previous =
+    p && input.speech.length
+      ? exchange(p.request, p.reply, p.focus, p.status)
+      : undefined;
   if (inspector)
     return {
+      previous,
       board: inspectorView(scene, inspector),
       inspector,
       ...(outputs?.[inspector] && {
@@ -97,6 +108,7 @@ export function reference(input, scene) {
     };
   const focus = selectedIds(input.marks);
   return {
+    previous,
     board: scene,
     outputs,
     frame: activeFrame(input),

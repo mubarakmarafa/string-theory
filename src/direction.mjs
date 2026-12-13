@@ -117,3 +117,24 @@ export function rememberScene(build) {
     return value;
   };
 }
+
+// Keep at most one exchange in the active view. The model can understand
+// “yes, do that” or “same here” without accumulating a chat transcript.
+export function exchange(request, reply, ids, status) {
+  if (
+    typeof request !== "string" ||
+    !request.trim() ||
+    typeof reply !== "string" ||
+    !Array.isArray(ids) ||
+    !["answered", "clarifying", "applied"].includes(status)
+  )
+    return;
+  return {
+    request: request.trim().slice(-480),
+    reply: reply.trim().slice(0, 200),
+    focus: [
+      ...new Set(ids.filter((id) => typeof id === "string" && id.length <= 48)),
+    ].slice(0, 12),
+    status,
+  };
+}

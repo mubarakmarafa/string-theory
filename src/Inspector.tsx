@@ -33,7 +33,12 @@ import {
   neutral,
   describe,
 } from "./model";
-import { dialogue, rememberScene, inspectorView } from "./direction.mjs";
+import {
+  dialogue,
+  rememberScene,
+  inspectorView,
+  exchange,
+} from "./direction.mjs";
 import { readBoard } from "./grounding.mjs";
 import { ReadTiming } from "./ReadTiming";
 import { minimumDuration } from "./narration.mjs";
@@ -107,6 +112,7 @@ export function Inspector({
   const pending = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const [answer, setAnswer] = useState("");
+  const [lastTurn, remember] = useState<ReturnType<typeof exchange>>();
   const player = usePlayer(draft, setError, resolve);
   const version = draft.assets?.find((a) => a.id === id && a.frame);
   const content = version && resolve?.(version.ref);
@@ -152,6 +158,7 @@ export function Inspector({
           {
             ...inspectorView(readBoard(draft), id),
             inspector: id,
+            previous: lastTurn,
             ...(version && {
               outputs: outputContext(draft, resolve, [id]),
               adjusting: part,
@@ -160,7 +167,7 @@ export function Inspector({
           id,
         ),
       ),
-    [draft, id, resolve, version],
+    [draft, id, resolve, version, lastTurn],
   );
   const mic = useSpeech(
     (part) => {
@@ -262,6 +269,7 @@ export function Inspector({
   }
   function change(next: Board) {
     setCompare(false);
+    remember(undefined);
     setError("");
     setAnswer("");
     if (player.playing && song) {
@@ -318,6 +326,7 @@ export function Inspector({
         {
           board: draft,
           inspector: id,
+          previous: lastTurn,
           ...(version && {
             outputs: outputContext(draft, resolve, [id]),
             adjusting: adjusting(),
@@ -350,15 +359,25 @@ export function Inspector({
           if (!controller.signal.aborted)
             setError("Voice reply unavailable. " + result.report);
         });
+      const turn = exchange(
+        direction,
+        result.report,
+        [id],
+        result.answer ? "answered" : result.review ? "clarifying" : "applied",
+      );
       if (result.answer) {
+        remember(turn);
         setPrompt("");
         spoken.current = undefined;
         setAnswer(result.report);
         return;
       }
-      if (result.review || !result.changed?.includes(id))
+      if (result.review || !result.changed?.includes(id)) {
+        remember(turn);
         return setError(result.report || "Try another adjustment.");
+      }
       change(result.board);
+      remember(turn);
       spoken.current = undefined;
       setPrompt("");
     } catch (e) {

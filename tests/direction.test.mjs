@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { direct } from "../server/agent.mjs";
 import { starter } from "../src/workspace.ts";
-import { dialogue, rememberScene, inspectorView } from "../src/direction.mjs";
+import {
+  dialogue,
+  rememberScene,
+  inspectorView,
+  exchange,
+} from "../src/direction.mjs";
 import { readBoard } from "../src/grounding.mjs";
 const turn = (ids = [], speech = "") => ({
   board: starter().a1.board,
@@ -215,4 +220,43 @@ test("an answer has no undo step and asking for the missing target leaves the pl
     assert.equal(clarify.board, request.board);
     assert.deepEqual(clarify.changed, []);
   }
+});
+
+test("a follow-up has one bounded reference while the active selection supplies the new target", async (t) => {
+  const request = turn(["shot3"], "Same here, please.");
+  request.previous = {
+    request: "Warm this by 12",
+    reply: "Warmth on First look.",
+    status: "applied",
+    focus: ["shot2"],
+    history: ["unrelated"],
+  };
+  const calls = model(t, [
+    [
+      "grade",
+      {
+        shot: "shot3",
+        name: "Afternoon",
+        controls: [{ key: "warmth", value: 12 }],
+      },
+    ],
+  ]);
+  const result = await direct(request, "test");
+  assert.deepEqual(result.changed, ["shot3"]);
+  const { context, instructions } = calls[0];
+  assert.deepEqual(context.selection, ["shot3"]);
+  assert.deepEqual(context.previous.focus, ["shot2"]);
+  assert.match(instructions, /new selection takes priority/);
+  assert.doesNotMatch(JSON.stringify(context), /unrelated/);
+  assert.equal(exchange("", "", [], "applied"), undefined);
+  assert.equal(exchange("A", "B", [], "other"), undefined);
+  const limited = exchange(
+    "a".repeat(1200),
+    "b".repeat(900),
+    ["shot1", "shot1", null, "line2"],
+    "answered",
+  );
+  assert.equal(limited.request.length, 480);
+  assert.equal(limited.reply.length, 200);
+  assert.deepEqual(limited.focus, ["shot1", "line2"]);
 });
