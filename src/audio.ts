@@ -4,9 +4,10 @@ import {
   type Sound,
   type Speech,
   lines,
-  timings,
   alignSpeech,
 } from "./model";
+import { composition, type Resolve } from "./composition";
+import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { VoiceMeter } from "./voiceWave";
 
@@ -89,12 +90,18 @@ async function loadTake(text: string, voice: number): Promise<Take> {
   }
 }
 
-export function usePlayer(board: Board, notice: (s: string) => void) {
+export function usePlayer(
+  board: Board,
+  notice: (s: string) => void,
+  resolve?: Resolve,
+) {
   const [media] = useState(() => new Audio());
   const [replyLevel] = useState(() => new VoiceMeter());
   const speaking = useRef(false);
   const run = useRef(0),
     timer = useRef(0);
+  const score = useRef<AbortController | null>(null);
+  const clips = useRef(new Map<string, string>());
   const mix = useRef<Sound | undefined>(undefined);
   const transport = useRef<{ pause(): void } | null>(null);
   const [preview, setPreview] = useState("");
@@ -104,6 +111,10 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
   const release = useCallback(() => {
     clearInterval(timer.current);
     run.current++;
+    score.current?.abort();
+    score.current = null;
+    for (const url of clips.current.values()) URL.revokeObjectURL(url);
+    clips.current.clear();
     media.onended = null;
     media.pause();
     if (media.src.startsWith("blob:")) URL.revokeObjectURL(media.src);
@@ -185,43 +196,70 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       stop();
       notice(error.message);
     }
-    const lineFor = (id: string) => board.lines.find((l) => l.id === id)!;
-    if (id !== "board") {
-      const shot = board.shots.find((s) => s.id === id);
-      const line = lineFor(shot?.line ?? id);
+    const asset = board.assets?.find((a) => a.id === id);
+    const music = board.music?.find((m) => m.id === id);
+    if (music) {
+      start(`/music-${music.track}.mp3`, id, { volume: music.volume }).catch(
+        fail,
+      );
+      return;
+    }
+    if (id !== "board" && !asset) {
+      const picture =
+        board.shots.find((s) => s.id === id) ??
+        board.cuts.find((c) => c.id === id);
+      const line = board.lines.find((l) => l.id === (picture?.line ?? id));
+      if (!line) return fail(Error("Assign a voice line to hear it here."));
       playText(line.text, line.voice, id, line.sound).catch(fail);
       return;
     }
-    // The ad clock starts only when every assigned take is ready and fits.
-    async function playAd() {
+    // A linked card is an entry point into the same edit. Prepare all the
+    // voices and source sound together before the first frame starts.
+    async function playSequence() {
+      const scene = asset ? resolve?.(asset.ref) : board;
+      if (!scene) throw Error("This composition is unavailable.");
+      const plan = composition(scene, resolve);
+      if (!plan.duration)
+        throw Error("Add a shot, voice or music to a section first.");
       setPreparing(true);
-      const cues = await Promise.all(
-        board.shots.map(async (shot, i) => {
-          const line = lineFor(shot.line);
-          const { source, duration } = await take(line.text, line.voice);
-          const { start = 0, rate = 1 } = line.sound ?? {};
-          const slot = timings[i + 1] - timings[i];
-          if (start >= duration)
-            throw Error(line.name + " starts past the end. Reduce the trim.");
-          if ((duration - start) / rate > slot)
-            throw Error(
-              `${line.name} needs to fit ${slot}s. Shorten the words or raise the pace.`,
-            );
-          return { source, sound: line.sound };
-        }),
-      );
+      const controller = new AbortController();
+      score.current = controller;
+      const [clock, cues] = await Promise.all([
+        prepareScore(plan.beds, controller.signal, clips.current),
+        Promise.all(
+          plan.voices.map(async (cue) => {
+            const { line } = cue;
+            const { source, duration } = await take(line.text, line.voice);
+            const { start = 0, rate = 1 } = line.sound ?? {};
+            const slot = cue.end - cue.start;
+            if (start >= duration)
+              throw Error(line.name + " starts past the end. Reduce the trim.");
+            if ((duration - start) / rate > slot + 1e-6)
+              throw Error(
+                `${line.name} needs to fit ${+slot.toFixed(3)}s. Shorten the words or raise the pace.`,
+              );
+            return {
+              start: cue.start,
+              end: cue.end,
+              source,
+              sound: line.sound,
+            };
+          }),
+        ),
+      ]);
       if (token !== run.current) return;
       setPreparing(false);
-      const origin = performance.now();
+      const seconds = clock();
       let index = -1;
       function tick() {
-        const t = (performance.now() - origin) / 1000;
-        if (t >= timings.at(-1)!) return stop();
+        const t = seconds();
+        if (t >= plan.duration) return stop();
         setElapsed(t);
-        const next = timings.findLastIndex((v) => v <= t);
+        const next = cues.findIndex((cue) => t >= cue.start && t < cue.end);
         if (next !== index) {
           index = next;
-          start(cues[next].source, id, cues[next].sound).catch((error) => {
+          if (next < 0) return media.pause();
+          start(cues[next].source, "board", cues[next].sound).catch((error) => {
             if (next === index) fail(error);
           });
         }
@@ -229,11 +267,12 @@ export function usePlayer(board: Board, notice: (s: string) => void) {
       timer.current = window.setInterval(tick, 60);
       tick();
     }
-    playAd().catch(fail);
+    playSequence().catch(fail);
   }
   return {
     playing,
     preparing,
+    clips: clips.current,
     elapsed,
     play,
     stop,
