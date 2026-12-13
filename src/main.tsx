@@ -59,6 +59,7 @@ import "./style.css";
 import { CreateCard, Library, useLibraryDrawer } from "./Library";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
+import { useStringKey } from "./useStringKey";
 import { useWorkspace } from "./useWorkspace";
 import {
   starter,
@@ -811,6 +812,15 @@ function Studio() {
         playhead.current,
       ),
   );
+  const stringKey = useStringKey(
+    () => {
+      if (!planning || selected || inModal || mic.recording) return;
+      return toggleVoice(true);
+    },
+    () => {
+      if (planning && !inModal) reset();
+    },
+  );
   const recordFocus = mic.focus;
   const anchored =
     !released &&
@@ -888,6 +898,7 @@ function Studio() {
     setAnswer("");
   }
   function reset() {
+    stringKey.cancel();
     active.current++;
     setAnswer("");
     mic.cancel();
@@ -1124,10 +1135,19 @@ function Studio() {
       m,
     ]);
   }
-  function toggleVoice() {
-    if ((!planning && !idle) || mic.busy || canvas.busy || live.current) return;
-    if (access === "locked") return select("access");
-    if (!access) return notice("Waiting for the studio connection.");
+  function toggleVoice(held = false) {
+    if (
+      (!planning && !idle) ||
+      mic.busy ||
+      canvas.busy ||
+      (live.current && !held)
+    )
+      return;
+    if (access === "locked" || !access) {
+      if (access === "locked") select("access");
+      else notice("Waiting for the studio connection.");
+      return;
+    }
     if (idle) {
       // Carry the selected IDs, never whatever happens to be under the pointer.
       voiceSelection.current = start(undefined, true, true)?.at;
@@ -1136,6 +1156,7 @@ function Studio() {
       voiceSelection.current = anchored ? last?.at : undefined;
       if (!playhead.current) player.stop();
     }
+    if (held) return mic.hold();
     void mic.toggle();
   }
   function toggleInk() {
@@ -1146,6 +1167,7 @@ function Studio() {
   async function send() {
     if (!planning || live.current || (mic.busy && !mic.pending.current)) return;
     if (access === "locked") return select("access");
+    stringKey.cancel();
     const token = ++active.current;
     const count = speech.current.length;
     if (mic.recording) await mic.toggle();
@@ -1331,10 +1353,13 @@ function Studio() {
       .then((r) => setAccess(r.access))
       .catch(() => notice("Studio connection unavailable."));
   }, []);
-  useEffect(() => {
+  // Install the new key owner in the same commit as a phase change.
+  // A fresh S can arrive on the first frame of the result.
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (inModal || e.defaultPrevented) return;
+      if (inModal || e.defaultPrevented || e.isComposing) return;
       if (e.key === "Escape") {
+        stringKey.cancel();
         if (selected) {
           // Dismiss just the open menu. Keep both its button and the
           // current selection in reach for the next keyboard action.
@@ -1385,10 +1410,14 @@ function Studio() {
         return;
       }
       if (e.metaKey || e.altKey || e.ctrlKey) return;
-      if (k === keys.pull && idle) {
-        start(cursor.current ?? undefined);
-        if (cursor.current && !hasSelection)
-          setFocus(hit(cursor.current, areas.current) ?? "");
+      if (k === keys.pull && !live.current && (idle || planning || done)) {
+        e.preventDefault();
+        if (!planning) {
+          const target = start(cursor.current ?? undefined, true, true);
+          if (cursor.current && !target)
+            setFocus(hit(cursor.current, areas.current) ?? "");
+        }
+        stringKey.down(planning);
       } else if (k === keys.annotate) toggleInk();
       else if (k === keys.voice && review) {
         pullBack();
@@ -1936,7 +1965,7 @@ function Studio() {
               className="pull"
               aria-label="Pull string"
               aria-keyshortcuts={keys.pull}
-              title={`Pull string (${keys.pull.toUpperCase()})`}
+              title={`Tap ${keys.pull.toUpperCase()} to pick up · Hold to speak`}
               onPointerDown={(e) => {
                 if (e.button === 0) {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -2032,7 +2061,8 @@ function Studio() {
                   {planning && !recording && !mic.busy && (
                     <button
                       className="reel"
-                      title="Put string away"
+                      title={`Put string away (${keys.pull.toUpperCase()})`}
+                      aria-keyshortcuts={keys.pull + " Escape"}
                       aria-label="Put string away"
                       onClick={reset}
                     >
@@ -2044,7 +2074,7 @@ function Studio() {
                       <i className="divider" />
                       <button
                         className={recording ? "voice recording" : "voice"}
-                        onClick={toggleVoice}
+                        onClick={() => toggleVoice()}
                         disabled={mic.busy}
                         aria-pressed={recording}
                         aria-keyshortcuts={keys.voice}
