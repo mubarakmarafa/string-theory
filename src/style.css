@@ -602,10 +602,6 @@ small {
     transition: none !important;
   }
 }
-.strand.idle,
-.strand.plan {
-  z-index: 7;
-}
 .assigned {
   height: 23px;
   padding: 0 7px;

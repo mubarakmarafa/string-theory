@@ -1,28 +1,66 @@
-import { memo, useLayoutEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { motion, useSpring, useTransform } from "motion/react";
 import "./pointer.css";
 
-// The first point of the arrow and the centre of the ring share (0, 0).
-// Four matching Bézier segments keep the turn continuous in both directions.
-const arrow =
-  "M0 0 C6.6 5 13.2 10 19.8 15 C17 15.3 14 15.7 10.6 16 C8.8 18.8 7 21.5 4.9 24.6 C3.2 16.4 1.6 8.2 0 0 Z";
-const ring =
-  "M-8.49 -8.49 C-3.8 -13.17 3.8 -13.17 8.49 -8.49 C13.17 -3.8 13.17 3.8 8.49 8.49 C3.8 13.17 -3.8 13.17 -8.49 8.49 C-13.17 3.8 -13.17 -3.8 -8.49 -8.49 Z";
+// Both silhouettes fit the original 24 px artwork. Translate the arrow by
+// its rounded tip (3.37195, 3.37195) and the circle by its centre (12, 12).
+// Straight edges become collinear cubics. Splitting the four circular arcs
+// into 1, 2, 3 and 2 cubics gives the notch somewhere to unfold.
+const arrow = `M2.605247 -0.604407
+  C0.617237 -1.284167 -1.284183 0.617223 -0.604413 2.605243
+  C1.034804 7.399246 2.674021 12.193249 4.313238 16.987253
+  C5.064577 19.184552 8.132548 19.291052 9.034447 17.151052
+  C9.811714 15.306686 10.588981 13.462319 11.366248 11.617953
+  C11.414047 11.504453 11.504448 11.414053 11.617947 11.366253
+  C13.462314 10.588986 15.306681 9.811719 17.151048 9.034453
+  C19.291048 8.132553 19.184548 5.064583 16.987248 4.313243
+  C12.193248 2.674026 7.399248 1.034809 2.605247 -0.604407 Z`;
+const circle = `M0 -10
+  C-5.52285 -10 -10 -5.52285 -10 0
+  C-10 2.7614 -8.880712 5.2614 -7.071069 7.07105
+  C-5.261425 8.8807 -2.761425 10 0 10
+  C1.840933 10 3.565689 9.502533 5.04717 8.634696
+  C6.528652 7.766859 7.766859 6.528652 8.634696 5.04717
+  C9.502533 3.565689 10 1.840933 10 0
+  C10 -2.761425 8.8807 -5.261425 7.07105 -7.071069
+  C5.2614 -8.880712 2.7614 -10 0 -10 Z`;
 
 const controls =
   "button:not([data-id]), input, select, textarea, a, [contenteditable], [data-handle], .popover, [role=slider]";
 
-type Props = { pointing: boolean; paused: boolean; system: boolean };
+type Props = {
+  pointing: boolean;
+  paused: boolean;
+  system: boolean;
+  children: ReactNode;
+};
 
-export const CanvasPointer = memo(function CanvasPointer({
-  pointing,
-  paused,
-  system,
-}: Props) {
+export function CanvasPointer({ pointing, paused, system, children }: Props) {
   const ref = useRef<SVGSVGElement>(null);
+  const inverseRef = useRef<SVGSVGElement>(null);
+  const pathId = useId();
+  const shape = useSpring(pointing ? 1 : 0, {
+    // Critically damped. A quick re-pickup keeps its velocity.
+    stiffness: 1024,
+    damping: 64,
+    restDelta: 0.001,
+    restSpeed: 0.02,
+  });
+  const d = useTransform(shape, [0, 1], [arrow, circle]);
+  // Bring up the inversion underneath while the black fill is still opaque.
+  // Both fills share the same outline, including during a reversal.
+  const black = useTransform(shape, [0.18, 1], [1, 0]);
+  const white = useTransform(shape, [0, 0.18], [0, 1]);
+  useLayoutEffect(() => {
+    const next = pointing ? 1 : 0;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      shape.jump(next);
+    else shape.set(next);
+  }, [shape, pointing]);
   useLayoutEffect(() => {
     const pointer = ref.current;
-    if (!pointer) return;
+    const inverse = inverseRef.current;
+    if (!pointer || !inverse) return;
     const events = new AbortController();
     const { signal } = events;
     const hide = () => pointer.removeAttribute("data-present");
@@ -42,7 +80,9 @@ export const CanvasPointer = memo(function CanvasPointer({
         return hide();
       // Only the silhouette animates. Screen coordinates never go through
       // React state, a camera transform, or a spring chasing the pointer.
-      pointer.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
+      const at = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
+      pointer.style.transform = at;
+      inverse.style.transform = at;
       pointer.toggleAttribute("data-present", true);
     };
     const options = { capture: true, passive: true, signal };
@@ -62,52 +102,39 @@ export const CanvasPointer = memo(function CanvasPointer({
     );
     return () => events.abort();
   }, [system]);
-  if (system) return null;
-
-  const d = pointing ? ring : arrow;
-  const transition = {
-    duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.15,
-    ease: "easeOut" as const,
-  };
+  const viewport = {
+    viewBox: "-12 -12 34 34",
+    "aria-hidden": true,
+    visibility: "hidden",
+  } as const;
   return (
-    <svg
-      ref={ref}
-      className="canvas-pointer"
-      viewBox="-17 -17 44 48"
-      aria-hidden="true"
-      visibility="hidden"
-      data-shape={pointing ? "ring" : "arrow"}
-      data-paused={paused || undefined}
-      strokeLinejoin="round"
-    >
-      <motion.path
-        initial={false}
-        animate={{ d }}
-        transition={transition}
-        stroke="white"
-        strokeWidth="4"
-        fill="none"
-      />
-      <motion.path
-        initial={false}
-        animate={{
-          d,
-          fillOpacity: pointing ? 0 : 1,
-          strokeWidth: pointing ? 2 : 0.6,
-        }}
-        transition={transition}
-        stroke="#171719"
-        fill="#171719"
-      />
-      <motion.circle
-        initial={false}
-        animate={{ opacity: pointing ? 1 : 0 }}
-        transition={transition}
-        r="2.5"
-        stroke="white"
-        strokeWidth="0.8"
-        fill="#171719"
-      />
-    </svg>
+    <>
+      <div className="strand-ink" aria-hidden>
+        {children}
+        {!system && (
+          <svg {...viewport} ref={inverseRef} className="pointer-inverse">
+            <motion.use
+              href={"#" + pathId}
+              fill="white"
+              style={{ opacity: white }}
+            />
+          </svg>
+        )}
+      </div>
+      {!system && (
+        <svg
+          {...viewport}
+          ref={ref}
+          className="canvas-pointer"
+          data-shape={pointing ? "circle" : "arrow"}
+          data-paused={paused || undefined}
+          fill="black"
+        >
+          <motion.g style={{ opacity: black }}>
+            <motion.path id={pathId} d={d} />
+          </motion.g>
+        </svg>
+      )}
+    </>
   );
-});
+}
