@@ -52,6 +52,9 @@ try {
   await page.waitForFunction(
     () => Number.parseInt(document.querySelector(".zoom").textContent) > 110,
   );
+  await last.evaluate((face) =>
+    Promise.all(face.getAnimations().map((a) => a.finished.catch(() => {}))),
+  );
   const before = await last.boundingBox();
   await toggle();
   const narrow = await sheet.boundingBox();

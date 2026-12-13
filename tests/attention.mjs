@@ -129,6 +129,7 @@ try {
   await page.locator(".pull").waitFor();
 
   await card("line2").click();
+  await page.keyboard.press("s");
   await orbit("line2");
   assert.equal(await page.locator(".board .popover, dialog[open]").count(), 0);
   await page.mouse.move(64, 135);

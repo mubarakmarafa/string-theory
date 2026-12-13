@@ -10,7 +10,7 @@
 .surface .picked > :is(.shot, .script-card) {
   box-shadow: var(--lift);
 }
-/* The strand is the only rim on a pointer-selected card. */
+/* Shift should not add keyboard focus paint to a pointer selection. */
 .surface [data-pointer-focus]:focus-visible {
   outline: none;
 }
@@ -42,6 +42,10 @@
 .surface[data-gesture="marquee"],
 .surface[data-gesture="marquee"] * {
   cursor: crosshair;
+}
+.surface .canvas-overlay .selection-box {
+  fill: rgb(32 32 34 / 4%);
+  stroke: rgb(32 32 34 / 60%);
 }
 .surface .canvas-overlay {
   position: absolute;

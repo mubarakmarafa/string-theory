@@ -48,7 +48,7 @@ main:has(> .dock:is(.review, .done, [data-state="answer"])) {
   --opening-length: 510px;
   --opening-height: 114px;
 }
-main:has(> .dock[data-state="answer"] .pull) {
+main:has(> .dock[data-state="answer"] .pull):not(:has(> .dock .tools)) {
   --opening-height: max(80px, var(--orb-diameter));
 }
 
@@ -134,8 +134,25 @@ main:has(> .dock[data-state="answer"] .pull) {
 .dock-center {
   pointer-events: none;
 }
-.dock[data-state="answer"]:has(.pull) :is(.dock-center, .pull) {
+.dock.idle :is(.dock-center, .pull) {
   left: calc(var(--opening-height) / 2);
+  width: min(var(--opening-height), var(--orb-diameter));
+  height: min(var(--opening-height), var(--orb-diameter));
+}
+.dock.idle .tools {
+  padding-left: var(--opening-height);
+}
+.dock.idle:has(.tools) .pull {
+  z-index: 1;
+}
+main:has(> .dock[data-state="selected"]) {
+  --opening-length: 278px;
+}
+main:has(> .dock.idle .inspect) {
+  --opening-length: 386px;
+}
+main:has(> .dock.idle :is(.membership, .make-version)) {
+  --opening-length: 508px;
 }
 .dock .pull {
   padding: 0;

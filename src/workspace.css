@@ -38,14 +38,28 @@ main:has(> .workspace) {
     0 5px 12px #18181b14,
     0 14px 36px #14141625;
 }
-.workspace-board .picked > [data-id] {
+.workspace-board .dragged > [data-id] {
   transform-origin: top left;
 }
-.workspace-board .picked:not(.dragged) > [data-id] {
+/* Lift the face about its centre. The parent tile still owns layout,
+   snapping and the grip used to move a group. */
+.surface:not([inert]) .workspace-board .tile:not(.dragged) > [data-id] {
   transition:
     box-shadow 160ms,
     translate 140ms ease-out,
-    scale 140ms ease-out;
+    scale 160ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.surface .workspace-board .tile.picked:not(.dragged) > [data-id][aria-pressed] {
+  scale: 1.018;
+  box-shadow:
+    0 0 0 0.5px #17171a30,
+    0 4px 9px #18181b19,
+    0 13px 28px #14141926;
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface:not([inert]) .workspace-board .tile:not(.dragged) > [data-id] {
+    transition: none;
+  }
 }
 .workspace-board .picked:not(.dragged) > :is(.clip-toggle, .asset-play) {
   transition:

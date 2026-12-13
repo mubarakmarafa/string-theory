@@ -12,9 +12,10 @@ const errors = [],
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on("pageerror", (error) => errors.push(error.message));
 const card = (id) => page.locator('[data-id="' + id + '"]');
-const rect = (id) => card(id).boundingBox();
+// The face lifts on selection. Its tile owns the fixed board coordinates.
+const rect = (id) => page.locator('[data-card="' + id + '"]').boundingBox();
 const center = async (id) => {
-  const r = await rect(id);
+  const r = await card(id).boundingBox();
   return [r.x + r.width / 2, r.y + r.height / 2];
 };
 const wait = (ms) => page.waitForTimeout(ms);

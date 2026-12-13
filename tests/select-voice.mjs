@@ -37,7 +37,10 @@ async function directVoice(ids, name) {
   await card(ids[0]).click();
   for (const id of ids.slice(1)) await card(id).click({ modifiers: ["Shift"] });
   const orbit = '[data-orbit="' + ids.join(" ") + '"]';
-  await page.locator(".strand" + orbit).waitFor({ timeout: 5000 });
+  await page
+    .locator('.dock[data-state="selected"] .pull')
+    .waitFor({ timeout: 5000 });
+  assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
   assert.equal(await page.getByText("Use selection").count(), 0);
   await page.waitForTimeout(860);
   await save(name + "-selected");
@@ -193,7 +196,8 @@ try {
   }
   await card("line2").click();
   await ask("Which voice is deeper?");
-  await page.locator(".strand[data-orbit=line2]").waitFor();
+  assert.equal(await card("line2").getAttribute("aria-pressed"), "true");
+  await page.locator(".strand[data-orbit]").waitFor({ state: "detached" });
   assert.ok(!(await page.getByLabel("Undo", { exact: true }).isEnabled()));
   assert.equal(await page.locator(".recall").count(), 0);
   await ask("What was the name again?");

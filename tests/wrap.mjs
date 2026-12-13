@@ -84,12 +84,12 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await card("shot2").click();
   await extend("shot3");
+  assert.equal(await page.locator(".strand[data-orbit]").count(), 0);
+  await key("s");
   await check(["shot2", "shot3"], "pair");
   await extend("line3");
   await check(["shot2", "shot3", "line3"], "corner");
   assert.equal(await page.getByText("Use selection").count(), 0);
-  await key("s");
-  await check(["shot2", "shot3", "line3"], "carry");
   await extend("shot3");
   await check(["shot2", "line3"], "diagonal");
   await key("Escape");

@@ -530,7 +530,11 @@ export function useCanvas({
           g.additive || e.shiftKey ? g.previous : [],
         ),
       );
-      setPreview({ kind: "marquee", box });
+      const pane = viewport();
+      setPreview({
+        kind: "marquee",
+        box: { ...box, x: box.x - pane.left, y: box.y - pane.top },
+      });
       return;
     }
     dx /= view.zoom;
@@ -620,15 +624,25 @@ export function useCanvas({
       }
     },
   };
-  const overlay = preview?.kind === "move" && preview.guides.length > 0 && (
-    <svg aria-hidden className="canvas-overlay">
-      <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
-        {preview.guides.map((line, i) => (
-          <line key={i} {...line} vectorEffect="non-scaling-stroke" />
-        ))}
-      </g>
-    </svg>
-  );
+  const overlay =
+    preview?.kind === "marquee" ? (
+      <svg aria-hidden className="canvas-overlay">
+        <rect className="selection-box" rx="7" {...preview.box} />
+      </svg>
+    ) : (
+      preview?.kind === "move" &&
+      preview.guides.length > 0 && (
+        <svg aria-hidden className="canvas-overlay">
+          <g
+            transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}
+          >
+            {preview.guides.map((line, i) => (
+              <line key={i} {...line} vectorEffect="non-scaling-stroke" />
+            ))}
+          </g>
+        </svg>
+      )
+    );
   const boardProps = {
     canvas: {
       view,
@@ -658,7 +672,6 @@ export function useCanvas({
       ),
     boardProps,
     picked: boardProps.canvas.picked,
-    marquee: preview?.kind === "marquee" ? preview.box : undefined,
     overlay,
     busy: !!preview || hand,
     restoreSelection: (members: string[]) => setPicked(members),

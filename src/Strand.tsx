@@ -19,7 +19,6 @@ type Props = {
   phase: Phase;
   sidebar: boolean;
   tune: Tuning;
-  picked: string[];
   marquee?: Rect;
   annotating: boolean;
   pointing: boolean;
@@ -116,7 +115,6 @@ export function Strand(props: Props) {
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
-          lastPicked = "",
           seconds = 0;
 
         function tick(t: number) {
@@ -147,7 +145,6 @@ export function Strand(props: Props) {
             el.toggleAttribute("data-marquee", !!box);
           }
           const { orb, string } = state.tune;
-          const picked = state.picked.join(" ");
           const controls = [
             state.sidebar,
             dock.dataset.state,
@@ -164,19 +161,14 @@ export function Strand(props: Props) {
             string.tautness,
             string.opening,
           ].join(":");
-          if (
-            controls !== lastControls ||
-            picked !== lastPicked ||
-            (picked && boxes !== routeBoxes)
-          ) {
+          if (controls !== lastControls) {
             dirty = true;
-            lastPicked = picked;
             lastControls = controls;
           }
           if (measureOpening || dirty) {
             bounds = dock.getBoundingClientRect();
             measureOpening = false;
-            if (phase === "idle" && !picked) dirty = true;
+            if (phase === "idle") dirty = true;
           }
           if (prev !== phase) {
             since = t;
@@ -189,7 +181,7 @@ export function Strand(props: Props) {
             !dirty &&
             phase === "idle" &&
             !strand.returning &&
-            (reduced || (!picked && t - last < 33))
+            (reduced || t - last < 33)
           )
             return;
           last = t;
@@ -289,11 +281,11 @@ export function Strand(props: Props) {
           // A hover can guide a loose end, but can never add to a selection.
           const target = marks.at(-1);
           const chosen =
-            phase === "idle"
-              ? state.picked
-              : target?.kind === "group" || target?.kind === "point"
-                ? target.through
-                : [];
+            phase !== "idle" &&
+            !state.pointing &&
+            (target?.kind === "group" || target?.kind === "point")
+              ? target.through
+              : [];
           const cursor = state.arranging ? null : state.cursor.current;
           const over = cursor ? (hit(cursor, boxes) ?? "") : "";
           const free =
@@ -315,7 +307,7 @@ export function Strand(props: Props) {
           }
           const anchored =
             chosen.length > 0 && !drawing && !box && !state.annotating;
-          const attract = anchored && (phase === "idle" || phase === "plan");
+          const attract = anchored && phase === "plan";
           const candidate =
             attract && over && !chosen.includes(over) ? over : "";
           const previewId = state.shift.current && !reduced ? candidate : "";

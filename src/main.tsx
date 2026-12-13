@@ -249,6 +249,7 @@ function Studio() {
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
   const [annotating, setAnnotating] = useState(false);
+  const [released, setReleased] = useState(false);
   const [marquee, setMarquee] = useState<ReturnType<typeof marqueeBox>>();
   const voiceSelection = useRef<number | undefined>(undefined);
   const playhead = useRef<Playhead | undefined>(undefined);
@@ -679,7 +680,6 @@ function Studio() {
   }
   function remeasure() {
     if (
-      !hasSelection &&
       !saved.current &&
       !markList.current.length &&
       !live.current &&
@@ -718,7 +718,6 @@ function Studio() {
     zoom,
     planning,
     canvas.boardProps.canvas.layout,
-    canvas.picked.join(" "),
   ]);
   // The landing face expands inside its final tile. Follow that short
   // motion so the string and the next hit test use the visible edge.
@@ -813,9 +812,9 @@ function Studio() {
       ),
   );
   const recordFocus = mic.focus;
-  const anchored = ["group", "point", "circle"].includes(
-    marks.at(-1)?.kind ?? "",
-  );
+  const anchored =
+    !released &&
+    ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? "");
   useEffect(() => {
     if (!mic.recording || !focus || !planning || annotating || anchored) return;
     const at = Date.now();
@@ -894,6 +893,7 @@ function Studio() {
     mic.cancel();
     voiceSelection.current = undefined;
     playhead.current = undefined;
+    setReleased(false);
     setAnnotating(false);
     setMarquee(undefined);
     setMarks([]);
@@ -990,15 +990,18 @@ function Studio() {
   }
   function begin(p: Point, shift = false) {
     extending.current = shift;
+    areas.current = boxes();
+    const from = hit(p, areas.current);
+    // A full plan can still release, replace or extend its last selection.
     if (
       marks.length >= slots - 1 &&
-      !(shift && !annotating && ["group", "point"].includes(marks.at(-1)!.kind))
+      (annotating ||
+        !anchored ||
+        (from && (!shift || marks.at(-1)?.kind === "circle")))
     )
       return notice("Send this plan or undo a mark first.");
-    areas.current = boxes();
     pointer.current = p;
     const at = Date.now();
-    const from = hit(p, areas.current);
     live.current = {
       from,
       at,
@@ -1031,9 +1034,31 @@ function Studio() {
       live.current = null;
       setMarquee(undefined);
       const first = gesture.points[0];
-      if (distance(first, p) < 4) return;
+      if (distance(first, p) < 4) {
+        if (!anchored || extending.current || shift) return;
+        // Release the current selection. Keep drawings, links and references
+        // already attached to speech when moving on to the next instruction.
+        const rest = marks.slice();
+        while (rest.length) {
+          const mark = rest.at(-1)!;
+          if (
+            !["point", "group"].includes(mark.kind) ||
+            mark.voice !== undefined ||
+            ((mic.recording || mic.busy) && mark.at === voiceSelection.current)
+          )
+            break;
+          rest.pop();
+        }
+        pointer.current = p;
+        setFocus("");
+        setReleased(true);
+        markList.current = rest;
+        setMarks(rest);
+        return;
+      }
       const last = marks.at(-1);
       const replaceSelection =
+        !released &&
         last &&
         last.voice === undefined &&
         ["group", "point"].includes(last.kind);
@@ -1045,6 +1070,9 @@ function Studio() {
       );
       if (!ids.length) return;
       const rest = replaceSelection ? marks.slice(0, -1) : marks;
+      if (rest.length >= slots - 1)
+        return notice("Send this plan or undo a mark first.");
+      setReleased(false);
       setMarks([
         ...rest,
         group(ids, areas.current, add ? last.at : gesture.at),
@@ -1063,6 +1091,7 @@ function Studio() {
     }
     if (marks.length >= slots - 1 && (m.kind !== "point" || !m.to))
       return notice("Send this plan or undo a mark first.");
+    setReleased(false);
     if (extending.current && m.kind === "point" && m.to) {
       const id = m.to;
       // A dwell while reaching the next member must not take the place of
@@ -1070,7 +1099,9 @@ function Studio() {
       const prior = marks.filter((m) => m.kind !== "hover" || m.to !== id);
       const previous = prior.at(-1);
       const extend =
-        previous && ["point", "group", "hover"].includes(previous.kind);
+        !released &&
+        previous &&
+        ["point", "group", "hover"].includes(previous.kind);
       const ids = extend ? previous.through : [];
       const members = ids.includes(id)
         ? ids.filter((k) => k !== id)
@@ -1426,7 +1457,9 @@ function Studio() {
       window.removeEventListener("pointercancel", drop);
     };
   });
-  const pick = marks.at(-1);
+  const latest = marks.at(-1);
+  const pick =
+    released && planning && latest?.kind !== "hover" ? undefined : latest;
   const targets =
     pick?.kind === "link" ? [pick.from!, pick.to!] : (pick?.through ?? []);
   const activeIds = [
@@ -1703,6 +1736,8 @@ function Studio() {
           }}
         >
           <Field
+            selection={moving ? "" : canvas.picked.join(" ")}
+            layout={layout}
             theme={tune.surface.radius + tune.surface.paper}
             camera={canvas.camera}
             working={working ? activeIds : []}
@@ -1779,8 +1814,7 @@ function Studio() {
         sidebar={library}
         phase={phase}
         tune={tune}
-        picked={canvas.picked}
-        marquee={canvas.marquee ?? marquee}
+        marquee={marquee}
         annotating={annotating}
         cursor={cursor}
         shift={shift}
@@ -1889,11 +1923,7 @@ function Studio() {
       >
         <CircleHelp />
       </button>
-      <div
-        className={"dock " + phase}
-        data-state={dockState()}
-        hidden={!!canvas.marquee}
-      >
+      <div className={"dock " + phase} data-state={dockState()}>
         <span className="dock-center" aria-hidden />
         <div className="aperture-content">
           {idle && answer && (
@@ -1901,7 +1931,7 @@ function Studio() {
               {answer}
             </div>
           )}
-          {idle && !hasSelection ? (
+          {idle && (
             <button
               className="pull"
               aria-label="Pull string"
@@ -1929,7 +1959,8 @@ function Studio() {
             >
               <span className="ball" aria-hidden />
             </button>
-          ) : (
+          )}
+          {(!idle || hasSelection) && (
             <>
               {!idle && !marquee && !showVoice && (
                 <div
@@ -1998,18 +2029,12 @@ function Studio() {
                   </div>
                 )}
                 <div className="tool-row">
-                  {(idle || (planning && !recording && !mic.busy)) && (
+                  {planning && !recording && !mic.busy && (
                     <button
                       className="reel"
                       title="Put string away"
                       aria-label="Put string away"
-                      onClick={() => {
-                        if (idle) {
-                          setAnswer("");
-                          canvas.clearSelection();
-                          select("");
-                        } else reset();
-                      }}
+                      onClick={reset}
                     >
                       <X />
                     </button>
