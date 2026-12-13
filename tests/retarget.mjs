@@ -95,7 +95,9 @@ try {
   assert.equal(requests.at(-1).marks[0].from, "shot1");
   assert.equal(requests.at(-1).marks[0].to, "line3");
   await persisted("line3");
-  await button("Keep").click();
+  // A confirmed correction is already saved and disappears on its own.
+  // The tentative pairing below must still wait for an explicit Keep.
+  await page.locator(".paper.done").waitFor({ state: "hidden" });
   await button("Undo").click();
   await persisted("line1");
   assert.ok(await button("Undo").isDisabled());
