@@ -1543,15 +1543,25 @@ function Studio({
         result.created = change.created;
         result.changed = change.changed;
         result.board = change.page.board;
-        if (!change.created) requestAnimationFrame(canvas.fit);
+        staged.current = { board: current };
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
         if (result.review && !result.created)
           setTentative({ board: result.board, offsets: result.offsets });
-        else replace(result.board, result.offsets);
+        else {
+          replace(result.board, result.offsets);
+          const rows = result.board.sections as Scene["sections"];
+          if (
+            result.created ||
+            rows?.some(
+              (row) =>
+                row.items.length !== track(board, row.kind)?.items.length,
+            )
+          )
+            staged.current = { board: current };
+        }
       }
-      if (result.created) requestAnimationFrame(canvas.fit);
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
           ? [resolvedLink(submitted[0], board, result.board, areas.current)]
@@ -2278,6 +2288,7 @@ function Studio({
       <Handwriting
         ref={writing}
         page={current}
+        layout={layout}
         camera={canvas.camera}
         areas={areas}
         targets={targets}

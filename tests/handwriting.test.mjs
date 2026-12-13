@@ -10,6 +10,7 @@ import {
 } from "../src/handwritingMotion.ts";
 import {
   column,
+  moveExchange,
   overlap,
   pin,
   place,
@@ -247,4 +248,30 @@ test("a busy row leaves room for the answer beside or directly below the request
   );
   assert.equal(adjacent.y, row.y);
   assert.ok(adjacent.x > row.x + row.width);
+});
+
+test("a growing section leaves the writing and answer together beside the new rows", () => {
+  const pane = { x: 16, y: 70, width: 1408, height: 815 };
+  const request = { x: 392, y: 566, width: 364, height: 124 };
+  const reply = { x: 773, y: 566, width: 293, height: 94 };
+  const section = { x: 368, y: 110, width: 521, height: 604 };
+  const controls = { x: 541, y: 795, width: 323, height: 70 };
+  const earlier = { x: 946, y: 153, width: 291, height: 96 };
+  const [q, a] = moveExchange(
+    pane,
+    [request, reply],
+    [section, controls, earlier],
+  );
+  assert.equal(q.x, a.x);
+  assert.equal(a.y, q.y + q.height + 9);
+  for (const block of [section, controls, earlier])
+    for (const note of [q, a]) assert.equal(overlap(block, note, 4), 0);
+});
+
+test("a short pane can fit an answer to the right of the question", () => {
+  const room = { x: 0, y: 0, width: 710, height: 140 };
+  const line = { x: 70, y: 26, width: 250, height: 90 };
+  const [q, a] = moveExchange(room, [line, line], []);
+  assert.equal(overlap(q, a), 0);
+  assert.ok(a.x > q.x);
 });
