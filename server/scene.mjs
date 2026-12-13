@@ -1,3 +1,5 @@
+import { validFrame } from "../src/frames.mjs";
+import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
 import { visibleCards } from "../src/grounding.mjs";
 
@@ -23,7 +25,24 @@ const finite = (value, min, max) =>
   Number.isFinite(value) && value >= min && value <= max;
 
 export function validScene(input) {
-  const { board, speech, marks, catalog = [] } = input;
+  const { board, speech, marks, catalog = [], outputs } = input;
+  if (
+    outputs != null &&
+    (Object.keys(outputs).length > 9 ||
+      Object.entries(outputs).some(
+        ([id, parts]) =>
+          !/^(current|asset[1-9]\d*)$/.test(id) ||
+          !Array.isArray(parts?.pictures) ||
+          parts.pictures.length > 48 ||
+          !Array.isArray(parts.graphics) ||
+          parts.graphics.length > 32 ||
+          (parts.existing !== undefined && !Array.isArray(parts.existing)) ||
+          [...parts.pictures, ...parts.graphics].some(
+            (p) => typeof p?.key !== "string" || typeof p?.name !== "string",
+          ),
+      ))
+  )
+    return false;
   if (
     !board ||
     !Array.isArray(marks) ||
@@ -45,6 +64,7 @@ export function validScene(input) {
     cuts = [],
     notes = [],
     music = [],
+    graphics = [],
     assets = [],
     sections = [],
   } = board;
@@ -54,6 +74,7 @@ export function validScene(input) {
     !group(cuts, "cut", 4) ||
     !group(notes, "note", 32) ||
     !group(music, "music", 16) ||
+    !group(graphics, "graphic", 16) ||
     !group(assets, "asset", 32)
   )
     return false;
@@ -94,10 +115,12 @@ export function validScene(input) {
         typeof n.text === "string" &&
         n.text.length <= 8000,
     ) ||
+    !graphics.every((g) => validGraphic(g, board)) ||
     !music.every((m) => [0, 1].includes(m.track) && validMix(m, voices)) ||
     !assets.every(
       (a) =>
         typeof a.ref === "string" &&
+        (a.frame === undefined || validFrame(a.frame)) &&
         Number.isFinite(a.duration) &&
         a.duration >= 0,
     )
@@ -107,7 +130,7 @@ export function validScene(input) {
   const visible = new Set(visibleCards(board).map((c) => c.id));
   if (
     !Array.isArray(sections) ||
-    sections.length > 3 ||
+    sections.length > 4 ||
     (board.workspace && (!board.sections || sections.length)) ||
     new Set(sections.map((s) => s?.kind)).size !== sections.length
   )
@@ -115,7 +138,7 @@ export function validScene(input) {
   for (const section of sections) {
     const { items, kind } = section ?? {};
     if (
-      !["shots", "voice", "music"].includes(kind) ||
+      !["shots", "voice", "music", "graphics"].includes(kind) ||
       !Array.isArray(items) ||
       new Set(items).size !== items.length ||
       !items.every(
@@ -125,7 +148,9 @@ export function validScene(input) {
             ? /^(shot|cut|asset)/.test(id)
             : kind === "voice"
               ? voices.has(id)
-              : id.startsWith("music")),
+              : kind === "graphics"
+                ? id.startsWith("graphic")
+                : id.startsWith("music")),
       )
     )
       return false;

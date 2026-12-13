@@ -1,4 +1,5 @@
-import type { Board, MusicCard } from "./model";
+import { spansFor } from "./graphics.mjs";
+import type { Board, MusicCard, Graphic, Framing, Crop } from "./model";
 import {
   cutTiming,
   musicLength,
@@ -11,7 +12,8 @@ type Shot = Board["shots"][number];
 type Line = Board["lines"][number];
 export type Resolve = (ref: string) => Board | undefined;
 type Span = { start: number; end: number };
-type Picture = Span & { shot: Shot; trim: number };
+type Picture = Span & { key: string; shot: Shot; trim: number; crop?: Crop };
+export type Layer = Span & { key: string; graphic: Graphic; scope?: string };
 export type Bed = Span & {
   music?: MusicCard;
   scope?: string;
@@ -57,12 +59,20 @@ function envelope(start: number, end: number, fadeIn = 0, fadeOut = 0) {
 
 // Keep IDs local to the board on which they were picked. Flatten only for
 // playback, so two linked compositions can both have a "shot1" or "line1".
-export function composition(board: Board, resolve?: Resolve) {
+export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
   const pictures: Picture[] = [];
   const voices: (Span & { line: Line; scope?: string })[] = [];
   const beds: Bed[] = [];
+  const layers: Layer[] = [];
   const path = new Set<string>();
-  function visit(scene: Board, origin: number) {
+  function visit(
+    scene: Board,
+    origin: number,
+    prefix: string,
+    output?: Framing,
+  ) {
+    const firstFrame = pictures.length,
+      firstLayer = layers.length;
     const { duration, cues } = program(scene, resolve);
     const scope = path.size ? [...path].join("/") : undefined;
     const narration = new Map(
@@ -97,7 +107,7 @@ export function composition(board: Board, resolve?: Resolve) {
         const child = resolve?.(asset.ref);
         if (child && !path.has(asset.ref)) {
           path.add(asset.ref);
-          visit(child, start);
+          visit(child, start, prefix + asset.id + ".", asset.frame);
           path.delete(asset.ref);
         }
         continue;
@@ -115,7 +125,7 @@ export function composition(board: Board, resolve?: Resolve) {
       }
       const shot = scene.shots.find((s) => s.id === cue.id);
       if (shot) {
-        pictures.push({ start, end, shot, trim: 0 });
+        pictures.push({ key: prefix + cue.id, start, end, shot, trim: 0 });
         // Preserve the original speech-only mix on narrated pictures.
         if (!cue.line && !shot.sourceMuted)
           beds.push({
@@ -135,8 +145,20 @@ export function composition(board: Board, resolve?: Resolve) {
       const timing = cutTiming(scene, cut);
       const split = start + timing.split;
       pictures.push(
-        { start, end: split, shot: first, trim: timing.start },
-        { start: split, end, shot: second, trim: 0 },
+        {
+          key: prefix + cue.id + ".a",
+          start,
+          end: split,
+          shot: first,
+          trim: timing.start,
+        },
+        {
+          key: prefix + cue.id + ".b",
+          start: split,
+          end,
+          shot: second,
+          trim: 0,
+        },
       );
       const half = (cut.fade ?? 0) / 2;
       const from = split + Math.max(-handle, cut.offset - half);
@@ -164,8 +186,37 @@ export function composition(board: Board, resolve?: Resolve) {
           envelope: shape,
         });
     }
+    const ordered =
+      scene.sections?.find((s) => s.kind === "graphics")?.items ?? [];
+    // Titles in a parent sit above those inside a nested composition.
+    for (const id of ordered) {
+      const graphic = scene.graphics?.find((g) => g.id === id);
+      if (!graphic) continue;
+      for (const { start, end } of spansFor(graphic, cues))
+        layers.push({
+          key: prefix + graphic.id,
+          graphic,
+          start: origin + start,
+          end: origin + end,
+          scope,
+        });
+    }
+    // A version owns only framing. Its clock, pictures, wording, audio
+    // and unspecialised positions continue to come from the shared edit.
+    if (output) {
+      for (let i = firstFrame; i < pictures.length; i++) {
+        const picture = pictures[i],
+          crop = output.crops[picture.key.slice(prefix.length)];
+        if (crop) picture.crop = crop;
+      }
+      for (let i = firstLayer; i < layers.length; i++) {
+        const layer = layers[i],
+          placement = output.placements[layer.key.slice(prefix.length)];
+        if (placement) layer.graphic = { ...layer.graphic, ...placement };
+      }
+    }
     return duration;
   }
-  const duration = visit(board, 0);
-  return { duration, voices, pictures, beds };
+  const duration = visit(board, 0, "", frame);
+  return { duration, voices, pictures, beds, layers };
 }

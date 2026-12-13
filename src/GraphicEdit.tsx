@@ -1,0 +1,355 @@
+import { useState, type RefObject } from "react";
+import {
+  AlignCenter,
+  Circle,
+  Minus,
+  Play,
+  Square,
+  Type,
+  Tag,
+  RotateCcw,
+  LoaderCircle,
+} from "lucide-react";
+import { type Board, type Graphic, preciseTime } from "./model";
+import { program } from "./timing.mjs";
+import { graphicName, spansFor } from "./graphics.mjs";
+import type { Resolve } from "./composition";
+import { CompositionPicture } from "./CompositionPicture";
+import type { usePlayer } from "./audio";
+import { Dial } from "./Dial";
+import { Artwork } from "./Artwork";
+
+type Props = {
+  board: Board;
+  graphic: Graphic;
+  player: ReturnType<typeof usePlayer>;
+  resolve?: Resolve;
+  preview: RefObject<HTMLDivElement | null>;
+  edit: (g: Graphic) => void;
+};
+const options = [
+  ["title", "Title", Type],
+  ["badge", "Badge", Tag],
+  ["bar", "Bar", Minus],
+  ["dot", "Circle", Circle],
+] as const;
+const rounded = (n: number) => Math.round(n * 100) / 100;
+const startTime = (s: { start: number; end: number }) => (s.start + s.end) / 2;
+export function GraphicEdit({
+  board,
+  graphic: g,
+  player,
+  resolve,
+  preview,
+  edit,
+}: Props) {
+  const { duration, cues } = program(board, resolve);
+  const shots = cues.filter((c) => !c.id.startsWith("line"));
+  const placed = board.sections
+    ?.find((s) => s.kind === "graphics")
+    ?.items.includes(g.id);
+  const spans = spansFor(g, shots);
+  const [scrub, setScrub] = useState<number>();
+  const playing = player.playing === "board";
+  const time =
+    playing && !player.preparing
+      ? player.elapsed
+      : (scrub ?? (spans.length ? startTime(spans[0]) : 0));
+  const visible = spans.some((s) => time >= s.start && time < s.end);
+  const over = g.over;
+  const available = spansFor({ ...g, offset: 0, duration: 0 }, shots);
+  const longest = rounded(
+    Math.max(0.25, ...available.map((s) => s.end - s.start)),
+  );
+  const set = (patch: Partial<Graphic>) => {
+    const next = { ...g, ...patch };
+    if (
+      patch.over ||
+      patch.edge ||
+      patch.offset != null ||
+      patch.duration != null
+    )
+      setScrub(undefined);
+    edit({ ...next, name: graphicName(next) });
+  };
+  const words = g.style === "title" || g.style === "badge";
+  const destinations = [...board.shots, ...board.cuts, ...(board.assets ?? [])];
+  const anchor = (id: string) => destinations.find((c) => c.id === id)!;
+  const move = (p: { x: number; y: number }) => set(p);
+  const point = !playing && visible;
+  const hint = !shots.length
+    ? "Add pictures to see this in context."
+    : !placed
+      ? "In scratch. Move to Graphics to include it."
+      : !spans.length
+        ? "Choose a shot or reduce the offset."
+        : !visible
+          ? "Outside the graphic’s timing."
+          : null;
+  return (
+    <div className="inspect-body graphic-body">
+      <div className="visual">
+        <div className="art-stage" ref={preview}>
+          {shots.length ? (
+            <CompositionPicture
+              board={board}
+              resolve={resolve}
+              seconds={time}
+              clips={player.clips}
+              paused={!playing || player.preparing}
+              editing={point ? g : undefined}
+              move={move}
+            />
+          ) : (
+            <span className="artwork-stack">
+              <Artwork graphic={g} move={move} />
+            </span>
+          )}
+        </div>
+        {!!shots.length && (
+          <>
+            <div className="art-playback">
+              <button
+                type="button"
+                className="icon"
+                aria-label={playing ? "Stop" : "Play from graphic"}
+                title={playing ? "Stop" : "Play from graphic"}
+                onClick={() =>
+                  playing
+                    ? player.stop()
+                    : player.play(
+                        "board",
+                        scrub ?? Math.max(0, (spans[0]?.start ?? 0) - 0.4),
+                      )
+                }
+              >
+                {player.preparing ? (
+                  <LoaderCircle className="spin" />
+                ) : playing ? (
+                  <Square fill="currentColor" />
+                ) : (
+                  <Play fill="currentColor" />
+                )}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, duration - 0.01)}
+                step={0.01}
+                value={time}
+                aria-label="Graphic preview position"
+                onChange={(e) => {
+                  player.stop();
+                  setScrub(+e.target.value);
+                }}
+              />
+              <span>
+                {preciseTime(Math.floor(time * 10) / 10)} /{" "}
+                {preciseTime(duration)}
+              </span>
+              <button
+                type="button"
+                className="icon"
+                aria-label="Show graphic"
+                title="Show graphic"
+                onClick={() => {
+                  player.stop();
+                  setScrub(undefined);
+                }}
+              >
+                <RotateCcw />
+              </button>
+            </div>
+            <div className="art-targets">
+              <button
+                type="button"
+                aria-pressed={!over.length}
+                onClick={() => set({ over: [] })}
+              >
+                All shots
+              </button>
+              {shots.map((cue, i) => {
+                const item = anchor(cue.id);
+                const image =
+                  "image" in item
+                    ? item.image
+                    : "first" in item
+                      ? board.shots.find((s) => s.id === item.first)?.image
+                      : item.cover;
+                const selected = over.includes(cue.id);
+                return (
+                  <button
+                    key={cue.id}
+                    type="button"
+                    title={item.name}
+                    aria-label={"Over " + item.name}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      set({
+                        over: selected
+                          ? over.filter((id) => id !== cue.id)
+                          : [...over, cue.id],
+                      })
+                    }
+                  >
+                    {image != null && image >= 0 && (
+                      <img
+                        draggable={false}
+                        src={"/clip-" + image + ".webp"}
+                        alt=""
+                      />
+                    )}
+                    <span>{i + 1}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        <p className="quote">
+          {hint ??
+            (playing
+              ? "Playing the mix."
+              : "Drag the graphic to place it. Pick the shots it follows below the picture.")}
+        </p>
+      </div>
+      <div className="parameters">
+        <div className="art-styles">
+          {options.map(([type, name, Icon]) => (
+            <button
+              key={type}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={g.style === type}
+              onClick={() => set({ style: type })}
+            >
+              <Icon />
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+        {words && (
+          <input
+            type="text"
+            className="art-words"
+            aria-label="On-screen text"
+            maxLength={64}
+            value={g.text}
+            onFocus={(e) => {
+              if (g.text === "Title") e.target.select();
+            }}
+            onChange={(e) => set({ text: e.target.value })}
+          />
+        )}
+        <div className="art-color">
+          <span>Color</span>
+          {["#ffffff", "#171719", "#ffdc56", "#fa6b36", "#8c72ff"].map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-label={"Color " + c}
+              aria-pressed={g.color.toLowerCase() === c}
+              onClick={() => set({ color: c })}
+              style={{ background: c }}
+            />
+          ))}
+          <input
+            type="color"
+            aria-label="Custom color"
+            value={g.color}
+            onChange={(e) => set({ color: e.target.value })}
+          />
+        </div>
+        <Dial
+          label="Size"
+          value={g.size}
+          min={40}
+          max={200}
+          change={(size) => set({ size })}
+          display={g.size + "%"}
+          reset={100}
+        />
+        <Dial
+          label="Opacity"
+          value={g.opacity}
+          min={0}
+          max={100}
+          change={(opacity) => set({ opacity })}
+          display={g.opacity + "%"}
+          reset={100}
+        />
+        <details className="art-position">
+          <summary>Position</summary>
+          <Dial
+            label="Horizontal"
+            min={0}
+            max={100}
+            step={0.1}
+            value={g.x}
+            change={(x) => set({ x })}
+            display={g.x + "%"}
+          />
+          <Dial
+            label="Vertical"
+            min={0}
+            max={100}
+            step={0.1}
+            value={g.y}
+            change={(y) => set({ y })}
+            display={g.y + "%"}
+            reset={100}
+          />
+          <button className="text-button" onClick={() => set({ x: 50, y: 50 })}>
+            <AlignCenter />
+            Center
+          </button>
+        </details>
+        {!!shots.length && (
+          <>
+            <div className="art-timing">
+              <strong>Timing</strong>
+              <select
+                aria-label="Time from"
+                value={g.edge}
+                onChange={(e) =>
+                  set({ edge: e.target.value as Graphic["edge"] })
+                }
+              >
+                <option value="start">From start</option>
+                <option value="end">From end</option>
+              </select>
+            </div>
+            <Dial
+              label="Offset"
+              min={0}
+              max={Math.max(g.offset, longest - 0.1)}
+              step={0.05}
+              value={g.offset}
+              change={(offset) => set({ offset })}
+              display={g.offset + " s"}
+            />
+            <Dial
+              label="Length"
+              min={0}
+              max={Math.max(g.duration, longest - g.offset)}
+              step={0.05}
+              value={g.duration}
+              change={(duration) => set({ duration })}
+              display={g.duration ? g.duration + " s" : "Full"}
+            />
+            <Dial
+              label="Fade"
+              min={0}
+              max={3}
+              step={0.05}
+              value={g.fade}
+              change={(fade) => set({ fade })}
+              display={g.fade + " s"}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

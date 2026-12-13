@@ -4,11 +4,15 @@ import {
   preciseTime,
   voices,
   type AssetCard,
+  type Format,
+  type Framing,
   type Board,
   type Point,
   type NoteCard,
 } from "./model.ts";
 import type { LibraryEntry } from "./Library";
+import { formats, formatName } from "./frames.mjs";
+import { newGraphic } from "./graphics.mjs";
 import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
@@ -34,6 +38,7 @@ export type Workspace = Record<string, Page>;
 type Ingredient = LibraryEntry & {
   groupId: string;
   source?: string;
+  frame?: Framing;
   sourceMuted?: boolean;
   duration?: number;
   order?: number;
@@ -66,6 +71,7 @@ export type Writing = {
 };
 export type Direction =
   | Draft
+  | { type: "versions"; source: string; formats: Format[]; frames?: Framing[] }
   | Writing
   | {
       type: "place" | "reuse";
@@ -121,14 +127,20 @@ export function coverShot(board: Board) {
   return shots.find((s) => s.id === board.cover) ?? shots[0];
 }
 
-function assetInfo(ref: string, page: Page, id: string): AssetCard {
+function assetInfo(
+  ref: string,
+  page: Page,
+  id: string,
+  frame?: Framing,
+): AssetCard {
   const { board, description } = page;
   const { cues, duration } = program(board);
   const items = track(board, "shots")?.items ?? [];
   return {
     ref,
     id,
-    name: board.title!,
+    name: frame ? formatName(board.title!, frame.format) : board.title!,
+    ...(frame && { frame }),
     description,
     duration,
     count: items.length,
@@ -142,9 +154,62 @@ function assetInfo(ref: string, page: Page, id: string): AssetCard {
   };
 }
 
+// Local IDs can be used again after deletion. Drop just the overrides whose
+// cards disappeared. Parked cards still exist, so they keep their framing.
+export type RemovedFraming = Record<string, Framing>;
+function linkedFrame(
+  pages: Workspace,
+  owner: string,
+  asset: AssetCard,
+  history?: { restore?: RemovedFraming; removed: RemovedFraming },
+) {
+  const frame = asset.frame;
+  if (!frame) return;
+  const key = [owner, asset.id, asset.ref, frame.format].join("/");
+  const restore = history?.restore?.[key];
+  const removed: Framing = { format: frame.format, crops: {}, placements: {} };
+  function exists(path: string) {
+    let board = pages[asset.ref]?.board;
+    for (const id of path.split(".")) {
+      if (id.startsWith("asset")) {
+        const nested = board.assets?.find((a) => a.id === id);
+        if (!nested) return false;
+        board = pages[nested.ref].board;
+      } else return objects(board).some((c) => c.id === id);
+    }
+    return false;
+  }
+  let changed = false;
+  function keep<T>(
+    current: Record<string, T>,
+    saved: Record<string, T> | undefined,
+    lost: Record<string, T>,
+  ) {
+    const next = { ...saved, ...current };
+    for (const id in next)
+      if (!exists(id)) {
+        lost[id] = next[id];
+        delete next[id];
+        changed = true;
+      }
+    return next;
+  }
+  const crops = keep(frame.crops, restore?.crops, removed.crops);
+  const placements = keep(
+    frame.placements,
+    restore?.placements,
+    removed.placements,
+  );
+  if (changed && history) history.removed[key] = removed;
+  return changed || restore ? { ...frame, crops, placements } : frame;
+}
+
 // Refresh only the small description on each link. The contents live once,
 // so a second appearance of a composition never becomes a stale duplicate.
-export function refresh(pages: Workspace): Workspace {
+export function refresh(
+  pages: Workspace,
+  history?: { restore?: RemovedFraming; removed: RemovedFraming },
+): Workspace {
   const next = { ...pages },
     seen = new Set<string>(),
     active = new Set<string>();
@@ -156,7 +221,12 @@ export function refresh(pages: Workspace): Workspace {
     active.add(ref);
     let changed = false;
     const assets = page.board.assets?.map((a) => {
-      const current = assetInfo(a.ref, visit(a.ref), a.id);
+      const current = assetInfo(
+        a.ref,
+        visit(a.ref),
+        a.id,
+        linkedFrame(next, ref, a, history),
+      );
       if (JSON.stringify(a) === JSON.stringify(current)) return a;
       changed = true;
       return current;
@@ -209,7 +279,9 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
     const info = assetInfo(ref, page, "");
     if (ref !== home && ref !== current) {
       const cyclic = wouldLoop(pages, current, ref);
-      const present = pages[current].board.assets?.some((a) => a.ref === ref);
+      const present = pages[current].board.assets?.some(
+        (a) => a.ref === ref && !a.frame,
+      );
       items.push({
         key: ref + "_board",
         group,
@@ -227,6 +299,40 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
             : undefined,
         image: info.cover,
         look: coverShot(board)?.look,
+      });
+    }
+    // A version borrows the same edit. Its local crop travels as a starting
+    // point when I bring this particular format onto another board.
+    for (const asset of board.assets ?? []) {
+      if (
+        !asset.frame ||
+        ref === current ||
+        asset.ref === current ||
+        !pages[asset.ref]
+      )
+        continue;
+      const present = pages[current].board.assets?.some(
+        (a) => a.ref === asset.ref && a.frame?.format === asset.frame?.format,
+      );
+      items.push({
+        key: ref + "_" + asset.id + "_view",
+        group,
+        groupId: asset.ref,
+        kind: "asset",
+        name: asset.name,
+        detail:
+          "Linked version · " +
+          asset.frame.format +
+          " · " +
+          preciseTime(asset.duration),
+        image: asset.cover,
+        duration: asset.duration,
+        frame: asset.frame,
+        disabled: wouldLoop(pages, current, asset.ref)
+          ? "Contains this board"
+          : present
+            ? "Already on board"
+            : undefined,
       });
     }
     const { cues } = program(board);
@@ -286,6 +392,17 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         name: note.name,
         detail: note.text,
         text: note.text,
+      });
+    for (const g of board.graphics ?? [])
+      items.push({
+        key: ref + "_" + g.id,
+        group,
+        groupId: ref,
+        kind: "graphic",
+        source: g.id,
+        name: g.name,
+        detail: "Graphic · " + g.style,
+        text: g.text,
       });
     for (const m of board.music ?? [])
       items.push({
@@ -361,6 +478,7 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         duration,
         order,
         sourceMuted,
+        frame,
         line,
         text,
       }) => ({
@@ -375,6 +493,7 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         order,
         sourceMuted,
         line,
+        ...(frame && { format: frame.format }),
         text: kind === "line" ? text : undefined,
       }),
     );
@@ -389,15 +508,25 @@ function music(board: Board, track: number) {
 function ingredient(pages: Workspace, entry: Ingredient) {
   return entry.groupId === "builtin" ? initial : pages[entry.groupId].board;
 }
-function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
+function copyTo(
+  pages: Workspace,
+  page: Page,
+  entry: Ingredient,
+  current: string,
+) {
   if (entry.disabled) throw Error(entry.disabled);
   const b = page.board;
   if (entry.kind === "asset") {
     const all = (b.assets ??= []),
       id = nextId(all, "asset");
-    if (all.some((a) => a.ref === entry.groupId))
+    if (
+      all.some(
+        (a) =>
+          a.ref === entry.groupId && a.frame?.format === entry.frame?.format,
+      )
+    )
       throw Error("That asset is already on this board.");
-    all.push(assetInfo(entry.groupId, pages[entry.groupId], id));
+    all.push(assetInfo(entry.groupId, pages[entry.groupId], id, entry.frame));
     return id;
   }
   if (!entry.source && entry.kind === "music") return music(b, entry.track!);
@@ -434,6 +563,17 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
     const l = source.lines.find((l) => l.id === old)!;
     const id = nextId(b.lines, "line");
     b.lines.push({ ...l, id, original: l.text, name: "Line " + id.slice(4) });
+    return id;
+  }
+  if (entry.kind === "graphic") {
+    const original = source.graphics!.find((g) => g.id === old)!;
+    // Picture IDs belong to their source composition.
+    const { id } = newGraphic(b);
+    (b.graphics ??= []).push({
+      ...original,
+      id,
+      over: entry.groupId === current ? original.over.slice() : [],
+    });
     return id;
   }
   if (entry.kind === "music") {
@@ -524,6 +664,47 @@ export function voiceHint(board: Board, ids: string[]) {
     : "That take is in scratch. Add a shot or a cut to give it a place to play.";
 }
 
+export function versionChoices(board: Board, source: AssetCard) {
+  return formats.filter(
+    (format) =>
+      !board.assets?.some(
+        (a) => a.ref === source.ref && a.frame?.format === format,
+      ),
+  );
+}
+export function versions(
+  pages: Workspace,
+  current: string,
+  source: string,
+  ratios: Format[],
+  frames?: Framing[],
+): Change {
+  const page = copyPage(pages[current]),
+    assets = page.board.assets ?? [];
+  const original = assets.find((a) => a.id === source);
+  if (!original || !original.count || original.cover < 0)
+    throw Error("Choose an asset that has pictures.");
+  const choices = versionChoices(page.board, original);
+  if (
+    !ratios.length ||
+    new Set(ratios).size !== ratios.length ||
+    ratios.some((r) => !choices.includes(r))
+  )
+    throw Error("Choose another format. Each version has its own card.");
+  const changed = ratios.map((format) => {
+    const id = nextId(assets, "asset");
+    const frame: Framing = frames?.find((f) => f.format === format) ?? {
+      format,
+      crops: {},
+      placements: {},
+    };
+    assets.push(assetInfo(original.ref, pages[original.ref], id, frame));
+    floatCard(page, id);
+    return id;
+  });
+  return { page, created: changed[0], changed };
+}
+
 export function author(
   pages: Workspace,
   current: string,
@@ -532,6 +713,14 @@ export function author(
   at?: Point,
   drop?: Drop,
 ): Change {
+  if (action.type === "versions")
+    return versions(
+      pages,
+      current,
+      action.source,
+      action.formats,
+      action.frames,
+    );
   if (action.type === "compose")
     return compose(pages, current, action, library);
   let page = copyPage(pages[current]);
@@ -579,7 +768,7 @@ export function author(
     for (const key of action.ids) {
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
-      ids.push(copyTo(pages, page, entry));
+      ids.push(copyTo(pages, page, entry, current));
       if (entry.kind === "music" && action.duckDb != null)
         b.music!.at(-1)!.duck = action.duckDb
           ? { ...initialDuck, depth: action.duckDb }
@@ -594,6 +783,21 @@ export function author(
     changed: ids,
     created: ids[0],
     hint: action.include || drop ? voiceHint(page.board, ids) : undefined,
+  };
+}
+
+export function addGraphic(page: Page, ids: string[] = []): Change {
+  const next = copyPage(page);
+  const members = track(next.board, "shots")?.items ?? [];
+  const graphic = newGraphic(
+    next.board,
+    ids.filter((id) => members.includes(id)),
+  );
+  (next.board.graphics ??= []).push(graphic);
+  return {
+    page: enroll(next, [graphic.id], !next.board.workspace),
+    changed: [graphic.id],
+    created: graphic.id,
   };
 }
 
@@ -624,6 +828,18 @@ export function removeCards(current: Page, ids: string[]) {
     };
   });
   b.assets = b.assets?.filter(keep);
+  const unpin: string[] = [];
+  b.graphics = b.graphics?.filter(keep).map((g) => {
+    if (!g.over.some((id) => ids.includes(id))) return g;
+    const over = g.over.filter((id) => !ids.includes(id));
+    // Losing the last target must never promote a caption to every shot.
+    if (!over.length) unpin.push(g.id);
+    return { ...g, over };
+  });
+  if (unpin.length) {
+    const row = track(b, "graphics");
+    if (row) row.items = row.items.filter((id) => !unpin.includes(id));
+  }
   return reconcile(page, current.board);
 }
 
@@ -648,7 +864,7 @@ export function applyEdit(
   let result = next;
   for (const { id } of moved) {
     const p = offsets[id];
-    const { width, height } = sizeOf(id, !!sectionOf(board, id));
+    const { width, height } = sizeOf(id, !!sectionOf(board, id), board);
     const destination = findDrop(result.board, accepts(id), {
       x: p.x + width / 2,
       y: p.y + height / 2,

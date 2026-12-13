@@ -4,6 +4,7 @@ import {
   AudioLines,
   Check,
   ArrowUpRight,
+  Crop,
   CirclePlus,
   CircleMinus,
   CircleHelp,
@@ -56,9 +57,13 @@ import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
 import { CreateCard, Library, useLibraryDrawer } from "./Library";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
+import { outputContext } from "./outputContext";
 import { useWorkspace } from "./useWorkspace";
 import {
   starter,
+  addGraphic,
+  versions,
+  versionChoices,
   author,
   catalog,
   applyEdit,
@@ -70,6 +75,7 @@ import {
 import {
   place,
   positions,
+  floatCard,
   findDrop,
   moveSection,
   track,
@@ -188,6 +194,11 @@ function Studio() {
   const { page, pages, current, entries, resolve, canUndo, canRedo } =
     workspace;
   const { board } = page;
+  const parent = workspace.path.at(-2);
+  const siblings = parent
+    ? pages[parent].board.assets?.filter((a) => a.ref === current)
+    : undefined;
+  const source = siblings?.find((a) => !a.frame) ?? siblings?.[0];
   const layout = useMemo(() => positions(page), [page]);
   const sequence = useMemo(() => program(board), [board]);
   const [library, showLibrary] = useLibraryDrawer();
@@ -201,6 +212,7 @@ function Studio() {
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
+  const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
@@ -306,9 +318,9 @@ function Studio() {
       if (selected) return;
       const focused = document.querySelector<HTMLElement>(
         ".composition-card:focus-visible",
-      )?.dataset.ref;
-      const ref = focused ?? chosen?.ref;
-      if (ref) enter(ref);
+      )?.dataset.id;
+      const dest = focused ?? chosen?.id;
+      if (dest) inspect(dest);
       else if (!board.workspace && sequence.duration) player.play("board");
     },
   });
@@ -378,7 +390,33 @@ function Studio() {
     select("");
     showLibrary(true);
   }
+  function createVersion() {
+    if (!chosen) return;
+    player.stop();
+    select("");
+    try {
+      const format = versionChoices(board, chosen)[0];
+      if (!format) return notice("All formats are on this board.");
+      const next = versions(pages, current, chosen.id, [format]);
+      setNewCard(next);
+      inspectId(next.created!);
+    } catch (error) {
+      notice((error as Error).message);
+    }
+  }
+  function createGraphic() {
+    player.stop();
+    select("");
+    try {
+      const next = addGraphic(page, canvas.picked);
+      setNewCard(next);
+      inspectId(next.created!);
+    } catch (error) {
+      notice((error as Error).message);
+    }
+  }
   function addTo(kind: SectionKind) {
+    if (kind === "graphics") return createGraphic();
     if (kind === "voice") create({ kind: "line", include: true });
     else openLibrary();
   }
@@ -403,8 +441,8 @@ function Studio() {
   const staged = useRef<{ board: string; focus?: string } | null>(null);
   useLayoutEffect(() => {
     const pending = staged.current;
-    staged.current = null;
     if (pending?.board !== current) return;
+    staged.current = null;
     canvas.fit();
     if (pending.focus)
       document
@@ -546,7 +584,7 @@ function Studio() {
     select("");
     canvas.boardProps.canvas.pick(id);
     const asset = board.assets?.find((a) => a.id === id);
-    if (asset) return enter(asset.ref);
+    if (asset && !asset.frame) return enter(asset.ref);
     const note = board.notes?.find((n) => n.id === id);
     if (note) return create({ kind: note.kind, id });
     inspectId(id);
@@ -996,17 +1034,6 @@ function Studio() {
     if (!markList.current.length && !speech.current.length)
       return notice("Point to a card or speak before pressing Enter.");
     const segments = speech.current;
-    if (
-      !markList.current.length &&
-      !segments.some((s) => s.focus.length) &&
-      segments.some((s) => /\b(this|that|here|these|it)\b/i.test(s.text)) &&
-      !segments.some((s) =>
-        /\b(shot|line) (one|two|three|four|[1-4])\b/i.test(s.text),
-      )
-    ) {
-      notice("Which object? Tap it, then press Enter again.");
-      return;
-    }
     const submitted = markList.current;
     const plan = submitted.map((m) => ({
       ...m,
@@ -1026,6 +1053,14 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
+        outputs: segments.length
+          ? outputContext(
+              board,
+              resolve,
+              submitted.flatMap((m) => m.through),
+              siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
+            )
+          : undefined,
         catalog: catalog(
           entries,
           board.assets
@@ -1059,6 +1094,27 @@ function Studio() {
         undo();
         reset();
         notice(reply);
+        return;
+      }
+      if (
+        result.authoring?.type === "versions" &&
+        result.authoring.source === "current"
+      ) {
+        if (!parent || !source)
+          throw Error("Select the asset in its parent board.");
+        const change = versions(
+          pages,
+          parent,
+          source.id,
+          result.authoring.formats,
+          result.authoring.frames,
+        );
+        if (!workspace.addVersions(change.page))
+          throw Error("Try another format.");
+        staged.current = { board: parent, focus: change.created };
+        back();
+        notice(reply);
+        player.playText(reply.slice(0, 160)).catch(() => {});
         return;
       }
       if (result.authoring) {
@@ -1386,6 +1442,7 @@ function Studio() {
           idle={idle}
           create={create}
           section={addSection}
+          graphic={createGraphic}
         />
         {board.workspace ? (
           <button
@@ -1606,12 +1663,20 @@ function Studio() {
         <Inspector
           resolve={resolve}
           id={inspecting}
-          board={board}
+          openShared={enter}
+          creating={!!newCard}
+          board={newCard?.page.board ?? board}
           locked={access !== "open"}
           unlock={unlock}
           close={(next) => {
             inspectId("");
-            if (next) replace(next);
+            setNewCard(undefined);
+            if (next && newCard) {
+              const added = { ...newCard.page, board: next };
+              if (newCard.created?.startsWith("asset"))
+                floatCard(added, newCard.created);
+              stage({ ...newCard, page: added });
+            } else if (next) replace(next);
           }}
         />
       )}
@@ -1783,7 +1848,7 @@ function Studio() {
                         onClick={() => inspect(canvas.picked[0])}
                         aria-keyshortcuts="Meta+I Control+I"
                       >
-                        {chosen ? (
+                        {chosen && !chosen.frame ? (
                           <>
                             <ArrowUpRight />
                             Open <kbd>Space</kbd>
@@ -1796,6 +1861,20 @@ function Studio() {
                         )}
                       </button>
                     )}
+                    {idle &&
+                      chosen &&
+                      chosen.count > 0 &&
+                      chosen.cover >= 0 &&
+                      versionChoices(board, chosen).length > 0 && (
+                        <button
+                          className="make-version"
+                          onClick={createVersion}
+                          title="Make a linked version"
+                        >
+                          <Crop />
+                          Version
+                        </button>
+                      )}
                     {idle && one && membership && (
                       <button
                         className="membership"

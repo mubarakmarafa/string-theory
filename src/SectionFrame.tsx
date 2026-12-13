@@ -5,6 +5,7 @@ import {
   Clapperboard,
   Clock3,
   GripVertical,
+  Layers,
   Music2,
   Plus,
   X,
@@ -13,7 +14,12 @@ import { useRef, type ReactNode } from "react";
 import { type Board, type Section, type SectionKind, voices } from "./model";
 import { sectionBox, slot, gap, width, type Drop } from "./sections";
 
-const icons = { shots: Clapperboard, voice: AudioLines, music: Music2 };
+const icons = {
+  shots: Clapperboard,
+  voice: AudioLines,
+  music: Music2,
+  graphics: Layers,
+};
 
 type Props = {
   board: Board;
@@ -70,6 +76,8 @@ export function SectionFrame({
         {Number(duration.toFixed(2))} sec
       </span>
     );
+  if (s.kind === "graphics" && count)
+    meta = <span className="duration">Front layer last</span>;
   if (s.kind === "music" && count)
     meta = <span className="duration">Loops to fit</span>;
   if (s.kind === "voice" && count)
@@ -185,7 +193,9 @@ export function SectionFrame({
               ? "Add a shot"
               : s.kind === "voice"
                 ? "Add a voice line"
-                : "Choose music"}
+                : s.kind === "graphics"
+                  ? "Add a graphic"
+                  : "Choose music"}
         </button>
       )}
       {accepted &&
@@ -201,7 +211,7 @@ export function SectionFrame({
                 top: p.y - s.y,
                 width,
                 height:
-                  s.kind === "shots" ? 180 : s.kind === "voice" ? 184 : 118,
+                  s.kind === "shots" ? 180 : s.kind === "music" ? 118 : 184,
               }}
             >
               {s.kind === "shots" && (
@@ -218,7 +228,7 @@ export function SectionFrame({
           style={{
             left: anchor.x - s.x + (last ? width + gap / 2 : -gap / 2),
             top: anchor.y - s.y,
-            height: s.kind === "shots" ? 204 : s.kind === "voice" ? 184 : 118,
+            height: s.kind === "shots" ? 204 : s.kind === "music" ? 118 : 184,
           }}
         />
       )}

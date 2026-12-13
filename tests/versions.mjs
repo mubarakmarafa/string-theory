@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { chromium, webkit } from "playwright";
+import { boardReady, workspaceReady } from "./board-ready.mjs";
+const browser =
+  process.env.BROWSER === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "chromium" });
+const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+const btn = (name, root = p) => root.getByRole("button", { name, exact: true });
+const card = (id) => p.locator('[data-id="' + id + '"]');
+const play = (id) => p.locator('[data-card="' + id + '"] .asset-play');
+const dialog = p.getByRole("dialog");
+const slide = (name, n) =>
+  dialog.getByRole("slider", { name, exact: true }).fill(String(n));
+const workspace = () =>
+  p.evaluate(() => JSON.parse(localStorage.getItem("studio.workspace.1")));
+const snap = async (name) => {
+  if (process.env.EVIDENCE) {
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: process.env.EVIDENCE + "/" + name + ".png" });
+  }
+};
+const submit = async (name = "Done") => {
+  await btn(name, dialog).click();
+  await dialog.waitFor({ state: "detached" });
+};
+const back = async () => {
+  await btn("Back to parent board").click();
+  await card("asset1").waitFor();
+  await p.waitForFunction(() => !document.documentElement.dataset.travel);
+};
+const start = async () => {
+  await card("asset1").click();
+  await btn("Version").click();
+  await dialog.waitFor();
+};
+try {
+  p.setDefaultTimeout(11000);
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.route("**/api/studio", (r) => {
+    const { action } = r.request().postDataJSON();
+    if (action === "status") return r.continue();
+    errors.push(action);
+    return r.abort();
+  });
+  await p.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187", {
+    timeout: 60000,
+  });
+  await boardReady(p);
+  await btn("Add to board").click();
+  await btn("Graphic").click();
+  await dialog.getByLabel("On-screen text").fill("A sip of summer");
+  await btn("Badge", dialog).click();
+  await btn("Color #ffdc56", dialog).click();
+  await dialog.locator("summary").click();
+  await slide("Vertical", 0);
+  await submit("Add graphic");
+  await card("graphic1").waitFor();
+  await back();
+  await start();
+  const box = dialog.locator(".frame-box");
+  await box.locator("video").waitFor();
+  assert.equal(await box.getAttribute("data-ratio"), "9:16");
+  await btn("Frame The coast", dialog).click();
+  const b = await box.boundingBox();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(b.x + b.width / 2 + 32, b.y + b.height / 2 + 10, {
+    steps: 6,
+  });
+  await p.mouse.up();
+  const horizontal = Number(await dialog.getByLabel("Horizontal").inputValue());
+  assert.ok(horizontal < 49 && horizontal > 32, String(horizontal));
+  await slide("Zoom", 112);
+  await snap("portrait-crop");
+  await dialog.getByLabel("Adjust layer").selectOption("graphic1");
+  assert.equal(await dialog.getByLabel("Version position").inputValue(), "26");
+  await slide("Vertical", 90);
+  await slide("Horizontal", 50);
+  await slide("Size", 122);
+  await snap("portrait-title");
+  await btn("Play version", dialog).click();
+  await p.waitForFunction(() => {
+    const v = document.querySelector(".frame-box video");
+    return v && !v.paused && v.currentTime > 1.8;
+  });
+  await btn("Pause version", dialog).click();
+  await submit("Create version");
+  await card("asset2").waitFor();
+  const view = (await workspace()).home.board.assets[1].frame;
+  assert.deepEqual(view.crops.shot4, { x: horizontal, y: 50, zoom: 112 });
+  assert.deepEqual(view.placements.graphic1, { x: 50, y: 90, size: 122 });
+  await start();
+  await btn("1:1", dialog).click();
+  await submit("Create version");
+  await card("asset3").waitFor();
+  await btn("Undo").click();
+  await card("asset3").waitFor({ state: "hidden" });
+  await btn("Redo").click();
+  await card("asset3").waitFor();
+  await p.waitForTimeout(900);
+  await snap("formats");
+  await card("asset2").dblclick();
+  await btn("Frame The coast", dialog).click();
+  await btn("Reset", dialog).click();
+  await submit("Cancel");
+  assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
+  await card("asset2").dblclick();
+  await btn("Open original", dialog).click();
+  await p.locator("[data-section=graphics]").waitFor();
+  await p.waitForFunction(() => !document.documentElement.dataset.travel);
+  await card("graphic1").dblclick();
+  await dialog.getByLabel("On-screen text").fill("A sip of sunshine");
+  await submit();
+  await card("graphic1").click();
+  await p.keyboard.press("Backspace");
+  await card("graphic1").waitFor({ state: "hidden" });
+  assert.deepEqual(
+    (await workspace()).home.board.assets[1].frame.placements,
+    {},
+  );
+  await btn("Undo").click();
+  await card("graphic1").waitFor();
+  assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
+  await back();
+  await p.reload();
+  await workspaceReady(p);
+  const data = await workspace();
+  assert.equal(data.a1.board.graphics[0].text, "A sip of sunshine");
+  assert.deepEqual(data.home.board.assets[1].frame, view);
+  for (const [id, ratio] of [
+    ["asset1", 16 / 9],
+    ["asset2", 9 / 16],
+    ["asset3", 1],
+  ]) {
+    const item = card(id);
+    const rect = await item.locator(".composition-cover").boundingBox();
+    assert.ok(
+      Math.abs(rect.width / rect.height - ratio) < 0.01,
+      id + " " + JSON.stringify(rect),
+    );
+    const title = item.locator("[data-graphic]");
+    assert.equal(await title.innerText(), "A sip of sunshine");
+    const style = await title.evaluate((e) => [e.style.top, e.style.left]);
+    assert.deepEqual(style, id === "asset2" ? ["90%", "50%"] : ["0%", "0%"]);
+    await play(id).click();
+    await item.locator(".composition-picture video").first().waitFor();
+    await p.waitForFunction((id) => {
+      const v = document.querySelector('[data-id="' + id + '"] video');
+      return v && !v.paused && v.currentTime > 1.7;
+    }, id);
+    if (id === "asset2") await snap("portrait-playback");
+    assert.equal(await title.innerText(), "A sip of sunshine");
+    await play(id).click();
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "Linked 9:16 and 1:1 · drag crop · move title · preview · undo, redo and cancel · edit original · reload and play all three ratios passed",
+  );
+} catch (e) {
+  await snap("failed-versions");
+  console.log(errors);
+  throw e;
+} finally {
+  await browser.close();
+}

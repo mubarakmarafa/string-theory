@@ -172,6 +172,8 @@ function toolsFor({ board, marks, speech }) {
     edit_cut: cuts.length || shots.length >= 2,
     mix_voice: lines.length,
     mix_music: board.music?.length,
+    graphic: board.sections || board.graphics?.length,
+    reframe: board.assets?.some((a) => a.frame),
     place_read:
       !board.workspace && board.sections && pictures.length && lines.length,
     trim_shot: board.sections && shots.length,
@@ -503,6 +505,8 @@ export async function direct(input, key) {
       addressedIds(input.marks),
     ),
     ...(creating && authoringContext(catalog)),
+    outputs: input.outputs,
+    adjusting: input.adjusting,
     frame: activeFrame(input),
     string: readString(input),
     canUndo: input.canUndo,
@@ -527,34 +531,46 @@ export async function direct(input, key) {
   if (creating) eligible.push(...authoringTools(input, catalog, tool));
   const musicInspector =
     input.inspector && input.board.music?.some((m) => m.id === input.inspector);
-  const available = musicInspector
-    ? eligible.filter((t) => ["mix_music", "report"].includes(t.function.name))
-    : input.inspector
-      ? eligible.filter(
-          (t) =>
-            t.function.name === "control" ||
-            t.function.name === "alternate_take" ||
-            t.function.name === "report" ||
-            (t.function.name === "edit_cut" &&
-              input.board.cuts?.some((c) => c.id === input.inspector)) ||
-            (!singleDial &&
-              t.function.name === "place_read" &&
-              lines.includes(input.inspector)) ||
-            (!singleDial &&
-              t.function.name === "trim_shot" &&
-              shots.includes(input.inspector)) ||
-            (t.function.name === "mix_voice" &&
-              lines.includes(input.inspector) &&
-              !singleDial) ||
-            (t.function.name === "grade" &&
-              !singleDial &&
-              shots.includes(input.inspector)),
-        )
-      : input.brief
+  const graphicInspector =
+    input.inspector &&
+    input.board.graphics?.some((g) => g.id === input.inspector);
+  const versionInspector =
+    input.inspector &&
+    input.board.assets?.some((a) => a.id === input.inspector && a.frame);
+  const available = versionInspector
+    ? eligible.filter((t) => ["reframe", "report"].includes(t.function.name))
+    : graphicInspector
+      ? eligible.filter((t) => ["graphic", "report"].includes(t.function.name))
+      : musicInspector
         ? eligible.filter((t) =>
-            ["compose", "report"].includes(t.function.name),
+            ["mix_music", "report"].includes(t.function.name),
           )
-        : eligible;
+        : input.inspector
+          ? eligible.filter(
+              (t) =>
+                t.function.name === "control" ||
+                t.function.name === "alternate_take" ||
+                t.function.name === "report" ||
+                (t.function.name === "edit_cut" &&
+                  input.board.cuts?.some((c) => c.id === input.inspector)) ||
+                (!singleDial &&
+                  t.function.name === "place_read" &&
+                  lines.includes(input.inspector)) ||
+                (!singleDial &&
+                  t.function.name === "trim_shot" &&
+                  shots.includes(input.inspector)) ||
+                (t.function.name === "mix_voice" &&
+                  lines.includes(input.inspector) &&
+                  !singleDial) ||
+                (t.function.name === "grade" &&
+                  !singleDial &&
+                  shots.includes(input.inspector)),
+            )
+          : input.brief
+            ? eligible.filter((t) =>
+                ["compose", "report"].includes(t.function.name),
+              )
+            : eligible;
   // The gesture already supplies both operands. A new clip has no ID
   // until the board accepts it, so only ask the model for the timing.
   const selection = input.marks.findLast(

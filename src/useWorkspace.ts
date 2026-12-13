@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { flushSync } from "react-dom";
 import {
   type Change,
+  type RemovedFraming,
   home,
   loadWorkspace,
   refresh,
@@ -10,7 +11,12 @@ import {
 } from "./workspace";
 import type { Page } from "./sections";
 
-type Step = { page: Page; add?: Change["child"]; remove?: string };
+type Step = {
+  page: Page;
+  add?: Change["child"];
+  remove?: string;
+  framing?: RemovedFraming;
+};
 type History = { past: Step[]; future: Step[] };
 
 // Entering a card changes the camera and the scope of undo. A correction
@@ -43,9 +49,13 @@ export function useWorkspace(notice: (message: string) => void) {
     }
   }, [pages]);
 
-  function apply(step: Step, mode: "undo" | "redo" | "edit") {
-    let tree = { ...pages, [current]: step.page };
-    const inverse: Step = { page };
+  function apply(
+    step: Step,
+    mode: "undo" | "redo" | "edit",
+    destination = current,
+  ) {
+    let tree = { ...pages, [destination]: step.page };
+    const inverse: Step = { page: pages[destination] };
     if (step.add) {
       // Another board may already have restored and edited the source.
       tree[step.add.ref] ??= step.add.page;
@@ -74,14 +84,19 @@ export function useWorkspace(notice: (message: string) => void) {
     restoreLinks(step.page);
     if (step.add) restoreLinks(tree[step.add.ref]);
     try {
-      tree = refresh(tree);
+      const removed: RemovedFraming = {};
+      tree = refresh(tree, { restore: step.framing, removed });
+      if (Object.keys(removed).length) inverse.framing = removed;
     } catch {
       notice("That would create a circular link between assets.");
       return false;
     }
-    const { past, future } = history;
+    const { past, future } = histories.current.get(destination) ?? {
+      past: [],
+      future: [],
+    };
     histories.current.set(
-      current,
+      destination,
       mode === "undo"
         ? { past: past.slice(0, -1), future: [...future, inverse] }
         : {
@@ -176,6 +191,10 @@ export function useWorkspace(notice: (message: string) => void) {
     entries,
     resolve,
     change,
+    addVersions: (updated: Page) => {
+      const parent = path.at(-2);
+      return !!parent && apply({ page: updated }, "edit", parent);
+    },
     canUndo: !!history.past.length,
     canRedo: !!history.future.length,
     undo: () => {

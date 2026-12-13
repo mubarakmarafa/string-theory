@@ -19,7 +19,7 @@ import {
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
-import { AssetFace, MusicFace, WrittenFace } from "./AssetFace";
+import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
 import { useClip } from "./CutPlayer";
 import peaks from "./peaks.json";
@@ -211,7 +211,7 @@ export function Board({
     const moving = dragging && picked.includes(id);
     const p = proposed?.layout[id] ?? layout[id];
     const section = sectionOf(board, id);
-    const size = sizeOf(id, !!section);
+    const size = sizeOf(id, !!section, board);
     // Put the tile in the provisional slot but keep its face under the
     // cursor. Releasing it animates that offset back to zero.
     const lift = moving && proposed && canvas.lift;
@@ -406,6 +406,11 @@ export function Board({
       {board.notes?.map((note) => (
         <div {...tile(note.id)} key={note.id}>
           <WrittenFace note={note} {...props(note.id)} />
+        </div>
+      ))}
+      {board.graphics?.map((graphic) => (
+        <div {...tile(graphic.id)} key={graphic.id}>
+          <GraphicFace graphic={graphic} board={board} {...props(graphic.id)} />
         </div>
       ))}
       {board.music?.map((music) => (

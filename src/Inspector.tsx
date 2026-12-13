@@ -1,4 +1,9 @@
 import { track, Dial } from "./Dial";
+import { outputContext } from "./outputContext";
+import { FrameEdit } from "./FrameEdit";
+import { formatName } from "./frames.mjs";
+import { GraphicEdit } from "./GraphicEdit";
+import { validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -34,7 +39,7 @@ import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
 import { CutPlayer } from "./CutPlayer";
-import { cutTiming, shotDuration } from "./timing.mjs";
+import { cutTiming, shotDuration, program } from "./timing.mjs";
 import { request, usePlayer, useSpeech } from "./audio";
 import "./inspector.css";
 
@@ -72,11 +77,15 @@ function playbackSummary(line: Board["lines"][number]) {
 export function Inspector({
   board,
   resolve,
+  creating = false,
+  openShared,
   id,
   close,
   locked,
   unlock,
 }: {
+  creating?: boolean;
+  openShared: (ref: string) => void;
   locked: boolean;
   unlock: (code: string) => Promise<void>;
   board: Board;
@@ -97,6 +106,9 @@ export function Inspector({
   const pending = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const player = usePlayer(draft, setError, resolve);
+  const version = draft.assets?.find((a) => a.id === id && a.frame);
+  const content = version && resolve?.(version.ref);
+  const graphic = draft.graphics?.find((g) => g.id === id);
   const song = draft.music?.find((s) => s.id === id);
   const [compare, setCompare] = useState(false);
   const i = draft.shots.findIndex((s) => s.id === id);
@@ -169,6 +181,7 @@ export function Inspector({
   const source = () =>
     document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
   function flip(back: boolean) {
+    if (creating) return Promise.resolve();
     run.current = turn(
       source(),
       panel.current!,
@@ -189,9 +202,21 @@ export function Inspector({
       dialog.close();
     };
   }, []);
-  function exit(save = false) {
+  function exit(save = false, open = false) {
     if (closing.current) return;
     if (save && line && !line.text.trim()) return;
+    if (
+      save &&
+      graphic &&
+      draft.sections?.some((s) => s.kind === "shots" && s.items.length) &&
+      draft.sections.some(
+        (s) => s.kind === "graphics" && s.items.includes(id),
+      ) &&
+      !spansFor(graphic, program(draft, resolve).cues).length
+    )
+      return setError("Choose a picture in the cut or reduce the offset.");
+    if (save && graphic && !validGraphic(graphic, draft))
+      return setError("Write a few words or choose a shape.");
     closing.current = true;
     mic.cancel();
     pending.current?.abort();
@@ -204,13 +229,14 @@ export function Inspector({
           ),
         }
       : draft;
-    void flip(true).then(() =>
+    void flip(true).then(() => {
       close(
-        save && JSON.stringify(next) !== JSON.stringify(board)
+        save && (creating || JSON.stringify(next) !== JSON.stringify(board))
           ? next
           : undefined,
-      ),
-    );
+      );
+      if (open && version) openShared(version.ref);
+    });
   }
   function change(next: Board) {
     setCompare(false);
@@ -268,6 +294,12 @@ export function Inspector({
         {
           board: draft,
           inspector: id,
+          ...(version && {
+            outputs: outputContext(draft, resolve, [id]),
+            adjusting:
+              preview.current?.querySelector<HTMLElement>(".frame-box")?.dataset
+                .adjusting,
+          }),
           playhead: cut
             ? {
                 id,
@@ -459,26 +491,36 @@ export function Inspector({
         tabIndex={-1}
         className={
           "inspector-panel " +
-          (song
-            ? "music-edit"
-            : shot
-              ? "shot-edit"
-              : cut
-                ? "cut-edit"
-                : "line-edit")
+          (version
+            ? "version-edit"
+            : graphic
+              ? "graphic-edit"
+              : song
+                ? "music-edit"
+                : shot
+                  ? "shot-edit"
+                  : cut
+                    ? "cut-edit"
+                    : "line-edit")
         }
       >
         <div className="inspector-head">
           <span>
-            {song
-              ? "Music"
-              : shot
-                ? slot >= 0
-                  ? "Shot " + String(slot + 1).padStart(2, "0")
-                  : "Clip"
-                : cut
-                  ? "Joined clip"
-                  : "Voiceover"}
+            {version
+              ? creating
+                ? "New version"
+                : "Version"
+              : graphic
+                ? "Graphic"
+                : song
+                  ? "Music"
+                  : shot
+                    ? slot >= 0
+                      ? "Shot " + String(slot + 1).padStart(2, "0")
+                      : "Clip"
+                    : cut
+                      ? "Joined clip"
+                      : "Voiceover"}
           </span>
           <span className="slash">/</span>
           <strong>{describe(draft, id)}</strong>
@@ -493,6 +535,49 @@ export function Inspector({
           </button>
         </div>
         <div inert={asking || listening}>
+          {version && content && (
+            <FrameEdit
+              board={draft}
+              asset={version}
+              content={content}
+              player={player}
+              creating={creating}
+              preview={preview}
+              resolve={resolve}
+              open={() => exit(true, true)}
+              edit={(frame) =>
+                change({
+                  ...draft,
+                  assets: draft.assets?.map((a) =>
+                    a === version
+                      ? {
+                          ...a,
+                          name: formatName(content.title, frame.format),
+                          frame,
+                        }
+                      : a,
+                  ),
+                })
+              }
+            />
+          )}
+          {graphic && (
+            <GraphicEdit
+              board={draft}
+              graphic={graphic}
+              resolve={resolve}
+              preview={preview}
+              player={player}
+              edit={(next) =>
+                change({
+                  ...draft,
+                  graphics: draft.graphics?.map((g) =>
+                    g === graphic ? next : g,
+                  ),
+                })
+              }
+            />
+          )}
           {song && (
             <MusicEdit
               board={draft}
@@ -990,13 +1075,17 @@ export function Inspector({
                         : mic.pending.current
                           ? "Finishing…"
                           : "Connecting…"
-                      : song
-                        ? "Ask for a mix, like duck under speech…"
-                        : cut
-                          ? "Ask for a control, like a crossfade…"
-                          : shot
-                            ? "Ask for a control, like golden hour…"
-                            : "Ask for a control, like pace…"
+                      : version
+                        ? "Ask to reframe a picture or move a title…"
+                        : graphic
+                          ? "Ask to move, style or time this graphic…"
+                          : song
+                            ? "Ask for a mix, like duck under speech…"
+                            : cut
+                              ? "Ask for a control, like a crossfade…"
+                              : shot
+                                ? "Ask for a control, like golden hour…"
+                                : "Ask for a control, like pace…"
                   }
                   readOnly={listening}
                   value={
@@ -1038,7 +1127,7 @@ export function Inspector({
             onClick={() => exit(true)}
           >
             <Check />
-            Done
+            {creating ? (version ? "Create version" : "Add graphic") : "Done"}
           </button>
         </div>
       </div>

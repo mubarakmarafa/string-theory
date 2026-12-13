@@ -7,6 +7,7 @@ import {
   Clapperboard,
   FileText,
   Music2,
+  Layers,
   PanelLeft,
   Plus,
   StickyNote,
@@ -143,6 +144,7 @@ export function AddMenu({
   toggle,
   idle,
   create,
+  graphic,
   section,
 }: {
   workspace: ReturnType<typeof useWorkspace>;
@@ -151,6 +153,7 @@ export function AddMenu({
   idle: boolean;
   create: (creator: Creator) => void;
   section: (kind: SectionKind) => void;
+  graphic: () => void;
 }) {
   const board = workspace.page.board;
   return (
@@ -174,6 +177,10 @@ export function AddMenu({
               New asset
             </button>
           )}
+          <button onClick={graphic}>
+            <Layers />
+            Graphic
+          </button>
           {cards.map(([kind, label, Icon]) => (
             <button key={kind} onClick={() => create({ kind })}>
               <Icon />
