@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial } from "../src/model.ts";
+import { place, positions, track } from "../src/sections.ts";
+import { applyEdit, starter } from "../src/workspace.ts";
+import { program } from "../src/timing.mjs";
+import { runPlan } from "../server/runtime.mjs";
 import { tidyCards, tidyTool } from "../server/tidy.mjs";
 
 function scene() {
@@ -18,6 +22,101 @@ function move({ layout, offsets }, id, x, y, z) {
   layout[id][1] += y;
 }
 const pair = { ids: ["line2", "line3"] };
+
+test("a section tidy restores the two displaced reads and the whole original row in one edit", async () => {
+  const original = starter().a1;
+  const scratch = {
+    ...original.board.lines[0],
+    id: "line5",
+    name: "Unused take",
+  };
+  original.board.lines.push(scratch);
+  original.layout.line5 = { x: 1200, y: 800, z: 1 };
+  const displaced = place(original, pair.ids, undefined, {
+    line2: { x: -450, y: -650, z: 2 },
+    line3: { x: 720, y: 10, z: 3 },
+  });
+  const before = structuredClone(displaced);
+  assert.deepEqual(track(displaced.board, "voice").items, ["line1", "line4"]);
+  const input = {
+    board: displaced.board,
+    offsets: positions(displaced),
+    speech: [
+      { text: "Return these to the row beneath their matching pictures." },
+    ],
+    marks: [{ kind: "group", through: ["line3", "line2"] }],
+  };
+  const result = await runPlan(input, [{ name: "tidy", args: pair }]);
+  assert.equal(result.review, false);
+  assert.deepEqual(result.changed, pair.ids);
+  const restored = applyEdit(displaced, result.board, result.offsets);
+  assert.deepEqual(positions(restored), positions(original));
+  assert.deepEqual(restored.layout, original.layout);
+  assert.deepEqual(program(restored.board), program(original.board));
+  assert.deepEqual(restored.board, original.board);
+  assert.deepEqual(displaced, before);
+  assert.deepEqual(tidyCards({ board: restored.board }, pair).changed, []);
+});
+
+test("a section tidy follows explicit links on placed shots and cuts without reassigning them", () => {
+  const { board } = starter().a1;
+  const shots = track(board, "shots");
+  board.cuts.push({
+    id: "cut1",
+    name: "Cut 1",
+    first: "shot2",
+    second: "shot4",
+    offset: 0,
+    line: "line3",
+  });
+  // The unused source remembers its own read but has no place in playback.
+  shots.items[1] = "cut1";
+  board.shots[2].line = "line2";
+  track(board, "voice").items = ["line1", "line4"];
+  const before = structuredClone(board);
+  const result = tidyCards({ board }, pair);
+  assert.deepEqual(track(result.board, "voice").items, [
+    "line1",
+    "line3",
+    "line2",
+    "line4",
+  ]);
+  assert.deepEqual(result.board.shots, before.shots);
+  assert.deepEqual(result.board.cuts, before.cuts);
+  assert.deepEqual(board, before);
+});
+
+test("a section tidy asks when the row cannot express the requested alignment", () => {
+  for (const change of [
+    (board) => {
+      board.shots[0].line = "line2";
+    },
+    (board) => {
+      board.shots[1].line = "";
+    },
+    (board) => {
+      track(board, "voice").items = [];
+    },
+    (board) => {
+      track(board, "voice").x += 100;
+    },
+    (board) => {
+      track(board, "voice").y = track(board, "shots").y - 400;
+    },
+    (board) => {
+      board.sections = board.sections.filter((s) => s.kind !== "voice");
+    },
+  ]) {
+    const { board } = starter().a1;
+    change(board);
+    const before = structuredClone(board);
+    const result = tidyCards({ board }, pair);
+    assert.equal(result.review, true);
+    assert.equal(result.board, undefined);
+    assert.equal(result.offsets, undefined);
+    assert.deepEqual(board, before);
+  }
+});
 
 test("a tidy uses only line IDs and restores the measured voice row in one edit", () => {
   const { strict, parameters } = tidyTool.function;
