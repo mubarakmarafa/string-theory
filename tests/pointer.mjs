@@ -77,21 +77,73 @@ async function aligned(shape, at) {
 }
 
 async function native(at, tab = page) {
-  await tab
-    .locator(".canvas-pointer")
-    .waitFor({ state: "hidden", timeout: 2000 });
-  assert.notEqual(
-    await tab.evaluate(
-      ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor,
-      at,
-    ),
-    "none",
+  for (const layer of [".canvas-pointer", ".pointer-inverse"])
+    await tab.locator(layer).waitFor({ state: "hidden", timeout: 2000 });
+  const value = await tab.evaluate(
+    ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor,
+    at,
   );
+  assert.notEqual(value, "none");
+  return value;
+}
+
+async function control(selector, expected, fraction = 0.5) {
+  const box = await page
+    .locator(".reel[data-expanded] " + selector)
+    .first()
+    .boundingBox();
+  const at = {
+    x: Math.round(box.x + box.width * fraction),
+    y: Math.round(box.y + box.height / 2),
+  };
+  await page.mouse.move(at.x, at.y);
+  assert.equal(await native(at), expected, selector);
+  return at;
 }
 
 try {
   await page.clock.install();
   await open();
+  // The clip buttons double as string targets. Ordinary hovering should
+  // show exactly one native cursor, including over nested icons and gaps.
+  await aligned("arrow", await point());
+  await control(".reel-screen", "grab");
+  await control(".ct-add", "pointer");
+  await control(".ct-ruler", "ew-resize");
+  await control('[data-lane="voice"] .ct-lane', "ew-resize", 0.88);
+  await control(".ct-clip", "grab");
+  await button("Tune").click();
+  await button("Surface").click();
+  await page
+    .getByRole("radiogroup", { name: "Timeline" })
+    .getByRole("radio", { name: "On" })
+    .click();
+  await button("Surface").click();
+  await button("Tune").click();
+  await page.locator('.composition-tracks[data-mode="timeline"]').waitFor();
+  const clip = await control(".ct-clip", "grab");
+  await page.mouse.down();
+  await page.mouse.move(clip.x + 9, clip.y);
+  const drag = { x: clip.x + 9, y: clip.y };
+  assert.equal(await native(drag), "grabbing");
+  const released = await point();
+  await native(released);
+  // Toggling pan while the clip still owns capture must not reveal
+  // a second cursor over the card underneath.
+  await page.keyboard.down("Space");
+  await page.mouse.move(released.x - 1, released.y);
+  await page.keyboard.up("Space");
+  await page.mouse.move(released.x, released.y);
+  await native(released);
+  await key("Escape");
+  await page.mouse.up();
+  await aligned("arrow", released);
+  await key("Escape"); // Clear the strip focused by Space.
+  const rest = await control(".ct-clip", "grab");
+  await key("/");
+  await aligned("circle", rest);
+  await key("Escape");
+  assert.equal(await native(rest), "grab");
   // Reverse the pickup halfway through. The leading edge should stay on
   // the same curve instead of restarting from either finished silhouette.
   const origin = await point();
@@ -251,7 +303,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Pointer silhouettes, held selection, zoom and native cursor fallbacks passed.",
+    "Pointer silhouettes, timeline capture, stationary handoffs, zoom and native cursor fallbacks passed.",
   );
 } finally {
   await browser.close();
