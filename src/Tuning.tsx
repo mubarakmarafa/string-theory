@@ -26,10 +26,10 @@ const settings = {
     ink: {
       type: "select",
       options: [
-        { value: "value", label: "Black & white" },
         { value: "difference", label: "Difference" },
+        { value: "value", label: "Black & white" },
       ],
-      default: "value",
+      default: "difference",
     },
     stroke: [1.5, 0.5, 3, 0.05],
     sampleSize: [18, 0, 40, 1],

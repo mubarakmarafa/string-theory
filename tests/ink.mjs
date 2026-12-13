@@ -34,7 +34,10 @@ try {
       await field.fill(String(value));
       await field.press("Enter");
     }
-    if (mode) {
+    if (mode === "reset") {
+      await button("Reset tuning").click();
+      await button("Ink Difference").waitFor();
+    } else if (mode) {
       await page.getByRole("button", { name: /^Ink / }).click();
       await page.getByRole("option", { name: mode }).click();
     }
@@ -97,6 +100,14 @@ try {
     }
     return { short, total };
   }
+  async function checkDifference() {
+    await page.locator(".ink-masks").waitFor({ state: "hidden" });
+    const line = await pixels(y);
+    assert.ok(line[500].every((c) => c >= 125 && c <= 130));
+    assert.ok(line[1200].every((v, i) => Math.abs(v - [48, 146, 212][i]) < 3));
+  }
+  await checkDifference();
+  await tune({}, "Black & white");
   await page.locator(".ink-sample").waitFor();
   const initial = await pixels(y);
   for (const i of [200, 500, 860, 1200]) {
@@ -116,26 +127,20 @@ try {
   );
   await tune({ Threshold: 60 });
   assert.ok((await pixels(y))[500].every((c) => c > 245));
-  await tune({}, "Difference");
-  await page.locator(".ink-masks").waitFor({ state: "hidden" });
-  const difference = await pixels(y);
-  assert.ok(difference[500].every((c) => c >= 125 && c <= 130));
-  assert.ok(
-    difference[1200].every((v, i) => Math.abs(v - [48, 146, 212][i]) < 3),
-  );
-  await tune(
-    { "Sample Size": 18, Softness: 7, Threshold: 46 },
-    "Black & white",
-  );
+  await tune({}, "reset");
+  await checkDifference();
+  await tune({}, "Black & white");
   await page.locator(".ink-sample").waitFor();
   assert.deepEqual((await pixels(y))[500], initial[500]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".pull").waitFor();
+  // The button is visible before the strand finishes travelling home.
+  await page.locator(".strand[data-white]").waitFor();
   assert.equal(await page.locator(".ink-masks canvas:visible").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Light, dark, mid-grey, colour and restored tuning passed. Small reversals",
+    "Difference on first visit and reset. Optional black & white reversals",
     raw.short,
     "to",
     smooth.short,
