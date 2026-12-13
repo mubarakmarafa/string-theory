@@ -211,3 +211,63 @@ test("when every shot has a read a new alternate stays available without claimin
   assert.equal(program(placed.board).cues[1].line, "line5");
   assert.ok(placed.layout.line2);
 });
+
+test("including a new read fills the vacant shot without borrowing another assignment", () => {
+  const pages = starter();
+  pages.a1 = place(pages.a1, ["line2"]);
+  const { page } = author(
+    pages,
+    "a1",
+    {
+      type: "write",
+      kind: "line",
+      id: null,
+      name: "Second take",
+      text: "Taste summer.",
+      voice: 0,
+      include: true,
+    },
+    [],
+  );
+  assert.deepEqual(
+    program(page.board).cues.map((c) => c.line),
+    ["line1", "line5", "line3", "line4"],
+  );
+  assert.deepEqual(track(page.board, "voice").items, [
+    "line1",
+    "line5",
+    "line3",
+    "line4",
+  ]);
+  assert.ok(page.layout.line2);
+  assert.equal(pages.a1.board.shots[1].line, "line2");
+});
+
+test("a full library keeps prepared sounds and the selected board's active shots in view", () => {
+  const pages = starter();
+  let latest;
+  for (let i = 0; i < 6; i++)
+    latest = blank(
+      pages,
+      "home",
+      Array.from({ length: 8 }, (_, i) => ({
+        source: null,
+        image: i % 4,
+        duration: 4,
+        words: "A different take.",
+        voice: 1,
+      })),
+    );
+  const items = contents(pages, "home");
+  assert.ok(items.length > 96);
+  const scene = catalog(items, [latest]);
+  assert.equal(scene.length, 96);
+  assert.equal(
+    scene.filter((c) => c.kind === "shot" && c.groupId === latest).length,
+    8,
+  );
+  assert.equal(
+    scene.filter((c) => c.kind === "music" && c.groupId === "builtin").length,
+    2,
+  );
+});

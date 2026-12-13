@@ -963,7 +963,19 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
-        catalog: catalog(entries),
+        catalog: catalog(
+          entries,
+          board.assets
+            ?.filter((asset) =>
+              submitted.some(
+                (m) =>
+                  m.through.includes(asset.id) ||
+                  m.from === asset.id ||
+                  m.to === asset.id,
+              ),
+            )
+            .map((a) => a.ref),
+        ),
         playhead: playhead.current,
         world: canvas.world(),
         offsets: layout,

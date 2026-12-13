@@ -409,12 +409,30 @@ export function enroll(page: Page, ids: string[], include: boolean): Page {
       continue;
     }
     const row = track(next.board, kind);
-    let index = row?.items.length ?? 0;
+    if (row?.items.includes(id)) continue;
     if (kind === "voice") {
-      const intended = voiceSlots(next.board).findIndex((s) => s.line === id);
-      if (intended >= 0) index = intended;
+      // An automatic add should fill a gap, never evict another shot’s
+      // assigned read. Only a deliberate drop chooses a replacement slot.
+      const slots = voiceSlots(next.board);
+      let index = slots.findIndex((s) => s.line === id);
+      if (index < 0)
+        index = slots.findIndex((s) => !s.line || !row?.items.includes(s.line));
+      if (index >= 0) {
+        next = copyPage(next);
+        voiceSlots(next.board)[index].line = id;
+        bringBack(next, id, index);
+        reflow(next);
+        continue;
+      }
+      if (slots.length) {
+        if (!next.layout[id]) {
+          next = copyPage(next);
+          floatCard(next, id);
+        }
+        continue;
+      }
     }
-    next = place(next, [id], { kind, index });
+    next = place(next, [id], { kind, index: row?.items.length ?? 0 });
   }
   return next;
 }

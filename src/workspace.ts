@@ -324,13 +324,23 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
   return items;
 }
 
-export function catalog(items: Ingredient[]) {
+export function catalog(items: Ingredient[], selected: string[] = []) {
+  const focus = new Set(selected);
+  // Keep the request bounded even on a large workspace. The running order
+  // of a selected asset is more useful than an older board’s loose variants.
+  const priority = (item: Ingredient) => {
+    if (item.groupId === "builtin") return 0;
+    if (focus.has(item.groupId) && item.order !== undefined) return 1;
+    if (focus.has(item.groupId)) return 2;
+    return item.kind === "asset" ? 3 : 4;
+  };
   return items
     .filter(
       (i) =>
         !i.disabled ||
         (i.kind === "asset" && i.disabled === "Already on board"),
     )
+    .toSorted((a, b) => priority(a) - priority(b))
     .slice(0, 96)
     .map(
       ({
