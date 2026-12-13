@@ -157,6 +157,9 @@ async function pendingPermission() {
   await page.locator(".dock.plan").waitFor();
   await press("t");
   assert.equal(await page.getByLabel("Write on the board").inputValue(), "t");
+  await page
+    .getByText(/Microphone unavailable/)
+    .waitFor({ state: "hidden", timeout: 1000 });
   await press("Escape");
   await idle.waitFor();
   await page.evaluate(() => {

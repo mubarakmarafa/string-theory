@@ -40,6 +40,7 @@ import { Board } from "./Board";
 import { Field } from "./Field";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
+import { microphoneUnavailable } from "./microphone";
 import {
   type Board as Scene,
   type Mark,
@@ -1574,6 +1575,7 @@ function Studio({
     if (access === "locked") select("access");
   }
   function writeAt(first?: string, anchor?: Point) {
+    setError((message) => (message === microphoneUnavailable ? "" : message));
     wantsMic.current = false;
     stringKey.cancel();
     if (mic.recording && mic.partial.trim()) void mic.finish();

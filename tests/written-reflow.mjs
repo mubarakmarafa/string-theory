@@ -114,6 +114,28 @@ async function direct(text, x, y) {
       sheet.right <= tools.left ||
       sheet.left >= tools.right,
   );
+  // The pad can be clear of the controls but still cover the finished edit.
+  await page.waitForFunction(
+    () => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const film = box('[data-card="asset1"]');
+      const pad = box(".handwriting-pad");
+      const surface = box(".surface");
+      return (
+        film.top >= surface.top &&
+        film.left >= surface.left &&
+        film.right <= surface.right &&
+        film.bottom < box(".shelf-body").top &&
+        (film.right < pad.left ||
+          film.left > pad.right ||
+          film.top > pad.bottom ||
+          film.bottom < pad.top)
+      );
+    },
+    null,
+    { timeout: 2000 },
+  );
+  assert.equal(await page.getByText(/Microphone unavailable/).count(), 0);
   await button("Back to tools").click();
   await pad.waitFor({ state: "detached" });
   await page.locator(".paper").waitFor({ state: "detached" });
