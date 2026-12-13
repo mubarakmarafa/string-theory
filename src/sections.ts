@@ -231,19 +231,23 @@ function reflow(page: Page) {
     s.y = box.y;
     boxes.push(box);
   }
-  const loose: Rect[] = [];
+  // Reserve all the stationary cards first, even the ones added last.
+  // Only cards displaced by a section should lose their chosen position.
+  const obstacles = [...boxes];
+  const displaced: [string, Rect][] = [];
   for (const [id, p] of Object.entries(page.layout)) {
     if (sectionOf(page.board, id)) {
       delete page.layout[id];
       continue;
     }
     const box = { ...p, ...sizeOf(id, false, page.board) };
-    if (boxes.some((b) => intersects(b, box, 8))) {
-      const place = clearSpace(box, [...boxes, ...loose], gap);
-      Object.assign(box, place);
-      page.layout[id] = { ...place, z: p.z };
-    }
-    loose.push(box);
+    if (boxes.some((b) => intersects(b, box, 8))) displaced.push([id, box]);
+    else obstacles.push(box);
+  }
+  for (const [id, box] of displaced) {
+    const position = clearSpace(box, obstacles, gap);
+    page.layout[id] = { ...position, z: page.layout[id].z };
+    obstacles.push({ ...box, ...position });
   }
 }
 export function moveSection(
