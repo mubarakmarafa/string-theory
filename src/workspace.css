@@ -1,8 +1,21 @@
+/* Workspace controls share metrics across the header, library and forms. */
+main:has(> .workspace) {
+  --ws-ink: #202020;
+  --ws-secondary: #56565d;
+  --ws-subtle: #f5f5f6;
+  --ws-active: #f2f2f3;
+  --ws-media: #1616199e;
+  --ws-height: 34px;
+  --ws-radius: 10px;
+  --ws-type: 13px;
+  --ws-focus: 0 0 0 1.5px var(--purple);
+  --library-width: 280px;
+}
+
 /* The field, camera and every card share the same origin, even when the
    library takes part of the window. The header stays outside the camera. */
 .workspace {
   display: flex;
-  --library-width: 280px;
 }
 .workspace > .surface {
   flex: 1;
@@ -10,17 +23,17 @@
   padding-bottom: 98px;
 }
 .library-open .dock {
-  left: calc(50% + 140px);
+  left: calc(50% + var(--library-width) / 2);
 }
 .library-open .zoom {
-  left: 302px;
+  left: calc(22px + var(--library-width));
 }
 .library-open .recall {
-  left: 442px;
+  left: calc(162px + var(--library-width));
 }
 .library-open .paper {
-  left: 280px;
-  width: calc(100vw - 280px);
+  left: var(--library-width);
+  width: calc(100vw - var(--library-width));
 }
 .library-open .library {
   position: relative;
@@ -71,6 +84,20 @@
 }
 .workspace-board .script-card .meta {
   min-width: 0;
+  color: var(--muted);
+}
+.workspace-board .mini-play:not(:hover) {
+  background: var(--ws-active);
+  color: var(--ws-ink);
+}
+.workspace-board :is(.voice-picker, .tiny, .assigned, .clip-toggle) {
+  border-radius: 8px;
+}
+.workspace-board :is(.clip-toggle, .asset-play) {
+  background: var(--ws-media);
+}
+.workspace-board :is(.clip-toggle, .asset-play):not(:disabled):hover {
+  background: #141415d9;
 }
 .workspace-board .assignment {
   white-space: nowrap;
@@ -157,16 +184,19 @@ header .brand {
 header .divider {
   margin: 0 13px;
 }
-header .library-toggle,
-.add-item {
-  font-size: 13px;
-  color: #444;
-  gap: 7px;
+header :is(.library-toggle, .add-item, .dark) {
+  height: var(--ws-height);
+  border-radius: var(--ws-radius);
+  font-size: var(--ws-type);
+  flex: none;
 }
-header .library-toggle[aria-expanded="true"],
-.add-item[aria-expanded="true"] {
-  background: #f2f2f3;
-  color: #191919;
+header :is(.library-toggle, .add-item) {
+  color: #444;
+  gap: 8px;
+}
+header :is(.library-toggle, .add-item)[aria-expanded="true"]:enabled {
+  background: var(--ws-active);
+  color: var(--ws-ink);
 }
 header :is(.library-toggle, .add-item) svg {
   width: 16px;
@@ -222,8 +252,12 @@ header .trail,
   margin-right: 12px;
 }
 .add-menu .add-items,
-.current-level .project {
+.current-level .project,
+.track .cast {
   padding: 5px;
+}
+.add-menu .add-items,
+.current-level .project {
   top: 40px;
   width: 192px;
 }
@@ -234,23 +268,19 @@ header .trail,
   right: 0;
 }
 .add-items button,
-.current-level .project button {
+.current-level .project button,
+.track .cast button {
   justify-content: flex-start;
   width: 100%;
-  font-size: 13px;
-  height: 34px;
+  font-size: var(--ws-type);
+  height: var(--ws-height);
   border-radius: 8px;
   gap: 10px;
 }
 .add-items svg,
 .current-level .project svg {
   width: 16px;
-  color: #616166;
-}
-header .dark {
-  font-size: 13px;
-  height: 34px;
-  flex: none;
+  color: var(--ws-secondary);
 }
 header .dark.create-asset {
   padding: 0 14px 0 11px;
@@ -269,7 +299,7 @@ header .dark.create-asset {
     display: none;
   }
   .library-open .recall {
-    left: 416px;
+    left: calc(136px + var(--library-width));
     max-width: 44px;
     font-size: 0;
     gap: 0;
@@ -295,6 +325,7 @@ header .dark.create-asset {
 .track > .row-label > svg {
   width: 17px;
   height: 17px;
+  color: var(--ws-secondary);
 }
 .section-name {
   white-space: nowrap;
@@ -305,7 +336,7 @@ header .dark.create-asset {
 }
 .track .count {
   background: #e2e2e5;
-  color: #56565d;
+  color: var(--ws-secondary);
 }
 .track .section-add {
   height: 28px;
@@ -350,6 +381,7 @@ header .dark.create-asset {
 .track .cast {
   right: 0;
   top: 32px;
+  animation-duration: 160ms;
 }
 .track .voice-picker {
   height: 28px;
@@ -361,7 +393,7 @@ header .dark.create-asset {
   border: 1px dashed #cacacf;
   border-radius: 15px;
   font-size: 13px;
-  color: #5d5b65;
+  color: var(--ws-secondary);
   background: #ffffff75;
 }
 .section-empty:not(:disabled):hover {
@@ -372,11 +404,11 @@ header .dark.create-asset {
 }
 .track.receiving {
   background: #eeeafe;
-  box-shadow: inset 0 0 0 1.5px #917af7;
+  box-shadow: inset 0 0 0 1.5px var(--purple);
 }
 .track.receiving .section-empty {
   color: var(--purple);
-  border-color: #8c77ed;
+  border-color: var(--purple);
 }
 .insert-line {
   position: absolute;
@@ -451,6 +483,9 @@ header .dark.create-asset {
 .composition-card.compact {
   border-radius: 15px;
 }
+.workspace-board .picked > :is(.composition-card, .written-card) {
+  box-shadow: var(--lift);
+}
 .composition-cover {
   flex: 1;
   position: relative;
@@ -510,15 +545,15 @@ header .dark.create-asset {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #f4f4f5;
-  color: #242427;
+  background: var(--ws-subtle);
+  color: var(--ws-ink);
 }
 .asset-details .enter-asset:hover {
   background: #e8e8ea;
 }
 .asset-details .enter-asset svg {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
 }
 .asset-tile .asset-play {
   position: absolute;
@@ -530,17 +565,13 @@ header .dark.create-asset {
   padding: 0 11px;
   height: 30px;
   color: #fff;
-  background: #1616199e;
   backdrop-filter: blur(9px);
-  border-radius: 9px;
+  border-radius: 8px;
   gap: 6px;
 }
 .asset-play svg {
   width: 12px;
   height: 12px;
-}
-.asset-play:not(:disabled):hover {
-  background: #141415d9;
 }
 .compact .asset-details {
   padding: 0 12px;
@@ -577,7 +608,7 @@ header .dark.create-asset {
   margin: 0;
   white-space: pre-wrap;
   font-size: 15px;
-  font-weight: 440;
+  font-weight: 450;
   line-height: 1.44;
   overflow-wrap: anywhere;
   overflow: hidden;
@@ -586,7 +617,7 @@ header .dark.create-asset {
   -webkit-line-clamp: 5;
 }
 .written-card .meta {
-  color: #66636b;
+  color: var(--muted);
   font-size: 13px;
 }
 .written-card.note .meta {

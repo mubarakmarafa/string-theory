@@ -7,6 +7,7 @@ import {
   CirclePlus,
   CircleMinus,
   CircleHelp,
+  Clapperboard,
   CornerDownLeft,
   LockKeyhole,
   Mic,
@@ -1306,7 +1307,7 @@ function Studio() {
             disabled={!idle}
             onClick={() => create({ kind: "asset" })}
           >
-            <Plus />
+            <Clapperboard />
             New asset
           </button>
         ) : (
