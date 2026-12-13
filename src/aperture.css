@@ -537,6 +537,18 @@ main .access {
   bottom: calc(var(--canvas-inset) + 134px);
   border-radius: 16px;
 }
+@media (max-height: 780px) {
+  .receipt[data-typed] {
+    padding-block: 7px 9px;
+  }
+  .receipt[data-typed] .receipt-text {
+    margin-bottom: 9px;
+  }
+  .receipt[data-typed] .receipt-text ul {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+}
 @media (max-width: 1160px) {
   .dock .home-tools .inspect kbd {
     display: none;
