@@ -458,7 +458,7 @@ function Studio() {
     const pending = staged.current;
     if (pending?.board !== current) return;
     staged.current = null;
-    canvas.fit();
+    canvas.frameAdded();
     if (pending.focus)
       document
         .querySelector<HTMLElement>(`[data-id="${pending.focus}"]`)
@@ -666,6 +666,7 @@ function Studio() {
     if (saved.current) saved.current.marks = adjust(saved.current.marks);
   }
   useLayoutEffect(remeasure, [
+    library,
     canvas.camera.x,
     canvas.camera.y,
     zoom,
@@ -908,8 +909,12 @@ function Studio() {
     const selection = ids.length ? group(ids, areas.current) : undefined;
     markList.current = selection ? [selection] : [];
     setMarks(markList.current);
+    const viewport = canvas.viewport();
     pointer.current = p ??
-      selection?.points.at(-1) ?? { x: innerWidth / 2, y: innerHeight - 175 };
+      selection?.points.at(-1) ?? {
+        x: viewport.left + viewport.width / 2,
+        y: viewport.bottom - 175,
+      };
     return selection;
   }
   function accept() {
@@ -1329,17 +1334,38 @@ function Studio() {
     // A pull passes over other cards on its way out. Only the landing
     // counts. Once released, every subsequent stroke records the full path.
     function follow(e: PointerEvent) {
+      const target = e.target as Element;
+      if (!planning || target.closest(".paper")) return;
+      // The opening and the library can sit over cards. Visiting a control
+      // must not attach spoken words to the card underneath it.
+      if (!drag.current) {
+        setFocus("");
+        if (target.closest(".dock")) pointer.current = point(e);
+        return;
+      }
+      const box = canvas.viewport();
+      const p = point(e);
       if (
-        planning &&
-        !(e.target as HTMLElement).closest(".paper,.dialkit-root")
-      )
-        move(point(e));
+        p.x < box.left ||
+        p.x > box.right ||
+        p.y < box.top ||
+        p.y > box.bottom
+      ) {
+        setFocus("");
+        return;
+      }
+      move(p);
     }
     function drop(e: PointerEvent) {
       if (!drag.current) return;
       drag.current = null;
       const p = point(e);
-      if (planning && e.type === "pointerup" && hit(p, areas.current)) {
+      if (
+        planning &&
+        e.type === "pointerup" &&
+        document.elementFromPoint(p.x, p.y)?.closest(".paper") &&
+        hit(p, areas.current)
+      ) {
         begin(p);
         finish(p);
       }

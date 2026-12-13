@@ -156,8 +156,13 @@ export function useCanvas({
   const gesture = useRef<Gesture | null>(null);
   const space = useRef<number | null>(null);
   const blockClick = useRef(false);
-  const views = useRef(new Map<string, { view: Camera; center: Point }>());
+  const views = useRef(
+    new Map<string, { view: Camera; center: Point; manual: boolean }>(),
+  );
   const prior = useRef(page);
+  const manual = useRef(false);
+  const drawer = useRef(sidebar);
+  const beforeDrawer = useRef<Camera | null>(null);
   const tap = useEffectEvent(() => onSpaceTap?.());
 
   // World (0, 0) is the centre of the original board. Camera translation is
@@ -167,11 +172,19 @@ export function useCanvas({
     y: center.y + view.y,
     zoom: view.zoom,
   };
-  const zoomBy = (factor: number) =>
+  function steer() {
+    manual.current = true;
+    beforeDrawer.current = null;
+  }
+  function zoomBy(factor: number) {
+    steer();
     setView((v) => zoomAround(v, { x: 0, y: 0 }, factor));
+  }
   function fit() {
     const pane = surface.current;
     if (!pane) return;
+    manual.current = false;
+    beforeDrawer.current = null;
     const { screen, cards, sections } = measure(pane, camera);
     if (!cards.length && !sections.length) {
       setView(home);
@@ -191,9 +204,40 @@ export function useCanvas({
       zoom: z,
     });
   }
+  // Opening Assets shouldn't undo a careful pan. Move the camera only as
+  // far as needed to keep the selected material inside the narrower sheet.
+  function revealSelection() {
+    const pane = surface.current;
+    if (!pane || !picked.length) return;
+    const { cards } = measure(pane, camera);
+    const selected = cards.filter((card) => picked.includes(card.id));
+    if (!selected.length) return;
+    const box = bounds(selected);
+    const x = center.x - 28;
+    const y = center.y - 28;
+    const zoom = scale(
+      Math.min(view.zoom, (2 * x) / box.width, (2 * y) / box.height),
+    );
+    const shift = (
+      offset: number,
+      edge: number,
+      origin: number,
+      length: number,
+    ) =>
+      Math.min(
+        edge - (origin + length) * zoom,
+        Math.max(-edge - origin * zoom, (offset * zoom) / view.zoom),
+      );
+    setView({
+      x: shift(view.x, x, box.x, box.width),
+      y: shift(view.y, y, box.y, box.height),
+      zoom,
+    });
+  }
   const fitFromKeyboard = useEffectEvent(fit);
+  const viewport = () => surface.current!.getBoundingClientRect();
   function toWorld(p: Point) {
-    const box = surface.current!.getBoundingClientRect();
+    const box = viewport();
     return {
       x: (p.x - box.x - camera.x) / camera.zoom,
       y: (p.y - box.y - camera.y) / camera.zoom,
@@ -232,8 +276,15 @@ export function useCanvas({
   useLayoutEffect(() => {
     if (!page || !center.x) return;
     const old = prior.current;
+    const toggled = drawer.current !== sidebar;
+    drawer.current = sidebar;
     if (old && page !== old) {
-      views.current.set(old, { view, center });
+      views.current.set(old, {
+        view: beforeDrawer.current ?? view,
+        center,
+        manual: manual.current,
+      });
+      beforeDrawer.current = null;
       prior.current = page;
       cancel();
       setPicked([]);
@@ -242,12 +293,20 @@ export function useCanvas({
       // Restore the exact view only when it still has the same space.
       if (
         stored &&
-        stored.center.x === center.x &&
-        stored.center.y === center.y
+        (stored.manual ||
+          (stored.center.x === center.x && stored.center.y === center.y))
       ) {
+        manual.current = stored.manual;
         setView(stored.view);
         return;
       }
+    } else if (manual.current) {
+      if (toggled && sidebar) beforeDrawer.current = view;
+      if (toggled && !sidebar) {
+        if (beforeDrawer.current) setView(beforeDrawer.current);
+        beforeDrawer.current = null;
+      } else revealSelection();
+      return;
     }
     fit();
   }, [page, center.x, center.y]);
@@ -262,6 +321,7 @@ export function useCanvas({
     // Shift and Space can turn on :focus-visible long after a pointer click.
     // Remember how focus arrived until it actually moves to another control.
     let keyboardButton: Element | null = null;
+    let tabbing = false;
     function focus(e: FocusEvent) {
       if (e.target instanceof HTMLElement && e.target.matches("[data-id]"))
         e.target.toggleAttribute(
@@ -272,11 +332,39 @@ export function useCanvas({
         e.target instanceof Element
           ? e.target.closest("button:not(.shot):focus-visible")
           : null;
+      // The clipped sheet doesn't scroll. Follow the keyboard through the
+      // board without letting pointer clicks or dialog restoration pan it.
+      if (
+        !tabbing ||
+        !(e.target instanceof Element) ||
+        !pane.contains(e.target)
+      )
+        return;
+      const box = e.target.getBoundingClientRect();
+      const screen = pane.getBoundingClientRect();
+      const tools = document.querySelector(".zoom")?.getBoundingClientRect();
+      const bottom = Math.min(
+        screen.bottom - 98,
+        (tools?.top ?? screen.bottom) - 16,
+      );
+      const dx = Math.max(
+        screen.left + 24 - box.left,
+        Math.min(0, screen.right - 24 - box.right),
+      );
+      const dy = Math.max(
+        screen.top + 24 - box.top,
+        Math.min(0, bottom - box.bottom),
+      );
+      if (dx || dy) {
+        steer();
+        setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      }
     }
     function wheel(e: WheelEvent) {
       if ((e.target as Element).closest(".popover")) return;
       e.preventDefault();
       if (gesture.current) return;
+      steer();
       if (e.ctrlKey || e.metaKey) {
         const { left, top } = pane.getBoundingClientRect();
         const anchor = {
@@ -299,6 +387,7 @@ export function useCanvas({
       }
     }
     function down(e: KeyboardEvent) {
+      tabbing = e.key === "Tab";
       if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         const active = gesture.current;
@@ -324,6 +413,7 @@ export function useCanvas({
         fitFromKeyboard();
     }
     function up(e: KeyboardEvent) {
+      if (e.key === "Tab") tabbing = false;
       if (e.key !== " " || space.current === null) return;
       if (performance.now() - space.current < 300 && !gesture.current) tap();
       space.current = null;
@@ -418,6 +508,7 @@ export function useCanvas({
       if (g.kind === "move" && !g.previous.includes(g.id)) setPicked([g.id]);
     }
     if (g.kind === "pan") {
+      steer();
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy });
       setPreview({ kind: "pan" });
       return;
@@ -553,6 +644,8 @@ export function useCanvas({
     camera,
     zoomBy,
     fit,
+    viewport,
+    frameAdded: () => (manual.current && sidebar ? revealSelection() : fit()),
     toWorld,
     moving: preview?.kind === "move" ? preview : undefined,
     section: preview?.kind === "section" ? preview : undefined,
