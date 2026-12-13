@@ -6,7 +6,9 @@ I started by trying that direction on a thirty-second ad for a made-up orange so
 
 [Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#put-them-in-here)
 
-*I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
+What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
+
+*I put these entries together from the builds, recordings and my conversation with a coding assistant. The quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The recordings are silent. Some clips are cropped or slowed down to make the gestures easier to see.*
 
 ## 12 December 2026
 
@@ -58,6 +60,17 @@ I got a single strand to wrap around several cards. I could pick two shots and t
 Then the board offered me a button called **Use selection**.
 
 > just select and press V.
+
+<details>
+<summary>The two prompts I wrote as I tried this</summary>
+
+> nice i really like the selection actually! let's make the string always be the one selecting! that's pretty cool! then we don't need the. "use selection" button, selecting in itself is the same as using the string, just without having to invoke or pull the string, know what i mean? the concepts become one. that way, i still have the freedom to just click select and what i do is just press v to use voice... reducing one click... no need to first enable the string and then use voice. just select and press V.
+
+Then I tried dragging on the paper.
+
+> i actually don't like annotating being assumed when clicking on the canvas, i find myself accidentally annotating quite a few times... i wonder is pressing a can be for annotating? but no matter what, doing the lasso select is actually making a box out of the string? again, unifying the concepts.
+
+</details>
 
 | The group was already clear | Talking to a selection directly |
 | --- | --- |
@@ -287,6 +300,13 @@ I ran a recorded direction through the live agent. It made one edit, to Line 3, 
 
 > the violet holds too much of an opinion
 
+<details>
+<summary>My original prompt about colour</summary>
+
+> hey, i think we should move away from the violet colour... maybe during the work on the revamped design, i'd like you to make the string black and white, basically it's a blending mode effect applied to it, the difference effect so when the string is inverted no matter what colour it's on. i feel like i dont want a brand colour with the ui, so that the users own content is the main source of brand and colours. the violet holds too much of an opinion, what do you think?
+
+</details>
+
 For a while, every picture I put on the board ended up next to the same violet. I wanted to see what would happen if the work got to choose the colour. I tried the same stroke across the four pictures three ways.
 
 **Pick black or white at every pixel.** Look at the rim of the can. Every glint of light puts a tiny break in the line.
@@ -364,7 +384,7 @@ I’m trying **56** for Follow Lag and **0.88** for Follow Damping. A slow turn 
 
 ### When I just want to move a card
 
-> maybe we dont encircle on clicks...
+> you know what... maybe we dont encircle on clicks... maybe we only select that's it, we'll have the string as something that pops up intentionally when the user presses S
 
 Earlier I took out a button called *Use selection*. I still like being able to click a picture and go straight to speaking. What I missed was how often I click a picture to move it an inch.
 
@@ -882,6 +902,17 @@ Centring the card under a piece of paper was still a good way to hide it. I trie
 The portrait already had six seconds of material. This time “Add them here” put the window and the hands **after** those six seconds. For now, pointing at the cover adds material at the end. I still want to try pointing at a particular beat.
 
 I’m giving the camera 380 ms. I can grab the sheet to interrupt it. Closing the summary quickly used to stop the move too, sometimes leaving a new clip just above the window. Now it finishes the trip. A question or a tentative correction leaves the view alone. **F** brings the whole board back.
+
+<details>
+<summary>Does the whole timeline still fit on a small screen?</summary>
+
+I filled out the wide cut and asked for the wordmark to fade in at the end. At 1152 × 720 there are 29 pixels between the bottom of the composition and the summary. The reply fits beside the picture. On an earlier pass a microphone warning was sitting on the title even though I’d already taken its advice and started typing. The first keystroke clears it now.
+
+![The wide composition with nine shots, voice and music rows. The summary sits below the timeline and the note about the wordmark sits to its right.](media/room-for-tracks.webp)
+
+*I replayed the same set of edits at three window sizes with a [scripted response](../../tests/written-reflow.mjs). The board lays out the result each time.*
+
+</details>
 
 *Both recordings use the running board and a live editing agent. I drove the pointer and keyboard with a browser script. The first recording feeds in timed captions through a test microphone session. The second sends the typed words, the two selected cards and the arrow. The footage was prepared ahead of time. The recordings are silent.*
 
