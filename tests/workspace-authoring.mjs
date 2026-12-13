@@ -126,7 +126,9 @@ try {
   await button("Redo").click();
   await page.locator('.history-entry[data-status="applied"]').waitFor();
   await button("Close Convo log").click();
-  await card("asset2").press("Space");
+  await page.waitForFunction(() => !document.documentElement.dataset.drawer);
+  await card("asset2").locator(".reel-header strong").click();
+  await page.keyboard.press("Space");
   await card("asset2").locator('[title="Collapse (Space)"]').waitFor();
   await tracks.locator('.ct-ruler[aria-valuemax="15"]').waitFor();
   assert.equal(
@@ -188,7 +190,7 @@ try {
   await create("Voice study");
   await button("Create empty").click();
   await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
-  await card("asset3").press("Space");
+  await page.keyboard.press("Space");
   await tracks.locator(".ct-empty").waitFor();
   await button("Assets").click();
   await ingredient("a1_shot1").click();

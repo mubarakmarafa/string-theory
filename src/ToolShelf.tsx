@@ -80,11 +80,20 @@ export function ToolShelf({
       }
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    // Updating the observed wrapper in its child's delivery callback can
+    // cause a second measurement in the same layout on narrower windows.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     observer.observe(content);
     const surface = document.querySelector(".surface");
     if (surface && avoid) observer.observe(surface);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [avoid]);
   return (
     <div

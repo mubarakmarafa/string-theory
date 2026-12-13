@@ -1269,8 +1269,8 @@ function Studio({
     saved.current = null;
   }
   function pickHistory(pick: HistoryPick) {
-    if (!idle && !planning) return;
-    if (idle) start(cursor.current ?? undefined);
+    if (!idle && !planning && !done) return;
+    if (!planning) start(cursor.current ?? undefined, true, true, call);
     log.attach(pick);
   }
   function takeReference(p: Point) {
@@ -2278,9 +2278,13 @@ function Studio({
             close={() => showHistory(false)}
             planning={planning}
             recording={recording}
-            disabled={!idle && !planning}
-            canUndo={(key) => idle && workspace.canRevert(key)}
-            onUndo={(key) => restore(workspace.revert(key))}
+            disabled={!idle && !planning && !done}
+            canUndo={workspace.canRevert}
+            onUndo={(key) => {
+              const previous = workspace.revert(key);
+              if (previous && done) reset();
+              restore(previous);
+            }}
             onPick={pickHistory}
           />
         )}
