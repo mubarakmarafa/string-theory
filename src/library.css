@@ -437,6 +437,24 @@
     0 0 0 1.5px var(--back-surface),
     0 0 0 2.5px #e3e3eb;
 }
+.library[data-planning] .library-item,
+.library[data-planning] .library-item:not(:disabled):active {
+  cursor: pointer;
+}
+.library .library-item[aria-pressed="true"] .library-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--back-surface),
+    0 0 0 3px white;
+}
+.library .library-item[aria-pressed="true"] > svg {
+  color: #18181b;
+  background: white;
+  border-radius: 50%;
+  padding: 4px;
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.5px;
+}
 .library-empty {
   flex-direction: column;
   gap: 8px;

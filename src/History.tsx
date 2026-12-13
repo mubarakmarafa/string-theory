@@ -1,8 +1,6 @@
 import {
   memo,
   useCallback,
-  useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -26,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { preciseTime, type Board } from "./model";
+import { useDrawerDwell } from "./useDrawerDwell";
 import { Photo } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
@@ -522,43 +521,28 @@ export function History({
   const list = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const [below, setBelow] = useState(false);
-  const [hover, setHover] = useState<HTMLElement | null>(null);
   const [confirm, ask] = useState(false);
   const { page, entries, reference } = log;
   const last = entries.at(-1)?.id;
   const scopes = entries.some(
     (entry) => entry.page !== page || entry.scope !== entries[0].scope,
   );
-  const pickOnPause = useEffectEvent((button: HTMLElement) => {
-    const pick = historyPick(button);
-    if (
-      pick &&
-      (pick.entry !== reference?.entry ||
-        pick.line !== reference.line ||
-        pick.target !== reference.target ||
-        pick.action !== reference.action) &&
-      button.isConnected &&
-      button.matches(":hover") &&
-      document.hasFocus() &&
-      !document.hidden
-    )
-      onPick(pick);
-  });
-
-  // A held point can accompany speech or typing. Passing through the drawer,
-  // scrolling or putting down the string must never pick a passing row.
-  useEffect(() => {
-    if (disabled || !planning || !hover) return;
-    const timer = window.setTimeout(() => pickOnPause(hover), 420);
-    function cancel() {
-      setHover(null);
-    }
-    window.addEventListener("blur", cancel);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("blur", cancel);
-    };
-  }, [disabled, planning, hover]);
+  const dwell = useDrawerDwell(
+    !!planning && !disabled,
+    "button[data-history-entry]",
+    (button) => {
+      const pick = historyPick(button);
+      if (
+        pick &&
+        (pick.entry !== reference?.entry ||
+          pick.part !== reference.part ||
+          pick.line !== reference.line ||
+          pick.target !== reference.target ||
+          pick.action !== reference.action)
+      )
+        onPick(pick);
+    },
+  );
 
   function dismiss() {
     close();
@@ -581,7 +565,6 @@ export function History({
   }
   useLayoutEffect(() => {
     ask(false);
-    setHover(null);
     const keyboard = document.querySelector("#history-toggle:focus-visible");
     // Reopening the drawer with a reference attached should return to that
     // moment. Changing the pick in an open drawer must not move the list.
@@ -672,21 +655,13 @@ export function History({
       <div
         className="history-list"
         ref={list}
+        {...dwell}
         onScroll={(e) => {
-          setHover(null);
+          dwell.onScroll();
           const { scrollHeight, clientHeight, scrollTop } = e.currentTarget;
           follow.current = scrollHeight - scrollTop - clientHeight <= 16;
           setBelow(!follow.current);
         }}
-        onPointerMove={(e) => {
-          if (!e.buttons && e.pointerType !== "touch")
-            setHover(
-              (e.target as Element).closest("button[data-history-entry]"),
-            );
-        }}
-        onPointerLeave={() => setHover(null)}
-        onPointerDown={() => setHover(null)}
-        onPointerCancel={() => setHover(null)}
         onClick={(e) => {
           const pick = historyPick(e.target as Element);
           if (!pick || disabled) return;
