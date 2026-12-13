@@ -154,6 +154,27 @@ try {
   await button("Assets").click();
   await button("Add a copy of Line 1").first().click();
   await page.locator('[data-member="voice"]').waitFor();
+
+  // Escape belongs to the drawer after a click, even if the link button
+  // disables itself. Keep the new selection ready for the next command.
+  async function dismissAfterAdd(id) {
+    assert.equal(await card(id).getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("Escape");
+    await page.locator(".library").waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(() => document.activeElement.id),
+      "library-toggle",
+    );
+    assert.equal(await card(id).getAttribute("aria-pressed"), "true");
+  }
+  await dismissAfterAdd("line1");
+  await button("Assets").click();
+  await button("Link Weekend cut").click();
+  await button("Weekend cut · Already on board").waitFor();
+  await dismissAfterAdd("asset1");
+  await button("Undo").click();
+  await button("Assets").click();
+  await page.locator(".library").waitFor();
   await button("Workspace").click();
   assert.equal(await button("Play Voice study").innerText(), "0:08");
   const area = await page.locator(".surface").boundingBox();
@@ -163,7 +184,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Draft cancellation, retry, brief, navigation, section title, import and library search passed.",
+    "Draft cancellation, retry, brief, navigation, section title, import, library search and focus after adding passed.",
   );
 } finally {
   await browser.close();

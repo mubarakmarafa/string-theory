@@ -151,7 +151,14 @@ function Item({
         dataTransfer.setData("application/x-studio-" + kind, "");
         dataTransfer.setData("application/x-studio-key-" + key, "");
       }}
-      onClick={() => add(key)}
+      onClick={({ currentTarget }) => {
+        // WebKit can leave focus on the board after a click. Keep Escape
+        // inside Assets, even when linking disables the row we just used.
+        const focus =
+          kind === "asset" ? currentTarget.closest("aside") : currentTarget;
+        focus?.focus({ preventScroll: true });
+        add(key);
+      }}
     >
       <span className="library-thumb" aria-hidden="true">
         {image !== undefined && image >= 0 ? (
@@ -244,6 +251,7 @@ export function Library({
   return (
     <aside
       id="asset-library"
+      tabIndex={-1}
       aria-label="Asset library"
       className="library"
       onKeyDown={(e) => {

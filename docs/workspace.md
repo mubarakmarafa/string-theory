@@ -36,6 +36,8 @@ The distinction between placement and playback matters for the agent too. When I
 
 I can open **Assets** from any board. Dragging a shot onto open space gives me a copy I can change. Dragging it straight into **Shots** makes it part of the cut. A click takes the shorter route into the matching section when there is one.
 
+I added a read, pressed **Esc** to get back to the board and lost the selection I wanted to speak about. Now the first **Esc** clears any search or filter. With the library unfiltered it closes the drawer and leaves the new card selected, ready for **V**.
+
 ![The asset library open in a second composition with borrowed material](workspace/reuse.png)
 
 I kept whole assets linked. If I put an opening sequence into another cut, I want to be able to fix the opening once. Both cards point to the same board. Its new duration travels back up to every composition that uses it. The library prevents a link that would lead back to the board I'm editing. Removing the last card from the workspace still leaves the asset available in the library.
