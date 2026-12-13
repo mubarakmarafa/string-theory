@@ -306,3 +306,30 @@ main.library-open.history-open .recall {
     --utility-bottom: calc(var(--canvas-inset) + 116px);
   }
 }
+
+main > header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+}
+main > header .library-toggle {
+  justify-self: start;
+}
+main > header .history-toggle {
+  justify-self: end;
+}
+main > header button.project-title {
+  justify-self: center;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  font-weight: 520;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  padding: 0 12px;
+}
+main > header button.project-title:disabled {
+  opacity: 1;
+}

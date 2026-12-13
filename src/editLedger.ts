@@ -52,9 +52,11 @@ type Step = {
 export type Reversal = { key: string; undone: boolean };
 export function editLedger(initial: Workspace) {
   let current = initial;
+  const available = new Map<string, boolean>();
   const past: Step[] = [],
     future: Step[] = [];
   function push(step: Step) {
+    available.clear();
     past.push(step);
     if (past.length > 40) past.shift();
     current = step.after;
@@ -88,6 +90,7 @@ export function editLedger(initial: Workspace) {
   function undo(): Reversal | undefined {
     const step = past.pop();
     if (!step) return;
+    available.clear();
     future.push(step);
     current = step.before;
     return { key: step.restores ?? step.key, undone: !step.restores };
@@ -104,6 +107,7 @@ export function editLedger(initial: Workspace) {
     },
     record,
     view: (next: Workspace) => {
+      available.clear();
       current = next;
     },
     undo,
@@ -113,7 +117,10 @@ export function editLedger(initial: Workspace) {
       push(step);
       return { key: step.restores ?? step.key, undone: !!step.restores };
     },
-    available: (key: string) => !!candidate(key),
+    available: (key: string) => {
+      if (!available.has(key)) available.set(key, !!candidate(key));
+      return available.get(key)!;
+    },
     revert(key: string): Reversal | undefined {
       const revised = candidate(key);
       if (!revised) return;

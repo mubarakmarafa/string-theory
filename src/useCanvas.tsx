@@ -414,7 +414,12 @@ export function useCanvas({
       )
         return;
       if (e.key === " ") {
-        if (keyboardButton && keyboardButton === target) return;
+        if (
+          keyboardButton &&
+          keyboardButton === target &&
+          !target?.hasAttribute("data-id")
+        )
+          return;
         if (space.current !== null || gesture.current) return;
         e.preventDefault();
         space.current = performance.now();
@@ -455,6 +460,7 @@ export function useCanvas({
     const target = e.target as Element;
     if (target.closest(".popover")) return;
     const pan = e.button === 1 || space.current !== null;
+    if (!pan && target.closest(".composition-tracks")) return;
     // Clicking a card already reached with Tab won't fire another focusin.
     const face = target.closest("[data-id]");
     if (!pan && face && face === document.activeElement)
@@ -680,13 +686,32 @@ export function useCanvas({
     toWorld,
     moving: preview?.kind === "move" ? preview : undefined,
     section: preview?.kind === "section" ? preview : undefined,
-    world: () =>
-      Object.fromEntries(
-        measure(surface.current!, camera).cards.map((c) => [
-          c.id,
-          [c.x, c.y, c.width, c.height],
-        ]),
-      ),
+    world: () => {
+      const pane = surface.current!;
+      const r = pane.getBoundingClientRect();
+      return Object.fromEntries(
+        Array.from(pane.querySelectorAll<HTMLElement>("[data-id]"), (el) => {
+          const b = el.getBoundingClientRect();
+          return [
+            el.dataset.id!,
+            [
+              (b.x - r.x - camera.x) / view.zoom,
+              (b.y - r.y - camera.y) / view.zoom,
+              b.width / view.zoom,
+              b.height / view.zoom,
+            ],
+          ];
+        }),
+      );
+    },
+    toClient: (p: Point) => {
+      const r = viewport();
+      return {
+        x: r.left + camera.x + p.x * camera.zoom,
+        y: r.top + camera.y + p.y * camera.zoom,
+      };
+    },
+    frameSelection: () => (manual.current ? revealSelection() : fit()),
     boardProps,
     picked: boardProps.canvas.picked,
     overlay,

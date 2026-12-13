@@ -12,9 +12,10 @@ import type { BoardCanvas, Layout } from "./useCanvas";
 import { type Board as Scene, type SectionKind, preciseTime } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program, voiceWindows } from "./timing.mjs";
-import { SectionFrame } from "./SectionFrame";
-import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
-import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
+import { CompositionSection, type TrackControls } from "./CompositionSection";
+import type { Rect } from "./align";
+import { MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
+import { sectionOf, sizeOf, track } from "./sections";
 import { useCardPreview } from "./CutPlayer";
 import peaks from "./peaks.json";
 import { isStill, recordedTake } from "./sources.mjs";
@@ -120,50 +121,44 @@ function ClipFace({
 
 export function Board({
   board,
-  brief,
+  expanded,
+  rects,
+  tracks,
+  details,
   change,
   inspect,
-  selected,
   select,
   player,
   focus,
   canvas,
   changed,
   resolve,
-  drop,
-  proposed,
   companion,
-  add,
-  remove,
 }: {
   board: Scene;
-  brief?: string;
+  expanded?: string;
+  rects: Record<string, Rect>;
+  tracks: TrackControls;
+  details: (id: string) => void;
   inspect: (id: string) => void;
   change: (board: Scene) => void;
-  selected: string;
+
   select: (id: string) => void;
   player: ReturnType<typeof usePlayer>;
   focus: string;
   canvas: BoardCanvas;
   changed: string[];
   resolve: (ref: string) => Scene | undefined;
-  drop?: Drop & { reserved?: number };
-  proposed?: { board: Scene; layout: Layout };
   companion?: string;
-  add: (kind: SectionKind) => void;
-  remove: (kind: SectionKind) => void;
 }) {
   const light = useEdgeLight(focus);
-  const shown = proposed?.board ?? board;
+  const shown = board;
   const { cues, duration } = program(shown);
   const active =
     player.playing === "board" && !player.preparing
-      ? (proposed ? program(board).cues : cues).find(
-          (c) => player.elapsed >= c.start && player.elapsed < c.end,
-        )
+      ? cues.find((c) => player.elapsed >= c.start && player.elapsed < c.end)
       : undefined;
   const { view, layout, picked, dragging } = canvas;
-  const first = brief && board.sections?.toSorted((a, b) => a.y - b.y)[0];
   const sequence = track(shown, "shots")?.items ?? [];
   const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
@@ -175,19 +170,9 @@ export function Board({
   }
   function tile(id: string, kind = "") {
     const moving = dragging && picked.includes(id);
-    const p = proposed?.layout[id] ?? layout[id];
+    const p = layout[id];
     const section = sectionOf(board, id);
-    const size = sizeOf(id, !!section, board);
-    // Put the tile in the provisional slot but keep its face under the
-    // cursor. Releasing it animates that offset back to zero.
-    const lift = moving && proposed && canvas.lift;
-    const scale = (0.68 * sizeOf(id, true).width) / size.width;
-    const offset = lift &&
-      p &&
-      layout[id] && {
-        x: lift.at.x + (layout[id].x - lift.grip.x) * scale - p.x,
-        y: lift.at.y + (layout[id].y - lift.grip.y) * scale - p.y,
-      };
+    const { width, height } = rects[id] ?? sizeOf(id, !!section, board);
     const className = [
       "tile",
       kind,
@@ -215,9 +200,8 @@ export function Board({
       "data-card": id,
       "data-member": section?.kind,
       style: {
-        ...size,
-        "--pickup": offset && `${offset.x}px ${offset.y}px`,
-        "--pickup-scale": offset && scale,
+        width,
+        height,
         transform: p ? "translate3d(" + p.x + "px," + p.y + "px,0)" : undefined,
         zIndex: (p?.z ?? 0) + 1,
       } as CSSProperties,
@@ -254,6 +238,7 @@ export function Board({
       )}
     </button>
   );
+  const loose = ({ id }: { id: string }) => !sectionOf(board, id);
   const picture = (asset: Scene["shots"][number] | Scene["cuts"][number]) => {
     const { id, name } = asset,
       index = sequence.indexOf(id);
@@ -332,70 +317,53 @@ export function Board({
         } as CSSProperties
       }
     >
-      {brief && (
-        <div
-          className="board-brief"
-          style={{
-            left: first ? first.x + sectionBox(first).width / 2 : 0,
-            top: first ? first.y - 24 : 0,
-          }}
-        >
-          {brief}
-        </div>
-      )}
-      {shown.sections?.map((s) => (
-        <SectionFrame
-          key={s.id}
-          board={board}
-          section={s}
-          duration={duration}
-          change={change}
-          selected={selected}
-          select={select}
-          zoom={view.zoom}
-          drop={drop}
-          add={add}
-          remove={remove}
-        />
-      ))}
-      {board.assets?.map((asset) => {
+      {board.assets?.filter(loose).map((asset) => {
         const content = resolve(asset.ref);
-        return content ? (
-          <div {...tile(asset.id, "asset-tile")} key={asset.id}>
-            <AssetFace
+        if (!content) return null;
+        return (
+          <div {...tile(asset.id, "reel-tile")} key={asset.id}>
+            <CompositionSection
+              {...tracks}
+              board={board}
               asset={asset}
               content={content}
-              player={player}
-              compact={sequence.includes(asset.id)}
-              active={active?.id === asset.id}
-              board={board}
               resolve={resolve}
-              {...props(asset.id)}
+              player={player}
+              open={expanded === asset.id}
+              picked={picked}
+              focus={focus}
+              inspect={inspect}
+              change={change}
+              details={details}
+              drop={expanded === asset.id ? tracks.drop : undefined}
             />
           </div>
-        ) : null;
+        );
       })}
       <div className="shots">
-        {board.shots.filter((s) => !s.hidden).map(picture)}
+        {board.shots
+          .filter((s) => !s.hidden)
+          .filter(loose)
+          .map(picture)}
       </div>
-      {board.cuts.map(picture)}
-      {board.notes?.map((note) => (
+      {board.cuts.filter(loose).map(picture)}
+      {board.notes?.filter(loose).map((note) => (
         <div {...tile(note.id)} key={note.id}>
           <WrittenFace note={note} {...props(note.id)} />
         </div>
       ))}
-      {board.graphics?.map((graphic) => (
+      {board.graphics?.filter(loose).map((graphic) => (
         <div {...tile(graphic.id)} key={graphic.id}>
           <GraphicFace graphic={graphic} board={board} {...props(graphic.id)} />
         </div>
       ))}
-      {board.music?.map((music) => (
+      {board.music?.filter(loose).map((music) => (
         <div {...tile(music.id)} key={music.id}>
           <MusicFace music={music} play={play(music.id)} {...props(music.id)} />
         </div>
       ))}
       <div className="lines">
-        {board.lines.map((line) => (
+        {board.lines.filter(loose).map((line) => (
           <div {...tile(line.id)} key={line.id}>
             <div
               className="script-card"

@@ -260,3 +260,63 @@ export function campaign(): Workspace {
   put(home, picture(home.board, 14), 207, 190);
   return pages;
 }
+
+// The first view leaves the other treatments and their spare takes in
+// Assets. Coordinates are the resting positions with the film folded up.
+export function workingDay(): Workspace {
+  const { film, vertical, feed } = campaign();
+  const home = emptyPage("Alder Ring", "", true);
+  const main = assetInfo("film", film, "asset1");
+  const other = assetInfo("vertical", vertical, "asset2", {
+    format: "9:16",
+    crops: {
+      shot1: { x: 64, y: 50, zoom: 100 },
+      shot2: { x: 54, y: 50, zoom: 100 },
+    },
+    placements: {},
+  });
+  home.board.assets = [main, other];
+  put(home, main.id, -184, -127);
+  put(home, other.id, -930, -184);
+  writing(
+    home,
+    "note",
+    "First pass",
+    "Love this bit. Can we linger on Jo a little longer before we cut away?",
+    -938,
+    -399,
+  );
+  writing(
+    home,
+    "document",
+    "Sunday · script 03",
+    sisters
+      .map(
+        (s, i) => (i === 0 ? "Jo" : i === 1 ? "Mina" : "Journal") + "   " + s,
+      )
+      .join("\n\n"),
+    -948,
+    259,
+  );
+  writing(
+    home,
+    "note",
+    "A thought for the score",
+    "Daisy Bell. A computer learned to sing it. Now it’s under a voice she wants to keep.",
+    -643,
+    280,
+  );
+  const arrange = (id: string, x: number, y: number) => put(film, id, x, y);
+  arrange("shot5", -653, -429);
+  arrange("shot6", -649, -192);
+  arrange("shot7", -657, 47);
+  arrange("shot8", 382, -428);
+  arrange("shot9", 388, -190);
+  arrange("graphic1", 382, 48);
+  arrange("graphic2", 391, 260);
+  arrange("line3", 682, -364);
+  arrange("line4", 690, -151);
+  arrange("line5", 682, 62);
+  arrange("music4", 681, 288);
+  return { home, film, vertical, feed };
+}

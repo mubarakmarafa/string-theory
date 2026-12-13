@@ -1,0 +1,254 @@
+import {
+  Clapperboard,
+  ChevronDown,
+  ChevronUp,
+  AudioLines,
+  Play,
+  Pause,
+  LoaderCircle,
+  SlidersHorizontal,
+  Plus,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { CompositionTracks } from "./CompositionTracks";
+import { CompositionPicture } from "./CompositionPicture";
+import { Photo } from "./Photo";
+import { ArtworkStack } from "./Artwork";
+import { composition, type Resolve } from "./composition";
+import { coverShot } from "./workspace";
+import { type AssetCard, type Board, preciseTime } from "./model";
+import type { Player } from "./AssetFace";
+import { cropStyle } from "./frames.mjs";
+import { poster } from "./photos";
+import { lookStyle } from "./Photo";
+import type { ComponentProps } from "react";
+import "./composition-section.css";
+
+export type TrackControls = Omit<
+  ComponentProps<typeof CompositionTracks>,
+  | "seconds"
+  | "seek"
+  | "reads"
+  | "playing"
+  | "board"
+  | "resolve"
+  | "picked"
+  | "inspect"
+  | "focus"
+  | "change"
+>;
+type Props = TrackControls & {
+  asset: AssetCard;
+  board: Board;
+  content: Board;
+  resolve: Resolve;
+  player: Player;
+  open: boolean;
+  picked: string[];
+  focus: string;
+  inspect: (id: string) => void;
+  change: (b: Board) => void;
+  details: (id: string) => void;
+};
+function coverFrame(board: Board, resolve: Resolve, asset: AssetCard) {
+  const { pictures, layers } = composition(board, resolve, asset.frame);
+  const cover = coverShot(board);
+  const picture = pictures.find((p) => p.shot === cover) ?? pictures[0];
+  if (!picture)
+    return (
+      <span className="reel-empty">
+        {asset.duration ? <AudioLines /> : <Clapperboard />}
+        {asset.description && <span>{asset.description}</span>}
+      </span>
+    );
+  return (
+    <>
+      {asset.frame ? (
+        <img
+          className="frame-poster"
+          draggable={false}
+          src={poster(picture.shot.image)}
+          alt=""
+          style={{
+            ...lookStyle(picture.shot.look),
+            ...cropStyle(picture.crop),
+          }}
+        />
+      ) : (
+        <Photo image={picture.shot.image} look={picture.shot.look} />
+      )}
+      <ArtworkStack
+        layers={layers}
+        seconds={(picture.start + picture.end) / 2}
+      />
+    </>
+  );
+}
+
+export function CompositionSection({
+  asset,
+  board,
+  content,
+  resolve,
+  player,
+  open,
+  picked,
+  focus,
+  inspect,
+  details,
+  change,
+  ...tracks
+}: Props) {
+  const [cue, park] = useState<number>();
+  const { name, id, duration } = asset;
+  const playing = player.playing === id || (open && player.playing === "board");
+  const t =
+    playing && !player.preparing
+      ? player.elapsed
+      : Math.min(duration, cue ?? 0);
+  useEffect(() => park(undefined), [duration, asset.ref]);
+  function seek(seconds: number) {
+    if (playing) player.stop();
+    park(Math.max(0, Math.min(duration, seconds)));
+  }
+  function toggle() {
+    if (playing) {
+      seek(t);
+      return;
+    }
+    player.play(open ? "board" : id, t >= duration - 0.03 ? 0 : t);
+    park(undefined);
+  }
+  const mode = open ? "Collapse" : "Expand";
+  const format = asset.frame?.format ?? "16:9";
+  return (
+    <div
+      className="reel"
+      data-expanded={open || undefined}
+      data-drop={!!tracks.drop || undefined}
+      data-format={format}
+    >
+      <div
+        className="reel-face"
+        role="button"
+        tabIndex={0}
+        data-id={id}
+        data-ref={asset.ref}
+        data-format={asset.frame?.format}
+        aria-pressed={picked.includes(id)}
+        aria-expanded={open}
+        aria-keyshortcuts="Space"
+        aria-label={name}
+        onClick={(e) => {
+          if (!e.detail && !(e.target as Element).closest("button"))
+            tracks.select(id, e.shiftKey);
+        }}
+        onDoubleClick={(e) => {
+          if (!e.shiftKey && !(e.target as Element).closest("button"))
+            inspect(id);
+        }}
+      >
+        <div className="reel-header">
+          <Clapperboard aria-hidden />
+          <strong title={name}>{asset.frame ? content.title : name}</strong>
+          {open && (
+            <span>
+              {asset.count === 1
+                ? "1 shot"
+                : asset.count
+                  ? asset.count + " shots"
+                  : "Composition"}
+            </span>
+          )}
+          <span className="spacer" />
+          {asset.frame && <span>{format}</span>}
+          {open && (
+            <button
+              aria-label={"Composition settings for " + name}
+              title={asset.frame ? "Framing and layout" : "Composition details"}
+              onClick={() => details(id)}
+            >
+              <SlidersHorizontal />
+            </button>
+          )}
+          <button
+            aria-label={mode + " " + name}
+            title={mode + " (Space)"}
+            onClick={() => inspect(id)}
+          >
+            {open ? <ChevronUp /> : <ChevronDown />}
+          </button>
+        </div>
+        <div
+          className="reel-screen"
+          data-seconds={cue != null || playing ? t : undefined}
+        >
+          <div
+            className="reel-picture"
+            style={{ aspectRatio: format.replace(":", "/") }}
+          >
+            {duration > 0 &&
+            asset.count > 0 &&
+            (cue != null || (playing && !player.preparing)) ? (
+              <CompositionPicture
+                board={content}
+                frame={asset.frame}
+                seconds={Math.min(t, duration - 0.003)}
+                resolve={resolve}
+                clips={player.clips}
+                paused={!playing || player.preparing}
+                prime={playing}
+              />
+            ) : (
+              coverFrame(content, resolve, asset)
+            )}
+          </div>
+          {duration > 0 ? (
+            <button
+              className="reel-transport"
+              aria-label={(playing ? "Pause " : "Play ") + name}
+              title={playing ? "Pause" : "Play composition"}
+              onClick={toggle}
+            >
+              {playing && player.preparing ? (
+                <LoaderCircle className="cut-loading" />
+              ) : playing ? (
+                <Pause fill="currentColor" />
+              ) : (
+                <Play fill="currentColor" />
+              )}
+              {playing || cue != null ? preciseTime(t) + " / " : ""}
+              {preciseTime(duration)}
+            </button>
+          ) : open ? (
+            <button className="reel-fill" onClick={() => tracks.add?.("shots")}>
+              <Plus />
+              Add media
+            </button>
+          ) : null}
+          {!open && playing && (
+            <i
+              className="reel-progress"
+              style={{ transform: "scaleX(" + t / duration + ")" }}
+            />
+          )}
+        </div>
+      </div>
+      {open && (
+        <CompositionTracks
+          {...tracks}
+          board={board}
+          resolve={resolve}
+          picked={picked}
+          focus={focus}
+          inspect={inspect}
+          change={change}
+          seconds={t}
+          seek={seek}
+          playing={playing}
+          reads={playing ? player.reads : undefined}
+        />
+      )}
+    </div>
+  );
+}
