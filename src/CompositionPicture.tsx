@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { composition, handle, type Resolve } from "./composition";
 import { lookStyle } from "./Photo";
-import type { Board, Graphic } from "./model";
+import { cropStyle } from "./frames.mjs";
+import type { Board, Graphic, Framing } from "./model";
 import { ArtworkStack, type PositionGraphic } from "./Artwork";
 
 // The parent card and the editor use the same clock. In particular, opening
@@ -14,6 +15,8 @@ export function CompositionPicture({
   clips,
   prime = false,
   paused = false,
+  frame,
+  editKey,
   editing,
   move,
 }: {
@@ -23,12 +26,14 @@ export function CompositionPicture({
   clips?: ReadonlyMap<string, string>;
   prime?: boolean;
   paused?: boolean;
+  frame?: Framing;
+  editKey?: string;
   editing?: Graphic;
   move?: PositionGraphic;
 }) {
   const { pictures, layers } = useMemo(
-    () => composition(board, resolve),
-    [board, resolve],
+    () => composition(board, resolve, frame),
+    [board, resolve, frame],
   );
   const index = pictures.findIndex(
     (p) => seconds >= p.start && seconds < p.end,
@@ -79,7 +84,10 @@ export function CompositionPicture({
               muted
               playsInline
               preload="auto"
-              style={{ visibility: i ? "hidden" : "visible" }}
+              style={{
+                ...cropStyle(p.crop),
+                visibility: i ? "hidden" : "visible",
+              }}
               autoPlay={!paused && i === 0}
               onLoadedMetadata={
                 i === 0
@@ -103,6 +111,7 @@ export function CompositionPicture({
         layers={layers}
         seconds={seconds}
         editing={editing}
+        editKey={editKey}
         move={move}
       />
     </>

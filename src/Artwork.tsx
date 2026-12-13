@@ -41,6 +41,7 @@ export function Artwork({
       <span
         data-graphic={g.id}
         data-style={g.style}
+        data-low={(g.y >= 70 && g.x <= 66) || undefined}
         className={"artwork" + (move ? " placeable" : "")}
         style={{
           left: g.x + "%",
@@ -92,12 +93,14 @@ export function Artwork({
 export function ArtworkStack({
   layers,
   seconds,
+  editKey,
   editing,
   move,
 }: {
   layers: Layer[];
   seconds: number;
   editing?: Graphic;
+  editKey?: string;
   move?: PositionGraphic;
 }) {
   const visible = layers.filter((l) => seconds >= l.start && seconds < l.end);
@@ -105,11 +108,11 @@ export function ArtworkStack({
   return (
     <span className="artwork-stack">
       {visible.map((layer) => {
-        const active = !layer.scope && layer.graphic.id === editing?.id;
+        const active = layer.key === (editKey ?? editing?.id);
         return (
           <Artwork
-            key={(layer.scope ?? "") + layer.graphic.id}
-            graphic={active ? editing! : layer.graphic}
+            key={layer.key}
+            graphic={active && editing ? editing : layer.graphic}
             opacity={graphicAlpha(layer, seconds)}
             move={active ? move : undefined}
           />

@@ -1,4 +1,6 @@
 import { track, Dial } from "./Dial";
+import { FrameEdit } from "./FrameEdit";
+import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
 import { validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
@@ -75,12 +77,14 @@ export function Inspector({
   board,
   resolve,
   creating = false,
+  openShared,
   id,
   close,
   locked,
   unlock,
 }: {
   creating?: boolean;
+  openShared: (ref: string) => void;
   locked: boolean;
   unlock: (code: string) => Promise<void>;
   board: Board;
@@ -101,6 +105,8 @@ export function Inspector({
   const pending = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const player = usePlayer(draft, setError, resolve);
+  const version = draft.assets?.find((a) => a.id === id && a.frame);
+  const content = version && resolve?.(version.ref);
   const graphic = draft.graphics?.find((g) => g.id === id);
   const song = draft.music?.find((s) => s.id === id);
   const [compare, setCompare] = useState(false);
@@ -195,7 +201,7 @@ export function Inspector({
       dialog.close();
     };
   }, []);
-  function exit(save = false) {
+  function exit(save = false, open = false) {
     if (closing.current) return;
     if (save && line && !line.text.trim()) return;
     if (
@@ -222,13 +228,14 @@ export function Inspector({
           ),
         }
       : draft;
-    void flip(true).then(() =>
+    void flip(true).then(() => {
       close(
         save && (creating || JSON.stringify(next) !== JSON.stringify(board))
           ? next
           : undefined,
-      ),
-    );
+      );
+      if (open && version) openShared(version.ref);
+    });
   }
   function change(next: Board) {
     setCompare(false);
@@ -477,30 +484,36 @@ export function Inspector({
         tabIndex={-1}
         className={
           "inspector-panel " +
-          (graphic
-            ? "graphic-edit"
-            : song
-              ? "music-edit"
-              : shot
-                ? "shot-edit"
-                : cut
-                  ? "cut-edit"
-                  : "line-edit")
+          (version
+            ? "version-edit"
+            : graphic
+              ? "graphic-edit"
+              : song
+                ? "music-edit"
+                : shot
+                  ? "shot-edit"
+                  : cut
+                    ? "cut-edit"
+                    : "line-edit")
         }
       >
         <div className="inspector-head">
           <span>
-            {graphic
-              ? "Graphic"
-              : song
-                ? "Music"
-                : shot
-                  ? slot >= 0
-                    ? "Shot " + String(slot + 1).padStart(2, "0")
-                    : "Clip"
-                  : cut
-                    ? "Joined clip"
-                    : "Voiceover"}
+            {version
+              ? creating
+                ? "New version"
+                : "Version"
+              : graphic
+                ? "Graphic"
+                : song
+                  ? "Music"
+                  : shot
+                    ? slot >= 0
+                      ? "Shot " + String(slot + 1).padStart(2, "0")
+                      : "Clip"
+                    : cut
+                      ? "Joined clip"
+                      : "Voiceover"}
           </span>
           <span className="slash">/</span>
           <strong>{describe(draft, id)}</strong>
@@ -515,6 +528,32 @@ export function Inspector({
           </button>
         </div>
         <div inert={asking || listening}>
+          {version && content && (
+            <FrameEdit
+              board={draft}
+              asset={version}
+              content={content}
+              player={player}
+              creating={creating}
+              preview={preview}
+              resolve={resolve}
+              open={() => exit(true, true)}
+              edit={(frame) =>
+                change({
+                  ...draft,
+                  assets: draft.assets?.map((a) =>
+                    a === version
+                      ? {
+                          ...a,
+                          name: formatName(content.title, frame.format),
+                          frame,
+                        }
+                      : a,
+                  ),
+                })
+              }
+            />
+          )}
           {graphic && (
             <GraphicEdit
               board={draft}
@@ -1029,15 +1068,17 @@ export function Inspector({
                         : mic.pending.current
                           ? "Finishing…"
                           : "Connecting…"
-                      : graphic
-                        ? "Ask to move, style or time this graphic…"
-                        : song
-                          ? "Ask for a mix, like duck under speech…"
-                          : cut
-                            ? "Ask for a control, like a crossfade…"
-                            : shot
-                              ? "Ask for a control, like golden hour…"
-                              : "Ask for a control, like pace…"
+                      : version
+                        ? "Ask to reframe a picture or move a title…"
+                        : graphic
+                          ? "Ask to move, style or time this graphic…"
+                          : song
+                            ? "Ask for a mix, like duck under speech…"
+                            : cut
+                              ? "Ask for a control, like a crossfade…"
+                              : shot
+                                ? "Ask for a control, like golden hour…"
+                                : "Ask for a control, like pace…"
                   }
                   readOnly={listening}
                   value={
@@ -1079,7 +1120,7 @@ export function Inspector({
             onClick={() => exit(true)}
           >
             <Check />
-            {creating ? "Add graphic" : "Done"}
+            {creating ? (version ? "Create version" : "Add graphic") : "Done"}
           </button>
         </div>
       </div>

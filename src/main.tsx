@@ -4,6 +4,7 @@ import {
   AudioLines,
   Check,
   ArrowUpRight,
+  Crop,
   CirclePlus,
   CircleMinus,
   CircleHelp,
@@ -60,6 +61,8 @@ import { useWorkspace } from "./useWorkspace";
 import {
   starter,
   addGraphic,
+  versions,
+  versionChoices,
   author,
   catalog,
   applyEdit,
@@ -71,6 +74,7 @@ import {
 import {
   place,
   positions,
+  floatCard,
   findDrop,
   moveSection,
   track,
@@ -202,7 +206,7 @@ function Studio() {
     [marks, setMarks] = useState<Mark[]>([]),
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
-  const [creatingGraphic, setCreatingGraphic] = useState<Change>();
+  const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
@@ -308,9 +312,9 @@ function Studio() {
       if (selected) return;
       const focused = document.querySelector<HTMLElement>(
         ".composition-card:focus-visible",
-      )?.dataset.ref;
-      const ref = focused ?? chosen?.ref;
-      if (ref) enter(ref);
+      )?.dataset.id;
+      const dest = focused ?? chosen?.id;
+      if (dest) inspect(dest);
       else if (!board.workspace && sequence.duration) player.play("board");
     },
   });
@@ -380,12 +384,26 @@ function Studio() {
     select("");
     showLibrary(true);
   }
+  function createVersion() {
+    if (!chosen) return;
+    player.stop();
+    select("");
+    try {
+      const format = versionChoices(board, chosen)[0];
+      if (!format) return notice("All formats are on this board.");
+      const next = versions(pages, current, chosen.id, [format]);
+      setNewCard(next);
+      inspectId(next.created!);
+    } catch (error) {
+      notice((error as Error).message);
+    }
+  }
   function createGraphic() {
     player.stop();
     select("");
     try {
       const next = addGraphic(page, canvas.picked);
-      setCreatingGraphic(next);
+      setNewCard(next);
       inspectId(next.created!);
     } catch (error) {
       notice((error as Error).message);
@@ -560,7 +578,7 @@ function Studio() {
     select("");
     canvas.boardProps.canvas.pick(id);
     const asset = board.assets?.find((a) => a.id === id);
-    if (asset) return enter(asset.ref);
+    if (asset && !asset.frame) return enter(asset.ref);
     const note = board.notes?.find((n) => n.id === id);
     if (note) return create({ kind: note.kind, id });
     inspectId(id);
@@ -1621,19 +1639,20 @@ function Studio() {
         <Inspector
           resolve={resolve}
           id={inspecting}
-          creating={!!creatingGraphic}
-          board={creatingGraphic?.page.board ?? board}
+          openShared={enter}
+          creating={!!newCard}
+          board={newCard?.page.board ?? board}
           locked={access !== "open"}
           unlock={unlock}
           close={(next) => {
             inspectId("");
-            setCreatingGraphic(undefined);
-            if (next && creatingGraphic)
-              stage({
-                ...creatingGraphic,
-                page: { ...creatingGraphic.page, board: next },
-              });
-            else if (next) replace(next);
+            setNewCard(undefined);
+            if (next && newCard) {
+              const added = { ...newCard.page, board: next };
+              if (newCard.created?.startsWith("asset"))
+                floatCard(added, newCard.created);
+              stage({ ...newCard, page: added });
+            } else if (next) replace(next);
           }}
         />
       )}
@@ -1805,7 +1824,7 @@ function Studio() {
                         onClick={() => inspect(canvas.picked[0])}
                         aria-keyshortcuts="Meta+I Control+I"
                       >
-                        {chosen ? (
+                        {chosen && !chosen.frame ? (
                           <>
                             <ArrowUpRight />
                             Open <kbd>Space</kbd>
@@ -1818,6 +1837,20 @@ function Studio() {
                         )}
                       </button>
                     )}
+                    {idle &&
+                      chosen &&
+                      chosen.count > 0 &&
+                      chosen.cover >= 0 &&
+                      versionChoices(board, chosen).length > 0 && (
+                        <button
+                          className="make-version"
+                          onClick={createVersion}
+                          title="Make a linked version"
+                        >
+                          <Crop />
+                          Version
+                        </button>
+                      )}
                     {idle && one && membership && (
                       <button
                         className="membership"
