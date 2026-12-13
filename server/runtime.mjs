@@ -1,3 +1,4 @@
+import { graphicTool, editGraphic } from "./graphics.mjs";
 import { handoffTool, editHandoff } from "./handoff.mjs";
 import { wordingTool, editWording } from "./wording.mjs";
 import { controlRange } from "./ranges.mjs";
@@ -65,6 +66,7 @@ const actions = [
   [narrationTool, timeVoice],
   [trimShotTool, trimShot],
   [musicTool, mixMusic],
+  [graphicTool, editGraphic],
   [wordingTool, editWording],
   [handoffTool, editHandoff],
   [clipTool, editCut],
@@ -279,7 +281,10 @@ export async function runPlan(input, calls, perform) {
       for (const [key, value] of Object.entries(args)) {
         if (key === "target" || value === null) continue;
         const field = args.target + "." + key;
-        if (settings.has(field) && settings.get(field) !== value)
+        if (
+          settings.has(field) &&
+          JSON.stringify(settings.get(field)) !== JSON.stringify(value)
+        )
           return review(
             "I heard two settings for the same adjustment. Which one should I use?",
           );

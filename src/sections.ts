@@ -8,6 +8,29 @@ import {
 import type { Layout } from "./useCanvas";
 import type { Rect } from "./align";
 
+import {
+  width,
+  gap,
+  inset,
+  heading,
+  stride,
+  heights,
+  sectionBox,
+  track,
+  addTrack,
+} from "./sectionLayout.mjs";
+export {
+  names,
+  width,
+  gap,
+  inset,
+  heading,
+  stride,
+  sectionBox,
+  track,
+  addTrack,
+} from "./sectionLayout.mjs";
+
 export type Page = {
   board: Board;
   layout: Layout;
@@ -17,19 +40,7 @@ export type Page = {
   parked?: Record<string, string>;
 };
 export type Drop = { kind: SectionKind; index: number };
-export const names = { shots: "Shots", voice: "Voiceover", music: "Music" };
-export const width = 270,
-  gap = 20,
-  inset = 18,
-  heading = 54,
-  stride = width + gap;
-const heights = { shots: 214, voice: 184, music: 118 };
 export const cardSize = { width: 416, height: 310 };
-const columns = (count: number) => Math.min(4, Math.max(2, count));
-
-export function track(board: Board, kind: SectionKind) {
-  return board.sections?.find((s) => s.kind === kind);
-}
 export function sectionOf(board: Board, id: string) {
   return board.sections?.find((s) => s.items.includes(id));
 }
@@ -38,22 +49,12 @@ export function accepts(id: string): SectionKind | undefined {
     return "shots";
   if (id.startsWith("line")) return "voice";
   if (id.startsWith("music")) return "music";
+  if (id.startsWith("graphic")) return "graphics";
 }
 export function sizeOf(id: string, placed = false) {
   if (id.startsWith("asset") && !placed) return cardSize;
   const kind = accepts(id);
   return { width, height: kind ? heights[kind] : 184 };
-}
-export function sectionBox(s: Section): Rect {
-  const count = s.items.length,
-    rows = Math.ceil(count / 4);
-  const height = count ? rows * (heights[s.kind] + gap) - gap : 106;
-  return {
-    x: s.x,
-    y: s.y,
-    width: columns(count) * stride - gap + 2 * inset,
-    height: height + heading + inset,
-  };
 }
 export function slot(s: Section, index: number) {
   return {
@@ -128,22 +129,6 @@ export function clearSpace(box: Rect, avoid: Rect[], pad = gap): Point {
     }
   return best ?? { x, y };
 }
-export function addTrack(board: Board, kind: SectionKind): Section {
-  const present = track(board, kind);
-  if (present) return present;
-  const others = (board.sections ??= []);
-  const s = {
-    kind,
-    id: kind,
-    name: names[kind],
-    items: [],
-    x: others[0]?.x ?? -298,
-    y: Math.max(-262, ...others.map((o) => o.y + sectionBox(o).height + gap)),
-  };
-  others.push(s);
-  return s;
-}
-
 export function emptyPage(
   title: string,
   description = "",
@@ -269,6 +254,7 @@ export function copyPage(page: Page): Page {
       notes: b.notes?.slice(),
       assets: b.assets?.slice(),
       music: b.music?.slice(),
+      ...(b.graphics && { graphics: b.graphics.slice() }),
     },
     layout: { ...page.layout },
     parked: { ...page.parked },
@@ -407,7 +393,8 @@ export function place(
         delete next.parked![shot.id];
       }
     }
-    if (target.kind !== "music") pair(board, target.kind, ids);
+    if (target.kind === "shots" || target.kind === "voice")
+      pair(board, target.kind, ids);
   } else if (dragged) {
     for (const id of ids) {
       const pos = dragged[id] ?? original[id];

@@ -9,6 +9,7 @@ import {
   type NoteCard,
 } from "./model.ts";
 import type { LibraryEntry } from "./Library";
+import { newGraphic } from "./graphics.mjs";
 import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
@@ -287,6 +288,17 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         detail: note.text,
         text: note.text,
       });
+    for (const g of board.graphics ?? [])
+      items.push({
+        key: ref + "_" + g.id,
+        group,
+        groupId: ref,
+        kind: "graphic",
+        source: g.id,
+        name: g.name,
+        detail: "Graphic · " + g.style,
+        text: g.text,
+      });
     for (const m of board.music ?? [])
       items.push({
         key: ref + "_" + m.id,
@@ -389,7 +401,12 @@ function music(board: Board, track: number) {
 function ingredient(pages: Workspace, entry: Ingredient) {
   return entry.groupId === "builtin" ? initial : pages[entry.groupId].board;
 }
-function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
+function copyTo(
+  pages: Workspace,
+  page: Page,
+  entry: Ingredient,
+  current: string,
+) {
   if (entry.disabled) throw Error(entry.disabled);
   const b = page.board;
   if (entry.kind === "asset") {
@@ -434,6 +451,17 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
     const l = source.lines.find((l) => l.id === old)!;
     const id = nextId(b.lines, "line");
     b.lines.push({ ...l, id, original: l.text, name: "Line " + id.slice(4) });
+    return id;
+  }
+  if (entry.kind === "graphic") {
+    const original = source.graphics!.find((g) => g.id === old)!;
+    // Picture IDs belong to their source composition.
+    const { id } = newGraphic(b);
+    (b.graphics ??= []).push({
+      ...original,
+      id,
+      over: entry.groupId === current ? original.over.slice() : [],
+    });
     return id;
   }
   if (entry.kind === "music") {
@@ -579,7 +607,7 @@ export function author(
     for (const key of action.ids) {
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
-      ids.push(copyTo(pages, page, entry));
+      ids.push(copyTo(pages, page, entry, current));
       if (entry.kind === "music" && action.duckDb != null)
         b.music!.at(-1)!.duck = action.duckDb
           ? { ...initialDuck, depth: action.duckDb }
@@ -594,6 +622,21 @@ export function author(
     changed: ids,
     created: ids[0],
     hint: action.include || drop ? voiceHint(page.board, ids) : undefined,
+  };
+}
+
+export function addGraphic(page: Page, ids: string[] = []): Change {
+  const next = copyPage(page);
+  const members = track(next.board, "shots")?.items ?? [];
+  const graphic = newGraphic(
+    next.board,
+    ids.filter((id) => members.includes(id)),
+  );
+  (next.board.graphics ??= []).push(graphic);
+  return {
+    page: enroll(next, [graphic.id], !next.board.workspace),
+    changed: [graphic.id],
+    created: graphic.id,
   };
 }
 
@@ -624,6 +667,18 @@ export function removeCards(current: Page, ids: string[]) {
     };
   });
   b.assets = b.assets?.filter(keep);
+  const unpin: string[] = [];
+  b.graphics = b.graphics?.filter(keep).map((g) => {
+    if (!g.over.some((id) => ids.includes(id))) return g;
+    const over = g.over.filter((id) => !ids.includes(id));
+    // Losing the last target must never promote a caption to every shot.
+    if (!over.length) unpin.push(g.id);
+    return { ...g, over };
+  });
+  if (unpin.length) {
+    const row = track(b, "graphics");
+    if (row) row.items = row.items.filter((id) => !unpin.includes(id));
+  }
   return reconcile(page, current.board);
 }
 

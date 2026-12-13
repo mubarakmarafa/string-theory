@@ -19,6 +19,7 @@ export function visibleCards(board) {
     ...(board.assets ?? []),
     ...(board.notes ?? []),
     ...(board.music ?? []),
+    ...(board.graphics ?? []),
   ];
 }
 
@@ -166,6 +167,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       text: focus.includes(note.id) ? note.text : note.text.slice(0, 320),
       truncated: !focus.includes(note.id) && note.text.length > 320,
     })),
+    graphics: board.graphics?.map((g) => ({ ...g, ...card(g, "graphic") })),
     music: board.music?.map((bed) => ({
       ...card(bed, "music"),
       track: bed.track,

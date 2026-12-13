@@ -1,4 +1,5 @@
-import type { Board, MusicCard } from "./model";
+import { spansFor } from "./graphics.mjs";
+import type { Board, MusicCard, Graphic } from "./model";
 import {
   cutTiming,
   musicLength,
@@ -12,6 +13,7 @@ type Line = Board["lines"][number];
 export type Resolve = (ref: string) => Board | undefined;
 type Span = { start: number; end: number };
 type Picture = Span & { shot: Shot; trim: number };
+export type Layer = Span & { graphic: Graphic; scope?: string };
 export type Bed = Span & {
   music?: MusicCard;
   scope?: string;
@@ -61,6 +63,7 @@ export function composition(board: Board, resolve?: Resolve) {
   const pictures: Picture[] = [];
   const voices: (Span & { line: Line; scope?: string })[] = [];
   const beds: Bed[] = [];
+  const layers: Layer[] = [];
   const path = new Set<string>();
   function visit(scene: Board, origin: number) {
     const { duration, cues } = program(scene, resolve);
@@ -164,8 +167,22 @@ export function composition(board: Board, resolve?: Resolve) {
           envelope: shape,
         });
     }
+    const ordered =
+      scene.sections?.find((s) => s.kind === "graphics")?.items ?? [];
+    // Titles in a parent sit above those inside a nested composition.
+    for (const id of ordered) {
+      const graphic = scene.graphics?.find((g) => g.id === id);
+      if (!graphic) continue;
+      for (const { start, end } of spansFor(graphic, cues))
+        layers.push({
+          graphic,
+          start: origin + start,
+          end: origin + end,
+          scope,
+        });
+    }
     return duration;
   }
   const duration = visit(board, 0);
-  return { duration, voices, pictures, beds };
+  return { duration, voices, pictures, beds, layers };
 }

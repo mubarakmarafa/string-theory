@@ -68,7 +68,21 @@ export type Cut = CutMix & {
   voiceEnd?: string;
   dials?: Control<Partial<CutMix>>[];
 };
-export type SectionKind = "shots" | "voice" | "music";
+export type Graphic = Point & {
+  id: string;
+  name: string;
+  style: "title" | "badge" | "bar" | "dot";
+  text: string;
+  color: string;
+  size: number;
+  opacity: number;
+  over: string[];
+  edge: "start" | "end";
+  offset: number;
+  duration: number;
+  fade: number;
+};
+export type SectionKind = "shots" | "voice" | "music" | "graphics";
 export type Section = Point & {
   id: string;
   kind: SectionKind;
@@ -145,6 +159,7 @@ export type Board = {
   sections?: Section[];
   notes?: NoteCard[];
   music?: MusicCard[];
+  graphics?: Graphic[];
 };
 export const initial: Board = prepared;
 export { objects };

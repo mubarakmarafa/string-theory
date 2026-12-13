@@ -2,7 +2,7 @@ import { footage, visibleCards } from "../src/grounding.mjs";
 import { addressedIds } from "./scope.mjs";
 
 const kinds = ["note", "text", "document", "line"];
-const libraryKinds = [...kinds, "asset", "shot", "cut", "music"];
+const libraryKinds = [...kinds, "asset", "shot", "cut", "music", "graphic"];
 const short = (value, n = 64) =>
   typeof value === "string" ? value.slice(0, n) : undefined;
 
