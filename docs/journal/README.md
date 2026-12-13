@@ -64,3 +64,71 @@ Then the board offered me a button called **Use selection**.
 I took the button out. Clicking a card now does the pointing for me. **V** opens the mic. When I kept leaving accidental pen strokes, I gave empty space back to selection too. Drag out a box and the same strand settles around what it caught. **A** lets me draw on purpose. I’m still trying those keys.
 
 [How the edge finds its way around a group](../selection.md) · [The box on release](../direct.md#a-box-that-changes-shape) · [Removing the extra click](https://github.com/mubarakmarafa/string-theory/pull/5)
+
+### What happens when my hand moves on?
+
+I could already tell which card I’d clicked. What I couldn’t predict was which card the string would circle next. I’d started wondering whether everything I hovered over should get a turn.
+
+> **Me**<br>
+> if i have one thing selected already with the string occupied there, what happens when i hover over something else...
+>
+> **Coding assistant**<br>
+> A free string follows your attention. An occupied string follows your decisions.
+
+I liked that distinction. A loose strand can start tracing the edge of a picture as I pass over it. An occupied one keeps hold of its selection. I still wanted it to feel my hand moving away.
+
+I tried a slight pull on the nearest edge. Hold **Shift** and the string stretches further, getting thinner with the distance. Let go and it springs back. If I Shift-click, the two ends draw around the next picture.
+
+Then I saw two strings.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/shift.png">
+  <img src="media/shift.gif" alt="On the left, the string leans towards Citrus burst while another outline stays around Line 2. On the right, a single strand makes the same reach.">
+</picture>
+
+*Left, a recording of the bug. Right, a still from the fix. Look at the top right corner of Line 2.*
+
+Shift had brought up a keyboard focus ring almost exactly the colour of the strand. I kept that indicator for people tabbing across the cards and changed how the board remembers a pointer click. The thing that looked like a physics bug turned out to be about focus.
+
+I’m still tuning how far a strand should reach before it seems to be promising another selection.
+
+[The two moving tips](../attention.md#draw-with-the-ends) · [The stretch](https://github.com/mubarakmarafa/string-theory/pull/6) · [The extra outline](https://github.com/mubarakmarafa/string-theory/pull/7)
+
+### A pause before “actually”
+
+I used to have to send a direction to find out what the board had heard. By then it was already trying to do it.
+
+I tried asking for a deeper voice on Line 2. The words appeared as I spoke. The agent suggested Leo. I could interrupt it, say “actually, keep the original voice” and still have a single plan to send.
+
+![A live transcription and a proposed voice sit together while the strand holds Line 2](../voice/reply.png)
+
+*Recorded speech played into a live session. The menu still opened on selection in this build.*
+
+This is where I’m glad I kept **Enter**. A quiet moment can give the agent room to speak. I get to decide when I’ve finished. One thing I’m listening for now is a reply that sounds like the edit already happened.
+
+[What the two voices share](../voice.md) · [The listening pass](https://github.com/mubarakmarafa/string-theory/pull/8)
+
+### What should one click do?
+
+I clicked the can, then went to select the line beneath it. I’d put a menu right over the words I wanted to read.
+
+| The menu I kept opening | The click I kept |
+| --- | --- |
+| ![The menu below First look covers the words on Line 2](../direct/single-selected.png) | ![The string holds the same shot while the words below it stay in reach](../inspector/selection.png) |
+
+The string was doing enough on the front. I tried putting the controls on the back.
+
+> then flipping it over almost gives you a little app
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../inspector/shot.png">
+  <img src="media/turn.gif" alt="First look turns over on Command I. The image travels into the inspector beside its controls and assigned line.">
+</picture>
+
+*The picture comes with me. I can see what I’m adjusting.*
+
+I asked for a [Golden Hour slider](../inspector/custom.png) to warm the picture and soften the contrast together. Getting a control back changed the conversation. I could try ten different amounts without asking ten more times.
+
+I went a little too far hiding things. After joining two clips, I had to turn the new card over just to hear the cut. The voice cards already played where they sat. I gave the duration on the picture the same job. I’m using that as a test for what earns a place on the front.
+
+[Inside the card](../inspector.md) · [Playing the cut](../canvas-playback.md) · [The inspector](https://github.com/mubarakmarafa/string-theory/pull/9) · [Playback on the front](https://github.com/mubarakmarafa/string-theory/pull/11)
