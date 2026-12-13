@@ -318,7 +318,9 @@ export function Handwriting({
     const main = root.current!.closest("main")!;
     const sheet = main.querySelector<HTMLElement>(".surface")!;
     const tools = Array.from(
-      main.querySelectorAll(".dock, .zoom, .recall, .help, .history-reference"),
+      main.querySelectorAll(
+        ".dock:not(.done), .dock.done .shelf-body, .zoom, .recall, .help, .history-reference",
+      ),
     );
     const resize = () => {
       const rect = sheet.getBoundingClientRect();

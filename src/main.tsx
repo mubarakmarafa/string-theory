@@ -489,8 +489,21 @@ function Studio({
   useLayoutEffect(() => {
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
+  // A cut belongs to the composition it changes. A new card gets the
+  // camera to itself, even if the tool also touched its source material.
+  const edit = done && saved.current?.transaction ? saved.current : undefined;
+  const result =
+    edit &&
+    (edit.created ? [edit.created] : changed).flatMap((id) => {
+      const target =
+        source && (sectionOf(board, id) || sectionOf(edit.before, id))
+          ? source.id
+          : id;
+      return rects[target] ? [rects[target]] : [];
+    });
   const canvas = useCanvas({
     layout: shown,
+    result,
     page: current,
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
@@ -1802,7 +1815,6 @@ function Studio({
           result.authoring.frames,
         );
         if (!save(change.page)) throw Error("Try another format.");
-        staged.current = { board: current, focus: change.created };
         result.created = change.created;
         result.changed = change.changed;
         result.board = change.page.board;
@@ -1817,7 +1829,6 @@ function Studio({
         result.changed = change.changed;
         result.board = workspace.latest().home.board;
         if (change.assembly) turn.assembly = change.assembly;
-        else staged.current = { board: current };
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
@@ -1832,15 +1843,6 @@ function Studio({
             throw Error(
               "The edit could not be applied. Your instruction is still here.",
             );
-          const rows = result.board.sections as Scene["sections"];
-          if (
-            result.created ||
-            rows?.some(
-              (row) =>
-                row.items.length !== track(board, row.kind)?.items.length,
-            )
-          )
-            staged.current = { board: current };
         }
       }
       if (

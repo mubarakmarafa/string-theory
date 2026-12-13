@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouse,
 } from "react";
 import { align, type Guide, type Rect } from "./align";
+import { resultView } from "./resultView";
 import type { Point, SectionKind } from "./model";
 import "./canvas.css";
 
@@ -17,6 +18,7 @@ export type Camera = Point & { zoom: number };
 type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
+  result?: Rect[];
   commit: (next: Layout, ids: string[], at: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
@@ -155,6 +157,7 @@ function measure(pane: HTMLElement, camera: Camera, framing = false) {
 
 export function useCanvas({
   layout,
+  result,
   commit,
   enabled,
   select,
@@ -326,6 +329,53 @@ export function useCanvas({
     }
     fit();
   }, [page, center.x, center.y]);
+
+  // Wait until the receipt and handwritten reply have their final footprint.
+  // A new turn or a return to the tools immediately hands the camera back.
+  const subject = result?.length ? bounds(result) : undefined;
+  useLayoutEffect(() => {
+    const pane = surface.current;
+    if (!pane || !subject || !center.x) return;
+    const main = pane.closest("main")!;
+    const summary = main.querySelector(".dock.done .shelf-body");
+    if (!summary) return;
+    let frame = requestAnimationFrame(() => {
+      const goal = resultView(
+        view,
+        center,
+        subject,
+        pane.getBoundingClientRect(),
+        summary.getBoundingClientRect(),
+        main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
+      );
+      if (goal === view) return;
+      steer();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        return setView(goal);
+      const start = performance.now();
+      function glide(now: number) {
+        const t = Math.max(0, (now - start) / 380);
+        if (t >= 1) return setView(goal);
+        const ease = t * t * (3 - 2 * t);
+        setView({
+          x: view.x + (goal.x - view.x) * ease,
+          y: view.y + (goal.y - view.y) * ease,
+          zoom: view.zoom + (goal.zoom - view.zoom) * ease,
+        });
+        frame = requestAnimationFrame(glide);
+      }
+      frame = requestAnimationFrame(glide);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    page,
+    center.x,
+    center.y,
+    subject?.x,
+    subject?.y,
+    subject?.width,
+    subject?.height,
+  ]);
 
   useEffect(() => {
     if (!enabled) {

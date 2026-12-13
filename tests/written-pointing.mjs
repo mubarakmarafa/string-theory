@@ -27,6 +27,24 @@ const draft = () => field.evaluate((el) => el === document.activeElement);
 const orbit = (ids) =>
   page.locator('.strand[data-orbit="' + ids + '"]').waitFor();
 const type = (s) => page.keyboard.type(s, { delay: 25 });
+async function checkReadingRoom() {
+  const box = (selector) => page.locator(selector).boundingBox();
+  const result = await box('[data-card="asset2"]');
+  const sheet = await box(".handwriting-pad");
+  const summary = await box(".shelf-body");
+  const pane = await box(".surface");
+  assert.ok(
+    result.x >= pane.x && result.x + result.width <= pane.x + pane.width,
+  );
+  assert.ok(result.y >= pane.y && result.y + result.height < summary.y);
+  assert.ok(
+    result.x + result.width < sheet.x ||
+      result.x > sheet.x + sheet.width ||
+      result.y + result.height < sheet.y ||
+      result.y > sheet.y + sheet.height,
+    JSON.stringify({ result, sheet }),
+  );
+}
 const plan = async () => {
   await key("/");
   await page.locator(safari ? ".paper.plan" : ".voice.recording").waitFor();
@@ -99,6 +117,12 @@ try {
   assert.equal(p.marks[1].shape, "arrow");
   await wait(805);
   await snap("draft-result");
+  await checkReadingRoom();
+  for (const name of ["Assets", "Convo log", "Assets", "Close Convo log"]) {
+    await button(name).click();
+    await wait(780);
+    await checkReadingRoom();
+  }
   await button("Back to tools").click();
   await page.locator(".handwriting-pad").waitFor({ state: "hidden" });
   await page.locator(".surface").focus();
