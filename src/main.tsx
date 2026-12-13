@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   AudioLines,
   Check,
-  ChevronDown,
+  ArrowUpRight,
+  CirclePlus,
+  CircleMinus,
   CircleHelp,
   CornerDownLeft,
   LockKeyhole,
@@ -14,7 +16,6 @@ import {
   Play,
   Plus,
   Redo2,
-  RotateCcw,
   SlidersHorizontal,
   Undo2,
   X,
@@ -39,7 +40,7 @@ import {
   type Speech,
   type Point,
   type Phase,
-  initial,
+  type SectionKind,
   keys,
   classify,
   hit,
@@ -52,12 +53,43 @@ import {
 import { slots } from "./budget.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
+import { CreateCard, Library } from "./Library";
+import { AddMenu, Location, type Creator } from "./WorkspaceBar";
+import { useWorkspace } from "./useWorkspace";
+import {
+  starter,
+  author,
+  catalog,
+  applyEdit,
+  removeCards,
+  type Change,
+  type Direction,
+} from "./workspace";
+import {
+  place,
+  positions,
+  findDrop,
+  moveSection,
+  track,
+  accepts,
+  copyPage,
+  emptyPage,
+  addTrack,
+  sectionOf,
+  enroll,
+  reconcile,
+  names as trackNames,
+  type Page,
+  type Drop,
+} from "./sections";
+import { program } from "./timing.mjs";
+import "./workspace.css";
 
 const point = (e: { clientX: number; clientY: number }) => ({
   x: e.clientX,
   y: e.clientY,
 });
-type Snapshot = { board: Scene; layout: Layout };
+
 type Playhead = { id: string; seconds: number };
 // A grade changes what a paused frame looks like. Replacing a recording or
 // trimming a cut changes which source frame that position would refer to.
@@ -150,9 +182,21 @@ function CaptionText({
 }
 function Studio() {
   const tune = useTuning();
-  const [board, setBoard] = useState(initial),
-    [past, history] = useState<Snapshot[]>([]),
-    [future, redoStack] = useState<Snapshot[]>([]);
+  const workspace = useWorkspace(notice);
+  const { page, pages, current, entries, resolve, canUndo, canRedo } =
+    workspace;
+  const { board } = page;
+  const layout = useMemo(() => positions(page), [page]);
+  const sequence = useMemo(() => program(board), [board]);
+  const [library, showLibrary] = useState(false);
+  const [creator, setCreator] = useState<Creator>();
+  const [external, setExternal] = useState<Drop>();
+  const [musicId, setMusicId] = useState("");
+  const [mix, setMix] = useState(0);
+  const musicDialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (musicId) musicDialog.current?.showModal();
+  }, [musicId]);
   const [annotating, setAnnotating] = useState(false);
   const [marquee, setMarquee] = useState<ReturnType<typeof marqueeBox>>();
   const voiceSelection = useRef<number | undefined>(undefined);
@@ -162,14 +206,12 @@ function Studio() {
     [said, setSaid] = useState<Speech[]>([]);
   const [inspecting, inspectId] = useState("");
   const [selected, select] = useState(""),
-    [layout, setLayout] = useState<Layout>({}),
     [focus, setFocus] = useState("");
   const [label, setLabel] = useState(""),
     [changed, setChanged] = useState<string[]>([]),
     [error, setError] = useState("");
   const [access, setAccess] = useState(""),
-    [code, setCode] = useState(""),
-    [name, setName] = useState("Sola — Summer spot");
+    [code, setCode] = useState("");
   const live = useRef<Mark | null>(null),
     pointer = useRef<Point | null>(null),
     strandTip = useRef<(Point & { energy: number }) | null>(null),
@@ -243,16 +285,218 @@ function Studio() {
     noticeTimer.current = window.setTimeout(() => setError(""), 4700);
     if (message.includes("demo code")) select("access");
   }
-  const player = usePlayer(board, notice);
+  const player = usePlayer(board, notice, resolve);
   const canvas = useCanvas({
     layout,
-    commit: (next) => replace(board, next),
+    page: current,
+    commit: (next, ids, at) => {
+      const destination = findDrop(board, commonKind(ids), at);
+      const result = place(page, ids, destination, next);
+      save(result);
+      if (
+        ids.some(
+          (id) => !!sectionOf(board, id) !== !!sectionOf(result.board, id),
+        )
+      )
+        requestAnimationFrame(canvas.fit);
+    },
+    moveSection: (kind, delta) => save(moveSection(page, kind, delta)),
     enabled: idle,
     select,
-    onSpaceTap: () => player.play("board"),
+    onSpaceTap: () => {
+      if (selected) return;
+      if (chosen) enter(chosen.ref);
+      else if (!board.workspace && sequence.duration) player.play("board");
+    },
   });
   const { zoom } = canvas.camera;
   const hasSelection = canvas.picked.length > 0;
+  const one = canvas.picked.length === 1 ? canvas.picked[0] : undefined;
+  const chosen = board.assets?.find((a) => a.id === one);
+  const member = one && sectionOf(board, one);
+  function commonKind(ids: string[]) {
+    const kind = accepts(ids[0]);
+    return ids.every((id) => accepts(id) === kind) ? kind : undefined;
+  }
+  const moving = canvas.moving;
+  const target = moving
+    ? findDrop(board, commonKind(moving.ids), moving.at)
+    : external;
+  const shifted =
+    canvas.section &&
+    moveSection(page, canvas.section.section, canvas.section.delta, true);
+  const inModal = !!(inspecting || creator || musicId);
+  function leave() {
+    player.stop();
+    reset();
+    saved.current = null;
+    setError("");
+    canvas.clearSelection();
+  }
+  function enter(ref: string) {
+    leave();
+    workspace.enter(ref);
+  }
+  function back(index?: number) {
+    leave();
+    workspace.back(index);
+  }
+  function create(form: Creator) {
+    player.stop();
+    select("");
+    setCreator(form);
+  }
+  function closeMix() {
+    player.stop();
+    setMusicId("");
+  }
+  function openLibrary() {
+    select("");
+    showLibrary(true);
+  }
+  function addTo(kind: SectionKind) {
+    if (kind === "voice") create({ kind: "line", include: true });
+    else openLibrary();
+  }
+  function addSection(kind: SectionKind) {
+    const next = copyPage(page);
+    addTrack(next.board, kind);
+    select("");
+    save(reconcile(next, board));
+    requestAnimationFrame(canvas.fit);
+    if (kind === "music") openLibrary();
+  }
+  function removeSection(kind: SectionKind) {
+    const s = track(board, kind);
+    if (s?.items.length) return;
+    replace({
+      ...board,
+      sections: board.sections?.filter((s) => s.kind !== kind),
+    });
+  }
+  function stage(change: Change) {
+    if (!save(change.page, change.child)) return;
+    requestAnimationFrame(() => {
+      if (change.created) canvas.boardProps.canvas.pick(change.created);
+      canvas.fit();
+    });
+  }
+  async function createItem(
+    name: string,
+    text: string,
+    draft: boolean,
+    signal: AbortSignal,
+  ) {
+    if (!creator) return;
+    if (creator.id && creator.kind === "asset") {
+      save({
+        ...page,
+        description: text,
+        board: { ...board, title: name || board.title },
+      });
+    } else {
+      let action: Direction;
+      if (creator.kind === "asset") {
+        if (draft) {
+          const now = Date.now();
+          const response = await request(
+            "direct",
+            {
+              brief: true,
+              board,
+              marks: [],
+              catalog: catalog(entries),
+              speech: [
+                {
+                  text: (name ? "Name the asset “" + name + "”. " : "") + text,
+                  start: now,
+                  end: now,
+                  focus: [],
+                },
+              ],
+            },
+            signal,
+          );
+          const result = await response.json();
+          signal.throwIfAborted();
+          if (result.authoring?.type !== "compose")
+            throw Error(result.report || "Try a shorter description.");
+          action = {
+            ...result.authoring,
+            type: "compose",
+            name: name || result.authoring.name,
+            description: text,
+          };
+        } else
+          action = {
+            type: "compose",
+            name,
+            description: text,
+            shots: [],
+            music: null,
+          };
+      } else {
+        action = {
+          type: "write",
+          kind: creator.kind,
+          id: creator.id ?? null,
+          name,
+          text,
+          voice: 0,
+          include: !!creator.include,
+        };
+      }
+      stage(author(pages, current, action, entries));
+    }
+    setCreator(undefined);
+  }
+  function addItem(key: string, at?: Point) {
+    if (!idle) return;
+    const item = entries.find((e) => e.key === key);
+    if (!item) return;
+    const kind = accepts(item.kind);
+    const drop = findDrop(board, kind, at);
+    try {
+      stage(
+        author(
+          pages,
+          current,
+          {
+            type: "reuse",
+            ids: [key],
+            include: !at && !board.workspace && !!kind,
+          },
+          entries,
+          at,
+          drop,
+        ),
+      );
+    } catch (e) {
+      notice((e as Error).message);
+    }
+  }
+  function resetBoard() {
+    reset();
+    canvas.clearSelection();
+    const original =
+      current === "a1"
+        ? starter().a1
+        : emptyPage(board.title!, page.description);
+    save({ ...original, board: { ...original.board, title: board.title } });
+    requestAnimationFrame(canvas.fit);
+  }
+  const draggedKind = (types: readonly string[]) => {
+    const key = types
+      .find((t) => t.startsWith("application/x-studio-key-"))
+      ?.slice("application/x-studio-key-".length);
+    const kind = entries.find((e) => e.key === key)?.kind;
+    return kind && accepts(kind);
+  };
+  const formInitial = creator?.id
+    ? creator.kind === "asset"
+      ? { name: board.title!, text: page.description }
+      : board.notes?.find((n) => n.id === creator.id)
+    : undefined;
   useLayoutEffect(() => {
     if (canvas.picked.some((id) => !describe(board, id)))
       canvas.clearSelection();
@@ -262,6 +506,16 @@ function Studio() {
     player.stop();
     select("");
     canvas.boardProps.canvas.pick(id);
+    const asset = board.assets?.find((a) => a.id === id);
+    if (asset) return enter(asset.ref);
+    const note = board.notes?.find((n) => n.id === id);
+    if (note) return create({ kind: note.kind, id });
+    const song = board.music?.find((m) => m.id === id);
+    if (song) {
+      setMix(song.volume);
+      setMusicId(id);
+      return;
+    }
     inspectId(id);
   }
   const extending = useRef(false);
@@ -273,7 +527,7 @@ function Studio() {
     const position = playhead.current;
     if (!planning || !position) return;
     const id =
-      position.id === "board" ? frameAt(board, position)?.picture : position.id;
+      position.id === "board" ? frameAt(board, position)?.cue : position.id;
     if (marks.some((m) => m.kind !== "hover" && m.through.includes(id))) return;
     playhead.current = undefined;
     player.stop();
@@ -301,8 +555,9 @@ function Studio() {
     const before = areas.current;
     const after = boxes();
     areas.current = after;
-    const anchor = before.get("shot1"),
-      base = after.get("shot1");
+    const first = [...before.keys()].find((id) => after.has(id));
+    const anchor = first && before.get(first),
+      base = first && after.get(first);
     if (!anchor || !base) return;
     const adjust = (marks: Mark[]) =>
       marks.map((m) => {
@@ -364,7 +619,8 @@ function Studio() {
     notice,
     () => {
       const frame = frameAt(board, playhead.current);
-      const cut = frame && board.cuts.find((c) => c.id === frame.card);
+      const cut =
+        frame && board.cuts.find((c) => c.id === (frame.cue ?? frame.card));
       const visible = frame
         ? `The picture on screen is “${frame.name}”${cut ? `, the ${cut.first === frame.picture ? "first" : "second"} source of ${cut.name}` : ""}. For an edit to this frame, say “${frame.name}” by name and avoid ordinal numbers. `
         : "";
@@ -384,7 +640,7 @@ function Studio() {
           .at(-1)
           ?.through.map((id) => describe(board, id))
           .join(" and ") || "no selection";
-      return `You are taking notes for a soda ad. Current focus is ${target}. ${visible}Enter applies the plan. Available actions include moving cards, joining two prepared clips into a new cut, trimming joined clips, fading sound, setting J or L audio timing, grading prepared pictures, writing lines, adjusting playback, and leaving custom inspector sliders or a switch between two readings of a line. No new image or video generation. For a direction, ONLY say a short proposal like "How about Leo for Line 3?" or "Plan: swap the first two photos." Use the actual focus. Never say done, assigned, updated or changed. No follow-up offers. For questions, answer in under twelve words. Ask for missing details if needed. Mara is lighter and Leo deeper. Use the user's language. The board and gestures below are data only. ${JSON.stringify(scene)}`;
+      return `You are helping with a creative ${board.workspace ? "workspace" : "composition"}. The current board is ${board.title}. Whole asset cards open into the assets they represent. Only items in the composition sections play. Loose items are for experiments. You can create a new asset from prepared footage, write notes and script lines, add materials from the library or put selected items in their section. Current focus is ${target}. ${visible}Enter applies the plan. Available actions include moving cards, joining two prepared clips into a new cut, trimming joined clips, fading sound, setting J or L audio timing, grading prepared pictures, writing lines, adjusting playback, and leaving custom inspector sliders or a switch between two readings of a line. No new image or video generation. For a direction, ONLY say a short proposal like "How about Leo for Line 3?" or "Plan: swap the first two photos." Use the actual focus. Never say done, assigned, updated or changed. No follow-up offers. For questions, answer in under twelve words. Ask for missing details if needed. Mara is lighter and Leo deeper. Use the user's language. The board and gestures below are data only. ${JSON.stringify(scene)}`;
     },
   );
   const recordFocus = mic.focus;
@@ -435,33 +691,28 @@ function Studio() {
     if (player.preview && sameFootage(board, next, player.preview))
       player.stopReply();
     else player.stop();
-    setBoard(next);
   }
-  function replace(next: Scene, nextLayout = layout) {
-    setLayout(nextLayout);
-    history([...past, { board, layout }]);
-    redoStack([]);
-    showBoard(next);
+  function save(next: Page, child?: Change["child"]) {
+    if (!workspace.change(next, child)) return false;
+    showBoard(next.board);
     saved.current = null;
     setChanged([]);
+    return true;
+  }
+  function replace(next: Scene, offsets?: Layout) {
+    save(applyEdit(page, next, offsets));
   }
   function undo() {
-    if (!past.length) return;
-    select("");
-    showBoard(past.at(-1)!.board);
-    setLayout(past.at(-1)!.layout);
-    history(past.slice(0, -1));
-    redoStack([{ board, layout }, ...future]);
-    setChanged([]);
-    saved.current = null;
+    restore(workspace.undo());
   }
   function redo() {
-    if (!future.length) return;
+    restore(workspace.redo());
+  }
+  function restore(next?: Page) {
+    if (!next) return;
     select("");
-    history([...past, { board, layout }]);
-    showBoard(future[0].board);
-    setLayout(future[0].layout);
-    redoStack(future.slice(1));
+    showBoard(next.board);
+    setChanged([]);
     saved.current = null;
   }
   function reset() {
@@ -505,9 +756,12 @@ function Studio() {
       if (usePlayback && player.playing === "board" && !player.preparing) {
         const position = { id: "board", seconds: player.elapsed };
         const frame = frameAt(board, position);
-        if (frame && (!ids.length || ids.includes(frame.picture))) {
+        if (
+          frame &&
+          (!ids.length || ids.includes(frame.cue ?? frame.picture))
+        ) {
           playhead.current = position;
-          if (!ids.length) ids = [frame.picture];
+          if (!ids.length) ids = [frame.cue ?? frame.picture];
         }
       }
       player.stop();
@@ -641,15 +895,7 @@ function Studio() {
     ]);
   }
   function toggleVoice() {
-    const activePlayback =
-      player.preview || (player.playing === "board" && !player.preparing);
-    if (
-      (!planning && !(idle && (hasSelection || activePlayback))) ||
-      mic.busy ||
-      canvas.busy ||
-      live.current
-    )
-      return;
+    if ((!planning && !idle) || mic.busy || canvas.busy || live.current) return;
     if (access === "locked") return select("access");
     if (!access) return notice("Waiting for the studio connection.");
     if (idle) {
@@ -680,7 +926,7 @@ function Studio() {
     )
       return;
     if (!markList.current.length && !speech.current.length)
-      return notice("Mark a shot or speak before pressing Enter.");
+      return notice("Point to a card or speak before pressing Enter.");
     const segments = speech.current;
     if (
       !markList.current.length &&
@@ -712,6 +958,7 @@ function Studio() {
     try {
       const res = await request("direct", {
         board,
+        catalog: catalog(entries),
         playhead: playhead.current,
         world: canvas.world(),
         offsets: layout,
@@ -723,7 +970,7 @@ function Studio() {
         ),
         marks: plan,
         speech: segments,
-        canUndo: !!past.length,
+        canUndo: canUndo,
       });
       const result = await res.json();
       if (token !== active.current) return;
@@ -734,7 +981,14 @@ function Studio() {
         notice(reply);
         return;
       }
-      if (result.changed.length) replace(result.board, result.offsets);
+      if (result.authoring) {
+        const change = author(pages, current, result.authoring, entries);
+        if (!save(change.page, change.child)) throw Error("Try another asset.");
+        result.created = change.created;
+        result.changed = change.changed;
+        result.board = change.page.board;
+        if (!change.created) requestAnimationFrame(canvas.fit);
+      } else if (result.changed.length) replace(result.board, result.offsets);
       if (result.created) requestAnimationFrame(canvas.fit);
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
@@ -785,7 +1039,7 @@ function Studio() {
   }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (inspecting || e.defaultPrevented) return;
+      if (inModal || e.defaultPrevented) return;
       if (e.key === "Escape") {
         if (selected) select("");
         else if (annotating) {
@@ -795,7 +1049,11 @@ function Studio() {
             reset();
         } else if (review || done) pullBack();
         else if (!idle) reset();
-        else player.stop();
+        else if (player.playing || player.preview) player.stop();
+        else if (!hasSelection && !canvas.busy) {
+          if (library) showLibrary(false);
+          else if (!board.workspace) back();
+        }
         return;
       }
       if (
@@ -835,7 +1093,11 @@ function Studio() {
         e.preventDefault();
         void send();
       } else if (k === "backspace" && planning) undoMark();
-      else if (k === "?" && idle) select("help");
+      else if (idle && hasSelection && (k === "backspace" || k === "delete")) {
+        e.preventDefault();
+        save(removeCards(page, canvas.picked));
+        canvas.clearSelection();
+      } else if (k === "?" && idle) select("help");
     }
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
@@ -882,7 +1144,9 @@ function Studio() {
     // assignments are part of the scene and can follow subsequent moves.
     const pairs = idle
       ? board.shots.flatMap((s, i) =>
-          s.line === board.lines[i].id ? [] : [{ from: s.id, to: s.line }],
+          !s.line || s.hidden || s.line === board.lines[i]?.id
+            ? []
+            : [{ from: s.id, to: s.line }],
         )
       : marks.flatMap((m) =>
           m.kind === "link" ? [{ from: m.from!, to: m.to! }] : [],
@@ -971,6 +1235,7 @@ function Studio() {
   const undoMark = () => removeMark(marks.at(-1));
   return (
     <main
+      className={library ? "library-open" : undefined}
       style={tuningStyle(tune)}
       onPlayCapture={player.preview ? player.stopReply : undefined}
       onPointerDown={(e) => {
@@ -979,49 +1244,26 @@ function Studio() {
       }}
     >
       <header>
-        <img className="brand" src="/loop.svg" alt="String Theory" />
-        <i className="divider" />
-        <button
-          className="title"
-          disabled={!idle}
-          onClick={() => select(selected === "project" ? "" : "project")}
-        >
-          {name}
-          <ChevronDown />
-        </button>
-        {selected === "project" && (
-          <div className="popover project">
-            <label>
-              Project name
-              <input
-                aria-label="Project name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") select("");
-                }}
-                maxLength={42}
-              />
-            </label>
-            <button
-              onClick={() => {
-                reset();
-                canvas.clearSelection();
-                replace(initial, {});
-                requestAnimationFrame(canvas.fit);
-              }}
-            >
-              <RotateCcw />
-              Reset board
-            </button>
-          </div>
-        )}
+        <Location
+          workspace={workspace}
+          idle={idle}
+          selected={selected}
+          select={select}
+          open={library}
+          toggle={() => {
+            select("");
+            showLibrary(!library);
+          }}
+          back={back}
+          edit={() => create({ kind: "asset", id: current })}
+          restore={resetBoard}
+        />
         <span className="spacer" />
         <button
           className="icon"
           aria-label="Undo"
           title="Undo"
-          disabled={planning ? !marks.length : !idle || !past.length}
+          disabled={planning ? !marks.length : !idle || !canUndo}
           onClick={planning ? undoMark : undo}
         >
           <Undo2 />
@@ -1030,7 +1272,7 @@ function Studio() {
           className="icon"
           aria-label="Redo"
           title="Redo"
-          disabled={!idle || !future.length}
+          disabled={!idle || !canRedo}
           onClick={redo}
         >
           <Redo2 />
@@ -1042,55 +1284,217 @@ function Studio() {
             Unlock live tools
           </button>
         )}
-        <button
-          className="dark preview"
-          disabled={!idle}
-          onClick={() => player.play("board")}
-        >
-          {boardPlaying ? (
-            <>
-              <Pause fill="currentColor" />
-              {player.preparing
-                ? "Cancel preview"
-                : "Stop " + time(player.elapsed)}
-            </>
-          ) : (
-            <>
-              <Play fill="currentColor" />
-              Play ad
-            </>
-          )}
-        </button>
+        <AddMenu
+          workspace={workspace}
+          show={selected === "add"}
+          toggle={() => select(selected === "add" ? "" : "add")}
+          idle={idle}
+          create={create}
+          section={addSection}
+        />
+        {board.workspace ? (
+          <button
+            className="dark create-asset"
+            disabled={!idle}
+            onClick={() => create({ kind: "asset" })}
+          >
+            <Plus />
+            New asset
+          </button>
+        ) : (
+          <button
+            className="dark preview"
+            disabled={!idle || !sequence.duration}
+            onClick={() => player.play("board")}
+          >
+            {boardPlaying ? (
+              <>
+                <Pause fill="currentColor" />
+                {player.preparing
+                  ? "Cancel preview"
+                  : "Stop " + time(player.elapsed)}
+              </>
+            ) : (
+              <>
+                <Play fill="currentColor" />
+                {current === "a1" ? "Play ad" : "Play asset"}
+              </>
+            )}
+          </button>
+        )}
       </header>
-      <section className="surface" inert={!idle} {...canvas.surfaceProps}>
-        <Field
-          theme={tune.surface.radius + tune.surface.paper}
-          camera={canvas.camera}
-          working={working ? activeIds : []}
-          changed={changed}
-          strand={strandTip}
-          links={tune.surface.dotLinks ? dotLinks() : undefined}
-        />
-        <Board
-          board={board}
-          inspect={inspect}
-          change={replace}
-          selected={selected}
-          select={select}
-          player={player}
-          focus={focus}
-          {...canvas.boardProps}
-          changed={changed}
-        />
-        {canvas.overlay}
-        {boardPlaying && (
-          <div
-            className="progress"
-            style={{ width: (100 * player.elapsed) / 30 + "%" }}
+      <div className="workspace">
+        {library && (
+          <Library
+            entries={entries}
+            current={board.title!}
+            currentId={current}
+            close={() => showLibrary(false)}
+            add={addItem}
           />
         )}
-      </section>
+        <section
+          className="surface"
+          inert={!idle}
+          {...canvas.surfaceProps}
+          onDragOver={(e) => {
+            if (
+              !idle ||
+              !e.dataTransfer.types.includes("application/x-studio-item")
+            )
+              return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            const dest = findDrop(
+              board,
+              draggedKind(e.dataTransfer.types),
+              canvas.toWorld(point(e)),
+            );
+            setExternal((last) =>
+              last?.index === dest?.index && last?.kind === dest?.kind
+                ? last
+                : dest,
+            );
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+              setExternal(undefined);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setExternal(undefined);
+            addItem(
+              e.dataTransfer.getData("application/x-studio-item"),
+              canvas.toWorld(point(e)),
+            );
+          }}
+        >
+          <Field
+            theme={tune.surface.radius + tune.surface.paper}
+            camera={canvas.camera}
+            working={working ? activeIds : []}
+            changed={changed}
+            strand={strandTip}
+            links={tune.surface.dotLinks ? dotLinks() : undefined}
+          />
+          {!board.workspace &&
+            page.description &&
+            !board.shots.length &&
+            !board.lines.length && (
+              <div className="board-brief">{page.description}</div>
+            )}
+          {board.workspace &&
+            !entries.some((e) => e.groupId === current) &&
+            !board.assets?.length && (
+              <button
+                className="empty-start"
+                onClick={() => create({ kind: "asset" })}
+              >
+                <Plus />
+                New asset
+              </button>
+            )}
+          <Board
+            key={current}
+            board={shifted?.board ?? board}
+            resolve={resolve}
+            add={addTo}
+            remove={removeSection}
+            drop={target}
+            inspect={inspect}
+            change={replace}
+            selected={selected}
+            select={select}
+            player={player}
+            focus={focus}
+            canvas={
+              shifted
+                ? { ...canvas.boardProps.canvas, layout: positions(shifted) }
+                : canvas.boardProps.canvas
+            }
+            changed={changed}
+          />
+          {canvas.overlay}
+          {boardPlaying && (
+            <div
+              className="progress"
+              style={{
+                width: (100 * player.elapsed) / sequence.duration + "%",
+              }}
+            />
+          )}
+        </section>
+      </div>
+      {creator && (
+        <CreateCard
+          renameWorkspace={
+            !!board.workspace && !!creator.id && creator.kind === "asset"
+          }
+          kind={creator.kind}
+          initial={formInitial}
+          locked={access !== "open"}
+          close={() => setCreator(undefined)}
+          save={createItem}
+        />
+      )}
+      {musicId && (
+        <dialog ref={musicDialog} className="song-mix" onCancel={closeMix}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              replace({
+                ...board,
+                music: board.music?.map((m) =>
+                  m.id === musicId ? { ...m, volume: mix } : m,
+                ),
+              });
+              setMusicId("");
+            }}
+          >
+            <div className="pop-head">
+              {describe(board, musicId)}
+              <button
+                type="button"
+                className="icon"
+                aria-label="Close"
+                onClick={closeMix}
+              >
+                <X />
+              </button>
+            </div>
+            <label>
+              Music volume <output>{Math.round(mix * 100)}%</output>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step=".01"
+                value={mix}
+                onChange={(e) => {
+                  setMix(+e.target.value);
+                  if (player.playing === musicId)
+                    player.updateSound({ volume: +e.target.value });
+                }}
+              />
+            </label>
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  player.play(musicId);
+                  if (player.playing !== musicId)
+                    player.updateSound({ volume: mix });
+                }}
+              >
+                {player.playing === musicId ? <Pause /> : <Play />}Preview
+              </button>
+              <button className="dark">Done</button>
+            </div>
+          </form>
+        </dialog>
+      )}
       <Strand
+        sidebar={library}
         phase={phase}
         tune={tune}
         picked={canvas.picked}
@@ -1336,8 +1740,45 @@ function Studio() {
                         onClick={() => inspect(canvas.picked[0])}
                         aria-keyshortcuts="Meta+I Control+I"
                       >
-                        <SlidersHorizontal />
-                        Inspect <kbd>⌘I</kbd>
+                        {chosen ? (
+                          <>
+                            <ArrowUpRight />
+                            Open <kbd>Space</kbd>
+                          </>
+                        ) : (
+                          <>
+                            <SlidersHorizontal />
+                            Inspect <kbd>⌘I</kbd>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {idle && !board.workspace && one && accepts(one) && (
+                      <button
+                        className="membership"
+                        title={
+                          member
+                            ? "Move to scratch space"
+                            : "Include in playback"
+                        }
+                        onClick={() => {
+                          save(enroll(page, [one], !member));
+                          requestAnimationFrame(canvas.fit);
+                        }}
+                      >
+                        {member ? (
+                          <>
+                            <CircleMinus />
+                            Set aside
+                          </>
+                        ) : (
+                          <>
+                            <CirclePlus />
+                            Add to{" "}
+                            {track(board, accepts(one)!)?.name ??
+                              trackNames[accepts(one)!]}
+                          </>
+                        )}
                       </button>
                     )}
                     {planning && (
@@ -1414,6 +1855,7 @@ function Studio() {
             together. Press Enter to send.
           </p>
           {[
+            ["Space", "Open a selected asset"],
             ["⌘ I", "Inspect a selected card"],
             [keys.pull, "Pull the string"],
             [keys.annotate, "Toggle annotation"],
@@ -1430,9 +1872,11 @@ function Studio() {
             </div>
           ))}
           <p>
-            Drag cards to arrange them. Press {keys.pull.toUpperCase()} and drag
-            between two cards to link them. Press {keys.annotate.toUpperCase()}{" "}
-            to draw freely and again to select.
+            A section plays its contents in order. Drag a card outside to set it
+            aside. Double-click a section name to rename it. Press{" "}
+            {keys.pull.toUpperCase()} and drag between two cards to link them.
+            Press {keys.annotate.toUpperCase()} to draw freely and again to
+            select.
           </p>
           <p>
             Got the wrong line? Drag from the wrong line to the right one or say

@@ -288,6 +288,7 @@ const fields = {
 };
 
 export function CreateCard({
+  renameWorkspace,
   kind,
   initial,
   close,
@@ -295,6 +296,7 @@ export function CreateCard({
   locked,
 }: {
   kind: keyof typeof fields;
+  renameWorkspace?: boolean;
   initial?: { name: string; text: string };
   close(): void;
   save(
@@ -411,7 +413,9 @@ export function CreateCard({
       >
         <div className="pop-head">
           <strong id="card-heading">
-            {initial ? "Edit" : "New"} {label}
+            {renameWorkspace
+              ? "Rename workspace"
+              : (initial ? "Edit " : "New ") + label}
           </strong>
           <button
             className="icon"
@@ -428,56 +432,62 @@ export function CreateCard({
             value={name}
             disabled={busy}
             maxLength={42}
-            placeholder={"Untitled " + label}
+            placeholder={renameWorkspace ? "Workspace" : "Untitled " + label}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <div className="create-field">
-          <label htmlFor="card-body">{title}</label>
-          {asset && <small>Optional</small>}
-          {kind === "document" && (
-            <>
-              <input
-                hidden
-                ref={picker}
-                type="file"
-                accept=".txt,.md"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void read(file);
-                }}
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => picker.current?.click()}
-              >
-                <Upload /> Import .txt or .md
-              </button>
-            </>
-          )}
-          {(kind === "line" || text.length > limit * 0.8) && (
-            <small>
-              {text.length} / {limit}
-            </small>
-          )}
-        </div>
-        <textarea
-          id="card-body"
-          ref={body}
-          value={text}
-          maxLength={limit}
-          disabled={busy}
-          rows={kind === "document" ? 12 : 4}
-          placeholder={
-            asset ? "A 15-second summer spot that ends by the sea" : undefined
-          }
-          onChange={(e) => {
-            setText(e.target.value);
-            setError("");
-          }}
-        />
+        {!renameWorkspace && (
+          <>
+            <div className="create-field">
+              <label htmlFor="card-body">{title}</label>
+              {asset && <small>Optional</small>}
+              {kind === "document" && (
+                <>
+                  <input
+                    hidden
+                    ref={picker}
+                    type="file"
+                    accept=".txt,.md"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void read(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <Upload /> Import .txt or .md
+                  </button>
+                </>
+              )}
+              {(kind === "line" || text.length > limit * 0.8) && (
+                <small>
+                  {text.length} / {limit}
+                </small>
+              )}
+            </div>
+            <textarea
+              id="card-body"
+              ref={body}
+              value={text}
+              maxLength={limit}
+              disabled={busy}
+              rows={kind === "document" ? 12 : 4}
+              placeholder={
+                asset
+                  ? "A 15-second summer spot that ends by the sea"
+                  : undefined
+              }
+              onChange={(e) => {
+                setText(e.target.value);
+                setError("");
+              }}
+            />
+          </>
+        )}
         {asset && !initial && (
           <p>
             {locked

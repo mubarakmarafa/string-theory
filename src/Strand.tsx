@@ -14,6 +14,7 @@ import { coil, track, Traveller, tail } from "./thread";
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  sidebar: boolean;
   tune: Tuning;
   picked: string[];
   marquee?: Rect;
@@ -123,6 +124,7 @@ export function Strand(props: Props) {
           const { orb, string } = state.tune;
           const picked = state.picked.join(" ");
           const controls = [
+            state.sidebar,
             orb.diameter,
             orb.shape,
             orb.speed,
