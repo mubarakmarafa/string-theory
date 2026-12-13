@@ -193,8 +193,32 @@ try {
   );
   await toggle("cut1").click();
   assert.ok((await frame("cut1")) < 3, "Replay should start on the first clip");
+  // The little player is replaced in place. Keep a reference to its real
+  // media elements so removing a button can't hide a second playback clock.
+  const small = await tile("cut1").locator("video").elementHandles();
+  assert.equal(small.length, 2);
   await card("cut1").dblclick();
-  await page.locator("dialog[open] .cut-player").waitFor();
+  const expanded = tile("cut1").locator(".cut-player");
+  await expanded.waitFor();
+  for (const element of small)
+    await page.waitForFunction(
+      (v) => !v.isConnected && v.paused && !v.hasAttribute("src"),
+      element,
+    );
+  await expanded.getByRole("button", { name: "Play cut" }).click();
+  await page.waitForFunction(() => {
+    const v = document.querySelector(".cut-player video");
+    return v && !v.paused && v.readyState >= 2 && v.currentTime > 1.85;
+  });
+  const large = await expanded.locator("video").elementHandles();
+  assert.equal(large.length, 2);
+  await page.keyboard.press("Space");
+  await toggle("cut1").waitFor();
+  for (const element of large)
+    await page.waitForFunction(
+      (v) => !v.isConnected && v.paused && !v.hasAttribute("src"),
+      element,
+    );
   await stopped("cut1");
   assert.deepEqual(errors, []);
   console.log(
