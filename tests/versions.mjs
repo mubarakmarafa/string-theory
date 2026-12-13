@@ -165,15 +165,26 @@ try {
     );
     const title = item.locator("[data-graphic]");
     assert.equal(await title.innerText(), "A sip of sunshine");
-    const anchor = await title.evaluate((e) => {
+    const { anchor, offset } = await title.evaluate((e) => {
       const box = e.getBoundingClientRect();
       const stage = e.parentElement.getBoundingClientRect();
-      return [
-        Math.round((100 * (box.top - stage.top)) / (stage.height - box.height)),
-        Math.round((100 * (box.left - stage.left)) / (stage.width - box.width)),
-      ];
+      const x = parseFloat(e.style.getPropertyValue("--art-x"));
+      const y = parseFloat(e.style.getPropertyValue("--art-y"));
+      return {
+        anchor: [x, y],
+        offset: [
+          box.left - stage.left - ((stage.width - box.width) * x) / 100,
+          box.top - stage.top - ((stage.height - box.height) * y) / 100,
+        ],
+      };
     });
-    assert.deepEqual(anchor, id === "asset2" ? [90, 50] : [0, 0]);
+    assert.deepEqual(anchor, id === "asset2" ? [50, 90] : [0, 0]);
+    // The portrait has under 36 px of travel. A fraction of a pixel
+    // in WebKit can round to an entire percentage point.
+    assert.ok(
+      offset.every((d) => Math.abs(d) <= 0.5),
+      id + " offset " + offset,
+    );
     await play(id).click();
     await item.locator(".composition-picture video").first().waitFor();
     await p.waitForFunction((id) => {
