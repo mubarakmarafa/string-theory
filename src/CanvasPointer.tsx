@@ -40,6 +40,8 @@ type Props = {
 export function CanvasPointer({ pointing, paused, system, children }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const inverseRef = useRef<SVGSVGElement>(null);
+  const mouse = useRef<{ x: number; y: number } | null>(null);
+  const draggingControl = useRef(false);
   const pathId = useId();
   const waitingForCanvas = useRef(false);
   const shape = useSpring(pointing ? 1 : 0, {
@@ -68,10 +70,44 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
   useLayoutEffect(() => {
     const pointer = ref.current;
     const inverse = inverseRef.current;
-    if (!pointer || !inverse) return;
+    if (!pointer || !inverse) {
+      mouse.current = null;
+      return;
+    }
     const events = new AbortController();
     const { signal } = events;
-    const hide = () => pointer.removeAttribute("data-present");
+    let lastHit: Element | null = null;
+    const hide = () => {
+      lastHit = null;
+      mouse.current = null;
+      pointer.removeAttribute("data-present");
+    };
+    const place = (hit: Element | null, x: number, y: number) => {
+      if (!hit) return hide();
+      mouse.current = { x, y };
+      // The surface hides the native arrow, but a descendant can still
+      // request a grab, resize or text cursor. Check what won the cascade
+      // on entry, never on every sample of an uninterrupted move.
+      if (hit !== lastHit) {
+        lastHit = hit;
+        const eligible =
+          hit.closest(references) ||
+          (hit.closest(".surface,.paper.plan") && !hit.closest(controls));
+        pointer.toggleAttribute("data-present", !!eligible);
+        if (eligible && getComputedStyle(hit).cursor !== "none")
+          pointer.removeAttribute("data-present");
+      }
+      if (!pointer.hasAttribute("data-present")) return;
+      // Only the silhouette animates. Screen coordinates never go through
+      // React state, a camera transform, or a spring chasing the pointer.
+      const at = `translate3d(${x}px,${y}px,0)`;
+      pointer.style.transform = at;
+      inverse.style.transform = at;
+      if (waitingForCanvas.current) {
+        waitingForCanvas.current = false;
+        shape.set(1);
+      }
+    };
     const follow = (e: PointerEvent) => {
       const target = e.target;
       if (
@@ -80,29 +116,35 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
         !document.hasFocus()
       )
         return hide();
-      // A captured pointer follows the hand even outside its original target.
-      const hit = target.hasPointerCapture(e.pointerId)
+      // A captured control keeps the hand until release, even if the drag
+      // crosses a card. The toolbar can still hand the string to the board.
+      const captured = target.hasPointerCapture(e.pointerId);
+      if (!e.buttons || e.type === "pointerdown")
+        draggingControl.current = false;
+      if (captured && draggingControl.current) return hide();
+      const hit = captured
         ? document.elementFromPoint(e.clientX, e.clientY)
         : target;
+      if (e.type !== "pointermove") lastHit = null;
+      place(hit, e.clientX, e.clientY);
       if (
-        !hit?.closest(references) &&
-        (!hit?.closest(".surface,.paper.plan") || hit.closest(controls))
-      )
-        return hide();
-      // Only the silhouette animates. Screen coordinates never go through
-      // React state, a camera transform, or a spring chasing the pointer.
-      const at = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
-      pointer.style.transform = at;
-      inverse.style.transform = at;
-      pointer.toggleAttribute("data-present", true);
-      if (waitingForCanvas.current) {
-        waitingForCanvas.current = false;
-        shape.set(1);
+        e.type === "pointerdown" &&
+        hit?.closest(".surface") &&
+        !pointer.hasAttribute("data-present")
+      ) {
+        draggingControl.current = true;
+        mouse.current = null;
       }
     };
+    // The control under a stationary mouse can change on a mode switch.
+    if (mouse.current) {
+      const { x, y } = mouse.current;
+      place(document.elementFromPoint(x, y), x, y);
+    }
     const options = { capture: true, passive: true, signal };
     window.addEventListener("pointerover", follow, options);
     window.addEventListener("pointerdown", follow, options);
+    window.addEventListener("pointerup", follow, options);
     window.addEventListener("pointermove", follow, options);
     window.addEventListener("pointercancel", hide, options);
     window.addEventListener("blur", hide, { signal });
@@ -116,7 +158,7 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       options,
     );
     return () => events.abort();
-  }, [shape, system]);
+  }, [shape, system, pointing, paused]);
   const viewport = {
     viewBox: "-12 -12 34 34",
     "aria-hidden": true,

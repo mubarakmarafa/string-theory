@@ -14,15 +14,15 @@ import {
   Clapperboard,
   FileText,
   History as HistoryIcon,
-  ImageOff,
-  Link2,
-  Music2,
+  Unavailable,
+  Link,
+  MusicNote,
   PanelRight,
   StickyNote,
   Type,
-  Undo2,
+  Undo,
   X,
-} from "lucide-react";
+} from "./icons";
 import { preciseTime, type Board } from "./model";
 import { useDrawerDwell } from "./useDrawerDwell";
 import { Photo } from "./Photo";
@@ -150,15 +150,15 @@ export function HistoryButton({
 const recordings: Record<string, number[]> = peaks;
 const icons = {
   line: AudioLines,
-  music: Music2,
+  music: MusicNote,
   asset: Clapperboard,
   note: StickyNote,
   document: FileText,
   text: Type,
-  shot: ImageOff,
-  cut: ImageOff,
-  graphic: ImageOff,
-  unknown: ImageOff,
+  shot: Unavailable,
+  cut: Unavailable,
+  graphic: Unavailable,
+  unknown: Unavailable,
 };
 
 function Thumbnail({ target }: { target: HistoryTarget }) {
@@ -174,7 +174,11 @@ function Thumbnail({ target }: { target: HistoryTarget }) {
       {pictures?.length ? (
         pictures.map(({ image, look }, i) => (
           <span key={i}>
-            {poster(image) ? <Photo image={image} look={look} /> : <ImageOff />}
+            {poster(image) ? (
+              <Photo image={image} look={look} />
+            ) : (
+              <Unavailable />
+            )}
           </span>
         ))
       ) : samples ? (
@@ -287,7 +291,7 @@ function Targets({
               ))}
             </span>
             {changed && entry.status === "applied" && !entry.actions.length && (
-              <Check aria-hidden="true" />
+              <Check />
             )}
           </button>
         );
@@ -354,7 +358,7 @@ function Actions({
           aria-label={"Refer to edit · " + action}
           aria-pressed={pick?.action === i}
         >
-          {status === "undone" ? <Undo2 aria-hidden /> : <Check aria-hidden />}
+          {status === "undone" ? <Undo /> : <Check />}
           <span>{action}</span>
         </button>
       ))}
@@ -387,7 +391,7 @@ function Actions({
                 disabled={disabled || planning}
                 onClick={() => onUndo(transaction)}
               >
-                <Undo2 aria-hidden /> Undo
+                <Undo /> Undo
               </button>
             ) : (
               <small title="This edit can’t be undone on its own">
@@ -440,7 +444,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
           >
             <span className="history-by">
               You
-              <Link2 aria-hidden="true" />
+              <Link />
               {stamp}
             </span>
           </button>
@@ -482,7 +486,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
               <span className="history-by">
                 {who}
                 {label && <small>{label}</small>}
-                <Link2 aria-hidden="true" />
+                <Link />
                 {!i && !silent && stamp}
               </span>
               <span className="history-words" dir="auto">
@@ -786,7 +790,7 @@ export function HistoryReference({
       title={group && names !== label ? label + "\n" + names : label}
       data-missing={missing || undefined}
     >
-      {card ? <Thumbnail target={card} /> : <HistoryIcon aria-hidden="true" />}
+      {card ? <Thumbnail target={card} /> : <HistoryIcon />}
       {group && <Thumbnail target={cards[1]} />}
       <span role="status" aria-description={group ? names : undefined}>
         <small>{missing ? "Past card" : "Referring to"}</small> {label}

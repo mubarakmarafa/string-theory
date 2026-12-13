@@ -7,22 +7,22 @@ import {
   Clapperboard,
   FileText,
   Film,
-  Grid2X2,
+  Grid,
   List,
   Play,
-  Square,
-  Link2,
+  Stop,
+  Link,
   Layers,
   ListFilter,
-  LoaderCircle,
-  Music2,
+  Spinner,
+  MusicNote,
   Plus,
   Search,
   StickyNote,
   Type,
   Upload,
   X,
-} from "lucide-react";
+} from "./icons";
 import { useDrawerDwell } from "./useDrawerDwell";
 import { Photo } from "./Photo";
 import { type Look, type Board, preciseTime } from "./model";
@@ -113,7 +113,7 @@ const kinds = {
   shot: { icon: Film, label: "Shots" },
   cut: { icon: Film, label: "Joined clips" },
   line: { icon: AudioLines, label: "Voiceover" },
-  music: { icon: Music2, label: "Music" },
+  music: { icon: MusicNote, label: "Music" },
   graphic: { icon: Layers, label: "Graphics" },
   note: { icon: StickyNote, label: "Notes" },
   text: { icon: Type, label: "Text" },
@@ -339,9 +339,9 @@ function Item({
           </small>
         </span>
         {onPick
-          ? picked && <Check aria-hidden="true" />
+          ? picked && <Check />
           : !blocked &&
-            (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
+            (kind === "asset" ? <Link /> : <Plus className="add-copy" />)}
       </button>
       {canPlay && !onPick && (
         <button
@@ -353,11 +353,7 @@ function Item({
             active ? player.finishClip() : player.previewClip(preview)
           }
         >
-          {active ? (
-            <Square fill="currentColor" />
-          ) : (
-            <Play fill="currentColor" />
-          )}
+          {active ? <Stop /> : <Play />}
           {!!duration && <span>{preciseTime(duration)}</span>}
         </button>
       )}
@@ -536,7 +532,7 @@ export function Library({
                 }}
                 onClick={() => switchView(mode)}
               >
-                {mode === "grid" ? <Grid2X2 /> : <List />}
+                {mode === "grid" ? <Grid /> : <List />}
               </button>
             );
           })}
@@ -918,7 +914,7 @@ export function CreateCard({
             >
               {busy ? (
                 <>
-                  <LoaderCircle className="spin" /> Drafting…
+                  <Spinner className="spin" /> Drafting…
                 </>
               ) : (
                 "Draft with agent"

@@ -1,13 +1,6 @@
 import { poster } from "./photos";
 import { useMemo, useState, useRef, type RefObject } from "react";
-import {
-  Play,
-  Square,
-  ExternalLink,
-  LoaderCircle,
-  RotateCcw,
-  Link2,
-} from "lucide-react";
+import { Play, Stop, ExternalLink, Spinner, Reset, Link } from "./icons";
 import {
   type AssetCard,
   type Board,
@@ -176,11 +169,11 @@ export function FrameEdit({
             }
           >
             {player.preparing ? (
-              <LoaderCircle className="spin" />
+              <Spinner className="spin" />
             ) : playing ? (
-              <Square fill="currentColor" />
+              <Stop />
             ) : (
-              <Play fill="currentColor" />
+              <Play />
             )}
           </button>
           <input
@@ -201,7 +194,7 @@ export function FrameEdit({
             aria-label="Return to start"
             onClick={() => go(0)}
           >
-            <RotateCcw />
+            <Reset />
           </button>
         </div>
       </div>
@@ -237,7 +230,7 @@ export function FrameEdit({
           </div>
         ) : (
           <div className="shared-edit">
-            <Link2 />
+            <Link />
             <span>{content.title}</span>
             <b>{frame.format}</b>
           </div>
@@ -320,7 +313,7 @@ export function FrameEdit({
             onClick={reset}
             className="text-button"
           >
-            <RotateCcw />
+            <Reset />
             Reset
           </button>
         </div>

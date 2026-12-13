@@ -30,6 +30,12 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Follow the loose end
+
+Run `node tests/free-strand.mjs` and `node tests/pointer.mjs`. Repeat both with `BROWSER=webkit`. The [first check](../tests/free-strand.mjs) moves the pointer one pixel, waits 96 ms and reads the ink on the Rive canvas separately from the dot. Then it presses during a fast pass. The mark should start at the press. The [motion tests](../tests/strand-motion.test.mjs) also follow both ends around a bend and measure how much string stays visible when the hand doubles back.
+
+The [pointer check](../tests/pointer.mjs) moves from a loose card to the preview, scrub ruler and clips. It checks the computed system cursor and both layers of the board pointer, including during a drag, through a mode change and after release. To try it by hand, hover a clip, press **/** and then **Esc** without moving the mouse. The hand should give way to the string and return exactly where it was. [See the recordings](journal/README.md#the-first-pixel)
+
 ## Watch the toolbar open
 
 `BROWSER=webkit MEASURE_MOTION=1 node tests/aperture.mjs` gives the canvas more room and holds an edit open long enough to sample the drawing work behind it. Run it again without `BROWSER=webkit` for Chromium. It prints the longest frame gap in each state and checks that the opening passes through intermediate heights. Frame times depend on the machine, so I compare runs at the same size with other tests stopped.

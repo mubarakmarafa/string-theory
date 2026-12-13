@@ -8,7 +8,7 @@ import {
 import { clearSpace } from "./sections";
 import type { Rect } from "./align";
 import type { NoteCard } from "./model";
-import { X } from "lucide-react";
+import { X } from "./icons";
 import "./inline-card.css";
 
 type Point = { x: number; y: number };

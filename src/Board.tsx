@@ -4,9 +4,9 @@ import {
   Film,
   Image as PhotoIcon,
   Play,
-  SlidersHorizontal,
-  Square,
-} from "lucide-react";
+  Sliders,
+  Stop,
+} from "./icons";
 import { type CSSProperties, useLayoutEffect, useRef } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
 import { type Board as Scene, type SectionKind, preciseTime } from "./model";
@@ -239,11 +239,7 @@ export function Board({
         player.play(id);
       }}
     >
-      {player.playing === id ? (
-        <Square size={12} fill="currentColor" />
-      ) : (
-        <Play size={12} fill="currentColor" />
-      )}
+      {player.playing === id ? <Stop size={12} /> : <Play size={12} />}
     </button>
   );
   const loose = ({ id }: { id: string }) => !sectionOf(board, id);
@@ -281,11 +277,7 @@ export function Board({
                 title={"Hear " + linked.name}
                 aria-label={"Hear " + linked.name}
               >
-                {player.playing === id ? (
-                  <Square fill="currentColor" />
-                ) : (
-                  <AudioLines />
-                )}
+                {player.playing === id ? <Stop /> : <AudioLines />}
                 <span>{linked.name}</span>
               </button>
             )}
@@ -296,11 +288,7 @@ export function Board({
             title="Inspect (Space)"
             aria-label={"Inspect " + name}
           >
-            {"first" in asset || asset.look ? (
-              <SlidersHorizontal />
-            ) : (
-              <Ellipsis />
-            )}
+            {"first" in asset || asset.look ? <Sliders /> : <Ellipsis />}
           </button>
         </div>
       </div>

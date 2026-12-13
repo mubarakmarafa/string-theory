@@ -6,12 +6,12 @@ import {
   Layers,
   Minus,
   Play,
-  Square,
+  Stop,
   Type,
   Tag,
-  RotateCcw,
-  LoaderCircle,
-} from "lucide-react";
+  Reset,
+  Spinner,
+} from "./icons";
 import { type Board, type Graphic, preciseTime } from "./model";
 import { program } from "./timing.mjs";
 import {
@@ -148,11 +148,11 @@ export function GraphicEdit({
                 }
               >
                 {player.preparing ? (
-                  <LoaderCircle className="spin" />
+                  <Spinner className="spin" />
                 ) : playing ? (
-                  <Square fill="currentColor" />
+                  <Stop />
                 ) : (
-                  <Play fill="currentColor" />
+                  <Play />
                 )}
               </button>
               <input
@@ -181,7 +181,7 @@ export function GraphicEdit({
                   setScrub(undefined);
                 }}
               >
-                <RotateCcw />
+                <Reset />
               </button>
             </div>
             <div className="art-targets">

@@ -96,6 +96,8 @@ I made the footage from reference stills, cast both sides of a five-line script 
 
 The board assembles pictures, sound and graphics at playback. Live tools can revise words and synthesize new reads. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage and imported images in IndexedDB. The log and undo steps last for this session. There’s no account sync or shared editing.
 
-One [Rive artboard](motion/author.mjs) carries the string. A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
+One [Rive artboard](motion/author.mjs) carries the string. [Watch the loose end take a turn](docs/journal/README.md#the-first-pixel). A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
+
+The [control icons](src/icons.tsx) are embedded for use in this app under the [Central Icons license](https://iconists.co/license). They use the round outlined style with radius 2 and a 1.5 stroke.
 
 I used AI tools to help write and test the software, explore the interaction and prepare the imagery and synthetic voices.
