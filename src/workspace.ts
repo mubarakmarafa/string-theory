@@ -90,6 +90,7 @@ export type Writing = {
 };
 export type Direction =
   | Draft
+  | { type: "assemble"; destination: string; ids: string[] }
   | { type: "versions"; source: string; formats: Format[]; frames?: Framing[] }
   | Writing
   | {
@@ -110,6 +111,7 @@ export type Change = {
   changed: string[];
   hint?: string;
   child?: { ref: string; page: Page };
+  assembly?: { destination: string; names: string[] };
 };
 export const home = "home";
 export { musicNames };
@@ -239,11 +241,26 @@ export function refresh(
     seen = new Set<string>(),
     active = new Set<string>();
   function visit(ref: string): Page {
-    const page = next[ref];
+    let page = next[ref];
     if (!page || active.has(ref))
       throw Error("That link would lead back to the same board.");
     if (seen.has(ref)) return page;
     active.add(ref);
+    // A source can be deleted while its composition is folded. The cut
+    // still plays, but a later card reusing that ID must never own it.
+    const links = page.board.instances;
+    if (links) {
+      const members = new Set(page.board.sections?.flatMap((s) => s.items));
+      const live = Object.entries(links).filter(
+        ([id, source]) => members.has(id) && next.home.layout[source],
+      );
+      if (live.length !== Object.keys(links).length) {
+        const board = { ...page.board };
+        if (live.length) board.instances = Object.fromEntries(live);
+        else delete board.instances;
+        page = next[ref] = { ...page, board };
+      }
+    }
     let changed = false;
     const assets = page.board.assets?.map((a) => {
       const current = assetInfo(
@@ -710,6 +727,9 @@ function compose(
       src.shots.find((s) => s.id === (entry?.source ?? part.source)) ??
       material.shots[part.image];
     const id = nextId(b.shots, "shot");
+    const local = entry?.local ?? (entry ? undefined : part.source);
+    if (local && pages.home.layout[local] && shot.id === local)
+      (b.instances ??= {})[id] = local;
     let line = "";
     if (part.words.trim()) {
       line = nextId(b.lines, "line");
@@ -761,8 +781,8 @@ export function voiceHint(board: Board, ids: string[]) {
   )
     return;
   return track(board, "voice")?.items.length
-    ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
-    : "That take is in scratch. Add a shot or a cut to give it a place to play.";
+    ? "Voiceover is full. Drop this take onto the line you want to replace."
+    : "Add a shot first, then drag this take into Voiceover.";
 }
 
 export function versionChoices(board: Board, source: AssetCard) {
@@ -806,6 +826,69 @@ export function versions(
   return { page, created: changed[0], changed };
 }
 
+// The open tracks are a projection. A different composition owns its own
+// page, so edit that page directly without swapping what's on the canvas.
+function assemble(
+  pages: Workspace,
+  current: string,
+  action: Extract<Direction, { type: "assemble" }>,
+  library: Ingredient[],
+): Change {
+  const view = pages[current];
+  const assets = view.board.assets ?? [];
+  const target = assets.find((a) => a.id === action.destination);
+  if (!target || !pages[target.ref] || !action.ids.length)
+    throw Error("Choose a composition and the cards to add.");
+  const active = assets.find((a) => a.id === view.surface?.open);
+  const open = active?.ref === target.ref;
+  const draft = copyPage(open ? view : pages[target.ref]);
+  const names: string[] = [];
+  const added = action.ids.map((id) => {
+    const card = assets.find((a) => a.id === id);
+    const entry: Ingredient | undefined = card
+      ? {
+          key: id,
+          group: card.name,
+          groupId: card.ref,
+          kind: "asset",
+          name: card.name,
+          detail: "",
+          frame: card.frame,
+        }
+      : library.find((e) => e.local === id || e.key === id);
+    if (!entry || ["note", "text", "document"].includes(entry.kind))
+      throw Error("Point to the media you want to add again.");
+    if (entry.kind === "asset" && wouldLoop(pages, target.ref, entry.groupId))
+      throw Error("A composition can’t play inside itself.");
+    if (open && sectionOf(view.board, id))
+      throw Error(entry.name + " is already in " + target.name + ".");
+    names.push(entry.name);
+    // saveSurface makes the linked instance when a composition on the
+    // canvas enters the open picture row. All other cards get local IDs.
+    if (open && card) return id;
+    const placed = copyTo(pages, draft, entry, target.ref);
+    const origin = card?.id ?? entry.local;
+    if (origin && view.layout[origin])
+      (draft.board.instances ??= {})[placed] = origin;
+    return placed;
+  });
+  // Place pictures before reads, without changing the order in each track.
+  const ordered = added.toSorted(
+    (a, b) => Number(accepts(a) === "voice") - Number(accepts(b) === "voice"),
+  );
+  const next = enroll(draft, ordered, true);
+  if (added.some((id) => !sectionOf(next.board, id)))
+    throw Error("Which voiceover should this take replace?");
+  const issue = placementProblem(next.board, added);
+  if (issue) throw Error(issue);
+  return {
+    page: open ? next : view,
+    ...(!open && { child: { ref: target.ref, page: next } }),
+    changed: [target.id],
+    assembly: { destination: target.id, names },
+  };
+}
+
 export function author(
   pages: Workspace,
   current: string,
@@ -814,6 +897,8 @@ export function author(
   at?: Point,
   drop?: Drop,
 ): Change {
+  if (action.type === "assemble")
+    return assemble(pages, current, action, library);
   if (action.type === "versions")
     return versions(
       pages,
@@ -893,7 +978,15 @@ export function author(
     for (const key of action.ids) {
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
-      ids.push(copyTo(pages, page, entry, current));
+      const placed = copyTo(pages, page, entry, current);
+      ids.push(placed);
+      if (
+        (drop || action.include) &&
+        entry.local &&
+        pages.home.layout[entry.local] &&
+        page.surface?.open
+      )
+        (b.instances ??= {})[placed] = entry.local;
       if (
         entry.kind === "music" &&
         !isEffect(entry.track) &&

@@ -11,6 +11,7 @@ import { shotDuration } from "./timing.mjs";
 import { isEffect } from "./tracks.mjs";
 
 export type EditEvidence = {
+  assembly?: { destination: string; names: string[] };
   board?: Board;
   after?: Board;
   changed?: string[];
@@ -27,6 +28,7 @@ const same = (a: unknown, b: unknown) =>
 // Describe only the effects that survived a turn. A proposed tool call can
 // be rejected, or a later step can reverse it before anything is committed.
 export function changes({
+  assembly,
   board,
   after,
   changed,
@@ -39,6 +41,12 @@ export function changes({
   const result = new Map(visibleCards(next).map((c) => [c.id, c]));
   const describe = (id: string) =>
     before.get(id)?.name || result.get(id)?.name || "the card";
+  if (assembly && after && result.has(assembly.destination)) {
+    const { names, destination } = assembly;
+    const items =
+      names.length < 4 ? names.join(" → ") : names.length + " cards";
+    return ["Added " + items + " to " + describe(destination)];
+  }
   const actions: string[] = [];
   const placed = new Set<string>();
   function list(ids: string[]) {
@@ -73,10 +81,16 @@ export function changes({
           percent(one.volume),
       );
     else if (one && "style" in one) actions.push(overlay(one));
-    else if (added.length)
-      actions.push("Added " + list(added) + " to " + title);
+    else if (added.length) {
+      const locations = kind === "shots" && next.title;
+      const subject =
+        locations && added.length < 4
+          ? added.map(describe).join(" → ")
+          : list(added);
+      actions.push("Added " + subject + " to " + (locations || title));
+    }
     if (removed.length)
-      actions.push("Took " + list(removed) + " out of " + title);
+      actions.push("Moved " + list(removed) + " to the canvas");
     if (
       !same(
         prev.filter((id) => items.includes(id)),
@@ -86,7 +100,21 @@ export function changes({
       actions.push("Reordered " + title);
   }
   const removed = [...before.keys()].filter((id) => !result.has(id));
-  if (removed.length) actions.push("Removed " + list(removed));
+  if (removed.length) {
+    const fromTrack = removed.filter((id) =>
+      board.sections?.some((s) => s.items.includes(id)),
+    );
+    const elsewhere = removed.filter((id) => !fromTrack.includes(id));
+    if (fromTrack.length)
+      actions.push(
+        "Removed " +
+          list(fromTrack) +
+          " from " +
+          (board.title || "the composition"),
+      );
+    if (elsewhere.length)
+      actions.push("Removed " + list(elsewhere) + " from the canvas");
+  }
 
   const moved: string[] = [];
   const graded: string[] = [];

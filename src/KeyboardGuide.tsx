@@ -16,7 +16,7 @@ const sections = [
       ["Select all", mod + " A"],
       ["Delete selection", "Delete"],
       ["Reorder or retime", "Alt + ← / →"],
-      ["Take out of a track", "Alt + Backspace"],
+      ["Remove from composition", "Alt + Backspace"],
     ],
     note: "Drag on empty canvas to select several cards. Space opens a composition’s tracks or a card’s controls in place. Use the play button to preview.",
   },
@@ -33,7 +33,7 @@ const sections = [
       ["Redo an edit", mod + " Shift Z"],
       ["Cancel", "Esc"],
     ],
-    note: "Point, draw or choose a shape. Refer to an item in Assets or the Convo log. Typing pauses the mic. Start a call for spoken replies.",
+    note: "Typing pauses the mic. While writing, click cards to add or deselect them, or draw an arrow. Point into Assets or the Convo log for context. Start a call for spoken replies.",
   },
 ];
 

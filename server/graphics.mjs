@@ -168,7 +168,7 @@ export function editGraphic(input, args, created) {
       ).name,
   );
   const where = !placed
-    ? "in scratch"
+    ? "on the canvas"
     : !inEdit.length
       ? "ready for pictures"
       : over.length

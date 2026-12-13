@@ -82,7 +82,13 @@ try {
   await button("Add voice line", dialog).click();
   await card("line1").waitFor();
   await button("Add to Voiceover").click();
-  await section.locator('[data-id="line1"]').waitFor();
+  const voice = section.locator('[data-track-kind="voice"] .ct-clip');
+  await voice.waitFor();
+  assert.equal(await card("line1").count(), 1);
+  assert.equal(
+    (await state()).instances[await voice.getAttribute("data-id")],
+    "line1",
+  );
   assert.equal((await state()).shots.length, 0);
   await page.locator("#library-toggle").click();
   for (const name of ["The grove", "First look", "The coast"]) {
@@ -106,7 +112,7 @@ try {
     "1.5s",
     "1.5s",
   ]);
-  await open("line1");
+  await open(await voice.getAttribute("data-id"));
   await dialog.getByText(/4.5s available across 3 shots/).waitFor();
   await capture("line-timing");
   await dialog.getByLabel("Finish by").selectOption("shot2");
@@ -121,25 +127,29 @@ try {
     () =>
       window.voice?.currentTime > 3.18 &&
       !!document.querySelector(".ct-clip[aria-current=time][data-id=shot3]") &&
-      !!document.querySelector(".ct-clip[aria-current=time][data-id=line1]"),
+      !!document.querySelector(
+        "[data-track-kind=voice] .ct-clip[aria-current=time]",
+      ),
   );
   await section.locator('.reel-transport[aria-label^="Play "]').waitFor();
   assert.deepEqual(
     await page.evaluate(() => [window.reads, window.voice.ended]),
     [["/take-0-0.mp3"], true],
   );
-  await open("line1");
+  await open(await voice.getAttribute("data-id"));
   await dialog.getByLabel("Start on").selectOption("shot2");
   await save();
   assert.deepEqual(
     (await state()).shots.map((c) => c.line),
-    ["", "line1", ""],
+    ["", await voice.getAttribute("data-id"), ""],
   );
   await button("Undo").click();
   await page.waitForFunction(() => {
     const saved = JSON.parse(localStorage.getItem("studio.workspace.1"));
     const ref = saved.home.board.assets.find((a) => a.id === "asset2").ref;
-    return saved[ref].board.shots[0].line === "line1";
+    return (
+      saved[ref].board.instances[saved[ref].board.shots[0].line] === "line1"
+    );
   });
   await card("asset2")
     .locator('.reel-header button[aria-label^="Collapse"]')

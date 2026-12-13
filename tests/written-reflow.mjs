@@ -18,6 +18,19 @@ page.setDefaultTimeout(12000);
 page.on("pageerror", (e) => issues.push(e.message));
 const key = (k) => page.keyboard.press(k);
 const card = (id) => page.locator('.surface [data-id="' + id + '"]');
+const instance = async (id) => {
+  const match = await page.evaluate((id) => {
+    const { home } = JSON.parse(
+      localStorage.getItem("studio.workspace.recent"),
+    );
+    return Object.keys(home.board.instances ?? {}).find(
+      (key) => home.board.instances[key] === id,
+    );
+  }, id);
+  assert.ok(match && match !== id, "Expected an instance of " + id);
+  assert.equal(await card(id).count(), 1);
+  return match;
+};
 let turn = 0;
 const place = {
   name: "place",
@@ -101,6 +114,28 @@ async function direct(text, x, y) {
       sheet.right <= tools.left ||
       sheet.left >= tools.right,
   );
+  // The pad can be clear of the controls but still cover the finished edit.
+  await page.waitForFunction(
+    () => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const film = box('[data-card="asset1"]');
+      const pad = box(".handwriting-pad");
+      const surface = box(".surface");
+      return (
+        film.top >= surface.top &&
+        film.left >= surface.left &&
+        film.right <= surface.right &&
+        film.bottom < box(".shelf-body").top &&
+        (film.right < pad.left ||
+          film.left > pad.right ||
+          film.top > pad.bottom ||
+          film.bottom < pad.top)
+      );
+    },
+    null,
+    { timeout: 2000 },
+  );
+  assert.equal(await page.getByText(/Microphone unavailable/).count(), 0);
   await button("Back to tools").click();
   await pad.waitFor({ state: "detached" });
   await page.locator(".paper").waitFor({ state: "detached" });
@@ -140,7 +175,11 @@ try {
           ? mixMusic(input, { target: "music4", at: 21.2, volume: 0.48 })
           : editGraphic(input, {
               target: "graphic1",
-              over: ["shot9"],
+              over: [
+                input.board.sections
+                  .find((s) => s.kind === "shots")
+                  .items.at(-1),
+              ],
               duration: 2.5,
               edge: "end",
               fade: 0.5,
@@ -188,22 +227,25 @@ try {
       Math.round(pane.y + pane.height / 2),
     );
     assert.equal(await shots.count(), 9);
-    for (const id of ["line3", "line4", "line5"]) await track(id).waitFor();
+    for (const id of ["line3", "line4", "line5"])
+      await track(await instance(id)).waitFor();
     await card("music4").click();
     await direct(
       "Bring this back at 21.2s, 48%",
       Math.round(0.65 * width),
       Math.round(0.54 * height),
     );
-    await track("music4").waitFor();
+    const cue = await instance("music4");
+    await track(cue).waitFor();
     await card("graphic1").click();
-    await card("shot9").click({ modifiers: ["Shift"] });
+    await track(await instance("shot9")).click({ modifiers: ["Shift"] });
     await direct(
       "Fade this in over the last 2.5s",
       Math.round(0.65 * width),
       Math.round(0.77 * height),
     );
-    await track("graphic1").waitFor();
+    const layer = await instance("graphic1");
+    await track(layer).waitFor();
     await page.locator("#history-toggle").click();
     const edits = page.locator(".history-entry");
     await edits.nth(2).waitFor();
@@ -212,11 +254,11 @@ try {
       assert.ok((await edit.locator(".history-action").count()) > 0);
     }
     await edits.last().getByRole("button", { name: "Undo this edit" }).click();
-    await track("graphic1").waitFor({ state: "detached" });
+    await track(layer).waitFor({ state: "detached" });
     assert.ok(await card("graphic1").isVisible());
     assert.match(await edits.last().innerText(), /Undone/i);
     assert.equal(await shots.count(), 9);
-    assert.ok(await track("music4").isVisible());
+    assert.ok(await track(cue).isVisible());
     assert.equal(turn, 3);
     assert.deepEqual(issues, []);
     console.log(

@@ -117,7 +117,7 @@ try {
   assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
   assert.equal(await card("asset2").getAttribute("aria-expanded"), "true");
 
-  // A drop on the bare canvas stays loose until the editor moves it inside.
+  // Dragging a loose shot into the cut leaves its source on the canvas.
   await button("Assets").click();
   await ingredient("a1_shot1").dragTo(surface, {
     targetPosition: { x: 44, y: 60 },
@@ -132,8 +132,15 @@ try {
     () => surface.locator(".reel[data-drop]").waitFor(),
   );
   await duration(8);
-  assert.deepEqual(await order(), ["shot1"]);
-  assert.equal(await tile("shot1").count(), 0);
+  const [first] = await order();
+  assert.ok(first && first !== "shot1");
+  assert.equal(await tile("shot1").count(), 1);
+  assert.match(
+    await card(first).getAttribute("title"),
+    /remove from composition/,
+  );
+  await card(first).click();
+  assert.equal(await page.locator(".dock .membership").innerText(), "Remove");
 
   await button("Assets").click();
   await ingredient("a1_shot3").click();
@@ -152,39 +159,43 @@ try {
   assert.match(await card("line1").getAttribute("aria-description"), /0:00 – /);
   await duration(15);
 
+  const second = (await order())[1];
+  assert.ok(second && second !== first);
   // A cancelled reorder should change neither the sequence nor the read.
-  const afterSecond = () => point(card("shot2"), 0.8);
-  await drag(card("shot1"), afterSecond, async () => {
+  const afterSecond = () => point(card(second), 0.8);
+  await drag(card(first), afterSecond, async () => {
     await tracks.locator(".ct-insert").waitFor();
     await press("Escape");
   });
   assert.equal(await tracks.locator(".ct-insert").count(), 0);
-  assert.deepEqual(await order(), ["shot1", "shot2"]);
+  assert.deepEqual(await order(), [first, second]);
   assert.match(await card("line1").getAttribute("aria-description"), /0:00 – /);
 
   // The read travels with its picture, including when that picture is lifted.
-  await drag(card("shot1"), afterSecond);
-  assert.deepEqual(await order(), ["shot2", "shot1"]);
-  assert.equal(await card("shot2").getAttribute("aria-label"), "Citrus burst");
+  await drag(card(first), afterSecond);
+  assert.deepEqual(await order(), [second, first]);
+  assert.equal(await card(second).getAttribute("aria-label"), "Citrus burst");
   assert.match(await card("line1").getAttribute("aria-description"), /0:07 – /);
   await drag(
-    card("shot1"),
+    card(first),
     async (x) => [x, (await tracks.boundingBox()).y - 55],
-    () => tracks.locator(".ct-away").waitFor(),
+    () => tracks.locator(".ct-away", { hasText: /^Remove$/ }).waitFor(),
   );
   await duration(7);
+  assert.equal(await card(first).count(), 0);
+  assert.equal(await tile("shot1").count(), 1);
   await tile("shot1").waitFor();
   await tile("line1").waitFor();
   await press("Control+z");
   await duration(15);
-  assert.deepEqual(await order(), ["shot2", "shot1"]);
+  assert.deepEqual(await order(), [second, first]);
   assert.equal(await tile("line1").count(), 0);
 
   // The preview, pictures, reads and music travel as one section.
   const group = [
     card("asset2"),
-    card("shot2"),
-    card("shot1"),
+    card(second),
+    card(first),
     card("line1"),
     card("music1"),
   ];
@@ -214,12 +225,15 @@ try {
   assert.equal(await card("asset1").getAttribute("aria-expanded"), "true");
   assert.equal(await card("asset2").getAttribute("aria-expanded"), "false");
 
-  await card("shot1").click();
+  const unique = (await order())[0];
+  assert.notEqual(unique, "shot1");
+  await card(unique).click();
   const aside = page.locator(".dock .membership");
-  assert.equal(await aside.innerText(), "Set aside");
+  assert.equal(await aside.innerText(), "Move to canvas");
   assert.match(await aside.getAttribute("aria-description"), /Line 1/);
   await aside.click();
   await duration(22);
+  await tile(unique).waitFor();
   await tile("shot1").waitFor();
   await tile("line1").waitFor();
   assert.match(await transport("asset2").innerText(), /0:37$/);
@@ -276,7 +290,7 @@ try {
   await tile("line1").waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Composition playback, scratch space, linked edits, tracks, library copies, undo and persistence passed.",
+    "Composition playback, source cards, linked edits, tracks, library copies, undo and persistence passed.",
   );
 } catch (error) {
   console.error(errors, await page.locator(".toast").allTextContents());

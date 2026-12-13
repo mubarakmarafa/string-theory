@@ -1,4 +1,5 @@
 import { visibleCards } from "../src/grounding.mjs";
+import { heights, width as cardWidth } from "../src/sectionLayout.mjs";
 
 const cutIds = ["cut1", "cut2", "cut3", "cut4"];
 export const nextCutId = (cuts = []) =>
@@ -39,8 +40,12 @@ const measured = (box) =>
 
 // Joined cards start at the board centre. Reserve the original row header
 // even when its shots have moved. Earlier cuts may already occupy that spot.
-function aboveBoard(board, layout, offsets, width) {
-  const height = width / 1.5 + 36;
+function aboveBoard(board, layout, offsets, sourceWidth) {
+  // A timeline cell can be only a few pixels wide. Its joined clip
+  // opens as a full loose card, including the caption underneath.
+  const sheet = board.workspace || board.sections;
+  const width = sheet ? cardWidth : sourceWidth;
+  const height = sheet ? heights.shots : width / 1.5 + 36;
   const gap = 24;
   let top = Infinity,
     z = 0;
@@ -65,7 +70,7 @@ function aboveBoard(board, layout, offsets, width) {
     }
     if (!measured(box)) return;
     top = Math.min(top, box[1]);
-    if (board.shots.some((s) => s.id === id))
+    if (!sheet && board.shots.some((s) => s.id === id))
       top = Math.min(top, box[1] - (prior?.y ?? 0) - 44);
   }
   const y = top - gap - height;

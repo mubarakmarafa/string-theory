@@ -13,22 +13,24 @@ The string is an experiment in how much of a direction I can leave on the work i
 The board opens a few days into **Ten more minutes**, a launch film for a fictional ring that keeps a spoken journal. It’s the sisters’ last dinner before Jo moves away. Mina presses a thumb against her ring just as Jo starts laughing. I’ve cut the first thirteen seconds.
 
 1. **Play** the wide composition. Listen for the second part of Jo’s laugh. The piano is my arrangement of *Daisy Bell*.
-2. Drag **The hug** from the left of the preview to the end of the picture row. Listen again. The clock gains two and a half seconds. **Undo** puts the shot back on the table.
+2. Drag **The hug** from the left of the preview to the end of the picture row. Listen again. The clock gains two and a half seconds. The original stays beside the preview. **Undo** takes just that addition out of the film.
 3. Select **The hug** and tap **Space**. The cards around it slide aside. Try the warmth slider or ask the agent for another control. Hold **Space** and drag to pan with the controls open. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft.
-4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move or go into another composition. Expand it again to work on the cut.
+4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move, receive new shots or go into another composition. Expand it to see the tracks.
+
+[Watch two shots go into a folded composition](docs/journal/media/in-here.mp4) · [Read the prompts that changed this interaction](docs/journal/README.md#put-them-in-here)
 
 The public board supports arranging, manual controls, playback and review downloads. Live editing, voice and new readings require a private demo code. To enter it, press **/** and choose **Unlock live tools**.
 
 ## Point, speak, send
 
-Click a card, Shift-click another or drag on blank canvas to select a group. **/** picks up the string with that selection. The little microphone at the bottom does the same thing. With access and permission it starts listening immediately. Spoken replies are off.
+Click a card, Shift-click another or drag on blank canvas to select a group. **/** picks up the string with that selection. The little microphone at the bottom does the same thing. With access and permission it starts listening immediately. The mic turns red while it’s recording. Spoken replies are off.
 
 | While holding the string | What happens |
 | --- | --- |
 | Point and speak | The words travel with the things I visited. A pause leaves the plan open. |
 | Point into **Assets** or **Convo log** | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
-| Type | A small pad opens beside the cursor. The mic pauses. The agent writes its answer on the same paper. |
+| Type | The mic pauses and a pad opens beside the cursor. Click to add or drop cards, draw an arrow and keep typing. The agent writes back on the same paper. |
 | Press **/** again or **Enter** | Send the whole plan. For a short direction, hold **/** from rest and release to send. |
 | Press **Esc** | Cancel a draft or interrupt a pending request. An applied change has its own **Undo edit**. |
 | Choose the phone | Talk through a decision with the agent. Adjust its voice and pace. Hanging up stops the mic and keeps the draft unsent. |
@@ -41,7 +43,11 @@ The log keeps what I said, what I pointed at, the answer and [what actually chan
 
 ## The edge of a composition
 
-Loose material stays out of playback. Drag it into the composition to use it. Keep one edit expanded at a time and play any folded preview. Use **+** for a composition, image, graphic, note, text, document or voice line. A new composition can start empty or with a brief. **Assets** holds the other cuts and individual ingredients. I can drag in a copy of a shot, reuse a whole film as a link or point into the drawer with the string.
+Use **+** for a composition, image, graphic, note, text, document or voice line. A new composition can start empty or with a brief. **Assets** holds the other cuts and individual ingredients. I can drag in a copy of a shot, reuse a whole film as a link or point into the drawer with the string.
+
+Adding a loose shot to a composition gives that use its own timing and controls. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card. One composition can show its tracks at a time.
+
+Try selecting **After dark**, pressing **/** and typing “Use this”. Click **Play it back**, type “and this one” and draw an arrow to **The second laugh**. Finish with “Add them here.” Press **Enter**. The portrait cut should grow from 6 to 11.5 seconds. The camera brings the result into view above the summary. Press **F** back on the board to see everything again. [Watch the written direction](docs/journal/media/write-and-point.mp4).
 
 **Tune → Surface → Timeline** gives pictures their real widths in time. I’m starting with equal thumbnails. Both views share one playhead. Scrub to a frame, then press **/** to ask about that moment. **Option / Alt + ← or →** reorders a shot or adjusts an eligible sound cue. **Option / Alt + Backspace** takes a clip off a track.
 

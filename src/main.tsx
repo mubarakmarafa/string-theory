@@ -40,6 +40,7 @@ import { Board } from "./Board";
 import { Field } from "./Field";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
+import { microphoneUnavailable } from "./microphone";
 import {
   type Board as Scene,
   type Mark,
@@ -78,7 +79,7 @@ import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
 import { Handwriting, type HandwritingHandle } from "./Handwriting";
-import { annotation, trace, type Tool } from "./annotation";
+import { annotation, trace, writtenSelection, type Tool } from "./annotation";
 import { CallOrb } from "./CallOrb";
 import { ToolShelf, DrawingTools, CallSettings, Receipt } from "./ToolShelf";
 import { importPhotos, loadPhotos, photoTypes } from "./photos";
@@ -119,6 +120,8 @@ import {
   type Drop,
 } from "./sections";
 import { program } from "./timing.mjs";
+import { canvasSource, removalLabel } from "./sectionLayout.mjs";
+import { placedTargets } from "./surface";
 import "./workspace.css";
 import "./surface.css";
 import "./aperture.css";
@@ -487,8 +490,26 @@ function Studio({
   useLayoutEffect(() => {
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
+  // A cut belongs to the composition it changes. A new card gets the
+  // camera to itself, even if the tool also touched its source material.
+  const edit = saved.current;
+  const result = edit?.transaction
+    ? {
+        key: edit.transaction,
+        targets: done
+          ? (edit.created ? [edit.created] : changed).flatMap((id) => {
+              const target =
+                source && (sectionOf(board, id) || sectionOf(edit.before, id))
+                  ? source.id
+                  : id;
+              return rects[target] ? [rects[target]] : [];
+            })
+          : [],
+      }
+    : undefined;
   const canvas = useCanvas({
     layout: shown,
+    result,
     page: current,
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
@@ -518,7 +539,7 @@ function Studio({
   const chosen = board.assets?.find((a) => a.id === one);
   const member = one && sectionOf(board, one);
   // Preview the same membership change that the dock will commit. A shared
-  // read, or one set aside separately, stays where the editor put it.
+  // read, or one moved separately, stays where the editor put it.
   const membership = useMemo(() => {
     if (!one || board.workspace || !accepts(one) || one === source?.id) return;
     const next = enroll(page, [one], !member);
@@ -527,7 +548,31 @@ function Studio({
         l.id !== one &&
         !!sectionOf(board, l.id) !== !!sectionOf(next.board, l.id),
     );
-    return { next, read };
+    const original = canvasSource(board, one);
+    const action = member
+      ? removalLabel(board, one)
+      : "Add to " +
+        (track(board, accepts(one)!)?.name ?? trackNames[accepts(one)!]);
+    const destination = source?.name || "composition";
+    const detail = original
+      ? "Remove from " + destination + ". The original stays on the canvas."
+      : member
+        ? "Move from " + destination + " to the canvas."
+        : "Add to " + destination + ". The original stays on the canvas.";
+    const companion =
+      read &&
+      (member && canvasSource(board, read.id)
+        ? "Also removes " + read.name + " from Voiceover."
+        : "Also moves " +
+          read.name +
+          (member ? " to the canvas." : " back into Voiceover."));
+    return {
+      next,
+      read,
+      action,
+      original,
+      detail: companion ? detail + " " + companion : detail,
+    };
   }, [page, one, member]);
   function commonKind(ids: string[]) {
     const kind = accepts(ids[0]);
@@ -581,8 +626,10 @@ function Studio({
             m.id === cue.id ? { ...m, at: +start.toFixed(2) } : m,
           );
       }
-      if (
-        save(result) &&
+      if (!save(result)) return;
+      if (!destination && ids.some((id) => canvasSource(board, id))) {
+        canvas.restoreSelection([]);
+      } else if (
         ids.some(
           (id) => !!sectionOf(board, id) !== !!sectionOf(result.board, id),
         )
@@ -1057,6 +1104,7 @@ function Studio({
           dialogue(
             {
               ...view,
+              expanded: source?.id,
               previous: history ? undefined : lastTurn.current,
               history,
               library,
@@ -1073,7 +1121,7 @@ function Studio({
             undefined,
           ),
       ),
-    [board],
+    [board, source?.id],
   );
   const mic = useSpeech(
     (s) => {
@@ -1128,9 +1176,21 @@ function Studio({
     }
   }, [planning, access]);
   const recordFocus = mic.focus;
+  const drafting = planning && !!typed.trim();
+  const firstTarget =
+    drafting && !marks.length && !log.reference && !ingredient
+      ? writingStart.current?.pointed
+      : undefined;
+  const held =
+    drafting && !released
+      ? (writtenSelection(marks) ??
+        (firstTarget && areas.current.has(firstTarget)
+          ? group([firstTarget], areas.current, writingStart.current?.time)
+          : undefined))
+      : undefined;
   const anchored =
     !released &&
-    ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? "");
+    (!!held || ["group", "point", "circle"].includes(marks.at(-1)?.kind ?? ""));
   useEffect(() => {
     if (!mic.recording || !focus || !planning || finishing) return;
     const at = Date.now();
@@ -1178,7 +1238,7 @@ function Studio({
   }
   function save(next: Page, child?: Change["child"]) {
     if (!workspace.change(next, child)) return false;
-    showBoard(next.board);
+    showBoard(workspace.latest().home.board);
     saved.current = null;
     lastTurn.current = undefined;
     setChanged([]);
@@ -1414,7 +1474,9 @@ function Studio({
     live.current = null;
     const m = annotation(gesture, areas.current);
     const previous = markList.current;
-    const last = previous.findLast((x) => x.kind !== "hover");
+    const last = drafting
+      ? writtenSelection(previous)
+      : previous.findLast((x) => x.kind !== "hover");
     const selectedMark =
       !released && last && ["point", "group"].includes(last.kind)
         ? last
@@ -1422,16 +1484,24 @@ function Studio({
     let next: Mark[];
     if (m.kind === "point") {
       const id = hit(p, areas.current);
-      const extend = extending.current || shift;
-      if (!id && extend) return;
-      const members = extend && selectedMark ? selectedMark.through : [];
+      if (!id && (extending.current || shift)) return;
+      const extend = extending.current || shift || drafting;
+      const first = firstTarget;
+      const members =
+        extend && selectedMark
+          ? selectedMark.through
+          : drafting && first && first !== id && areas.current.has(first)
+            ? [first]
+            : [];
       const chosen = id
         ? members.includes(id)
           ? members.filter((key) => key !== id)
           : [...members, id]
         : [];
-      // A click replaces the current choice. Drawings and choices already
-      // spoken about remain attached to their own moment in the plan.
+      // The pad keeps one growing selection. Without a written draft a
+      // plain click still replaces it, and Shift extends it.
+      if (drafting && writingStart.current)
+        writingStart.current.pointed = undefined;
       const keepSpoken =
         !extend &&
         selectedMark &&
@@ -1461,6 +1531,7 @@ function Studio({
       if (m.kind === "link")
         m.through = Array.from(new Set([m.from!, ...m.through, m.to!]));
       next = [
+        ...(firstTarget && held ? [held] : []),
         ...previous.filter(
           (x) => !(x.kind === "hover" && (x.to === m.from || x.to === m.to)),
         ),
@@ -1504,6 +1575,7 @@ function Studio({
     if (access === "locked") select("access");
   }
   function writeAt(first?: string, anchor?: Point) {
+    setError((message) => (message === microphoneUnavailable ? "" : message));
     wantsMic.current = false;
     stringKey.cancel();
     if (mic.recording && mic.partial.trim()) void mic.finish();
@@ -1516,10 +1588,12 @@ function Studio({
         y: box.top + box.height / 2,
       };
     if (!writing.current?.value) {
+      // Turning the mic off discards a silent hover on the next render.
+      // Keep the card under the first letter available if no marks survive.
       const pointed =
         cursor.current &&
         !anchor &&
-        !markList.current.length &&
+        markList.current.every((mark) => mark.kind === "hover") &&
         !log.reference &&
         !ingredient
           ? hit(at, areas.current, 0, true)
@@ -1565,8 +1639,8 @@ function Studio({
     }
     const start = first?.time ?? Date.now();
     const end = Date.now();
-    // Pin the object under the first letter. A later deliberate selection
-    // takes precedence over the place where the words were written.
+    // With no explicit marks, keep the object under the first letter.
+    // Crossing another card on the way to Send never changes the target.
     const target =
       written && !markList.current.length && !log.reference && !ingredient
         ? first?.pointed
@@ -1636,6 +1710,7 @@ function Studio({
         "direct",
         {
           board,
+          expanded: source?.id,
           previous:
             segments.length && !log.payload ? lastTurn.current : undefined,
           history: log.payload,
@@ -1749,7 +1824,6 @@ function Studio({
           result.authoring.frames,
         );
         if (!save(change.page)) throw Error("Try another format.");
-        staged.current = { board: current, focus: change.created };
         result.created = change.created;
         result.changed = change.changed;
         result.board = change.page.board;
@@ -1762,8 +1836,8 @@ function Studio({
         }
         result.created = change.created;
         result.changed = change.changed;
-        result.board = change.page.board;
-        staged.current = { board: current };
+        result.board = workspace.latest().home.board;
+        if (change.assembly) turn.assembly = change.assembly;
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
@@ -1778,16 +1852,14 @@ function Studio({
             throw Error(
               "The edit could not be applied. Your instruction is still here.",
             );
-          const rows = result.board.sections as Scene["sections"];
-          if (
-            result.created ||
-            rows?.some(
-              (row) =>
-                row.items.length !== track(board, row.kind)?.items.length,
-            )
-          )
-            staged.current = { board: current };
         }
+      }
+      if (
+        workspace.lastTransaction.current &&
+        workspace.lastTransaction.current !== priorTransaction
+      ) {
+        result.board = workspace.latest().home.board;
+        result.changed = placedTargets(board, result.board, result.changed);
       }
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
@@ -2501,6 +2573,7 @@ function Studio({
       <Strand
         pen={pen}
         drawer={drawer}
+        writtenPick={held}
         pointing={planning && !anchored}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}
@@ -2551,6 +2624,7 @@ function Studio({
               return;
             }
             if (!planning || e.button !== 0) return;
+            if (drafting) e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
             begin(point(e), e.shiftKey);
           }}
@@ -2727,38 +2801,20 @@ function Studio({
             {idle && one && membership && (
               <button
                 className="membership"
-                aria-description={
-                  membership.read
-                    ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
-                    : undefined
-                }
-                title={
-                  (member ? "Move to scratch space" : "Include in playback") +
-                  (membership.read ? " with " + membership.read.name : "")
-                }
+                aria-label={membership.action}
+                aria-description={membership.detail}
+                title={membership.detail}
                 onClick={() => {
                   const { next } = membership;
                   const hint = !member && voiceHint(next.board, [one]);
                   if (hint) return notice(hint);
-                  save(next);
-                  requestAnimationFrame(canvas.fit);
+                  if (!save(next)) return;
+                  if (membership.original) canvas.restoreSelection([]);
+                  else if (member) requestAnimationFrame(canvas.fit);
                 }}
               >
-                {member ? (
-                  <>
-                    <CircleMinus />
-                    <span>Set aside</span>
-                  </>
-                ) : (
-                  <>
-                    <CirclePlus />
-                    <span>
-                      Add to{" "}
-                      {track(board, accepts(one)!)?.name ??
-                        trackNames[accepts(one)!]}
-                    </span>
-                  </>
-                )}
+                {member ? <CircleMinus /> : <CirclePlus />}
+                <span>{membership.action}</span>
               </button>
             )}
           </div>
@@ -2809,13 +2865,18 @@ function Studio({
                               : call
                                 ? "In a call · Replies are spoken"
                                 : "Listening · Point, draw or type"
-                            : typed
-                              ? "Enter to send · Shift Enter for a new line"
-                              : log.reference || ingredient
-                                ? "Type or speak about this reference"
-                                : targets.length
-                                  ? "Type or speak about your selection"
-                                  : "Point, draw or type · Mic off")}
+                            : drafting &&
+                                focus &&
+                                !activeIds.includes(focus) &&
+                                !held?.through.includes(focus)
+                              ? "Click to add “" + describe(board, focus) + "”"
+                              : typed
+                                ? "Enter to send · Shift Enter for a new line"
+                                : log.reference || ingredient
+                                  ? "Type or speak about this reference"
+                                  : targets.length
+                                    ? "Type or speak about your selection"
+                                    : "Point, draw or type · Mic off")}
                   </CaptionText>
                 )}
                 {mic.answer && call && (
@@ -2856,6 +2917,8 @@ function Studio({
                 choose={(key) => {
                   setTool(key);
                   select("");
+                  if (drafting && writingStart.current)
+                    writing.current?.begin(writingStart.current.at);
                 }}
               />
               <button

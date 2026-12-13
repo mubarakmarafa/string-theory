@@ -40,7 +40,7 @@ export type Page = {
   // Only the project sheet has a surface. Its active rows belong to the
   // composition shown in place. A bare composition still plays on its own.
   surface?: { title: string; open?: string; placed?: string[] };
-  // An exclusive read set aside with a picture can travel back with it.
+  // An exclusive read moved out with a picture can travel back with it.
   // Moving a read out by hand does not opt into that behavior.
   parked?: Record<string, string>;
 };
@@ -307,6 +307,7 @@ export function copyPage(page: Page): Page {
     ...page,
     board: {
       ...b,
+      ...(b.instances && { instances: { ...b.instances } }),
       shots: b.shots.map((s) => ({ ...s })),
       cuts: b.cuts.map((c) => ({ ...c })),
       lines: b.lines.slice(),
@@ -359,9 +360,9 @@ function pair(board: Board, edited: SectionKind, inserted: string[]) {
 }
 
 // A narration in the section should be audible. When its last picture
-// leaves or is given a new read, set the displaced line aside for reuse.
+// leaves or is given a new read, keep the displaced line on the canvas for reuse.
 // Boards created for voice alone play every line in section order.
-function setAsideUnused(page: Page, before: Board) {
+function moveUnusedReads(page: Page, before: Board) {
   const { board } = page;
   const voice = track(board, "voice");
   if (!voice?.items.length) return;
@@ -394,7 +395,7 @@ function bringBack(page: Page, id: string, index: number) {
   delete page.layout[id];
 }
 
-// Use the free column beside the edit for an automatic Set aside. Wait for
+// Use the free column beside the edit when moving a clip to the canvas. Wait for
 // both rows to shrink, then line up a picture and its read with their peers.
 function parkBeside(page: Page, source: Section, id: string) {
   const frame = page.surface?.open && page.layout[page.surface.open];
@@ -467,7 +468,7 @@ export function place(
       else floatCard(next, id);
     }
   }
-  setAsideUnused(next, page.board);
+  moveUnusedReads(next, page.board);
   if (next.surface?.open) {
     // Opening a composition moves neighbours temporarily. A deliberate
     // drag after that should preserve the whole group exactly as dropped.
@@ -533,7 +534,7 @@ export function enroll(page: Page, ids: string[], include: boolean): Page {
   return next;
 }
 
-// Keep the original association when a line moves to the scratch space.
+// Keep the original association when a line moves to the canvas.
 // It goes silent there. A new explicit link brings it back to the voice row.
 export function reconcile(page: Page, before: Board): Page {
   const next = copyPage(page),
@@ -555,7 +556,7 @@ export function reconcile(page: Page, before: Board): Page {
     )
       bringBack(next, s.line, i);
   }
-  setAsideUnused(next, before);
+  moveUnusedReads(next, before);
   for (const id of ids)
     if (!sectionOf(board, id) && !next.layout[id]) floatCard(next, id);
   reflow(next);

@@ -144,6 +144,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
     name,
     type,
     section: board.sections && (section.get(id) ?? "loose"),
+    ...(board.instances?.[id] && { canvasSource: board.instances[id] }),
     ...at.get(id),
     bounds: layout[id]?.map(Math.round),
     near: neighbors(world, id),

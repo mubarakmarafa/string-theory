@@ -84,6 +84,23 @@ const recording = page.locator(".dock.plan .voice.recording");
 const tool = (name) =>
   page.locator(".dock").getByRole("button", { name, exact: true });
 const count = (action) => actions.filter((a) => a === action).length;
+async function listeningIndicator(active) {
+  const mic = page.locator(".tool-row .voice");
+  await page.waitForFunction((active) => {
+    const mic = document.querySelector(".tool-row .voice");
+    if (!mic?.firstElementChild) return false;
+    const style = getComputedStyle(mic);
+    const red = (rgb) => {
+      const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
+      return r - Math.max(g, b) > 75;
+    };
+    return (
+      red(getComputedStyle(mic.querySelector("svg")).color) === active &&
+      red(style.backgroundColor) === active
+    );
+  }, active);
+  assert.equal(await mic.getAttribute("aria-pressed"), String(active));
+}
 async function hold() {
   await k.down("/");
   await recording.waitFor();
@@ -119,6 +136,7 @@ try {
   });
   await k.press("/");
   await recording.waitFor();
+  await listeningIndicator(true);
   await wait(390);
   await k.press("/");
   await closed();
@@ -190,6 +208,7 @@ try {
   await k.up("/");
   await state("plan");
   await tool("Turn on microphone").waitFor();
+  await listeningIndicator(false);
   assert.equal(await requests(), before);
   assert.equal(plans.length, 2);
   await k.press("Escape");
@@ -197,6 +216,7 @@ try {
   await tool("Start call").click();
   await recording.waitFor();
   await tool("End call").waitFor();
+  await listeningIndicator(true);
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await ended();
   await tool("Start call").waitFor();
@@ -212,6 +232,7 @@ try {
   });
   await tool("Start call").click();
   await page.waitForFunction(() => !!window.allow);
+  await listeningIndicator(false);
   await tool("End call").click();
   await tool("Turn on microphone").waitFor();
   await page.evaluate(() => window.allow());

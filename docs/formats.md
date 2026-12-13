@@ -38,4 +38,6 @@ I tried asking for linked vertical and square versions together, with a badge at
 
 The experiment is about graphic elements that live on the board and framing that can vary by destination. The shared edit owns the pictures, order, timing, words, layers and sound. Each version holds only its aspect ratio and the crop or placement values I changed.
 
+That distinction matters when I point at a folded version. Adding pictures changes the edit it plays, including other frames linked to that edit. For a different sequence I use a separate composition. In [the two-shot experiment](journal/README.md#the-next-word-can-be-a-gesture), the six-second portrait cut has its own sequence, so I can extend it and leave the wide film alone.
+
 My starting defaults are a centred crop and four sizes, 9:16, 1:1, 4:5 and 16:9. Titles, badges, bars and circles cover the current spot. These are choices to try. I left out automatic subject tracking, a general layout editor and file rendering. Everything here plays in the browser.

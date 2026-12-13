@@ -34,7 +34,7 @@ export function guide(input, tools) {
   if (input.library)
     notes.push(
       libraryGuide,
-      "Use place for a local card or reuse for the exact external ID. Set include true for playback in the expanded composition.",
+      "Use the local ID when available, otherwise the exact catalog ID. Use reuse to bring material onto the canvas.",
     );
   if (input.written)
     notes.push(
@@ -79,6 +79,10 @@ export function guide(input, tools) {
       notes.push(
         "For a recut of a composition use its ordered catalog shots by groupId.",
         draft,
+      );
+    if (has("assemble"))
+      notes.push(
+        "When the user points to or names a composition as the destination, use assemble with that card ID. 'In here' can be the final point after several sources. Follow the requested or gestured order. The composition can be closed or empty. Only use compose for a new composition, join for a separate clip, and move for spatial arrangement. If the destination is unclear, ask.",
       );
   }
   if (has("rewrite"))

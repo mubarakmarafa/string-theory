@@ -40,6 +40,30 @@ test("a join follows selection order and creates a card above the shot header", 
   assert.deepEqual(result.board.shots, initial.shots);
 });
 
+test("even a narrow thumbnail produces a full-size card above the composition", () => {
+  for (const width of [14, 80, 162, 392]) {
+    const board = {
+      ...initial,
+      assets: [{ id: "asset1", name: "Film", ref: "film" }],
+      sections: [
+        { kind: "shots", items: ["shot1", "shot2", "shot3", "shot4"] },
+      ],
+    };
+    const input = {
+      ...plan,
+      board,
+      layout: {
+        ...layout,
+        asset1: [-342, -334, 684, 435],
+        shot2: [0, 115, width, 88],
+      },
+    };
+    const { offsets } = joinClips(input, pair);
+    assert.equal(offsets.cut1.x + 270 / 2, 0);
+    assert.equal(offsets.cut1.y + 214 + 24, -334);
+  }
+});
+
 test("a circle orders enclosed shots by position and ignores the path's contacts", () => {
   const marks = [
     { kind: "hover", through: ["shot4"] },

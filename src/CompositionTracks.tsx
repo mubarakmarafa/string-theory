@@ -21,6 +21,7 @@ import { type Board, type SectionKind, preciseTime } from "./model";
 import { type Resolve } from "./composition";
 import { type ReadInterval } from "./music";
 import { type Drop } from "./sections";
+import { canvasSource, removalLabel } from "./sectionLayout.mjs";
 import { recordedTake } from "./sources.mjs";
 import { trackLength } from "./tracks.mjs";
 import { preparedSeconds } from "./timing.mjs";
@@ -473,7 +474,10 @@ export function CompositionTracks({
       !row.waiting && span,
       clip.issue,
       timed({ row, clip }) ? "Drag to retime" : "Drag to reorder",
-      remove && "Drag outside to set aside",
+      remove &&
+        (canvasSource(board, clip.id)
+          ? "Drag out to remove from composition"
+          : "Drag out to move to the canvas"),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -607,7 +611,9 @@ export function CompositionTracks({
                     </i>
                   )}
                   {action?.kind === "remove" && (
-                    <span className="ct-away">Set aside</span>
+                    <span className="ct-away">
+                      {removalLabel(board, preview!.target.clip.id)}
+                    </span>
                   )}
                 </div>
               ) : (

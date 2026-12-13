@@ -16,6 +16,8 @@ type Handlers = {
   notice(message: string): void;
 };
 
+export const microphoneUnavailable =
+  "Microphone unavailable. Check browser permissions or type instead.";
 export type SpeechResult = "speech" | "empty" | "error";
 
 // One permission request owns its tracks, even if the browser grants it
@@ -169,9 +171,7 @@ export function microphone(handlers: Handlers) {
       stream = input;
       current = record(stream);
     } catch {
-      cancel(
-        "Microphone unavailable. Check browser permissions or type instead.",
-      );
+      cancel(microphoneUnavailable);
     }
   }
   return { start, finish, cancel: () => cancel(), done };

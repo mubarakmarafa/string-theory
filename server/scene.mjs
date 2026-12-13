@@ -139,7 +139,27 @@ export function validScene(input) {
     return false;
 
   const visible = new Set(visibleCards(board).map((c) => c.id));
+  if (board.instances !== undefined) {
+    const placed = new Set(
+      Array.isArray(sections) ? sections.flatMap((s) => s?.items) : [],
+    );
+    if (
+      !board.instances ||
+      typeof board.instances !== "object" ||
+      Array.isArray(board.instances) ||
+      Object.entries(board.instances).some(
+        ([id, source]) =>
+          !placed.has(id) ||
+          !visible.has(source) ||
+          placed.has(source) ||
+          id.replace(/\d+$/, "") !== source.replace(/\d+$/, ""),
+      )
+    )
+      return false;
+  }
   if (
+    (input.expanded !== undefined &&
+      (board.workspace || !assets.some((a) => a.id === input.expanded))) ||
     !Array.isArray(sections) ||
     sections.length > 4 ||
     (board.workspace && (!board.sections || sections.length)) ||

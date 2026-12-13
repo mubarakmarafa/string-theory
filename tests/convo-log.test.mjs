@@ -314,17 +314,22 @@ test("replacing loose work while folded cannot revive a reference in a reopened 
   assert.deepEqual(ids(entry), ["shot5", "note1"]);
 });
 
-test("an old reference follows a loose clip into and back out of another edit", () => {
+test("a reference to the original stays valid after adding and removing a timeline instance", () => {
   const { log, page, scope, board, open, ids, save } = project();
   const entry = log.record(scope(), board(), { selected: ["shot5"] });
   open("asset2");
   save(enroll(page(), ["shot5"], true));
   assert.deepEqual(ids(entry), ["shot5"]);
+  const instance = Object.keys(board().instances).find(
+    (id) => board().instances[id] === "shot5",
+  );
+  assert.ok(instance && instance !== "shot5");
   open("asset1");
-  assert.deepEqual(ids(entry), [undefined]);
+  assert.deepEqual(ids(entry), ["shot5"]);
   open("asset2");
   assert.deepEqual(ids(entry), ["shot5"]);
-  save(enroll(page(), ["shot5"], false));
+  save(enroll(page(), [instance], false));
+  assert.ok(!visibleCards(board()).some((card) => card.id === instance));
   open();
   assert.deepEqual(ids(entry), ["shot5"]);
 });

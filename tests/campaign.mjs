@@ -237,17 +237,26 @@ try {
   await button("Add to Graphics", dialog).click();
   await button("Done", dialog).click();
   await dialog.waitFor({ state: "detached" });
-  assert.deepEqual(
-    (await saved()).film.board.sections.find((s) => s.kind === "graphics")
-      .items,
-    ["graphic1"],
-  );
+  const layered = (await saved()).film.board;
+  const layers = layered.sections.find((s) => s.kind === "graphics").items;
+  assert.equal(layers.length, 1);
+  assert.equal(layered.instances[layers[0]], "graphic1");
+  assert.equal(await card("graphic1").count(), 1);
   await edit("graphic2");
   await button("Over Press and hold", dialog).click();
   await button("Add to Graphics", dialog).click();
   await button("Done", dialog).click();
   await dialog.waitFor({ state: "detached" });
-  assert.deepEqual((await saved()).film.board.graphics[1].over, ["shot2"]);
+  const studio = await saved();
+  assert.deepEqual(studio.film.board.graphics[1].over, ["shot2"]);
+  assert.equal(
+    studio.film.board.instances[studio.film.board.graphics[1].id],
+    "graphic2",
+  );
+  assert.deepEqual(
+    studio.home.board.graphics.find((g) => g.id === "graphic2").over,
+    [],
+  );
   await edit("music3");
   await dialog.getByLabel("Start at (seconds)").fill("7.05");
   await button("Play cue alone", dialog).click();

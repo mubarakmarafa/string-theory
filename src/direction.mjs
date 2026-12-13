@@ -1,13 +1,14 @@
 // Keep live guidance and the editing turn in sync.
 export const studio = [
-  "One canvas holds loose cards and compositions (assets). At most one composition is expanded, with its preview and tracks together. Level workspace means all collapsed. Only track members play. A collapsed composition can play inside another.",
+  "One canvas holds loose cards and compositions (assets). At most one composition shows its tracks. Level workspace means all are collapsed. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
+  "Adding a canvas card creates an instance with local controls. Its canvasSource is the original, which stays in place. Remove takes an instance out of the composition. Move to canvas keeps an item with no other copy.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
   "Versions share the edit and sound with local crops and graphic placement. A recut is independent. Use existing footage, photos, music and sounds. Users can import images. New spoken takes are possible. No live picture, footage or music generation.",
 ].join(" ");
 
 export const navigation = [
   "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
-  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing at the cursor pauses the mic. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
+  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing pauses the mic. Click to add or deselect cards while writing. Drawings can accompany a selection. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
 ].join(" ");
 

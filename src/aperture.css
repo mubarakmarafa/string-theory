@@ -293,7 +293,6 @@ main {
   .tool-row
   :is(
     .drawing-tools button[aria-pressed="true"],
-    .voice.recording,
     .call-button[aria-pressed="true"],
     .setting-trigger > button[aria-expanded="true"]
   ) {
@@ -305,10 +304,18 @@ main {
   .tool-row
   :is(
     .drawing-tools button[aria-pressed="true"],
-    .voice.recording,
     .call-button[aria-pressed="true"]
   ):hover {
   background: #ffffff38;
+}
+/* Only the active audio capture gets red, never a pending permission or a call. */
+.dock .tool-row .voice.recording {
+  color: #ff7470;
+  background: #ff45452b;
+  box-shadow: inset 0 0 0 1px #ff777747;
+}
+.dock .tool-row .voice.recording:not(:disabled):hover {
+  background: #ff454540;
 }
 .dock .ingredient-chip,
 .dock .history-reference {

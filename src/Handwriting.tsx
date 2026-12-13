@@ -115,7 +115,10 @@ function Ink({
       start,
       selection?.end,
     );
-    if (!moves.length) return;
+    const end =
+      moves.at(-1)?.path.at(-1) ??
+      (selection && text ? caret(line, selection.end) : undefined);
+    if (!end) return;
 
     // The static drawing never needs to be re-painted per frame. Only
     // the active stroke, nib and short length of trailing string move.
@@ -129,6 +132,14 @@ function Ink({
     };
     for (const m of moves) show(m.index, false);
     const now = performance.now();
+    // A pause between words shouldn't send the strand back across the
+    // board. Let it rest at the last letter until the hand moves on.
+    const rest = reply ? 0 : 350;
+    let travel = 0;
+    function lift(e: globalThis.PointerEvent) {
+      travel += Math.hypot(e.movementX, e.movementY);
+      if (travel > 7) finish();
+    }
     let frame = 0,
       index = 0,
       position: Point | undefined;
@@ -148,9 +159,10 @@ function Ink({
       nib.setAttribute("r", "0");
       if (pen.current === position) pen.current = null;
       reduced.removeEventListener("change", finish);
+      window.removeEventListener("pointermove", lift, true);
       window.removeEventListener("pointerdown", finish, { capture: true });
     }
-    function draw(time: number) {
+    const draw = (time: number) => {
       const elapsed = Math.max(0, time - now);
       const at = Math.min(1, elapsed / duration) * length;
       while (index < moves.length && moves[index].end <= at)
@@ -159,9 +171,10 @@ function Ink({
       if (!current) {
         wet.removeAttribute("d");
         thread.removeAttribute("d");
-        const release = (elapsed - duration) / (reply ? 115 : 175);
+        const release =
+          Math.max(0, elapsed - duration - rest) / (reply ? 115 : 160);
         if (release >= 1) return finish();
-        follow(moves.at(-1)!.path.at(-1)!, 1.9 * (1 - release));
+        follow(end, 1.9 * (1 - release));
       } else {
         const points = trace(current, at);
         const p = points.at(-1)!;
@@ -172,8 +185,9 @@ function Ink({
         follow(p, down ? 2.1 : 1.7);
       }
       frame = requestAnimationFrame(draw);
-    }
+    };
     reduced.addEventListener("change", finish);
+    if (!reply) window.addEventListener("pointermove", lift, true);
     window.addEventListener("pointerdown", finish, true);
     draw(now);
     return finish;
@@ -304,7 +318,9 @@ export function Handwriting({
     const main = root.current!.closest("main")!;
     const sheet = main.querySelector<HTMLElement>(".surface")!;
     const tools = Array.from(
-      main.querySelectorAll(".dock, .zoom, .recall, .help, .history-reference"),
+      main.querySelectorAll(
+        ".dock:not(.done), .dock.done .shelf-body, .zoom, .recall, .help, .history-reference",
+      ),
     );
     const resize = () => {
       const rect = sheet.getBoundingClientRect();

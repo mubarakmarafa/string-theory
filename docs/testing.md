@@ -32,6 +32,26 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Two shots and a destination
+
+The [journal](journal/README.md#put-them-in-here) follows the same two clips through three edits. For a repeatable pass I use prepared input and the real editing tools. These checks don’t need live keys.
+
+```sh
+node tests/assembly.mjs
+node tests/written-pointing.mjs
+BROWSER=webkit node tests/written-pointing.mjs
+node tests/written-reflow.mjs
+```
+
+| Gesture | What would count as a miss |
+| --- | --- |
+| [Point at two shots and a folded card](../tests/assembly.mjs) | A third shot, a new composition, swapped pictures or a change to the film already open. Play across 2.25 seconds, undo in the log, redo and open the two-shot timeline. |
+| [Click and draw halfway through a sentence](../tests/written-pointing.mjs) | The pad loses focus, a hover changes the selection, the arrow replaces the group or the reply covers the result. Repeat with a pause before the first letter. |
+| [Build out an open film](../tests/written-reflow.mjs) | A read, cue or graphic loses its timing or source. Try 1440 × 900, 1280 × 800 and 1152 × 720. Undo just the graphic. |
+| [Dismiss the summary immediately](../tests/canvas-video.mjs) | A joined clip stays off screen, can’t be played or won’t move during playback. |
+
+The [assembly checks](../tests/assembly.test.mjs) also cover an existing sequence, a linked size and a circular reference. The [instance checks](../tests/instances.test.mjs) remove a source while its edit is folded and reuse the old ID. The next removal must preserve the only remaining take. The [camera checks](../tests/result-view.test.mjs) vary sheet size, zoom, drawers and the position of the reply.
+
 ## Follow the loose end
 
 For the [recorded drawer gesture](journal/README.md#can-i-point-at-an-edit), run `node tests/drawer-strand.mjs`. Repeat with `BROWSER=webkit MOTION=reduce`. A scripted reply gives both browsers the same quote and thumbnail. The check reads the rendered pixels and captures the next request before it leaves the browser. In a separate pass, pull the string directly onto a library item and press **Esc**. No request should go out.
@@ -56,6 +76,9 @@ I repeated these directions on the [single surface](journal/README.md#one-surfac
 
 | Direction | Result to check |
 | --- | --- |
+| Leave **Ten more minutes** open. Create an empty **New clip**. Point at **Play it back**, **After dark** and **New clip** while saying “Use this one, then this one. Put them in here.” | The folded card plays the hands, then the window. It lasts 5.5 seconds. Both source cards remain. |
+| Start fresh, open the empty **New clip**, then select **After dark** and Shift-click **Play it back**. Type “i want you to take these clips and put them in here”. | The opposite order now plays. Select the first placement and choose **Remove**. The original window shot stays on the board. |
+| Select **After dark** and type “Use this”. Click **Play it back**. Type “and this one”. Draw an arrow from it to **The second laugh** and finish with “Add them here.” | The portrait cut goes from 6 to 11.5 seconds. The wide film stays at 13 seconds. The agent writes on the pad. |
 | Circle **Mina listens** and type “Set the warmth here to 15.” | Only that shot changes. The pad answers in writing. |
 | Point at its thumbnail in **Convo log** and type “Same shot. Try minus 5 instead.” | The first shot reaches −5 with no fresh mark on the film. **Undo edit** brings back 15. |
 | Point at **Stay for dinner** in **Assets** and ask for a separate reference. | A folded version appears beside the current edit. **Ten more minutes** stays expanded. |

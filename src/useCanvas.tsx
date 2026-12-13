@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouse,
 } from "react";
 import { align, type Guide, type Rect } from "./align";
+import { resultView } from "./resultView";
 import type { Point, SectionKind } from "./model";
 import "./canvas.css";
 
@@ -17,6 +18,7 @@ export type Camera = Point & { zoom: number };
 type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
+  result?: { key: string; targets: Rect[] };
   commit: (next: Layout, ids: string[], at: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
@@ -155,6 +157,7 @@ function measure(pane: HTMLElement, camera: Camera, framing = false) {
 
 export function useCanvas({
   layout,
+  result,
   commit,
   enabled,
   select,
@@ -177,6 +180,7 @@ export function useCanvas({
   );
   const prior = useRef(page);
   const manual = useRef(false);
+  const glideFrame = useRef(0);
   const drawer = useRef(sidebar);
   const beforeDrawer = useRef<Camera | null>(null);
   const tap = useEffectEvent(() => onSpaceTap?.());
@@ -188,7 +192,11 @@ export function useCanvas({
     y: center.y + view.y,
     zoom: view.zoom,
   };
+  function stopGlide() {
+    cancelAnimationFrame(glideFrame.current);
+  }
   function steer() {
+    stopGlide();
     manual.current = true;
     beforeDrawer.current = null;
   }
@@ -199,6 +207,7 @@ export function useCanvas({
   function fit() {
     const pane = surface.current;
     if (!pane) return;
+    stopGlide();
     manual.current = false;
     beforeDrawer.current = null;
     const { screen, cards, sections } = measure(pane, camera, true);
@@ -326,6 +335,47 @@ export function useCanvas({
     }
     fit();
   }, [page, center.x, center.y]);
+
+  // Follow the transaction, not the lifetime of its receipt. A quick
+  // dismissal should still bring a new card on screen. A gesture, Undo
+  // or a new plan takes the camera back immediately.
+  useLayoutEffect(() => {
+    const pane = surface.current;
+    if (!pane || !result?.targets.length || !center.x) return;
+    const subject = bounds(result.targets);
+    const main = pane.closest("main")!;
+    const summary = main.querySelector(".dock.done .shelf-body");
+    if (!summary) return;
+    const receipt = summary.getBoundingClientRect();
+    glideFrame.current = requestAnimationFrame(() => {
+      const goal = resultView(
+        view,
+        center,
+        subject,
+        pane.getBoundingClientRect(),
+        receipt,
+        main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
+      );
+      if (goal === view) return;
+      steer();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        return setView(goal);
+      const start = performance.now();
+      function glide(now: number) {
+        const t = Math.max(0, (now - start) / 380);
+        if (t >= 1) return setView(goal);
+        const ease = t * t * (3 - 2 * t);
+        setView({
+          x: view.x + (goal.x - view.x) * ease,
+          y: view.y + (goal.y - view.y) * ease,
+          zoom: view.zoom + (goal.zoom - view.zoom) * ease,
+        });
+        glideFrame.current = requestAnimationFrame(glide);
+      }
+      glideFrame.current = requestAnimationFrame(glide);
+    });
+    return stopGlide;
+  }, [page, center.x, center.y, result?.key]);
 
   useEffect(() => {
     if (!enabled) {
@@ -494,6 +544,7 @@ export function useCanvas({
   function begin(e: ReactPointer<HTMLElement>) {
     if (!enabled || gesture.current || (e.button !== 0 && e.button !== 1))
       return;
+    stopGlide();
     blockClick.current = false;
     const target = e.target as Element;
     if (target.closest(".popover")) return;

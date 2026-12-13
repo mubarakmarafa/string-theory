@@ -270,8 +270,17 @@ function context(
     if (!id || !/^[a-z][a-z0-9_-]{0,47}$/i.test(id)) return;
     const i = targets.findIndex((target) => target.id === id);
     if (i >= 0) {
-      const { roles } = targets[i];
+      const { roles, kind, pictures } = targets[i];
       if (!roles.includes(role)) roles.push(role);
+      // The empty card I pointed to now has a first frame. Keep existing
+      // previews intact for later comparisons with the same composition.
+      const filled =
+        role === "changed" &&
+        kind === "asset" &&
+        !pictures?.length &&
+        result.get(id);
+      if (filled && "ref" in filled && validPicture(filled.cover))
+        targets[i].pictures = [picture(filled.cover)];
       return i;
     }
     // Keep a paused cue and a newly created result, even for Select All.

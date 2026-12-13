@@ -520,6 +520,8 @@ export function shotSound(input, { target, line, sourceMuted }) {
       " on " +
       shot.name +
       "." +
-      (aside ? " The voice is still set aside." : ""),
+      (aside
+        ? " The voiceover is on the canvas and won’t play in the composition."
+        : ""),
   };
 }

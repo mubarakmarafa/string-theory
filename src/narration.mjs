@@ -42,7 +42,7 @@ export function placeRead(board, target, first, through = null, delay = null) {
     return ask(
       "Another read starts on " +
         at.get(nextRead.id).name +
-        ". Move it or set it aside first.",
+        ". Move that line to a different shot or remove it from Voiceover first.",
     );
   const uses = voiceWindows(board, cues).filter((v) => v.line === target);
   if (uses.length > 1 && !uses.every((v) => v.index >= from && v.index <= end))
