@@ -1,4 +1,4 @@
-import { cutTiming, shotDuration, program } from "./timing.mjs";
+import { cutTiming, shotDuration, program, voiceWindows } from "./timing.mjs";
 
 // Descriptions travel with the prepared footage when two slots trade places.
 export const footage = [
@@ -116,6 +116,7 @@ export function frameAt(board, playhead) {
 // and relationships. Keep the sampled programs out of the model's input.
 export function readBoard(board, layout = {}, world = layout, focus = []) {
   const { duration, cues } = program(board);
+  const windows = voiceWindows(board, cues);
   const at = new Map(
     cues.map((c, i) => [c.id, { position: i + 1, cue: [c.start, c.end] }]),
   );
@@ -212,6 +213,15 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       text: line.text,
       voice: ["Mara", "Leo"][line.voice],
       usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
+      ...(board.sections && {
+        readWindows: windows
+          .filter((w) => w.line === line.id)
+          .map((w) => ({
+            startsOn: w.id,
+            finishBy: cues[w.stop].id,
+            availableSeconds: seconds(w.end - w.start),
+          })),
+      }),
     })),
   };
 }

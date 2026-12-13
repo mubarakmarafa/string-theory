@@ -107,3 +107,78 @@ test("a deliberate stop stays on its picture and never crosses a new entry", () 
   back.board.shots[1].line = "line1";
   assert.equal(voiceWindows(back.board)[0].end, 2);
 });
+
+import { placeRead } from "../src/narration.mjs";
+import { readBoard } from "../src/grounding.mjs";
+import { runPlan } from "../server/runtime.mjs";
+import { perform } from "../server/agent.mjs";
+
+test("moving one continuous read is reversible and can't overwrite a different read", () => {
+  const { board } = shortCut();
+  const placed = placeRead(board, "line1", "shot2", "shot3");
+  assert.equal(board.shots[0].line, "line1");
+  assert.deepEqual(
+    placed.board.shots.map((s) => s.line),
+    ["", "line1", ""],
+  );
+  assert.deepEqual(readBoard(placed.board).lines[0].readWindows, [
+    { startsOn: "shot2", finishBy: "shot3", availableSeconds: 4 },
+  ]);
+  board.lines.push({ ...initial.lines[1] });
+  board.shots[1].line = "line2";
+  board.sections[1].items.push("line2");
+  assert.ok(placeRead(board, "line1", "shot1", "shot3").review);
+  assert.equal(voiceWindows(board)[0].end, 2);
+  assert.ok(placeRead(board, "line1", "shot3", "shot1").review);
+});
+test("an explicit continuous instruction can replace repeated starts on just the same recording", () => {
+  const { board } = shortCut();
+  board.shots[2].line = "line1";
+  assert.ok(placeRead(board, "line1", "shot1", "shot2").review);
+  const placed = placeRead(board, "line1", "shot1", "shot3");
+  assert.deepEqual(
+    placed.board.shots.map((s) => s.line),
+    ["line1", "", ""],
+  );
+  assert.equal(voiceWindows(placed.board).length, 1);
+});
+test("a cut or line outside the selected group stays unchanged if any timing instruction misses", async () => {
+  const { board } = shortCut();
+  const input = {
+    board,
+    marks: [{ kind: "group", through: ["shot1", "shot2", "line1"] }],
+    speech: [{ text: "Play it over these two." }],
+  };
+  const resize = {
+    name: "trim_shot",
+    args: { target: "shot2", duration: 1.5 },
+  };
+  const across = (through) => ({
+    name: "place_read",
+    args: { target: "line1", first: "shot1", through },
+  });
+  const apply = (...calls) => runPlan(input, calls, perform);
+  const result = await apply(resize, across("shot2"));
+  assert.equal(voiceWindows(result.board)[0].end, 3.5);
+  const rejected = await apply(resize, across("shot3"));
+  assert.equal(rejected.review, true);
+  assert.deepEqual(rejected.board, board);
+  for (const bad of [0, 9, NaN]) {
+    const attempt = await apply({
+      ...resize,
+      args: { ...resize.args, duration: bad },
+    });
+    assert.equal(attempt.review, true);
+  }
+});
+test("copying a clip across boards never carries an end marker into a new ID space", () => {
+  const pages = starter();
+  pages.a1.board.shots[0].voiceEnd = "shot3";
+  const result = author(
+    pages,
+    "home",
+    { type: "reuse", ids: ["a1_shot1"], include: false },
+    contents(pages, "home"),
+  );
+  assert.equal(result.page.board.shots[0].voiceEnd, undefined);
+});

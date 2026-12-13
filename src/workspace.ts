@@ -401,6 +401,7 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
       ...shot,
       id,
       line: "",
+      voiceEnd: undefined,
       duration: shotDuration(source, from),
       hidden,
     });
@@ -417,6 +418,7 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
       first: copyShot(cut.first, true),
       second: copyShot(cut.second, true),
       line: "",
+      voiceEnd: undefined,
     });
     return id;
   }
@@ -476,6 +478,7 @@ function compose(
       id,
       duration: part.duration,
       line,
+      voiceEnd: undefined,
       hidden: false,
       sourceMuted: part.sourceMuted ?? shot.sourceMuted,
     });
@@ -582,8 +585,13 @@ export function removeCards(current: Page, ids: string[]) {
   b.shots = b.shots
     .filter((s) => required.has(s.id) || (!s.hidden && keep(s)))
     .map((s) => (keep(s) ? s : { ...s, hidden: true }));
-  for (const s of [...b.shots, ...b.cuts])
-    if (s.line && ids.includes(s.line)) s.line = "";
+  for (const s of [...b.shots, ...b.cuts]) {
+    if (s.line && ids.includes(s.line)) {
+      s.line = "";
+      delete s.voiceEnd;
+    }
+    if (s.voiceEnd && ids.includes(s.voiceEnd)) s.voiceEnd = s.id;
+  }
   b.lines = b.lines.filter(keep);
   b.notes = b.notes?.filter(keep);
   b.music = b.music?.filter(keep);

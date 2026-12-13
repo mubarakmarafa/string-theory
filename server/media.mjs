@@ -1,4 +1,5 @@
-import { editable } from "./scope.mjs";
+import { placeRead, minimumDuration } from "../src/narration.mjs";
+import { editable, selectedIds } from "./scope.mjs";
 import { cutTiming } from "../src/timing.mjs";
 
 const field = (minimum, maximum, description) => ({
@@ -246,5 +247,68 @@ export function editCut(input, args, created) {
     },
     changed: [id],
     report: asset.name + " · " + summary + ".",
+  };
+}
+
+export const narrationTool = mediaTool(
+  "place_read",
+  "Place an existing voice line once over one or more pictures in Shots. This moves the line's start. Respect other voices.",
+  {
+    first: {
+      type: "string",
+      description: "First shot or cut ID to speak over.",
+    },
+    through: {
+      type: ["string", "null"],
+      description:
+        "Last picture ID the voice can run through. Null for any available time until the next read.",
+    },
+  },
+  "line",
+);
+export function timeVoice(input, args) {
+  const { target, first, through } = args;
+  const ids = selectedIds(input.marks);
+  const pictures = ids?.filter((id) => /^(shot|cut)/.test(id));
+  if (
+    input.inspector
+      ? input.inspector !== target
+      : ids &&
+        ((!ids.includes(target) && !editable(input, target)) ||
+          (pictures.length &&
+            (!pictures.includes(first) ||
+              (through && !pictures.includes(through)))))
+  )
+    return ask("Select the read and the pictures it should cover.");
+  return placeRead(input.board, target, first, through);
+}
+export const trimShotTool = mediaTool(
+  "trim_shot",
+  "Set the duration of one existing picture. The change shortens or extends the end, keeping the original start.",
+  { duration: { type: "number", minimum: 0.25, maximum: 8 } },
+  "shot",
+);
+export function trimShot(input, { target, duration }) {
+  const { board } = input;
+  const shot = board.shots.find((s) => s.id === target && !s.hidden);
+  if (
+    !shot ||
+    !editable(input, target) ||
+    !Number.isFinite(duration) ||
+    duration < 0.25 ||
+    duration > 8
+  )
+    return ask("Choose a shot and a length between 0.25 and 8 seconds.");
+  if (duration < minimumDuration(board, target))
+    return ask(
+      "A joined clip uses more of this shot. Shorten that clip first.",
+    );
+  return {
+    board: {
+      ...board,
+      shots: board.shots.map((s) => (s === shot ? { ...s, duration } : s)),
+    },
+    changed: [target],
+    report: shot.name + " now lasts " + duration + "s.",
   };
 }

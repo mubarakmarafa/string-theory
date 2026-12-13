@@ -297,15 +297,21 @@ function pair(board: Board, edited: SectionKind, inserted: string[]) {
       if (!slot) continue;
       const old = slot.line;
       const previous = slots.find((s) => s.line === id);
-      if (previous && previous !== slot) previous.line = old ?? "";
+      if (previous && previous !== slot) {
+        previous.line = old ?? "";
+        delete previous.voiceEnd;
+      }
+      if (slot.line !== id) delete slot.voiceEnd;
       slot.line = id;
     }
   }
   const available = lines.filter((id) => !slots.some((s) => s.line === id));
   for (const s of slots) {
     if (s.line && lines.includes(s.line)) continue;
-    if (available.length && (edited === "voice" || inserted.includes(s.id)))
+    if (available.length && (edited === "voice" || inserted.includes(s.id))) {
       s.line = available.shift()!;
+      delete s.voiceEnd;
+    }
   }
 }
 
@@ -440,7 +446,9 @@ export function enroll(page: Page, ids: string[], include: boolean): Page {
         index = slots.findIndex((s) => !s.line || !row?.items.includes(s.line));
       if (index >= 0) {
         next = copyPage(next);
-        voiceSlots(next.board)[index].line = id;
+        const picture = voiceSlots(next.board)[index];
+        if (picture.line !== id) delete picture.voiceEnd;
+        picture.line = id;
         bringBack(next, id, index);
         reflow(next);
         continue;

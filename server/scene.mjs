@@ -59,8 +59,10 @@ export function validScene(input) {
 
   const pictures = new Set(shots.map((s) => s.id));
   const voices = new Set(lines.map((l) => l.id));
-  const hasLine = ({ line }) =>
-    line === undefined || line === "" || voices.has(line);
+  const stops = new Set([...pictures, ...cuts.map((c) => c.id)]);
+  const hasLine = ({ line, voiceEnd }) =>
+    (line === undefined || line === "" || voices.has(line)) &&
+    (voiceEnd === undefined || (line && stops.has(voiceEnd)));
   if (
     !shots.every(
       (s) =>
