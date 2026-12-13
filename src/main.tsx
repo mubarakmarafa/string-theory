@@ -328,7 +328,9 @@ function Studio() {
         ".composition-card:focus-visible",
       )?.dataset.id;
       const dest = focused ?? chosen?.id;
-      if (dest) inspect(dest);
+      // A tap has already ruled out a drag. The hand cursor is still
+      // visible on key-up, so the general busy guard would eat this tap.
+      if (dest) openCard(dest);
       else if (!board.workspace && sequence.duration) player.play("board");
     },
   });
@@ -588,7 +590,9 @@ function Studio() {
       canvas.clearSelection();
   }, [board]);
   function inspect(id: string) {
-    if (!idle || canvas.busy || !id) return;
+    if (idle && !canvas.busy && id) openCard(id);
+  }
+  function openCard(id: string) {
     player.stop();
     select("");
     canvas.boardProps.canvas.pick(id);

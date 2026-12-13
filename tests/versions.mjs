@@ -101,7 +101,9 @@ try {
   await card("asset3").waitFor();
   await p.waitForTimeout(900);
   await snap("formats");
-  await card("asset2").dblclick();
+  await card("asset2").click();
+  await p.keyboard.press("Space");
+  await dialog.waitFor();
   await btn("Frame The coast", dialog).click();
   await btn("Reset", dialog).click();
   await submit("Cancel");
