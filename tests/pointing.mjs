@@ -199,6 +199,15 @@ try {
   });
   assert.equal(Number(await frame.getAttribute("data-seconds")), frozen);
 
+  const cutBox = await page.locator('[data-card="cut1"]').boundingBox();
+  const reelBox = await page
+    .locator('.reel[data-expanded="true"]')
+    .boundingBox();
+  assert.ok(
+    cutBox.y + cutBox.height < reelBox.y,
+    "The film header stays clear",
+  );
+
   // Undo the playback mark, then point elsewhere. A held slash should submit
   // exactly once, on release, and the old playhead must stay out of the plan.
   studio.answer = review;
