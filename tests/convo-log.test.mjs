@@ -1,5 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { workingDay } from "../src/campaign.ts";
+import { editLedger } from "../src/editLedger.ts";
+import { visibleCards } from "../src/grounding.mjs";
+import { enroll } from "../src/sections.ts";
+import {
+  expanded,
+  initialSurface,
+  saveSurface,
+  showComposition,
+} from "../src/surface.ts";
+import { applyEdit } from "../src/workspace.ts";
 import { mixMusic, trimShot } from "../server/media.mjs";
 import { validHistory, referencedPlan } from "../server/history.mjs";
 import {
@@ -228,4 +239,159 @@ test("summaries protect private source names, code, media links and documents", 
     "Created See [link]",
     "Adjusted color on Outro",
   ]);
+});
+
+// Use the same projected cards and transaction keys as a mounted workspace.
+function project() {
+  const log = createHistoryLog({ singleSurface: true });
+  const ledger = editLedger(initialSurface(workingDay()));
+  const page = () => ledger.pages.home;
+  const board = () => page().board;
+  const scope = () => expanded(page())?.ref ?? "home";
+  function observe(reversal) {
+    if (reversal) log.setUndone(reversal.key, reversal.undone);
+    log.observe(scope(), board());
+  }
+  function open(id) {
+    ledger.view(showComposition(ledger.pages, id));
+    observe();
+  }
+  function save(next) {
+    const transaction = ledger.record(saveSurface(ledger.pages, next));
+    observe();
+    return transaction;
+  }
+  function ids(entry) {
+    const payload = historyPayload(
+      log.entries,
+      { entry, part: "target", target: 0 },
+      scope(),
+    );
+    assert.ok(
+      validHistory(payload, new Set(visibleCards(board()).map((c) => c.id))),
+    );
+    return payload.targets.map((t) => t.id);
+  }
+  return { log, ledger, page, board, scope, open, save, ids, observe };
+}
+
+test("folds retain loose references, isolate member slots and follow a renumbered shot", () => {
+  const { log, scope, board, open, ids } = project();
+  const entry = log.record(scope(), board(), {
+    selected: ["shot1", "shot3", "shot5", "note1", "asset1"],
+  });
+  const outside = [undefined, undefined, "shot5", "note1", "asset1"];
+  open();
+  assert.deepEqual(ids(entry), outside);
+  open("asset2");
+  // Both cuts have a shot1. The vertical's spare shot3 also takes the
+  // original ID of the film's third member when that composition reopens.
+  assert.deepEqual(ids(entry), outside);
+  open("asset1");
+  const third = board().sections.find((s) => s.kind === "shots").items[2];
+  assert.notEqual(third, "shot3");
+  assert.deepEqual(ids(entry), ["shot1", third, "shot5", "note1", "asset1"]);
+  assert.equal(log.entries[0].page, "film");
+});
+
+test("replacing loose work while folded cannot revive a reference in a reopened cut", () => {
+  const { log, ledger, page, scope, board, open, ids, save, observe } =
+    project();
+  const entry = log.record(scope(), board(), { selected: ["shot5", "note1"] });
+  open();
+  const original = board();
+  const removed = {
+    ...original,
+    shots: original.shots.filter((s) => s.id !== "shot5"),
+    notes: original.notes.filter((n) => n.id !== "note1"),
+  };
+  save({ ...page(), board: removed });
+  save({ ...page(), board: structuredClone(original) });
+  open("asset1");
+  assert.deepEqual(ids(entry), [undefined, undefined]);
+  observe(ledger.undo());
+  observe(ledger.undo());
+  assert.deepEqual(ids(entry), ["shot5", "note1"]);
+});
+
+test("an old reference follows a loose clip into and back out of another edit", () => {
+  const { log, page, scope, board, open, ids, save } = project();
+  const entry = log.record(scope(), board(), { selected: ["shot5"] });
+  open("asset2");
+  save(enroll(page(), ["shot5"], true));
+  assert.deepEqual(ids(entry), ["shot5"]);
+  open("asset1");
+  assert.deepEqual(ids(entry), [undefined]);
+  open("asset2");
+  assert.deepEqual(ids(entry), ["shot5"]);
+  save(enroll(page(), ["shot5"], false));
+  open();
+  assert.deepEqual(ids(entry), ["shot5"]);
+});
+
+test("correcting the receipt then undoing a kept draft affects only its own exchange", () => {
+  const { log, ledger, scope, board, page, open, observe } = project();
+  function trim(duration, review) {
+    const before = board();
+    const { board: after, changed } = trimShot(
+      { board: before, marks: [] },
+      { target: "shot5", duration },
+    );
+    const input = {
+      board: before,
+      after,
+      changed,
+      selected: ["shot5"],
+      text: "Try a trim.",
+    };
+    const draft =
+      review && log.record(scope(), before, { ...input, status: "clarifying" });
+    const key = ledger.record(
+      saveSurface(ledger.pages, applyEdit(page(), after)),
+    );
+    const kept = { ...input, transaction: key };
+    if (draft) log.promote(draft, kept);
+    else log.record(scope(), before, kept);
+    observe();
+    return key;
+  }
+  const original = trim(1.5, false);
+  observe(ledger.revert(original));
+  const correction = trim(2, true);
+  const before = board();
+  const after = {
+    ...before,
+    notes: before.notes.map((n) =>
+      n.id === "note1" ? { ...n, text: "More room." } : n,
+    ),
+  };
+  const transaction = ledger.record(
+    saveSurface(ledger.pages, applyEdit(page(), after)),
+  );
+  log.record(scope(), before, { after, changed: ["note1"], transaction });
+  observe();
+  open();
+  open("asset1");
+  function check(status) {
+    assert.deepEqual(
+      log.entries.map((e) => e.status),
+      ["undone", status, "applied"],
+    );
+    assert.equal(
+      board().notes.find((n) => n.id === "note1").text,
+      "More room.",
+    );
+    assert.equal(
+      board().shots.find((s) => s.id === "shot5").duration,
+      status === "applied" ? 2 : 2.5,
+    );
+  }
+  check("applied");
+  assert.ok(ledger.available(correction));
+  observe(ledger.revert(correction));
+  check("undone");
+  observe(ledger.undo());
+  check("applied");
+  observe(ledger.redo());
+  check("undone");
 });

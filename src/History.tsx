@@ -50,7 +50,7 @@ export {
 } from "./historyLog";
 
 export function useHistory(page: string, board: Board) {
-  const [store] = useState(createHistoryLog);
+  const [store] = useState(() => createHistoryLog({ singleSurface: true }));
   const [entries, show] = useState(store.entries);
   const [pick, attach] = useState<HistoryPick>();
   useLayoutEffect(() => {
@@ -253,7 +253,10 @@ function Targets({
                 preciseTime(v.at / 1000) +
                 (v.words ? "  “" + v.words + "”" : ""),
             ),
-          missing && "No longer on this board",
+          missing &&
+            (entry.addressPage && entry.page !== entry.addressPage
+              ? "Outside the current edit"
+              : "No longer on this board"),
         ].filter(Boolean);
         return (
           <button
