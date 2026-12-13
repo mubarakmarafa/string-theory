@@ -39,57 +39,83 @@ const place = {
     ],
   },
 };
+const pad = page.locator(".handwriting-pad");
+const button = (name) => page.getByRole("button", { name, exact: true });
+const track = (id) =>
+  page.locator('.composition-tracks [data-id="' + id + '"]');
+const shots = page.locator(
+  '.composition-tracks [data-track-kind="shots"] [data-id]',
+);
+const url = new URL(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+url.searchParams.delete("workspace");
+
 async function direct(text, x, y) {
   await page.mouse.move(x, y);
-  await key("s");
+  await key("/");
   await page.locator(".paper.plan").waitFor();
   await page.keyboard.type(text, { delay: 4 });
   assert.equal(await page.getByLabel("Write on the board").inputValue(), text);
+  await pad.waitFor();
+  const request = await pad.boundingBox();
   await key("Enter");
-  await page.locator(".paper").waitFor({ state: "detached" });
-}
-async function check(count) {
-  const { covered, outside, notes, sections } = await page.evaluate(() => {
-    const boxes = (s) =>
-      Array.from(document.querySelectorAll(s), (el) =>
-        el.getBoundingClientRect(),
-      );
-    const [pane] = boxes(".surface"),
-      sections = boxes(".surface [data-section]");
-    const notes = boxes(".handwriting-note"),
-      cards = boxes(".surface [data-card], .surface .row-label");
-    const inside = (r) =>
-      r.left >= pane.left - 1 &&
-      r.right <= pane.right + 1 &&
-      r.top >= pane.top - 1 &&
-      r.bottom <= pane.bottom + 1;
-    const covered = [];
-    notes.forEach((n, i) => {
-      for (const other of [...cards, ...notes.slice(0, i)]) {
-        if (
-          n.left < other.right &&
-          n.right > other.left &&
-          n.top < other.bottom &&
-          n.bottom > other.top
-        )
-          covered.push([n.toJSON(), other.toJSON()]);
-      }
-    });
+  await page.locator(".paper.done").waitFor();
+  await pad.locator('[data-writer="agent"]').waitFor();
+  // The result panel grows from the toolbar. Wait for the real layout to
+  // settle before measuring, including any ResizeObserver corrections.
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .querySelector(".dock")
+        .getAnimations()
+        .filter((a) => a.effect.getTiming().iterations === 1)
+        .map((a) => a.finished),
+    );
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+  });
+  assert.equal(await pad.count(), 1);
+  const { sheet, user, reply, pane, tools } = await page.evaluate(() => {
+    const box = (s) =>
+      document.querySelector(s).getBoundingClientRect().toJSON();
     return {
-      covered,
-      outside: [...sections, ...notes]
-        .filter((r) => !inside(r))
-        .map((r) => r.toJSON()),
-      notes: notes.length,
-      sections: sections.length,
+      sheet: box(".handwriting-pad"),
+      user: box('[data-writer="user"]'),
+      reply: box('[data-writer="agent"]'),
+      pane: box(".surface"),
+      tools: box(".dock"),
     };
   });
-  assert.equal(notes, 2 * count);
-  assert.equal(sections, count === 3 ? 4 : 3);
-  assert.deepEqual(covered, []);
-  assert.deepEqual(outside, []);
+  const inside = (r, into) =>
+    r.left >= into.left - 1 &&
+    r.right <= into.right + 1 &&
+    r.top >= into.top - 1 &&
+    r.bottom <= into.bottom + 1;
+  assert.ok(inside(sheet, pane));
+  assert.ok(inside(user, sheet) && inside(reply, sheet));
+  assert.ok(user.bottom < reply.top);
+  assert.ok(Math.abs(sheet.x - request.x) < 2);
+  assert.ok(
+    sheet.bottom <= tools.top ||
+      sheet.right <= tools.left ||
+      sheet.left >= tools.right,
+  );
+  await button("Back to tools").click();
+  await pad.waitFor({ state: "detached" });
+  await page.locator(".paper").waitFor({ state: "detached" });
 }
+
 try {
+  // Denying the mic must leave the pad available, without starting a call.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: async () => {
+          throw new DOMException("Unavailable", "NotAllowedError");
+        },
+      },
+    });
+  });
   await page.route("**/api/studio", (r) => {
     const input = r.request().postDataJSON();
     if (input.action === "status")
@@ -120,24 +146,25 @@ try {
   ]) {
     turn = 0;
     await page.setViewportSize({ width, height });
-    await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+    await page.goto(url.href);
     await workspaceReady(page);
-    await card("asset1").dblclick();
-    await page.locator("[data-section=shots]").waitFor();
-    await page.waitForFunction(() => !document.documentElement.dataset.travel);
+    await track("shot1").waitFor();
+    assert.equal(await shots.count(), 4);
+    const pane = await page.locator(".surface").boundingBox();
     await direct(
       "Finish with the loose shots in order. Sunday on the hug, Every day on Play it back, This bit 3.47s into Kitchen light.",
-      Math.round(0.17 * width),
-      Math.round(0.81 * height),
+      Math.round(pane.x + 14),
+      Math.round(pane.y + pane.height / 2),
     );
-    await check(1);
+    assert.equal(await shots.count(), 9);
+    for (const id of ["line3", "line4", "line5"]) await track(id).waitFor();
     await card("music4").click();
     await direct(
       "Bring this back at 21.2s, 48%",
       Math.round(0.65 * width),
       Math.round(0.54 * height),
     );
-    await check(2);
+    await track("music4").waitFor();
     await card("graphic1").click();
     await card("shot9").click({ modifiers: ["Shift"] });
     await direct(
@@ -145,14 +172,27 @@ try {
       Math.round(0.65 * width),
       Math.round(0.77 * height),
     );
-    await check(3);
+    await track("graphic1").waitFor();
+    await page.locator("#history-toggle").click();
+    const edits = page.locator(".history-entry");
+    await edits.nth(2).waitFor();
+    assert.equal(await edits.count(), 3);
+    for (const edit of await edits.all()) {
+      assert.ok((await edit.locator(".history-action").count()) > 0);
+    }
+    await edits.last().getByRole("button", { name: "Undo this edit" }).click();
+    await track("graphic1").waitFor({ state: "detached" });
+    assert.ok(await card("graphic1").isVisible());
+    assert.match(await edits.last().innerText(), /Undone/i);
+    assert.equal(await shots.count(), 9);
+    assert.ok(await track("music4").isVisible());
     assert.equal(turn, 3);
     assert.deepEqual(issues, []);
     console.log(
       width,
       "×",
       height,
-      "kept all sections, three exchanges and nine pictures clear.",
+      "kept the pad clear of controls, logged three edits and undid only the graphic.",
     );
   }
 } catch (e) {

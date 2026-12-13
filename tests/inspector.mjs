@@ -205,6 +205,7 @@ try {
     1,
     (await page.locator(".hint,.toast").allTextContents()).join(" "),
   );
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
   await page.locator(".paper").waitFor({ state: "hidden" });
   await snap("joined");
   await card("cut1").click();
