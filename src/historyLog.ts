@@ -369,12 +369,43 @@ export function createHistoryLog() {
   const pages = new Map<string, Identities>();
   const known = new WeakMap<Card, Identity>();
 
+  function locate(target: HistoryTarget, current: Identities) {
+    if (target.life) {
+      for (const [id, item] of current) {
+        if (item.life !== target.life) continue;
+        return id === target.id && !target.missing
+          ? target
+          : { ...target, id, missing: undefined };
+      }
+    }
+    return target.missing ? target : { ...target, missing: true as const };
+  }
+
   function observe(page: string, board: Board) {
     const prior = pages.get(page);
     const current: Identities = new Map();
+    // A picture swap trades the source of two slots but leaves the voice
+    // assignments in place. Follow only an unambiguous reciprocal trade.
+    // An insertion or deletion on its own must never revive a lost target.
+    const trades = board.shots.filter(
+      (s) =>
+        !s.hidden &&
+        prior?.has(s.id) &&
+        prior.get(s.id)!.source !== source(s, board),
+    );
     for (const card of visibleCards(board)) {
       const key = source(card, board);
-      const old = known.get(card) ?? prior?.get(card.id);
+      const oldSource = prior?.get(card.id)?.source;
+      const pair =
+        trades.length === 2 && "image" in card && key !== oldSource
+          ? trades.find(
+              (s) =>
+                s.id !== card.id &&
+                prior?.get(s.id)?.source === key &&
+                source(s, board) === oldSource,
+            )
+          : undefined;
+      const old = known.get(card) ?? prior?.get(pair?.id ?? card.id);
       const item = old?.source === key ? old : { source: key, life: Symbol() };
       current.set(card.id, item);
       known.set(card, item);
@@ -385,11 +416,9 @@ export function createHistoryLog() {
       if (entry.page !== page) return entry;
       let update = false;
       const targets = entry.targets.map((target) => {
-        const missing =
-          !target.life || current.get(target.id)?.life !== target.life;
-        if (!!target.missing === missing) return target;
-        update = true;
-        return { ...target, missing: missing ? (true as const) : undefined };
+        const next = locate(target, current);
+        if (next !== target) update = true;
+        return next;
       });
       if (!update) return entry;
       changed = true;
@@ -413,6 +442,7 @@ export function createHistoryLog() {
         ? observe(page, input.after)
         : before;
     const cards = context(input, input.board ?? board, before, current);
+    cards.targets = cards.targets.map((target) => locate(target, current));
     if (!words.lines.length && !cards.targets.length) {
       if (!entries.some((e) => e.page === page)) pages.delete(page);
       return;

@@ -63,7 +63,16 @@ import { slots } from "./budget.mjs";
 import { dialogue, rememberScene, exchange } from "./direction.mjs";
 import { frameAt, readBoard } from "./grounding.mjs";
 import "./style.css";
-import { CreateCard, Library, useLibraryDrawer } from "./Library";
+import { CreateCard, Library, useDrawers } from "./Library";
+import {
+  History,
+  HistoryButton,
+  HistoryReference,
+  useHistory,
+  historyPick,
+  type HistoryPick,
+  type HistoryCapture,
+} from "./History";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
@@ -273,7 +282,13 @@ function Studio({
   const source = siblings?.find((a) => !a.frame) ?? siblings?.[0];
   const layout = useMemo(() => positions(page), [page]);
   const sequence = useMemo(() => program(board), [board]);
-  const [library, showLibrary] = useLibraryDrawer();
+  const {
+    library,
+    history: historyOpen,
+    showLibrary,
+    showHistory,
+  } = useDrawers();
+  const log = useHistory(current, board);
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
   const [annotating, setAnnotating] = useState(false);
@@ -359,6 +374,7 @@ function Studio({
     created?: string;
     playhead?: Playhead;
     before: Scene;
+    reference?: HistoryPick;
   } | null>(null);
   const planning = phase === "plan",
     working = phase === "working",
@@ -395,7 +411,7 @@ function Studio({
   const canvas = useCanvas({
     layout,
     page: current,
-    sidebar: library,
+    sidebar: library || historyOpen,
     commit: (next, ids, at) => {
       const destination = findDrop(board, commonKind(ids), at);
       const result = place(page, ids, destination, next);
@@ -602,6 +618,7 @@ function Studio({
       });
     } else {
       let action: Direction;
+      let brief: HistoryCapture | undefined;
       if (creator.kind === "asset") {
         if (draft) {
           const now = Date.now();
@@ -625,8 +642,16 @@ function Studio({
           );
           const result = await response.json();
           signal.throwIfAborted();
-          if (result.authoring?.type !== "compose")
+          brief = {
+            text: [name, text].filter(Boolean).join(" · "),
+            source: "create",
+            typed: true,
+            reply: result.report,
+          };
+          if (result.authoring?.type !== "compose") {
+            log.record({ ...brief, status: "clarifying" });
             throw Error(result.report || "Try a shorter description.");
+          }
           action = {
             ...result.authoring,
             type: "compose",
@@ -652,7 +677,16 @@ function Studio({
           include: !!creator.include,
         };
       }
-      stage(author(pages, current, action, entries));
+      const result = author(pages, current, action, entries);
+      stage(result);
+      if (brief)
+        log.record({
+          ...brief,
+          after: result.page.board,
+          changed: result.changed,
+          created: result.created,
+          status: "applied",
+        });
     }
     setCreator(undefined);
   }
@@ -683,6 +717,7 @@ function Studio({
   }
   function resetBoard() {
     reset();
+    log.clear();
     canvas.clearSelection();
     const original =
       current === "a1"
@@ -790,6 +825,7 @@ function Studio({
   }
   useLayoutEffect(remeasure, [
     library,
+    historyOpen,
     canvas.camera.x,
     canvas.camera.y,
     zoom,
@@ -841,11 +877,13 @@ function Studio({
           marks: Mark[],
           prior: Speech[],
           at?: Playhead,
+          history?: typeof log.payload,
         ) =>
           dialogue(
             {
               ...view,
-              previous: lastTurn.current,
+              previous: history ? undefined : lastTurn.current,
+              history,
               frame: frameAt(board, at),
               gestures: marks.map(({ kind, from, to, through }) => ({
                 kind,
@@ -886,6 +924,7 @@ function Studio({
         markList.current,
         speech.current,
         playhead.current,
+        log.payload,
       ),
   );
   const stringKey = useStringKey(
@@ -975,6 +1014,7 @@ function Studio({
   }
   function reset() {
     stringKey.cancel();
+    log.attach(undefined);
     active.current++;
     setAnswer("");
     mic.cancel();
@@ -1067,6 +1107,7 @@ function Studio({
     if (last.before !== board) undo();
     start(undefined, false, keep && last.playhead?.id === player.preview);
     if (keep) {
+      log.attach(last.reference);
       setMarks(last.marks);
       markList.current = last.marks;
       playhead.current = last.playhead;
@@ -1074,6 +1115,21 @@ function Studio({
       speech.current = last.said;
     }
     saved.current = null;
+  }
+  function pickHistory(pick: HistoryPick) {
+    if (!idle && !planning) return;
+    if (idle) start(cursor.current ?? undefined);
+    log.attach(pick);
+  }
+  function takeReference(p: Point) {
+    if (!planning || !historyOpen) return false;
+    const excerpt = historyPick(document.elementFromPoint(p.x, p.y));
+    if (!excerpt) return false;
+    live.current = null;
+    setMarquee(undefined);
+    setFocus("");
+    pickHistory(excerpt);
+    return true;
   }
   function begin(p: Point, shift = false) {
     extending.current = shift;
@@ -1116,6 +1172,7 @@ function Studio({
   }
   function finish(p: Point, shift = false) {
     if (!live.current) return;
+    if (takeReference(p)) return;
     const gesture = live.current;
     if (gesture.kind === "marquee") {
       live.current = null;
@@ -1257,6 +1314,15 @@ function Studio({
       return notice("Point to a card or speak before pressing Enter.");
     const segments = speech.current;
     const submitted = markList.current;
+    if (log.payload && !segments.length)
+      return notice("Type or say what you’d like to do with that moment.");
+    const turn: HistoryCapture = {
+      board,
+      marks: submitted,
+      speech: segments,
+      playhead: playhead.current,
+      source: "board",
+    };
     const plan = submitted.map((m) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
@@ -1274,7 +1340,9 @@ function Studio({
     try {
       const res = await request("direct", {
         board,
-        previous: segments.length ? lastTurn.current : undefined,
+        previous:
+          segments.length && !log.payload ? lastTurn.current : undefined,
+        history: log.payload,
         outputs: segments.length
           ? outputContext(
               board,
@@ -1318,7 +1386,17 @@ function Studio({
       const focus = submitted.flatMap((m) =>
         m.kind === "link" ? [m.from, m.to] : m.through,
       );
+      function report(
+        status: HistoryCapture["status"],
+        after?: Scene,
+        changed?: string[],
+        created?: string,
+      ) {
+        log.record({ ...turn, reply, status, after, changed, created });
+        log.attach(undefined);
+      }
       if (result.answer) {
+        report("answered");
         reset();
         if (
           submitted.length === 1 &&
@@ -1331,6 +1409,7 @@ function Studio({
         return;
       }
       if (result.undo) {
+        report("undone");
         undo();
         reset();
         notice(reply);
@@ -1352,6 +1431,7 @@ function Studio({
         if (!workspace.addVersions(change.page))
           throw Error("Try another format.");
         staged.current = { board: parent, focus: change.created };
+        report("applied");
         back();
         notice(reply);
         player.playText(reply.slice(0, 160)).catch(() => {});
@@ -1389,7 +1469,14 @@ function Studio({
         result.changed.length ? result.changed : focus,
         result.review ? "clarifying" : "applied",
       );
+      report(
+        result.review ? "clarifying" : "applied",
+        result.board,
+        result.changed,
+        result.created,
+      );
       saved.current = {
+        reference: log.reference,
         marks: accepted,
         said: segments,
         label: reply,
@@ -1403,6 +1490,7 @@ function Studio({
       });
     } catch (e) {
       if (token === active.current) {
+        log.record({ ...turn, status: "failed" });
         setPhase("plan");
         setLabel("");
         notice((e as Error).message);
@@ -1460,7 +1548,8 @@ function Studio({
           e.preventDefault();
           player.stop();
         } else if (!hasSelection && !canvas.busy) {
-          if (library) showLibrary(false);
+          if (historyOpen) showHistory(false);
+          else if (library) showLibrary(false);
           else if (!board.workspace) back();
         }
         return;
@@ -1493,7 +1582,7 @@ function Studio({
         k === "a" &&
         idle &&
         !selected &&
-        !target.closest(".library")
+        !target.closest(".library,.history")
       ) {
         e.preventDefault();
         canvas.restoreSelection(
@@ -1560,6 +1649,11 @@ function Studio({
     function follow(e: PointerEvent) {
       const target = e.target as Element;
       if (!planning || target.closest(".paper")) return;
+      if (target.closest(".history")) {
+        pointer.current = point(e);
+        setFocus("");
+        return;
+      }
       // The opening and the library can sit over cards. Visiting a control
       // must not attach spoken words to the card underneath it.
       if (!drag.current) {
@@ -1584,6 +1678,7 @@ function Studio({
       if (!drag.current) return;
       drag.current = null;
       const p = point(e);
+      if (e.type === "pointerup" && takeReference(p)) return;
       if (
         planning &&
         e.type === "pointerup" &&
@@ -1737,7 +1832,9 @@ function Studio({
   const undoMark = () => removeMark(marks.at(-1));
   return (
     <main
-      className={library ? "library-open" : undefined}
+      className={[library && "library-open", historyOpen && "history-open"]
+        .filter(Boolean)
+        .join(" ")}
       style={tuningStyle(tune)}
       onDragEnd={() => setExternal(undefined)}
       onPlayCapture={player.preview ? player.stopReply : undefined}
@@ -1762,6 +1859,13 @@ function Studio({
           restore={resetBoard}
         />
         <span className="spacer" />
+        <HistoryButton
+          open={historyOpen}
+          toggle={() => {
+            select("");
+            showHistory(!historyOpen);
+          }}
+        />
         <button
           className="icon"
           aria-label="Undo"
@@ -1975,6 +2079,16 @@ function Studio({
             />
           )}
         </section>
+        {historyOpen && (
+          <History
+            log={log}
+            close={() => showHistory(false)}
+            planning={planning}
+            recording={recording}
+            disabled={!idle && !planning}
+            onPick={pickHistory}
+          />
+        )}
       </div>
       {creator && (
         <CreateCard
@@ -1991,7 +2105,8 @@ function Studio({
       <Strand
         pointing={planning && (annotating || !anchored)}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
-        sidebar={library}
+        sidebar={library || historyOpen}
+        history={historyOpen}
         phase={phase}
         tune={tune}
         marquee={marquee}
@@ -2063,6 +2178,7 @@ function Studio({
         <Inspector
           resolve={resolve}
           id={inspecting}
+          record={log.record}
           openShared={(ref) => enter(ref, inspecting)}
           creating={!!newCard}
           board={newCard?.page.board ?? board}
@@ -2111,6 +2227,7 @@ function Studio({
       >
         <CircleHelp />
       </button>
+      {planning && <HistoryReference log={log} />}
       <div className={"dock " + phase} data-state={dockState()}>
         <span className="dock-center" aria-hidden />
         <div className="aperture-content">

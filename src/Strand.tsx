@@ -18,6 +18,7 @@ RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
   sidebar: boolean;
+  history: boolean;
   tune: Tuning;
   marquee?: Rect;
   annotating: boolean;
@@ -65,11 +66,14 @@ export function Strand(props: Props) {
     // The opening changes size independently of the viewport. Follow it
     // through a reply or a reversal without measuring the layout at rest.
     const dock = el.closest("main")!.querySelector<HTMLElement>(".dock")!;
+    const sheet = el.closest("main")!.querySelector<HTMLElement>(".surface")!;
+    let paneRight = sheet.getBoundingClientRect().right;
     let measureOpening = true;
     const opening = new ResizeObserver(() => {
       measureOpening = true;
     });
     opening.observe(dock);
+    opening.observe(sheet);
     const resize = () => {
       rive.resizeDrawingSurfaceToCanvas(Math.min(2, devicePixelRatio));
       dirty = true;
@@ -147,6 +151,7 @@ export function Strand(props: Props) {
           const { orb, string } = state.tune;
           const controls = [
             state.sidebar,
+            state.history,
             dock.dataset.state,
             orb.diameter,
             orb.shape,
@@ -167,6 +172,7 @@ export function Strand(props: Props) {
           }
           if (measureOpening || dirty) {
             bounds = dock.getBoundingClientRect();
+            paneRight = sheet.getBoundingClientRect().right;
             measureOpening = false;
             if (phase === "idle") dirty = true;
           }
@@ -232,6 +238,13 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
+          const inHistory =
+            state.history &&
+            phase === "plan" &&
+            !!pointerPoint &&
+            pointerPoint.x > paneRight;
+          if (inHistory !== el.hasAttribute("data-in-history"))
+            el.toggleAttribute("data-in-history", inHistory);
           const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.

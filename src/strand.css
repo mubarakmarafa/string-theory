@@ -41,7 +41,7 @@ main:has(.inspector[open]) .shimmer-frame {
   pointer-events: none;
   clip-path: inset(
     calc(var(--canvas-top) - var(--ink-y))
-      calc(var(--ink-x) + var(--ink-w) - 100vw + var(--canvas-inset))
+      calc(var(--ink-x) + var(--ink-w) - 100vw + var(--canvas-right))
       calc(var(--ink-y) + var(--ink-h) - 100dvh + var(--canvas-inset))
       calc(var(--canvas-left) - var(--ink-x)) round var(--canvas-radius)
   );

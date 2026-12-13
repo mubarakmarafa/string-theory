@@ -506,3 +506,34 @@ test("history is bounded across pages and within each exchange", () => {
   assert.equal(data.request.length, 2000);
   assert.equal(data.reply.length, 600);
 });
+
+test("an earlier picture follows a swap in both directions, including the exchange that swapped it", () => {
+  const original = board(),
+    next = structuredClone(original);
+  [next.shots[0].image, next.shots[1].image] = [1, 0];
+  [next.shots[0].name, next.shots[1].name] = ["Detail", "Wide"];
+  const log = createHistoryLog();
+  const first = log.record("one", original, {
+    selected: ["shot1"],
+    text: "What is this?",
+  });
+  const swap = log.record("one", original, {
+    after: next,
+    changed: ["shot1", "shot2"],
+    marks: [
+      { kind: "link", from: "shot1", to: "shot2", through: ["shot1", "shot2"] },
+    ],
+  });
+  const card = (entry) =>
+    historyPayload(log.entries, { entry, part: "target", target: 0 })
+      .targets[0];
+  for (const entry of [first, swap]) {
+    assert.equal(card(entry).id, "shot2");
+    assert.equal(card(entry).name, "Wide");
+  }
+  log.observe("one", original);
+  assert.equal(card(first).id, "shot1");
+  assert.equal(card(swap).id, "shot1");
+  log.observe("one", next);
+  assert.equal(card(first).id, "shot2");
+});

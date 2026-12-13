@@ -20,7 +20,9 @@ main :is(.canvas-pointer, .pointer-inverse) {
         .surface,
         .paper.plan,
         .surface .tile > [data-id],
-        .surface .caption
+        .surface .caption,
+        .history[data-planning] [data-history-entry],
+        .history[data-planning] [data-history-entry] *
       ) {
       cursor: none;
     }

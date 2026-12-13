@@ -82,7 +82,10 @@ export function CanvasPointer({ pointing, paused, system, children }: Props) {
       const hit = target.hasPointerCapture(e.pointerId)
         ? document.elementFromPoint(e.clientX, e.clientY)
         : target;
-      if (!hit?.closest(".surface,.paper.plan") || hit.closest(controls))
+      if (
+        !hit?.closest(".history[data-planning] [data-history-entry]") &&
+        (!hit?.closest(".surface,.paper.plan") || hit.closest(controls))
+      )
         return hide();
       // Only the silhouette animates. Screen coordinates never go through
       // React state, a camera transform, or a spring chasing the pointer.
