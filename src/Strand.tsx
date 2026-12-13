@@ -68,7 +68,7 @@ export function Strand(props: Props) {
     // through a reply or a reversal without measuring the layout at rest.
     const dock = el.closest("main")!.querySelector<HTMLElement>(".dock")!;
     const sheet = el.closest("main")!.querySelector<HTMLElement>(".surface")!;
-    let paneRight = sheet.getBoundingClientRect().right;
+    let pane = sheet.getBoundingClientRect();
     let measureOpening = true;
     const opening = new ResizeObserver(() => {
       measureOpening = true;
@@ -113,7 +113,8 @@ export function Strand(props: Props) {
         let button: Element | null = null;
         let disc: DOMRect | undefined;
         let bounds = dock.getBoundingClientRect();
-        let lift = 0;
+        let lift = 0,
+          docked = 1;
         let route: ReturnType<typeof track> | undefined;
         let box: ReturnType<typeof track> | undefined,
           lastBox: Rect | undefined;
@@ -173,7 +174,7 @@ export function Strand(props: Props) {
           }
           if (measureOpening || dirty) {
             bounds = dock.getBoundingClientRect();
-            paneRight = sheet.getBoundingClientRect().right;
+            pane = sheet.getBoundingClientRect();
             measureOpening = false;
             if (phase === "idle") dirty = true;
           }
@@ -198,9 +199,9 @@ export function Strand(props: Props) {
             frozen.length = 0;
             if (phase === "idle") {
               button = dock.querySelector(".pull");
-              disc = dock
-                .querySelector(".dock-center")
-                ?.getBoundingClientRect();
+              disc = (
+                button ?? dock.querySelector(".dock-center")
+              )?.getBoundingClientRect();
               if (!button) lift = 0;
             }
           }
@@ -240,18 +241,20 @@ export function Strand(props: Props) {
           const stroke = live.current;
           const drawing = stroke && stroke.points.length > 1;
           const pointerPoint = pointer.current;
-          const inHistory =
-            state.history &&
+          // Crossing either edge releases the visible wrap while keeping
+          // the selection itself intact. A side panel can supply context
+          // even when a card underneath it extends beyond the canvas.
+          const inPanel =
+            state.sidebar &&
             phase === "plan" &&
             !!pointerPoint &&
-            pointerPoint.x > paneRight;
-          if (inHistory !== el.hasAttribute("data-in-history"))
-            el.toggleAttribute("data-in-history", inHistory);
+            (pointerPoint.x < pane.left || pointerPoint.x > pane.right);
           const clearance = string.orbitRadius + 8;
           // A loose end waits above the controls while the mouse is over
           // them. Snaps and ink still use the original pointer coordinates.
           const p =
             pointerPoint &&
+            !inPanel &&
             !stroke &&
             phase === "plan" &&
             pointerPoint.x > bounds.left - clearance &&
@@ -297,14 +300,17 @@ export function Strand(props: Props) {
           const target = marks.at(-1);
           const chosen =
             phase !== "idle" &&
+            !inPanel &&
             !state.pointing &&
             (target?.kind === "group" || target?.kind === "point")
               ? target.through
               : [];
-          const cursor = state.arranging ? null : state.cursor.current;
+          const cursor =
+            state.arranging || inPanel ? null : state.cursor.current;
           const over = cursor ? (hit(cursor, boxes) ?? "") : "";
           const free =
             phase === "plan" &&
+            !inPanel &&
             !box &&
             !state.annotating &&
             !drawing &&
@@ -520,13 +526,28 @@ export function Strand(props: Props) {
               t,
               energy,
             );
-            const width = atRest
+            let width = atRest
               ? 2.25 + lift * 0.4
               : busy
                 ? 3.3
                 : box || route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65;
+            if (orb.shape === "mic" && disc) {
+              // The small microphone needs a finer line. Let it thicken
+              // during pickup and slim down as it reaches the button again.
+              const tip = path.at(-1)!;
+              const home =
+                phase === "idle" &&
+                tip.x >= disc.left &&
+                tip.x <= disc.right &&
+                tip.y >= disc.top &&
+                tip.y <= disc.bottom;
+              const blend = reduced ? 1 : 1 - Math.exp(-dt / 68);
+              docked += (Number(home) - docked) * blend;
+              const fine = Math.min(1.65, disc.width / 33) + lift * 0.1;
+              width += (fine - width) * docked;
+            }
             for (let i = 0; i < pieces; i++) {
               const slot = i === pieces - 1 ? tip : used++;
               frozen[slot] = undefined;

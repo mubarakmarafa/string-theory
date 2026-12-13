@@ -1,6 +1,9 @@
 import type { Point } from "./model.ts";
 
 export const followDefaults = { lag: 56, damping: 0.88 };
+// A slow trackpad can leave several frames between successive pixels.
+// Hold the last bearing through those gaps before winding back up.
+const settle = 120;
 export const arcLength = (radius: number) => 2 * Math.PI * radius * 0.56;
 const bearing = (from: Point, to: Point) =>
   Math.atan2(to.y - from.y, to.x - from.x);
@@ -14,7 +17,11 @@ export class LooseStrand {
   private vy = 0;
   private heading: number;
   private trailing: number;
+  private aimX = 0;
+  private aimY = 0;
+  private still = Infinity;
   private age = 0;
+  private tension = 0;
   private unfurl = 0;
   private drag = 0;
 
@@ -46,30 +53,41 @@ export class LooseStrand {
     const w = 2 / lag;
     const m = this.mass,
       prev = this.previous;
+    const stepX = (p.x - prev.x) / n,
+      stepY = (p.y - prev.y) / n;
+    const step = Math.hypot(stepX, stepY);
+    // Remember the last few pixels of travel. Alternating one-pixel steps
+    // on a diagonal should have one bearing even on a slow trackpad.
+    const memory = Math.exp(-step / 5);
+    const ease = 1 - Math.exp(-h / (lag * 0.5));
+    const stretch = 1 - Math.exp(-h / (lag * 0.76));
     for (let j = 1; j <= n; j++) {
-      const x = prev.x + ((p.x - prev.x) * j) / n;
-      const y = prev.y + ((p.y - prev.y) * j) / n;
+      const x = prev.x + stepX * j;
+      const y = prev.y + stepY * j;
       this.vx += ((x - m.x) * w * w - 2 * damping * w * this.vx) * h;
       this.vy += ((y - m.y) * w * w - 2 * damping * w * this.vy) * h;
       m.x += this.vx * h;
       m.y += this.vy * h;
-      const dx = m.x - x,
-        dy = m.y - y;
-      const d2 = dx * dx + dy * dy;
-      const weight = d2 / (d2 + 12 * 12);
-      const delta = Math.atan2(dy, dx) - this.heading;
+      const reach = Math.hypot(m.x - x, m.y - y);
+      // Displacement chooses how much the string stretches, never whether
+      // it trails. Even a subpixel step stops rotation until the hand rests.
+      if (step) {
+        this.still = 0;
+        this.aimX = this.aimX * memory - stepX;
+        this.aimY = this.aimY * memory - stepY;
+      } else this.still += h;
+      const following = this.still < settle;
+      if (!following) this.aimX = this.aimY = 0;
+      const delta = Math.atan2(this.aimY, this.aimX) - this.heading;
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
       // Fold on a reversal before paying out on the other side.
-      const aligned = 0.5 + 0.5 * Math.cos(delta);
-      const reach = Math.sqrt(d2);
-      const ease = 1 - Math.exp(-h / (lag * 0.76));
-      this.unfurl += ((d2 / (d2 + 18 * 18)) * aligned - this.unfurl) * ease;
-      this.drag += (34 * Math.tanh(reach / 76) * aligned - this.drag) * ease;
-      this.heading +=
-        weight *
-          Math.tanh(turn) *
-          (1 - Math.exp(-h / (27 + this.unfurl * 28))) +
-        (1 - weight) * h * pace * (0.0015 + voice * 0.0009);
+      const aligned = following ? 0.5 + 0.5 * Math.cos(delta) : 0;
+      this.tension += (aligned - this.tension) * ease;
+      this.unfurl += (this.tension - this.unfurl) * ease;
+      this.drag += (34 * Math.tanh(reach / 76) * aligned - this.drag) * stretch;
+      this.heading += following
+        ? Math.tanh(turn) * (1 - Math.exp(-h / (27 + this.unfurl * 28)))
+        : (1 - this.unfurl) * h * pace * (0.0015 + voice * 0.0009);
       this.trailing += (this.heading - this.trailing) * (1 - Math.exp(-h / 73));
     }
     this.previous = p;
@@ -77,7 +95,10 @@ export class LooseStrand {
     const pull = this.unfurl;
     const r = radius + 3.5 * voice + Math.sin(t * 0.0032);
     const gap = r + pull * this.drag;
-    const length = Math.min(tail, arcLength(radius) + this.drag * 1.15);
+    const length = Math.min(
+      tail,
+      arcLength(radius) * (1 - 0.16 * pull) + this.drag * 1.45,
+    );
     const curve = (length / r) * (1 - pull);
     const bend = Math.tanh(this.trailing - this.heading);
     this.age += dt;

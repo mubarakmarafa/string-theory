@@ -306,9 +306,3 @@ main.library-open.history-open .recall {
     --utility-bottom: calc(var(--canvas-inset) + 116px);
   }
 }
-main.history-open .strand.plan[data-in-history] {
-  clip-path: inset(
-    var(--canvas-top) var(--canvas-inset) var(--canvas-inset) var(--canvas-left)
-      round var(--canvas-radius)
-  );
-}
