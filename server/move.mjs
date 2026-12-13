@@ -23,7 +23,7 @@ export const moveTool = {
   function: {
     name: "move",
     description:
-      "Move board cards together. Cards can snap into or out of playback sections. Within one section, left and right mean insert before and after the anchor in section order. Nudge loose cards for fine adjustments. Use exact card IDs. Place the group on one side of a stationary anchor ID with a gap in board pixels (default 20) and dx=dy=0. For a nudge set anchor to null, gap to 0, and give dx (right positive) and dy (down positive).",
+      "Move exact card IDs together. Cards can snap into or out of tracks. On one track, left or right inserts before or after the anchor. Place beside a stationary anchor with a gap in board pixels (default 20) and dx=dy=0. To nudge loose cards set anchor=null, gap=0 and give dx (right positive) and dy (down positive).",
     strict: true,
     parameters: {
       type: "object",
@@ -122,7 +122,7 @@ export function moveCards(
       })
     )
       return ask(
-        "That move stays in the same slot. Move the section or set the card aside?",
+        "That move stays in the same slot. Which card should this follow?",
       );
     destination = [
       dx && Math.abs(dx) + (dx > 0 ? " right" : " left"),

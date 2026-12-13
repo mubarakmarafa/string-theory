@@ -5,6 +5,7 @@ import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
 import { validHistory } from "./history.mjs";
+import { libraryItem } from "./authoring.mjs";
 import { visibleCards } from "../src/grounding.mjs";
 
 // IDs are local to the board in this particular request. The library has
@@ -166,6 +167,7 @@ export function validScene(input) {
       return false;
   }
   return (
+    (input.library === undefined || !!libraryItem(input)) &&
     (input.history === undefined ||
       (!input.inspector &&
         !input.brief &&
@@ -174,6 +176,8 @@ export function validScene(input) {
     marks.every(
       (m) =>
         typeof m?.kind === "string" &&
+        (m.shape === undefined ||
+          ["pen", "circle", "rectangle", "arrow"].includes(m.shape)) &&
         Array.isArray(m.through) &&
         m.through.every((id) => visible.has(id)) &&
         (!m.from || visible.has(m.from)) &&

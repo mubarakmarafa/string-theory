@@ -53,6 +53,8 @@ export type Workspace = Record<string, Page>;
 type Ingredient = LibraryEntry & {
   groupId: string;
   source?: string;
+  local?: string;
+  canInclude?: boolean;
   frame?: Framing;
   sourceMuted?: boolean;
   duration?: number;
@@ -116,7 +118,7 @@ function nextId(list: { id: string }[], prefix: string, limit = 32) {
   for (let i = 1; i <= limit; i++)
     if (!list.some((o) => o.id === prefix + i)) return prefix + i;
   throw Error(
-    "This board has reached its limit for these cards. Try a new asset.",
+    "This board has reached its limit for these cards. Try a new composition.",
   );
 }
 
@@ -295,15 +297,25 @@ export function wouldLoop(pages: Workspace, current: string, source: string) {
 }
 export function contents(pages: Workspace, current: string): Ingredient[] {
   const items: Ingredient[] = [];
+  const here = pages[current].board;
+  const active = here.assets?.find(
+    (a) => a.id === pages[current].surface?.open,
+  )?.ref;
+  // A composition can have a loose original and an instance on a track.
+  // The shelf represents the original, including its exact format.
+  function existing(ref: string, format?: Format) {
+    const matches = here.assets?.filter(
+      (a) => a.ref === ref && a.frame?.format === format,
+    );
+    return matches?.find((a) => !sectionOf(here, a.id)) ?? matches?.[0];
+  }
   for (const [ref, page] of Object.entries(pages)) {
     const { board } = page;
     const group = board.title!;
     const info = assetInfo(ref, page, "");
     if (ref !== home && ref !== current) {
       const cyclic = wouldLoop(pages, current, ref);
-      const present = pages[current].board.assets?.some(
-        (a) => a.ref === ref && !a.frame,
-      );
+      const present = existing(ref);
       items.push({
         key: ref + "_board",
         group,
@@ -311,11 +323,12 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "asset",
         name: group,
         detail:
-          "Whole asset · " +
+          "Composition · " +
           (info.duration ? preciseTime(info.duration) : "Empty"),
+        local: present?.id,
         duration: info.duration,
         disabled: cyclic
-          ? "Contains this board"
+          ? "Contains this composition"
           : present
             ? "Already on board"
             : undefined,
@@ -333,9 +346,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         !pages[asset.ref]
       )
         continue;
-      const present = pages[current].board.assets?.some(
-        (a) => a.ref === asset.ref && a.frame?.format === asset.frame?.format,
-      );
+      const present = existing(asset.ref, asset.frame.format);
       items.push({
         key: ref + "_" + asset.id + "_view",
         group,
@@ -350,8 +361,9 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         image: asset.cover,
         duration: asset.duration,
         frame: asset.frame,
+        local: present?.id,
         disabled: wouldLoop(pages, current, asset.ref)
-          ? "Contains this board"
+          ? "Contains this composition"
           : present
             ? "Already on board"
             : undefined,
@@ -494,14 +506,37 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
       });
     }
   });
+  // IDs are unique on this surface, but other compositions can each have
+  // their own shot1. Only the expanded source shares its track IDs here.
+  for (const item of items) {
+    if (
+      item.source &&
+      (item.groupId === current ||
+        (item.groupId === active && sectionOf(here, item.source)))
+    )
+      item.local = item.source;
+    if (
+      item.kind === "asset" &&
+      active &&
+      wouldLoop(pages, active, item.groupId)
+    )
+      item.canInclude = false;
+  }
   return items;
 }
 
-export function catalog(items: Ingredient[], selected: string[] = []) {
+export function catalog(
+  items: Ingredient[],
+  selected: string[] = [],
+  library?: string,
+) {
   const focus = new Set(selected);
+  const pointed = library && items.find((item) => item.key === library);
+  if (pointed && pointed.kind === "asset") focus.add(pointed.groupId);
   // Keep the request bounded even on a large workspace. The running order
   // of a selected asset is more useful than an older board’s loose variants.
   const priority = (item: Ingredient) => {
+    if (item.key === library) return -1;
     if (item.groupId === "builtin") return 0;
     if (focus.has(item.groupId) && item.order !== undefined) return 1;
     if (focus.has(item.groupId)) return 2;
@@ -530,6 +565,8 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         frame,
         line,
         text,
+        local,
+        canInclude,
       }) => ({
         id: key,
         board: group,
@@ -542,8 +579,10 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         order,
         sourceMuted,
         line,
+        ...(key === library && local && { local }),
+        ...(key === library && canInclude === false && { canInclude }),
         ...(frame && { format: frame.format }),
-        text: kind === "line" ? text : undefined,
+        text: kind === "line" || (key === library && !local) ? text : undefined,
       }),
     );
 }
@@ -579,7 +618,7 @@ function copyTo(
           a.ref === entry.groupId && a.frame?.format === entry.frame?.format,
       )
     )
-      throw Error("That asset is already on this board.");
+      throw Error("That composition is already on the canvas.");
     all.push(assetInfo(entry.groupId, pages[entry.groupId], id, entry.frame));
     return id;
   }
@@ -618,7 +657,7 @@ function copyTo(
   if (entry.kind === "line") {
     const l = source.lines.find((l) => l.id === old)!;
     const id = nextId(b.lines, "line");
-    b.lines.push({ ...l, id, original: l.text, name: "Line " + id.slice(4) });
+    b.lines.push({ ...l, id, original: l.text });
     return id;
   }
   if (entry.kind === "graphic") {
@@ -659,7 +698,7 @@ function compose(
   // A removed document can still be present in another board's redo history.
   const ref = "a" + crypto.randomUUID().slice(0, 12).replace("-", "");
   const child = emptyPage(
-    draft.name.trim() || "Untitled asset",
+    draft.name.trim() || "Untitled composition",
     draft.description.trim(),
   );
   const b = child.board;
@@ -744,7 +783,7 @@ export function versions(
     assets = page.board.assets ?? [];
   const original = assets.find((a) => a.id === source);
   if (!original || !original.count || original.cover < 0)
-    throw Error("Choose an asset that has pictures.");
+    throw Error("Choose a composition that has pictures.");
   const choices = versionChoices(page.board, original);
   if (
     !ratios.length ||

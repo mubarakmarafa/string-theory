@@ -1,6 +1,7 @@
 import {
   studio,
   historyGuide,
+  libraryGuide,
   help,
   exchange,
   navigation,
@@ -20,7 +21,7 @@ export function guide(input, tools) {
   if (input.brief)
     return [
       direction,
-      "Create one asset from the brief with compose. If required footage is unavailable, keep the brief as a blank asset. Report only an essential missing detail.",
+      "Create one composition from the brief with compose. If footage is unavailable, keep the brief as a blank composition. Report only an essential missing detail.",
       draft,
     ].join(" ");
   const { inspector, marks, speech } = input;
@@ -30,9 +31,14 @@ export function guide(input, tools) {
       "For timing, readSeconds is the recorded length after trim and pace. Leave that much time after any delay. A read can cross cuts until its finish picture or the next voice.",
     );
   if (input.history) notes.push(historyGuide);
+  if (input.library)
+    notes.push(
+      libraryGuide,
+      "Use place for a local card or reuse for the exact external ID. Set include true for playback in the expanded composition.",
+    );
   if (input.written)
     notes.push(
-      "Reply briefly in plain words that will be written on the canvas. No Markdown.",
+      "Reply briefly in plain words on the temporary notepad. No Markdown.",
     );
   if (input.previous)
     notes.push(
@@ -40,7 +46,7 @@ export function guide(input, tools) {
     );
   if (inspector) {
     notes.push(
-      "Work only on the open inspector draft. Done saves and Esc cancels.",
+      "Work only on the open inspector draft. Done saves and Escape cancels.",
       editorGuide(inspector),
     );
     if (has("reframe"))
@@ -51,7 +57,7 @@ export function guide(input, tools) {
     notes.push(navigation);
     if (marks.length)
       notes.push(
-        "Use selection order, enclosed objects and timed focus. Respect the selection except as an explicit reference to a neighbor, its assigned read or a paused frame. Later corrections win.",
+        "Use selection order, enclosures and timed focus. Arrows point from start to end. A shape is an annotation unless asked to add a graphic. Respect the selection except for an explicit neighbor, assigned read or paused frame. Later corrections win.",
       );
     if (marks.some((m) => m.kind === "link" || m.kind === "point"))
       notes.push(
@@ -71,7 +77,7 @@ export function guide(input, tools) {
       );
     if (has("compose"))
       notes.push(
-        "For a recut of a whole asset use its ordered catalog shots by groupId.",
+        "For a recut of a composition use its ordered catalog shots by groupId.",
         draft,
       );
   }

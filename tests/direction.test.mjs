@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { direct } from "../server/agent.mjs";
+import { direct, readString } from "../server/agent.mjs";
+import { validScene } from "../server/scene.mjs";
 import { starter, author } from "../src/workspace.ts";
 import { composition } from "../src/composition.ts";
 import {
@@ -119,6 +120,53 @@ test("live focus names the selected cards, link ends or current hover, in order"
   );
   assert.deepEqual(focus([visit("shot1")], "line2"), [line]);
   assert.equal(focus([]), undefined);
+});
+
+test("live guidance matches the canvas, the toolbar and an explicit Assets reference", () => {
+  const library = { id: "other_line2", kind: "line", name: "Back porch" };
+  const prompt = dialogue({ ...readBoard(turn().board), library });
+  for (const phrase of [
+    "One canvas",
+    "Space toggles",
+    "/ starts listening and drawing",
+    "Enter or / sends",
+    "Escape cancels",
+    "silent unless",
+    "Convo log",
+    "exact item pointed at in Assets",
+  ])
+    assert.ok(prompt.includes(phrase), phrase);
+  assert.doesNotMatch(
+    prompt,
+    /Only Enter|Tap S|V toggles|A toggles|Open an original/,
+  );
+  assert.deepEqual(
+    JSON.parse(prompt.slice(prompt.indexOf("{"))).library,
+    library,
+  );
+  const local = dialogue({
+    ...readBoard(turn().board),
+    library: { ...library, local: "line2" },
+    gestures: [{ kind: "hover", through: ["shot2"] }],
+  });
+  assert.deepEqual(JSON.parse(local.slice(local.indexOf("{"))).focus, [
+    { id: "line2", name: "Line 2" },
+  ]);
+});
+
+test("shape hints survive the named gesture summary without changing target identity", () => {
+  const q = turn(["shot2"]);
+  for (const shape of ["pen", "circle", "rectangle", "arrow"]) {
+    q.marks[0].shape = shape;
+    assert.ok(validScene(q));
+    const [mark] = readString(q).marks;
+    assert.equal(mark.shape, shape);
+    assert.equal(mark.objects[0].id, "shot2");
+  }
+  for (const shape of ["star", {}, null]) {
+    q.marks[0].shape = shape;
+    assert.equal(validScene(q), false);
+  }
 });
 
 function model(t, ...plans) {
@@ -240,7 +288,7 @@ test("an open canvas still offers creative actions in any language, scoped to th
   const requests = model(t, [
     [
       "report",
-      { purpose: "clarify", message: "Select the spot in the workspace." },
+      { purpose: "clarify", message: "Which composition should I reframe?" },
     ],
   ]);
   const result = await direct(q, "test");
