@@ -169,9 +169,9 @@ try {
     process.exitCode = 0;
   } else {
     await page.keyboard.press("Enter");
-    await page.waitForSelector(".paper.working");
-    await wait(400);
-    await show("working");
+    // A literal link can finish between two animation frames.
+    await page.waitForSelector(".paper.working, .paper.done");
+    if (await page.locator(".paper.working").isVisible()) await show("working");
     await page.waitForSelector(".paper.done", { timeout: 27000 });
     assert.equal(await page.locator(".tag").count(), 0);
     await wait(180);

@@ -272,8 +272,11 @@ function Studio() {
       window.removeEventListener("blur", leave);
     };
   }, []);
-  const previous = useRef<Scene | null>(null),
-    active = useRef(0),
+  const [tentative, setTentative] = useState<{
+    board: Scene;
+    offsets?: Layout;
+  }>();
+  const active = useRef(0),
     noticeTimer = useRef(0);
   const lastTurn = useRef<ReturnType<typeof exchange>>(undefined);
   const saved = useRef<{
@@ -854,7 +857,7 @@ function Studio() {
     setChanged([]);
     live.current = null;
     pointer.current = null;
-    previous.current = null;
+    setTentative(undefined);
     select("");
   }
   function start(p?: Point, carry = true, usePlayback = false) {
@@ -907,6 +910,16 @@ function Studio() {
     pointer.current = p ??
       selection?.points.at(-1) ?? { x: innerWidth / 2, y: innerHeight - 175 };
     return selection;
+  }
+  function accept() {
+    if (tentative) {
+      const next = applyEdit(page, tentative.board, tentative.offsets);
+      if (!workspace.change(next)) return;
+      showBoard(next.board);
+      if (lastTurn.current)
+        lastTurn.current = { ...lastTurn.current, status: "applied" };
+    }
+    reset();
   }
   function pullBack(keep = true) {
     const last = saved.current;
@@ -1072,7 +1085,6 @@ function Studio() {
         .filter((s) => m.at <= s.end && m.end >= s.start)
         .map((s) => wordsAt(m, s)),
     }));
-    previous.current = board;
     setAnnotating(false);
     setPhase("working");
     setFocus("");
@@ -1174,7 +1186,13 @@ function Studio() {
         result.changed = change.changed;
         result.board = change.page.board;
         if (!change.created) requestAnimationFrame(canvas.fit);
-      } else if (result.changed.length) replace(result.board, result.offsets);
+      } else if (result.changed.length) {
+        // A tentative pairing must not move the cards underneath the hand
+        // correcting it. Reserve section layout and history for Keep.
+        if (result.review && !result.created)
+          setTentative({ board: result.board, offsets: result.offsets });
+        else replace(result.board, result.offsets);
+      }
       if (result.created) requestAnimationFrame(canvas.fit);
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
@@ -1595,7 +1613,7 @@ function Studio() {
               )}
             <Board
               key={current}
-              board={shifted?.board ?? board}
+              board={shifted?.board ?? tentative?.board ?? board}
               brief={
                 !board.workspace && !Object.keys(layout).length
                   ? page.description
@@ -2013,7 +2031,7 @@ function Studio() {
                       Correct
                     </button>
                     {!!changed.length && (
-                      <button className="dark" onClick={reset}>
+                      <button className="dark" onClick={accept}>
                         <Check />
                         Keep
                       </button>
