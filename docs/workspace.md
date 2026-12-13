@@ -1,5 +1,7 @@
 # A card I can step into
 
+*This entry records the two-level experiment. I’ve since put the preview and its tracks on [one surface](journal/README.md#one-surface-two-ways-to-listen). Press **Space** on a composition to fold or unfold it.*
+
 I was looking at four shots and four lines of copy. The button in the corner said **Play ad**. It took a moment to realise I was already inside a single ad. Where would I put a second version?
 
 I gave the ad a card of its own. I can play it, put another version beside it and listen to them in turn. Double-clicking the picture or pressing **Enter** with the card selected takes me inside. **Space** lets me [look at the back](journal/README.md#where-does-space-take-me) first. The breadcrumb takes me back. If I opened the library and made the canvas narrower, the workspace fits the cards to the space I have left.

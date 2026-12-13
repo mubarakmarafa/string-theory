@@ -1,6 +1,6 @@
 # The selection is the string
 
-*An earlier experiment. I kept the direct voice shortcut and [changed when the string comes out](journal/README.md#when-i-just-want-to-move-a-card).*
+*This was the point where I tried making every selection a prompt. [A later pass](journal/README.md#following-a-slow-hand) gave the string its own tool. Today I drag to select, press **/** and drag to draw.*
 
 I kept clicking a card, then telling the board to use the thing I had just clicked. The [first pass at grouping](selection.md) made that extra step particularly obvious. The string already knew which cards I meant. I took the button away.
 

@@ -14,7 +14,7 @@ Inside the inspector I tried “Which voice is deeper?” followed by “Use tha
 
 ![An answer in the inspector with Mara still selected](asking/inspector.png)
 
-I picked one previous exchange as the automatic context. The current selection wins. A manual change, undo or leaving the board clears that context. The inspector gets a separate exchange that ends when I close it. The project saves the work. While the page is open I can also point at a past exchange in [History](journal/README.md#can-i-point-at-something-we-said). Choosing a reference replaces the automatic context for that turn. The transcript itself stays out of the saved project.
+I picked one previous exchange as the automatic context. The current selection wins. A manual change, undo or leaving the board clears that context. The inspector gets a separate exchange that ends when I close it. The project saves the work. While the page is open I can also point at a past exchange in [Convo log](journal/README.md#same-shot-try-minus-five). Choosing a reference replaces the automatic context for that turn. The transcript itself stays out of the saved project.
 
 ## Keep the target under my hand
 
