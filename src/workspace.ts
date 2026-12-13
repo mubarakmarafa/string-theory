@@ -431,7 +431,13 @@ function copyTo(pages: Workspace, page: Page, entry: Ingredient) {
   }
   if (entry.kind === "music") {
     const id = music(b, entry.track!);
-    b.music!.at(-1)!.volume = source.music!.find((c) => c.id === old)!.volume;
+    const original = source.music!.find((c) => c.id === old)!;
+    // A line ID on a different board could refer to an unrelated take.
+    b.music![b.music!.length - 1] = {
+      ...original,
+      id,
+      duck: original.duck?.lines ? undefined : original.duck,
+    };
     return id;
   }
   const notes = (b.notes ??= []),
@@ -595,7 +601,14 @@ export function removeCards(current: Page, ids: string[]) {
   }
   b.lines = b.lines.filter(keep);
   b.notes = b.notes?.filter(keep);
-  b.music = b.music?.filter(keep);
+  b.music = b.music?.filter(keep).map((song) => {
+    if (!song.duck?.lines) return song;
+    const lines = song.duck.lines.filter((id) => !ids.includes(id));
+    return {
+      ...song,
+      duck: lines.length ? { ...song.duck, lines } : undefined,
+    };
+  });
   b.assets = b.assets?.filter(keep);
   return reconcile(page, current.board);
 }

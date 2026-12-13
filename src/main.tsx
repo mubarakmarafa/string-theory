@@ -12,7 +12,6 @@ import {
   LockKeyhole,
   Mic,
   Minus,
-  Pause,
   Pencil,
   Play,
   Plus,
@@ -194,12 +193,6 @@ function Studio() {
   const [library, showLibrary] = useLibraryDrawer();
   const [creator, setCreator] = useState<Creator>();
   const [external, setExternal] = useState<Drop>();
-  const [musicId, setMusicId] = useState("");
-  const [mix, setMix] = useState(0);
-  const musicDialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    if (musicId) musicDialog.current?.showModal();
-  }, [musicId]);
   const [annotating, setAnnotating] = useState(false);
   const [marquee, setMarquee] = useState<ReturnType<typeof marqueeBox>>();
   const voiceSelection = useRef<number | undefined>(undefined);
@@ -360,7 +353,7 @@ function Studio() {
   const shifted =
     canvas.section &&
     moveSection(page, canvas.section.section, canvas.section.delta, true);
-  const inModal = !!(inspecting || creator || musicId);
+  const inModal = !!(inspecting || creator);
   function leave() {
     player.stop();
     reset();
@@ -380,10 +373,6 @@ function Studio() {
     player.stop();
     select("");
     setCreator(form);
-  }
-  function closeMix() {
-    player.stop();
-    setMusicId("");
   }
   function openLibrary() {
     select("");
@@ -560,12 +549,6 @@ function Studio() {
     if (asset) return enter(asset.ref);
     const note = board.notes?.find((n) => n.id === id);
     if (note) return create({ kind: note.kind, id });
-    const song = board.music?.find((m) => m.id === id);
-    if (song) {
-      setMix(song.volume);
-      setMusicId(id);
-      return;
-    }
     inspectId(id);
   }
   const extending = useRef(false);
@@ -1552,62 +1535,6 @@ function Studio() {
           save={createItem}
         />
       )}
-      {musicId && (
-        <dialog ref={musicDialog} className="song-mix" onCancel={closeMix}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              replace({
-                ...board,
-                music: board.music?.map((m) =>
-                  m.id === musicId ? { ...m, volume: mix } : m,
-                ),
-              });
-              setMusicId("");
-            }}
-          >
-            <div className="pop-head">
-              {describe(board, musicId)}
-              <button
-                type="button"
-                className="icon"
-                aria-label="Close"
-                onClick={closeMix}
-              >
-                <X />
-              </button>
-            </div>
-            <label>
-              Music volume <output>{Math.round(mix * 100)}%</output>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step=".01"
-                value={mix}
-                onChange={(e) => {
-                  setMix(+e.target.value);
-                  if (player.playing === musicId)
-                    player.updateSound({ volume: +e.target.value });
-                }}
-              />
-            </label>
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  player.play(musicId);
-                  if (player.playing !== musicId)
-                    player.updateSound({ volume: mix });
-                }}
-              >
-                {player.playing === musicId ? <Pause /> : <Play />}Preview
-              </button>
-              <button className="dark">Done</button>
-            </div>
-          </form>
-        </dialog>
-      )}
       <Strand
         sidebar={library}
         phase={phase}
@@ -1677,6 +1604,7 @@ function Studio() {
       )}
       {inspecting && (
         <Inspector
+          resolve={resolve}
           id={inspecting}
           board={board}
           locked={access !== "open"}

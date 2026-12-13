@@ -188,7 +188,8 @@ export function MusicFace({
         0:30
       </div>
       <div className="music-info">
-        <Music2 /> Music <span className="spacer" />
+        <Music2 /> {music.duck ? "Ducks under voice" : "Music"}{" "}
+        <span className="spacer" />
         {Math.round(music.volume * 100)}%
       </div>
     </div>
