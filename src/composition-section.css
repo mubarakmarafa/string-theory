@@ -105,6 +105,17 @@
   border-radius: 9px;
   padding: 0;
 }
+.reel-header .save-review[data-saving] {
+  width: auto;
+  min-width: 74px;
+  padding-inline: 9px;
+  margin-right: 8px;
+  gap: 6px;
+  color: var(--ws-ink);
+  background: #f3f3f5;
+  font-size: var(--small-type);
+  font-variant-numeric: tabular-nums;
+}
 .reel-header button:hover {
   background: #16161d0c;
   color: var(--ws-ink);

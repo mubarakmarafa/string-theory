@@ -1,0 +1,135 @@
+import { composition, type Resolve } from "./composition.ts";
+import { centre } from "./frames.mjs";
+import type { Board, Crop, Framing } from "./model";
+import { speechIntervals } from "./music.ts";
+import { prepareScore } from "./scoreAudio.ts";
+import { takeFile } from "./sources.mjs";
+import { measuredRead, preparedSeconds } from "./timing.mjs";
+
+export function reviewPlan(board: Board, resolve?: Resolve, frame?: Framing) {
+  const plan = composition(
+    board,
+    (ref) => {
+      const child = resolve?.(ref);
+      if (!child) throw Error("A linked composition is unavailable.");
+      return child;
+    },
+    frame,
+  );
+  if (!plan.pictures.length)
+    throw Error("Add a shot to this composition to download a video.");
+  const { pictures, duration } = plan;
+  if (
+    pictures.some((p, i) => p.start > (pictures[i - 1]?.end ?? 0) + 1e-6) ||
+    pictures.at(-1)!.end + 1e-6 < duration
+  )
+    throw Error("Part of this composition has no picture.");
+  const [w, h] = (frame?.format ?? "16:9").split(":").map(Number);
+  const unit = 720 / Math.min(w, h);
+  return {
+    ...plan,
+    width: w * unit,
+    height: h * unit,
+    beds: plan.beds.filter((bed) => bed.volume > 0),
+    voices: plan.voices.filter((cue) => cue.line.sound?.volume !== 0),
+  };
+}
+
+// Cover the frame, then zoom about the same anchor as the preview.
+export function pictureBox(
+  width: number,
+  height: number,
+  ratio: number,
+  crop: Crop = centre,
+) {
+  const w = (Math.max(width, height * ratio) * crop.zoom) / 100;
+  const h = w / ratio;
+  return [
+    ((width - w) * crop.x) / 100,
+    ((height - h) * crop.y) / 100,
+    w,
+    h,
+  ] as const;
+}
+
+type Lookup = (
+  text: string,
+  voice: number,
+) => Promise<Blob | string | undefined>;
+
+export async function prepareReviewMix(
+  { beds, voices }: ReturnType<typeof reviewPlan>,
+  signal: AbortSignal,
+  clips: Map<string, string>,
+  lookup: Lookup,
+  output?: { clock: AudioContext; destination: AudioNode },
+) {
+  signal.throwIfAborted();
+  if (!output) {
+    if (beds.length || voices.length)
+      throw Error("This browser can’t include the audio in a video.");
+    const play = await prepareScore([], signal, clips);
+    return () => play([], 0).time;
+  }
+  const { clock, destination } = output;
+  const [play, reads] = await Promise.all([
+    prepareScore(beds, signal, clips, output),
+    Promise.all(
+      voices.map(async (cue) => {
+        const { line, start, scope } = cue;
+        const { text, voice, name, sound } = line;
+        const source =
+          takeFile(text, voice) ??
+          (await lookup(text, voice).catch(() => undefined));
+        signal.throwIfAborted();
+        if (!source)
+          throw Error(
+            "Preview “" + name + "” first to make its voice available.",
+          );
+        let buffer: AudioBuffer;
+        try {
+          const audio =
+            typeof source === "string"
+              ? await fetch(source, { signal })
+              : source;
+          if (audio instanceof Response && !audio.ok) throw Error();
+          buffer = await clock.decodeAudioData(await audio.arrayBuffer());
+        } catch {
+          signal.throwIfAborted();
+          throw Error("Couldn’t read the audio for “" + name + "”.");
+        }
+        const { end } = measuredRead(
+          cue,
+          preparedSeconds({ text, voice }) ?? buffer.duration,
+        );
+        const trim = sound?.start ?? 0,
+          rate = sound?.rate ?? 1;
+        const phrases = beds.some((bed) => bed.music?.duck)
+          ? speechIntervals(buffer.getChannelData(0), buffer.sampleRate)
+              .filter((p) => p.end > trim)
+              .map((p) => ({
+                start: start + Math.max(0, p.start - trim) / rate,
+                end: Math.min(end, start + (p.end - trim) / rate),
+              }))
+          : undefined;
+        return { line: line.id, scope, start, end, sound, phrases, buffer };
+      }),
+    ),
+  ]);
+  return () => {
+    signal.throwIfAborted();
+    const origin = clock.currentTime;
+    const { time } = play(reads, 0);
+    for (const read of reads) {
+      const source = clock.createBufferSource();
+      const gain = clock.createGain();
+      source.buffer = read.buffer;
+      source.playbackRate.value = read.sound?.rate ?? 1;
+      gain.gain.value = read.sound?.volume ?? 1;
+      source.connect(gain).connect(destination);
+      source.start(origin + read.start, read.sound?.start ?? 0);
+      source.stop(origin + read.end);
+    }
+    return time;
+  };
+}

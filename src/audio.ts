@@ -44,6 +44,11 @@ type Take = { source: string | Blob; duration: number };
 // Cache the in-flight work too. Two shots can share a line, and stopping a
 // preview then starting the ad should only pay for a single reading.
 const takes = new Map<string, Promise<Take>>();
+// A review can reuse an auditioned line, but must never request a new take.
+export async function cachedRead(text: string, voice: number) {
+  return (await takes.get(voice + ":" + text))?.source;
+}
+
 function take(text: string, voice: number) {
   const key = voice + ":" + text;
   const cached = takes.get(key);

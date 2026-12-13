@@ -7,9 +7,11 @@ import {
   Pause,
   LoaderCircle,
   SlidersHorizontal,
+  Download,
+  X,
   Plus,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
@@ -82,6 +84,74 @@ function coverFrame(board: Board, resolve: Resolve, asset: AssetCard) {
         seconds={(picture.start + picture.end) / 2}
       />
     </>
+  );
+}
+
+// Saving uses the same source edit and framing as this preview. Changing
+// which composition is open releases the encoder and its audio graph.
+function SaveReview({
+  content,
+  asset,
+  resolve,
+  notice,
+}: Pick<Props, "content" | "asset" | "resolve" | "notice">) {
+  const job = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<number>();
+  useEffect(() => () => job.current?.abort(), []);
+  const saving = progress !== undefined;
+  async function save() {
+    if (job.current) {
+      job.current.abort();
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    job.current = controller;
+    setProgress(0);
+    notice("Saving a review video. Keep this tab visible.");
+    try {
+      const { downloadReviewVideo } = await import("./reviewVideo");
+      signal.throwIfAborted();
+      await downloadReviewVideo(content, {
+        signal,
+        resolve,
+        frame: asset.frame,
+        title: asset.name,
+        onProgress: (fraction) => setProgress(Math.round(fraction * 100)),
+      });
+      notice("Video ready. Check your downloads.");
+    } catch (error) {
+      if (!signal.aborted)
+        notice(
+          error instanceof Error
+            ? error.message
+            : "Couldn’t save the video. Please try again.",
+        );
+    } finally {
+      job.current = null;
+      setProgress(undefined);
+    }
+  }
+  return (
+    <button
+      className="save-review"
+      data-saving={saving || undefined}
+      aria-label={saving ? "Cancel video export" : "Download review video"}
+      title={saving ? "Cancel video export" : "Download review video"}
+      onClick={() => {
+        if (job.current) notice("Video export cancelled.");
+        void save();
+      }}
+    >
+      {saving ? (
+        <>
+          <span>{progress}%</span>
+          <X />
+        </>
+      ) : (
+        <Download />
+      )}
+    </button>
   );
 }
 
@@ -186,6 +256,14 @@ export function CompositionSection({
           )}
           <span className="spacer" />
           {asset.frame && <span>{format}</span>}
+          {open && asset.count > 0 && duration > 0 && (
+            <SaveReview
+              content={content}
+              asset={asset}
+              resolve={resolve}
+              notice={tracks.notice}
+            />
+          )}
           {open && (
             <button
               aria-label={"Composition settings for " + name}
