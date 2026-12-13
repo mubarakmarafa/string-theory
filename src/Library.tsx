@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useDrawerDwell } from "./useDrawerDwell";
 import { Photo } from "./Photo";
-import { type Look, type Board, time, preciseTime } from "./model";
+import { type Look, type Board, preciseTime } from "./model";
 import { type Player } from "./AssetFace";
 import { type Resolve } from "./composition";
 import { LibraryPreview, sourceBoard, type Entry } from "./LibraryPreview";
@@ -250,9 +250,7 @@ function Item({
       : detail;
   const summary =
     duration && canPlay && !detail.includes(preciseTime(duration))
-      ? detail.split(" · ")[0] +
-        " · " +
-        (duration < 2 ? preciseTime(duration) : time(Math.round(duration)))
+      ? detail.split(" · ")[0] + " · " + preciseTime(duration)
       : detail;
   const label = active ? "Stop preview of " + name : "Preview " + name;
   return (
@@ -358,13 +356,7 @@ function Item({
           ) : (
             <Play fill="currentColor" />
           )}
-          {!!duration && (
-            <span>
-              {duration < 2
-                ? preciseTime(duration)
-                : time(Math.round(duration))}
-            </span>
-          )}
+          {!!duration && <span>{preciseTime(duration)}</span>}
         </button>
       )}
     </div>

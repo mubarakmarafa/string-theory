@@ -603,8 +603,15 @@ main:has(.inspector[open]:not(.inline-inspector)) .strand {
   flex: 1;
   overflow-wrap: anywhere;
 }
+.inline-inspector .asset-foot .swap-strip {
+  flex: 1;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
+}
 .inline-inspector .asset-foot .swap {
-  width: 42px;
+  /* Reserve whole alternatives at each inspector width. */
+  width: clamp(32px, (100% - 24px) / 4, 46px);
+  scroll-snap-align: start;
 }
 .inline-inspector .asset-foot .compare {
   gap: 6px;

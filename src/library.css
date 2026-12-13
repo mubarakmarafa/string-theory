@@ -319,7 +319,7 @@
 .library[data-view="grid"] .library-items {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px 9px;
+  gap: 12px 10px;
 }
 .library[data-view="grid"] .library-entry[data-kind="asset"] {
   grid-column: 1 / -1;
@@ -330,7 +330,7 @@
   align-items: start;
   gap: 6px;
   height: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   background: none;
 }
 .library[data-view="grid"] .library-thumb {
