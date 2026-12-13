@@ -76,6 +76,10 @@ export const pictures = [
 export const localImage = (id) =>
   Number.isSafeInteger(id) && id >= 1_000_000 && id <= 0xffffffff;
 export const isStill = (id) => localImage(id) || !!pictures[id]?.still;
+// The early four clips were authored with adjustable eight-second slots.
+// Later rushes have only their photographed length. Still frames can hold.
+export const pictureLimit = (image) =>
+  image >= 4 && !isStill(image) ? (pictures[image]?.seconds ?? 8) : 8;
 export const validPicture = (id) =>
   localImage(id) || (Number.isInteger(id) && id >= 0 && id < pictures.length);
 export const describePicture = (id) =>

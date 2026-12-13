@@ -4,7 +4,7 @@ import { AssetEdit } from "./AssetEdit";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
-import { isStill, pictures } from "./sources.mjs";
+import { isStill, pictureLimit } from "./sources.mjs";
 import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1000,9 +1000,7 @@ export function Inspector({
                     min={minimumDuration(draft, id)}
                     max={Math.max(
                       shotDuration(board, id),
-                      !isStill(shot.image) && shot.image >= 4
-                        ? pictures[shot.image].seconds
-                        : 8,
+                      pictureLimit(shot.image),
                     )}
                     step={0.05}
                     reset={shotDuration(board, id)}

@@ -1,6 +1,12 @@
 import { cutTiming, shotDuration, program, voiceWindows } from "./timing.mjs";
 
-import { cast, describePicture, isStill, pictures } from "./sources.mjs";
+import {
+  cast,
+  describePicture,
+  isStill,
+  pictures,
+  pictureLimit,
+} from "./sources.mjs";
 import { isEffect, trackLength } from "./tracks.mjs";
 
 export const footage = pictures.map((p) => p.content);
@@ -182,6 +188,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
         ...card(shot, "shot"),
         image: shot.image,
         duration: shotDuration(board, shot.id),
+        ...(shot.image >= 4 && { maxSeconds: pictureLimit(shot.image) }),
         picture: describePicture(shot.image),
         ...(isStill(shot.image) && { still: true }),
         sourceMuted: shot.sourceMuted,

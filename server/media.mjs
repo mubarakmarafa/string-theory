@@ -1,5 +1,6 @@
 import { levels, inRange, validTargets, initialDuck } from "../src/mixSpec.mjs";
 import { addTrack, track } from "../src/sectionLayout.mjs";
+import { isStill, pictureLimit } from "../src/sources.mjs";
 import { cueStart, isEffect } from "../src/tracks.mjs";
 import { placeRead, minimumDuration } from "../src/narration.mjs";
 import { editable, selectedIds } from "./scope.mjs";
@@ -73,11 +74,16 @@ export const voiceTool = mediaTool(
 );
 export const musicTool = mediaTool(
   "mix_music",
-  "For a sound cue, use only at and volume. Set at to play it once over the edit, including a loose cue. For music beds, set level, ducking or fades. For ducking, set depth, keeping overall volume. Use line IDs for chosen reads or a particular speaker.",
+  "For a sound cue, set at and volume to play it once, including loose cues. Use repeat=true with a new at to hear another occurrence without moving the first. For music beds, set level, ducking or fades. Set depth to duck. Use line IDs to follow specific reads or a speaker.",
   {
     ...Object.fromEntries(
       Object.entries(levels).map(([k, values]) => [k, field(...values)]),
     ),
+    repeat: {
+      type: ["boolean", "null"],
+      description:
+        "True only to add another occurrence of this cue at the given time.",
+    },
     lines: {
       type: ["array", "null"],
       items: { type: "string" },
@@ -124,7 +130,7 @@ export function mixMusic(input, args) {
   const target = board.music?.find((m) => m.id === args?.target);
   if (!target || !editable(input, target.id))
     return ask("Which music card should I adjust?");
-  const { lines, ...fields } = args;
+  const { lines, repeat, ...fields } = args;
   delete fields.target;
   const cue = isEffect(target.track);
   const askMix = () =>
@@ -133,6 +139,16 @@ export function mixMusic(input, args) {
         ? "What start time or volume should I use for this cue?"
         : "What music level or reduction should I use?",
     );
+  if (repeat != null && typeof repeat !== "boolean") return askMix();
+  if (
+    repeat &&
+    (!cue ||
+      input.inspector ||
+      board.workspace ||
+      !board.sections ||
+      !Number.isFinite(fields.at))
+  )
+    return ask("Where should another copy of the sound play in the edit?");
   if (Number.isFinite(fields.at)) fields.at = cueStart(fields.at);
   if (
     Object.entries(fields).some(
@@ -191,6 +207,30 @@ export function mixMusic(input, args) {
         : "following all voices",
     );
   const report = target.name + " · " + summary.join(", ") + ".";
+  if (repeat) {
+    const id = Array.from({ length: 16 }, (_, i) => "music" + (i + 1)).find(
+      (id) => !board.music.some((m) => m.id === id),
+    );
+    if (!id) return ask("There’s no room for another sound. Remove one first.");
+    if (
+      board.music.some(
+        (m) =>
+          m.track === target.track &&
+          cueStart(m.at) === fields.at &&
+          track(board, "music")?.items.includes(m.id),
+      )
+    )
+      return ask(
+        "That sound is already playing at that time. When should it play again?",
+      );
+    const updated = {
+      ...board,
+      music: [...board.music, { ...next, id }],
+      sections: board.sections.map((s) => ({ ...s, items: [...s.items] })),
+    };
+    addTrack(updated, "music").items.push(id);
+    return { board: updated, changed: [id], report: "Repeated " + report };
+  }
   const place =
     fields.at != null &&
     board.sections &&
@@ -386,6 +426,13 @@ export function trimShot(input, { target, duration }) {
     duration > 8
   )
     return ask("Choose a shot and a length between 0.25 and 8 seconds.");
+  if (duration > pictureLimit(shot.image))
+    return ask(
+      shot.name +
+        " has " +
+        pictureLimit(shot.image) +
+        "s of footage. Which picture should follow it?",
+    );
   if (duration < minimumDuration(board, target))
     return ask(
       "A joined clip uses more of this shot. Shorten that clip first.",
@@ -427,6 +474,10 @@ export function shotSound(input, { target, line, sourceMuted }) {
     (sourceMuted != null && typeof sourceMuted !== "boolean")
   )
     return ask("Should I change the camera sound or the voiceover?");
+  if (isStill(shot.image) && sourceMuted === false)
+    return ask(
+      "That image has no camera sound. Should I add a voice or music?",
+    );
   const next = { ...shot };
   const parts = [];
   if (line != null) {
