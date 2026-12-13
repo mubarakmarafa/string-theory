@@ -1,0 +1,244 @@
+# The string, in progress
+
+“Use this line over that shot.”
+
+I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
+
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest sketch](#the-opening-at-the-bottom)
+
+*I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
+
+## 12 December 2026
+
+[First mark](#drawing-a-play) · [Pickup](#picking-up-the-same-piece-of-string) · [Selection](#why-am-i-selecting-it-twice) · [Hover](#what-happens-when-my-hand-moves-on) · [Voice](#a-pause-before-actually) · [Inspector](#what-should-one-click-do) · [Thirteen edits](#the-picture-at-nine-seconds)
+
+### Drawing a play
+
+> The string is the whiteboard marker.
+
+I was thinking about a coach drawing a play. The useful bit is the few seconds when the whole plan is on the board and nobody has moved yet. I can cross out an arrow, add another one and talk through what I mean.
+
+I gave myself four shots and four lines to play with. Here I’ve drawn from the can to the third line. I can let go of the mouse and both ends still have names.
+
+![The first board, with a single mark connecting First look to Line 3 and Enter still available](../frames/connection.png)
+
+The first decision I’m keeping is that I get to finish the thought. Pull once, let go, make a few marks and talk if it helps. **Enter** is when I hand the plan over. That little pause became important again once the board could talk back.
+
+[The first ten frames](../interaction.md) · [First build](https://github.com/mubarakmarafa/string-theory/pull/1)
+
+### Picking up the same piece of string
+
+The first knot stayed at the bottom of the screen. No matter what I pointed at, the most obvious relationship was between my hand and the toolbar.
+
+| A line back to the knot | A short length in my hand |
+| --- | --- |
+| ![A long purple strand runs all the way back to its glowing origin](../frames/pulled.png) | ![A loose curl fits in the space between the shots and the script](../pointing/pulled.png) |
+
+In the next recording I spotted something else. A black knot went away and a purple strand appeared. It looked like I’d swapped objects halfway through the gesture. A filter on the resting strand switched off the moment I picked it up.
+
+> it should feel like the same bit of string
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/pickup.png">
+  <img src="media/pickup.gif" alt="Two pickups side by side. The dark knot on the left changes colour. The violet coil on the right keeps its colour as it unwinds.">
+</picture>
+
+*Two early pickups, slowed down. Watch the last turn of each coil.*
+
+I kept the violet all the way through. The last point to leave the disc becomes the first point of the strand at the cursor. I wanted to be able to follow it home, too.
+
+I tried making the dots in the board line up between a shot and a read so the string could leave. I still like the idea. I couldn’t reliably tell which cards the dots were connecting. I [switched that experiment off](../attention.md#one-strand-on-the-board) and kept the gesture.
+
+[The pickup](../pointing.md) · [What the dots did](../movement.md) · [The motion change](https://github.com/mubarakmarafa/string-theory/pull/2)
+
+### Why am I selecting it twice?
+
+I got a single strand to wrap around several cards. I could pick two shots and the line below the second one. The string took the inside corner, leaving an empty space where a fourth card could have been.
+
+Then the board offered me a button called **Use selection**.
+
+> just select and press V.
+
+| The group was already clear | Talking to a selection directly |
+| --- | --- |
+| ![An L-shaped selection above a Use selection button](../selection/corner.png) | ![Two script lines held by one strand while the microphone listens](../direct/group-listening.png) |
+
+I took the button out. Clicking a card now does the pointing for me. **V** opens the mic. When I kept leaving accidental pen strokes, I gave empty space back to selection too. Drag out a box and the same strand settles around what it caught. **A** lets me draw on purpose. I’m still trying those keys.
+
+[How the edge finds its way around a group](../selection.md) · [The box on release](../direct.md#a-box-that-changes-shape) · [Removing the extra click](https://github.com/mubarakmarafa/string-theory/pull/5)
+
+### What happens when my hand moves on?
+
+I could already tell which card I’d clicked. What I couldn’t predict was which card the string would circle next. I’d started wondering whether everything I hovered over should get a turn.
+
+> **Me**<br>
+> if i have one thing selected already with the string occupied there, what happens when i hover over something else...
+>
+> **Coding assistant**<br>
+> A free string follows your attention. An occupied string follows your decisions.
+
+I liked that distinction. A loose strand can start tracing the edge of a picture as I pass over it. An occupied one keeps hold of its selection. I still wanted it to feel my hand moving away.
+
+I tried a slight pull on the nearest edge. Hold **Shift** and the string stretches further, getting thinner with the distance. Let go and it springs back. If I Shift-click, the two ends draw around the next picture.
+
+Then I saw two strings.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/shift.png">
+  <img src="media/shift.gif" alt="On the left, the string leans towards Citrus burst while another outline stays around Line 2. On the right, a single strand makes the same reach.">
+</picture>
+
+*Left, a recording of the bug. Right, a still from the fix. Look at the top right corner of Line 2.*
+
+Shift had brought up a keyboard focus ring almost exactly the colour of the strand. I kept that indicator for people tabbing across the cards and changed how the board remembers a pointer click. The thing that looked like a physics bug turned out to be about focus.
+
+I’m still tuning how far a strand should reach before it seems to be promising another selection.
+
+[The two moving tips](../attention.md#draw-with-the-ends) · [The stretch](https://github.com/mubarakmarafa/string-theory/pull/6) · [The extra outline](https://github.com/mubarakmarafa/string-theory/pull/7)
+
+### A pause before “actually”
+
+I used to have to send a direction to find out what the board had heard. By then it was already trying to do it.
+
+I tried asking for a deeper voice on Line 2. The words appeared as I spoke. The agent suggested Leo. I could interrupt it, say “actually, keep the original voice” and still have a single plan to send.
+
+![A live transcription and a proposed voice sit together while the strand holds Line 2](../voice/reply.png)
+
+*Recorded speech played into a live session. The menu still opened on selection in this build.*
+
+This is where I’m glad I kept **Enter**. A quiet moment can give the agent room to speak. I get to decide when I’ve finished. One thing I’m listening for now is a reply that sounds like the edit already happened.
+
+[What the two voices share](../voice.md) · [The listening pass](https://github.com/mubarakmarafa/string-theory/pull/8)
+
+### What should one click do?
+
+I clicked the can, then went to select the line beneath it. I’d put a menu right over the words I wanted to read.
+
+| The menu I kept opening | The click I kept |
+| --- | --- |
+| ![The menu below First look covers the words on Line 2](../direct/single-selected.png) | ![The string holds the same shot while the words below it stay in reach](../inspector/selection.png) |
+
+The string was doing enough on the front. I tried putting the controls on the back.
+
+> then flipping it over almost gives you a little app
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../inspector/shot.png">
+  <img src="media/turn.gif" alt="First look turns over on Command I. The image travels into the inspector beside its controls and assigned line.">
+</picture>
+
+*The picture comes with me. I can see what I’m adjusting.*
+
+I asked for a [Golden Hour slider](../inspector/custom.png) to warm the picture and soften the contrast together. Getting a control back changed the conversation. I could try ten different amounts without asking ten more times.
+
+I went a little too far hiding things. After joining two clips, I had to turn the new card over just to hear the cut. The voice cards already played where they sat. I gave the duration on the picture the same job. I’m using that as a test for what earns a place on the front.
+
+[Inside the card](../inspector.md) · [Playing the cut](../canvas-playback.md) · [The inspector](https://github.com/mubarakmarafa/string-theory/pull/9) · [Playback on the front](https://github.com/mubarakmarafa/string-theory/pull/11)
+
+### The picture at nine seconds
+
+> remember that it would be a human doing this.
+
+I’d been testing whether the agent could join two shots. I wanted to know what would happen if I watched the cut, paused on a picture and asked for a little more warmth.
+
+I put the bubbles first and the can second, the reverse of their order on the board. At nine seconds I was looking at the can. The agent knew the names of both shots and had to ask which one I meant.
+
+![The joined clip holds on the can above the two sources, which sit in the opposite order](../workflows/held-frame.png)
+
+I wondered if I needed to send a screenshot. The player already knew exactly where I was. I started passing the time on the card, the visible picture and the audible source. The last two can differ when the sound comes in early.
+
+The next edit warmed the right shot. Then the player jumped back to the opening poster, hiding the change I’d asked for. I made the frame hold through the edit, undo and redo. I’d have called that a pass if I’d stopped at the agent’s answer.
+
+I tried ten multi-step edits, then three I’d saved until the first ten worked. Six of the ten and one of the three worked first time. All thirteen reached the intended board state after fixes. Those were scripted sessions with real editing calls, fixed transcripts for repeatable gestures and separate checks with recorded speech. I’m still looking for directions I wouldn’t think to put in a test.
+
+My favourite was the sign-off. I wanted to keep the original and flip back and forth to a drier take. The first reply offered to replace it. Once I had a switch, I could keep the original and keep pushing the other one. “Yep. It’s orange.” became “Orange.”
+
+[All thirteen attempts and what broke](../creative-workflows.md) · [The one-word take](../workflows/alternate.png) · [Changes to the agent and player](https://github.com/mubarakmarafa/string-theory/pull/12)
+
+## 13 December 2026
+
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom)
+
+### Going inside the ad
+
+> now i sort of understand why there's a play ad button at the top right.
+
+I’d been looking at four shots and four lines. It finally clicked that the whole board was the inside of one thing. If I stepped out, what would I be holding?
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../workspace/sections.png">
+  <img src="media/inside.gif" alt="One playable ad opens into a board of shots and voice lines, then closes back into a single card.">
+</picture>
+
+*The same spot from outside and in. I can play it in either place.*
+
+That gave me somewhere to put a second cut. I can borrow a shot from the library and change my copy. If I bring over a whole composition, it stays linked. I can fix an opening once and hear the change everywhere I’ve used it.
+
+Inside, I’d been able to move a shot right over the heading **Shots** without changing the ad. I turned the heading and the row into a section. Now where I drop something matters. Inside the section it plays. Outside, I can leave an idea lying around without deciding to use it.
+
+[The two levels and the library](../workspace.md) · [Opening an asset](https://github.com/mubarakmarafa/string-theory/pull/13)
+
+### The sentence went with it
+
+> What is linking both?
+
+I took the can out of the cut. The board lost seven seconds and a voice card came along for the ride.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="../workspace/aside.png">
+  <img src="media/set-aside.gif" alt="The can and Line 2 move out of their sections. As the can goes back, the other pictures part to show the drop position.">
+</picture>
+
+*Watch the second line. The can is the only shot using it here.*
+
+The picture cues the read. I like that the first word follows the shot when I move it. I’m less convinced the last word owes that shot anything.
+
+I started again with three two-second pictures and one sentence. The draft asked for seven and a half seconds. The actual recording was under four. I let the read carry through the cuts and put **Start on** and **Finish by** behind the voice card. By default the next read, a linked composition or the end of the cut sets the limit.
+
+| Where the sentence can run | Where the music gets quieter |
+| --- | --- |
+| ![A read starts on the grove with four and a half seconds across three pictures in this shorter timing test](../mix/line-timing.png) | ![The music inspector shows a dip under the second read alone](../mix/mix-live.png) |
+
+I’m trying to keep time near the decision that needs it. To lower music under a particular voice, I turn over the music card and listen while I adjust the dip. To move a badge clear of the lettering on the can in one vertical cut, I change its position on that version. The other sizes keep their own placement.
+
+I’m curious how far I can get with these little slices of time before I want to see them all together.
+
+[Voice and music](../mix.md) · [Graphics and linked versions](../formats.md) · [Three frames of the same edit](../formats/formats.png)
+
+### Keep the mistake still
+
+I let go between two lines and the string picked Line 2. It asked if that was the right match. I reached for Line 2 to drag the end over to Line 3.
+
+By the time I got there, Line 2 had moved.
+
+| My first attempt at a preview | The same guess with the row held still |
+| --- | --- |
+| ![Line 2 jumps into the first slot. Line 1 drops below the row.](media/moving-target.png) | ![All four lines stay in their slots and a red strand shows the proposed match on Line 2.](../asking/tentative.png) |
+
+The first preview had already tidied the board around a guess. That was a particularly bad time to move anything. I need the arrangement I remember so I can show the agent where I meant to land.
+
+Now I can [drag the end to Line 3](../asking/retarget.png), correct it out loud or keep the original pairing. One undo gets me back to where I started. I’m still interested in [a small handwritten question](../handwriting.md) for a genuinely ambiguous mark. That’s a separate experiment. Most of the time I think seeing the target is enough.
+
+[The correction and its follow-up](../asking.md) · [What changed in the agent](https://github.com/mubarakmarafa/string-theory/pull/19)
+
+### The opening at the bottom
+
+I sketched the canvas as a big light card resting on a dark surface. I wanted to punch a hole through it for the string. The first drawing took a bite out of the edge.
+
+![The original notch opens through the lower edge. The next sketch leaves canvas below the circular opening.](media/edge.png)
+
+One suggestion was to leave the circle alone and open the controls beside it. I had something else in mind.
+
+> no just make it into a pill, like stretch it and contract it
+
+One opening, widening as I need more room. Then I noticed the little bars I’d put next to the transcript.
+
+> the string is already the wave form.
+
+![Two studies of the same spoken direction. The lower one gives the space occupied by a second meter back to the words.](media/listening.png)
+
+The words tell me what the board heard. The strand moving around the coast tells me where those words are going. I want to see how that feels when I’m talking and looking at the shot, with the asset library sliding out underneath the canvas.
+
+*These are sketches. I’m trying a circle that stays centred on the visible canvas, with a strip of light underneath it. The next thing to try is interrupting the motion halfway through.*
+
+[Five shell studies](../surface-studies/README.md) · [The design questions](https://github.com/mubarakmarafa/string-theory/issues/15) · [Back to the first mark](#drawing-a-play)

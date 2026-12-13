@@ -12,7 +12,9 @@ I want to recognise the edge of the canvas. The name of the piece, the way back 
 
 I want to be able to find the strand by feel. At rest I can grab anywhere in the circle. As I pick up the strand, the circle stretches sideways into a pill. It gets wider when I have a selection and wider again for speech. The controls and words live in the same opening. The ends stay round and the strip of canvas below stays intact.
 
-![A circle stretches to fit voice, selection controls and then a transcript](surface-punch.png)
+![One circle widens for pickup, selection and a spoken direction. The words start at the left of the pill.](surface-punch.png)
+
+I drew a little meter beside the words. Then I had two things moving to the same voice. The string is already the waveform. I took the bars out and gave the space to the transcript. The mic and send button stay put as the words come in.
 
 The first sketch cut into the lower edge. That made the opening part of the frame. Keeping it inside the card gives the string a place of its own. I would try a fixed centre, 60 px height and 18 px of canvas underneath. The measurements are provisional. On release I want to see the strand travel back as the pill contracts into the circle.
 
@@ -20,7 +22,9 @@ The first sketch cut into the lower edge. That made the opening part of the fram
 
 When I open Assets, I want to feel the left edge give way. The work stays in sight and the library is close enough to drag from. The opening follows the centre of the remaining canvas. Here it has stretched for a sentence.
 
-![An asset library on the back surface, with a voice transcript in the pill](surface-open.png)
+![The strand ripples around the coast as I speak. The transcript sits in the pill and the library stays open.](surface-open.png)
+
+The line around the coast is a sample of the [speech motion](../../src/voiceWave.ts) from the board. The little waveforms on the audio cards show the recordings themselves. I still want those when I'm looking for a take.
 
 I would start with thumbnails. A contact sheet works well for choosing a picture. Similar takes are easier to compare by name and duration in a list. Switching between the two should keep the same search and the same card in reach.
 
