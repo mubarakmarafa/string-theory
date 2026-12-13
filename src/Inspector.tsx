@@ -24,14 +24,13 @@ import {
   lines,
   voices,
   neutral,
-  timings,
   describe,
 } from "./model";
 import { readBoard } from "./grounding.mjs";
 import { Photo, Motion } from "./Photo";
 import { turn } from "./turn";
 import { CutPlayer } from "./CutPlayer";
-import { cutTiming } from "./timing.mjs";
+import { cutTiming, shotDuration } from "./timing.mjs";
 import { request, usePlayer, useSpeech } from "./audio";
 import "./inspector.css";
 
@@ -145,6 +144,15 @@ export function Inspector({
   const shot = draft.shots[i],
     line = draft.lines.find((l) => l.id === id);
   const assigned = line ?? draft.lines.find((l) => l.id === shot?.line);
+  const original =
+    line?.original ??
+    (board.workspace === undefined
+      ? lines[draft.lines.indexOf(line!)]
+      : undefined);
+  const slot =
+    draft.sections?.find((s) => s.kind === "shots")?.items.indexOf(id) ?? i;
+  const defaultVoice = draft.lines[slot];
+  const swaps = draft.shots.filter((s) => s !== shot && !s.hidden);
   const count = line?.text.trim().split(/\s+/).filter(Boolean).length;
   const wording = assigned?.wording;
   const shared =
@@ -411,7 +419,7 @@ export function Inspector({
   const play = (
     <button
       className="mini-play"
-      disabled={!!line && !line.text.trim()}
+      disabled={!assigned?.text.trim()}
       aria-label={isPlaying ? "Stop preview" : "Play preview"}
       onClick={() => player.play(id)}
     >
@@ -495,7 +503,9 @@ export function Inspector({
         <div className="inspector-head">
           <span>
             {shot
-              ? "Shot " + String(i + 1).padStart(2, "0")
+              ? slot >= 0
+                ? "Shot " + String(slot + 1).padStart(2, "0")
+                : "Clip"
               : cut
                 ? "Joined clip"
                 : "Voiceover"}
@@ -716,14 +726,13 @@ export function Inspector({
                       look={compare ? undefined : shot.look}
                     />
                   )}
-                  <span className="stamp">{timings[i + 1] - timings[i]}s</span>
+                  <span className="stamp">{shotDuration(draft, id)}s</span>
                 </div>
                 <div className="asset-foot">
                   <ArrowLeftRight />
-                  Swap with
-                  {draft.shots
-                    .filter((s) => s !== shot)
-                    .map((s) => (
+                  {swaps.length ? "Swap with" : "No other shots"}
+                  <div className="swap-strip">
+                    {swaps.map((s) => (
                       <button
                         key={s.id}
                         className="swap"
@@ -734,6 +743,7 @@ export function Inspector({
                         <Photo image={s.image} look={s.look} />
                       </button>
                     ))}
+                  </div>
                   <span className="spacer" />
                   <button
                     className="compare"
@@ -796,6 +806,7 @@ export function Inspector({
                       value={shot.line}
                       onChange={(e) => editShot({ line: e.target.value })}
                     >
+                      <option value="">No voiceover</option>
                       {draft.lines.map((l) => (
                         <option key={l.id} value={l.id}>
                           {l.name}
@@ -806,12 +817,12 @@ export function Inspector({
                 </div>
                 {wordingSwitch}
                 <p className="quote">{assigned?.text}</p>
-                {shot.line !== draft.lines[i].id && (
+                {defaultVoice && shot.line !== defaultVoice.id && (
                   <button
                     className="text-button"
-                    onClick={() => editShot({ line: draft.lines[i].id })}
+                    onClick={() => editShot({ line: defaultVoice.id })}
                   >
-                    Restore {draft.lines[i].name}
+                    Restore {defaultVoice.name}
                   </button>
                 )}
               </div>
@@ -835,15 +846,15 @@ export function Inspector({
                   <div className="script-bar">
                     {count} {count === 1 ? "word" : "words"}
                     <span className="spacer" />
-                    <button
-                      className="text-button"
-                      onClick={() =>
-                        editLine({ text: lines[draft.lines.indexOf(line)] })
-                      }
-                      disabled={line.text === lines[draft.lines.indexOf(line)]}
-                    >
-                      Restore original
-                    </button>
+                    {original !== undefined && (
+                      <button
+                        className="text-button"
+                        onClick={() => editLine({ text: original })}
+                        disabled={line.text === original}
+                      >
+                        Restore original
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
