@@ -561,7 +561,19 @@ export function useSpeech(
       if (owner === input.current) void finish();
     };
   }
-  useEffect(() => () => cancel(), []);
+  useEffect(() => {
+    const stop = () => cancel();
+    const hidden = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", stop);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", stop);
+      stop();
+    };
+  }, []);
   return {
     recording,
     busy,

@@ -273,7 +273,12 @@ export function Inspector({
       setError("");
       setAnswer("");
     }
-    void mic.toggle();
+    if (mic.recording) {
+      void mic.finish().then((result) => {
+        if (result === "empty" && !closing.current)
+          setError("No speech detected. Try again or type your request.");
+      });
+    } else void mic.start();
   }
   const length = cut && cutTiming(draft, cut);
   const look = shot?.look ?? neutral;

@@ -3,13 +3,7 @@ import { chromium } from "playwright";
 import { neutral } from "../src/model.ts";
 import { boardReady, solaURL } from "./board-ready.mjs";
 
-const browser = await chromium.launch({
-  channel: "chromium",
-  args: [
-    "--use-fake-device-for-media-stream",
-    "--use-fake-ui-for-media-stream",
-  ],
-});
+const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({
   viewport: { width: 1440, height: 900 },
   permissions: ["microphone"],
@@ -75,10 +69,23 @@ try {
     window.tracks = [];
     window.micRequests = 0;
     const media = navigator.mediaDevices;
-    const open = media.getUserMedia.bind(media);
-    media.getUserMedia = async (options) => {
+    media.getUserMedia = async () => {
       window.micRequests++;
-      const stream = await open(options);
+      // The default fake device begins with silence. Use a repeatable
+      // signal so quiet-input suppression cannot bypass this fallback test.
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      tone.connect(destination);
+      tone.start();
+      const { stream } = destination;
+      const [track] = stream.getAudioTracks();
+      const stop = track.stop.bind(track);
+      track.stop = () => {
+        stop();
+        void context.close();
+      };
       window.tracks.push(...stream.getAudioTracks());
       return stream;
     };
