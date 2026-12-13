@@ -1,5 +1,6 @@
 import {
   initial,
+  material,
   objects,
   preciseTime,
   voices,
@@ -14,6 +15,9 @@ import {
 import type { LibraryEntry } from "./Library";
 import { formats, formatName } from "./frames.mjs";
 import { newGraphic } from "./graphics.mjs";
+import { placeRead } from "./narration.mjs";
+import { isStill } from "./sources.mjs";
+import { trackNames as musicNames, trackLength, isEffect } from "./tracks.mjs";
 import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
 import {
@@ -77,6 +81,7 @@ export type Direction =
   | Writing
   | {
       type: "place" | "reuse";
+      reads?: { line: string; first: string; through: string | null }[];
       ids: string[];
       include: boolean;
       duckDb?: number;
@@ -89,7 +94,7 @@ export type Change = {
   child?: { ref: string; page: Page };
 };
 export const home = "home";
-export const musicNames = ["Orange blossom", "Evening light"];
+export { musicNames };
 export const storageKey = "studio.workspace.1";
 
 function nextId(list: { id: string }[], prefix: string, limit = 32) {
@@ -129,7 +134,7 @@ export function coverShot(board: Board) {
   return shots.find((s) => s.id === board.cover) ?? shots[0];
 }
 
-function assetInfo(
+export function assetInfo(
   ref: string,
   page: Page,
   id: string,
@@ -242,9 +247,9 @@ export function refresh(
   return next;
 }
 
-export function loadWorkspace(): Workspace {
+export function savedWorkspace(key: string): Workspace | undefined {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const pages = JSON.parse(raw) as Workspace;
       if (
@@ -258,7 +263,7 @@ export function loadWorkspace(): Workspace {
   } catch {
     /* Browsers can disallow storage. The in-memory board still works. */
   }
-  return starter();
+  return undefined;
 }
 
 // A board may occur in several places. Never let the user paste one of
@@ -348,7 +353,9 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         kind: "shot",
         source: shot.id,
         name: shot.name,
-        detail: "Shot · " + preciseTime(duration),
+        detail: isStill(shot.image)
+          ? "Image"
+          : "Shot · " + preciseTime(duration),
         image: shot.image,
         look: shot.look,
         sourceMuted: shot.sourceMuted,
@@ -415,10 +422,21 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         source: m.id,
         name: m.name,
         track: m.track,
-        detail: "Music · " + Math.round(m.volume * 100) + "%",
+        detail:
+          (isEffect(m.track) ? "Sound" : "Music") +
+          " · " +
+          Math.round(m.volume * 100) +
+          "%",
+        duration: trackLength(m.track),
       });
   }
-  musicNames.forEach((name, i) =>
+  // Each example has its own rushes. Keep recovery possible after removing
+  // the last copy of a source without crowding the shelf with duplicates.
+  const citrus = !!pages.a1;
+  musicNames.forEach((name, i) => {
+    const originalTrack = i < 2;
+    if (originalTrack !== citrus || items.some((o) => o.track === i)) return;
+    const duration = trackLength(i);
     items.push({
       key: "builtin_music" + i,
       kind: "music",
@@ -426,14 +444,23 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
       group: "Sounds",
       groupId: "builtin",
       track: i,
-      detail: (i ? "Soft keys" : "Bright percussion") + " · 0:30",
-      duration: 30,
-    }),
-  );
-  // Keep source footage available even if every instance of a shot was removed.
-  initial.shots.forEach((s) => {
+      detail:
+        (isEffect(i)
+          ? "Sound"
+          : i === 0
+            ? "Bright percussion"
+            : i === 1
+              ? "Soft keys"
+              : "Music") +
+        " · " +
+        preciseTime(duration),
+      duration,
+    });
+  });
+  material.shots.forEach((s) => {
+    if (s.image < 4 !== citrus) return;
     if (!items.some((o) => o.kind === "shot" && o.image === s.image)) {
-      const duration = shotDuration(initial, s.id);
+      const duration = shotDuration(material, s.id);
       items.push({
         key: "builtin_" + s.id,
         kind: "shot",
@@ -443,7 +470,7 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
         source: s.id,
         image: s.image,
         duration,
-        detail: "Shot · " + preciseTime(duration),
+        detail: isStill(s.image) ? "Image" : "Shot · " + preciseTime(duration),
       });
     }
   });
@@ -504,11 +531,16 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
 function music(board: Board, track: number) {
   const all = (board.music ??= []),
     id = nextId(all, "music", 16);
-  all.push({ id, name: musicNames[track], track, volume: 0.28 });
+  all.push({
+    id,
+    name: musicNames[track],
+    track,
+    volume: isEffect(track) ? 0.9 : 0.28,
+  });
   return id;
 }
 function ingredient(pages: Workspace, entry: Ingredient) {
-  return entry.groupId === "builtin" ? initial : pages[entry.groupId].board;
+  return entry.groupId === "builtin" ? material : pages[entry.groupId].board;
 }
 function copyTo(
   pages: Workspace,
@@ -614,7 +646,7 @@ function compose(
     const src = entry ? ingredient(pages, entry) : page.board;
     const shot =
       src.shots.find((s) => s.id === (entry?.source ?? part.source)) ??
-      initial.shots[part.image];
+      material.shots[part.image];
     const id = nextId(b.shots, "shot");
     let line = "";
     if (part.words.trim()) {
@@ -732,10 +764,31 @@ export function author(
   let page = copyPage(pages[current]);
   const b = page.board;
   if (action.type === "place") {
-    const next = enroll(page, action.ids, action.include);
+    // Reserve named pictures for their reads before filling any empty slots.
+    // If a placement conflicts, throw away this copy and leave the edit intact.
+    const reads = action.reads ?? [];
+    const lines = action.ids.filter((id) => accepts(id) === "voice");
+    let next = enroll(
+      page,
+      reads.length
+        ? action.ids.filter((id) => !lines.includes(id))
+        : action.ids,
+      action.include,
+    );
+    const changed = new Set(action.ids);
+    if (reads.length) {
+      addTrack(next.board, "voice");
+      for (const { line, first, through } of reads) {
+        const result = placeRead(next.board, line, first, through);
+        if (!("board" in result)) throw Error(result.report);
+        for (const id of result.changed) changed.add(id);
+        next = reconcile({ ...next, board: result.board }, next.board);
+      }
+      next = enroll(next, lines, true);
+    }
     return {
       page: next,
-      changed: action.ids,
+      changed: [...changed],
       hint: action.include ? voiceHint(next.board, action.ids) : undefined,
     };
   }
@@ -775,7 +828,11 @@ export function author(
       const entry = library.find((e) => e.key === key);
       if (!entry) throw Error("That item is no longer in the library.");
       ids.push(copyTo(pages, page, entry, current));
-      if (entry.kind === "music" && action.duckDb != null)
+      if (
+        entry.kind === "music" &&
+        !isEffect(entry.track) &&
+        action.duckDb != null
+      )
         b.music!.at(-1)!.duck = action.duckDb
           ? { ...initialDuck, depth: action.duckDb }
           : undefined;
@@ -789,6 +846,33 @@ export function author(
     changed: ids,
     created: ids[0],
     hint: action.include || drop ? voiceHint(page.board, ids) : undefined,
+  };
+}
+
+export function addPhotos(
+  current: Page,
+  imported: { name: string; image: number }[],
+  at?: Point,
+): Change {
+  const page = copyPage(current);
+  const ids = imported.map(({ name, image }) => {
+    const id = nextId(page.board.shots, "shot");
+    page.board.shots.push({
+      ...initial.shots[0],
+      id,
+      image,
+      name,
+      line: "",
+      duration: 4,
+    });
+    return id;
+  });
+  const drop = findDrop(page.board, "shots", at);
+  if (!drop) for (const id of ids) floatCard(page, id, at);
+  return {
+    page: drop ? place(page, ids, drop) : page,
+    created: ids[0],
+    changed: ids,
   };
 }
 

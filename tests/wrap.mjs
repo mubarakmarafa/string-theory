@@ -1,4 +1,4 @@
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -79,7 +79,7 @@ try {
       contentType: "audio/mpeg",
     });
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   await page.evaluate(() => document.fonts.ready);
   await card("shot2").click();

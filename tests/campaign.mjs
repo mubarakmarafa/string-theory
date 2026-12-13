@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium, webkit } from "playwright";
+import { workspaceReady } from "./board-ready.mjs";
+
+const browser =
+  process.env.BROWSER === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "chromium" });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.setDefaultTimeout(16000);
+const problems = [];
+page.on("pageerror", (e) => problems.push(e.message));
+page.on("response", (r) => {
+  if (r.status() >= 400) problems.push([new URL(r.url()).pathname, r.status()]);
+});
+const button = (name, root = page) =>
+  root.getByRole("button", { name, exact: true });
+const card = (id) => page.locator('.surface [data-id="' + id + '"]');
+const key = (k) => page.keyboard.press(k);
+const dialog = page.getByRole("dialog");
+const edit = async (id) => {
+  await card(id).click();
+  await key("Space");
+  await dialog.waitFor();
+};
+const saved = () =>
+  page.evaluate(() =>
+    JSON.parse(localStorage.getItem("studio.workspace.recent")),
+  );
+const idle = async () => {
+  await page.waitForFunction(() => !document.documentElement.dataset.travel);
+};
+const tune = async (name) => {
+  await button("Tune").click();
+  const group = button("Workspace", page.locator(".dialkit-root"));
+  assert.equal(await group.getAttribute("aria-expanded"), "false");
+  await group.click();
+  await button(name).click();
+};
+const snap = async (name) => {
+  if (!process.env.EVIDENCE) return;
+  mkdirSync(process.env.EVIDENCE, { recursive: true });
+  await page.mouse.move(10, 170);
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: process.env.EVIDENCE + "/" + name + ".png" });
+};
+try {
+  await page.route("**/api/studio", (r) => {
+    const action = r.request().postDataJSON().action;
+    if (action === "status") return r.fulfill({ json: { access: "locked" } });
+    problems.push(action);
+    return r.abort();
+  });
+  // Use the browser's own decode and audio clocks. Record the start times of
+  // sources scheduled by the mix, so a second cue cannot replace the music.
+  await page.addInitScript(() => {
+    window.cues = [];
+    window.takes = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, ...args) {
+      window.cues.push([when, this.buffer?.duration]);
+      return start.call(this, when, ...args);
+    };
+    const play = HTMLAudioElement.prototype.play;
+    HTMLAudioElement.prototype.play = function () {
+      if (this.src) window.takes.push(new URL(this.src).pathname);
+      return play.call(this);
+    };
+  });
+  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187", {
+    timeout: 60000,
+  });
+  await workspaceReady(page);
+  const title = page.locator(".trail .title");
+  assert.equal(await title.textContent(), "Alder Ring");
+  await snap("alder-board");
+  await button("Play One more chair").click();
+  for (const id of [4, 5, 6, 7]) {
+    await page.waitForFunction((i) => {
+      const v = document.querySelector(
+        '[data-ref="film"] video[data-clip="/clip-' + i + '.webm"]',
+      );
+      return v?.readyState >= 2 && !v.paused && v.currentTime > 1.6;
+    }, id);
+  }
+  await button("Play One more chair").waitFor();
+  const { cues, takes } = await page.evaluate(() => ({
+    cues: window.cues,
+    takes: window.takes,
+  }));
+  assert.deepEqual(takes, ["/take-2-4.mp3", "/take-0-5.mp3"]);
+  const ordered = cues
+    .filter(([at]) => Number.isFinite(at))
+    .sort((a, b) => a[0] - b[0]);
+  assert.equal(ordered.length, 3);
+  assert.deepEqual(
+    ordered.map(([at]) => Math.round((at - ordered[0][0]) * 100) / 100),
+    [0, 8.62, 9.32],
+  );
+  assert.ok(
+    ordered[0][1] >= 29.9 &&
+      ordered[1][1] > 0.28 &&
+      ordered[1][1] < 0.4 &&
+      ordered[2][1] > 1.3,
+  );
+  for (const id of ["asset2", "asset3"]) {
+    const play = page.locator('[data-card="' + id + '"] .asset-play');
+    await play.click();
+    await page.waitForFunction((id) => {
+      const el = document.querySelector('[data-id="' + id + '"] video');
+      return el?.readyState >= 2 && !el.paused && el.currentTime > 1.6;
+    }, id);
+    await play.click();
+  }
+  console.log(
+    "Four pictures, both voices, music and the two timed sounds. Both social crops play independently.",
+  );
+  await card("asset1").dblclick();
+  await page.locator("[data-section=shots]").waitFor();
+  await idle();
+  await snap("alder-rough");
+  await edit("graphic1");
+  await button("Add to Graphics", dialog).waitFor();
+  await snap("alder-wordmark");
+  await button("Add to Graphics", dialog).click();
+  await button("Done", dialog).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(
+    (await saved()).film.board.sections.find((s) => s.kind === "graphics")
+      .items,
+    ["graphic1"],
+  );
+  await edit("graphic2");
+  await button("Over The hug", dialog).click();
+  await button("Add to Graphics", dialog).click();
+  await button("Done", dialog).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual((await saved()).film.board.graphics[1].over, ["shot2"]);
+  await edit("music3");
+  await dialog.getByLabel("Start at (seconds)").fill("9.1");
+  await button("Play cue alone", dialog).click();
+  await page.waitForFunction(() =>
+    document.querySelector(".cue-wave .mix-now"),
+  );
+  await button("Done", dialog).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.equal((await saved()).film.board.music[2].at, 9.1);
+  console.log(
+    "Two loose layers entered Graphics, and an adjusted sound auditioned from its first frame.",
+  );
+  await tune("Reset to blank");
+  await button("New asset").first().waitFor();
+  assert.equal(await page.locator(".surface [data-id]").count(), 0);
+  await snap("alder-blank");
+  await button("Add to board").click();
+  const chooser = page.waitForEvent("filechooser");
+  await button("Image").click();
+  await (await chooser).setFiles(["public/clip-8.webp", "public/clip-5.webp"]);
+  await card("shot2").waitFor();
+  assert.equal(await page.locator(".surface .clip-toggle").count(), 0);
+  const before = await saved();
+  assert.equal(before.home.board.shots.length, 2);
+  assert.doesNotMatch(JSON.stringify(before), /data:image|blob:/);
+  await page.reload();
+  await workspaceReady(page);
+  await card("asset1").waitFor();
+  assert.equal(await title.textContent(), "Alder Ring");
+  await tune("Resume last edit");
+  await card("shot2").locator('img[src^="blob:"]').waitFor();
+  assert.equal(await page.locator(".surface [data-id]").count(), 2);
+  await card("shot2")
+    .locator("img")
+    .evaluate((el) => el.decode());
+  assert.deepEqual(await saved(), before);
+  await tune("Open Sola");
+  await page.locator('[data-ref="a1"]').waitFor();
+  await tune("Restore Alder");
+  await page.locator('[data-ref="film"]').waitFor();
+  assert.deepEqual(problems, []);
+  console.log(
+    "Blank reset, multi-image import, fresh demo on reload, local image restore and switching examples passed without a live call.",
+  );
+} catch (error) {
+  console.log("Browser errors", problems);
+  await snap("alder-failure");
+  throw error;
+} finally {
+  await browser.close();
+}

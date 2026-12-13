@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -15,7 +15,7 @@ try {
   await page.route("**/api/studio", (route) =>
     route.fulfill({ json: { access: "locked" } }),
   );
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const surface = page.locator(".surface");
   const coil = page.locator(".pull");

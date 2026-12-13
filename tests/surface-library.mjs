@@ -1,7 +1,7 @@
 // Exercise the shared edge with real local media and a user-positioned camera.
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -37,7 +37,7 @@ try {
       return play.call(this);
     };
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
 
   // Zoom around the last shot. The library can nudge the selection into view

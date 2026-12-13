@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady, workspaceReady } from "./board-ready.mjs";
+import { boardReady, workspaceReady, solaURL } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -52,7 +52,7 @@ try {
     errors.push("Unexpected " + input.action);
     return r.abort();
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187", {
+  await page.goto(solaURL, {
     timeout: 60000,
   });
   await boardReady(page);

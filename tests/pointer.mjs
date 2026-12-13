@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const safari = process.env.BROWSER === "webkit";
 const browser = safari
@@ -109,7 +109,7 @@ try {
   const status = (route) => route.fulfill({ json: { access: "open" } });
   await page.clock.install();
   await page.route("**/api/studio", status);
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   // Reverse the pickup halfway through. The leading edge should stay on
   // the same curve instead of restarting from either finished silhouette.

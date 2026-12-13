@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { workspaceReady } from "./board-ready.mjs";
+import { workspaceReady, solaURL } from "./board-ready.mjs";
 
 const safari = process.env.BROWSER === "webkit";
 const browser = safari
@@ -47,7 +47,7 @@ try {
     if (action !== "status") errors.push(action);
     return r.fulfill({ json: { access: "locked" } });
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await workspaceReady(page);
   const asset = card("asset1");
   const original = await asset.getAttribute("aria-label");

@@ -4,20 +4,26 @@ import { type Player } from "./AssetFace";
 import { type Resolve } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
 import { useClip } from "./CutPlayer";
-import { initial, type Board } from "./model";
+import { isEffect } from "./tracks.mjs";
+import { material, type Board } from "./model";
 import { type contents } from "./workspace";
 
 export type Entry = ReturnType<typeof contents>[number];
 
 export function sourceBoard(entry: Entry, resolve: Resolve) {
   if (entry.groupId !== "builtin") return resolve(entry.groupId);
-  if (entry.track === undefined) return initial;
+  if (entry.track === undefined) return material;
   return {
     shots: [],
     cuts: [],
     lines: [],
     music: [
-      { id: entry.key, name: entry.name, track: entry.track, volume: 0.28 },
+      {
+        id: entry.key,
+        name: entry.name,
+        track: entry.track,
+        volume: isEffect(entry.track) ? 0.9 : 0.28,
+      },
     ],
   };
 }

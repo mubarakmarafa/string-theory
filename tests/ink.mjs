@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 // Compare the *composited* stroke. The underlying Rive artboard is white
 // in both modes, so its alpha alone can't tell us which ink was visible.
@@ -20,7 +20,7 @@ try {
   await page.route("**/api/studio", (route) =>
     route.fulfill({ json: { access: "open" } }),
   );
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   const slider = (name) => page.getByRole("slider", { name, exact: true });

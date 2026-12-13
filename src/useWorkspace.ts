@@ -4,9 +4,8 @@ import {
   type Change,
   type RemovedFraming,
   home,
-  loadWorkspace,
+  type Workspace,
   refresh,
-  storageKey,
   contents,
 } from "./workspace";
 import type { Page } from "./sections";
@@ -26,8 +25,12 @@ type History = { past: Step[]; future: Step[] };
 
 // Entering a card changes the camera and the scope of undo. A correction
 // inside one asset should never undo a change in a neighboring one.
-export function useWorkspace(notice: (message: string) => void) {
-  const [pages, setPages] = useState(loadWorkspace);
+export function useWorkspace(
+  notice: (message: string) => void,
+  initial: Workspace,
+  storageKey: string,
+) {
+  const [pages, setPages] = useState(initial);
   const [path, setPath] = useState([home]);
   const current = path.at(-1)!;
   const page = pages[current];

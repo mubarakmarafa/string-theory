@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clapperboard,
   FileText,
+  ImagePlus,
   Music2,
   Layers,
   PanelLeft,
@@ -145,6 +146,7 @@ export function AddMenu({
   idle,
   create,
   graphic,
+  photo,
   section,
 }: {
   workspace: ReturnType<typeof useWorkspace>;
@@ -154,6 +156,7 @@ export function AddMenu({
   create: (creator: Creator) => void;
   section: (kind: SectionKind) => void;
   graphic: () => void;
+  photo: () => void;
 }) {
   const board = workspace.page.board;
   return (
@@ -178,6 +181,10 @@ export function AddMenu({
               New asset
             </button>
           )}
+          <button onClick={photo}>
+            <ImagePlus />
+            Image
+          </button>
           <button onClick={graphic}>
             <Layers />
             Graphic

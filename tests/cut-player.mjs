@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import { joinClips } from "../server/join.mjs";
 import { timings } from "../src/model.ts";
 
@@ -67,7 +67,7 @@ try {
         return gain;
       };
     });
-    await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+    await page.goto(solaURL);
     await boardReady(page);
     await page.locator('[data-id="' + first + '"]').click();
     await page

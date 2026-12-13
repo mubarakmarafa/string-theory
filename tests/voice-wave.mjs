@@ -1,4 +1,4 @@
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
@@ -57,7 +57,7 @@ try {
       json: action === "status" ? { access: "open" } : { text: "This one." },
     });
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const card = await page.locator('[data-id="shot2"]').boundingBox();
   await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);

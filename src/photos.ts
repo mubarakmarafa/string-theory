@@ -36,8 +36,15 @@ export async function loadPhotos(pages: Record<string, { board: Board }>) {
     for (const image of images) {
       const get = tx.objectStore(store).get(image);
       get.onsuccess = () => {
-        if (get.result instanceof Blob && !urls.has(image))
-          urls.set(image, URL.createObjectURL(get.result));
+        const saved = get.result;
+        if (urls.has(image) || !saved) return;
+        const photo =
+          saved instanceof Blob
+            ? saved
+            : saved.bytes instanceof ArrayBuffer
+              ? new Blob([saved.bytes], { type: saved.type })
+              : null;
+        if (photo) urls.set(image, URL.createObjectURL(photo));
       };
     }
     await settled(tx);
@@ -105,9 +112,18 @@ export async function importPhotos(files: File[]) {
   try {
     const db = await database();
     try {
+      // Private WebKit sessions can store buffers even when Blob writes fail.
+      // Finish reading every file before opening the atomic transaction.
+      const records = await Promise.all(
+        prepared.map(async ({ image, photo }) => ({
+          image,
+          bytes: await photo.arrayBuffer(),
+          type: photo.type,
+        })),
+      );
       const tx = db.transaction(store, "readwrite");
-      for (const { image, photo } of prepared)
-        tx.objectStore(store).add(photo, image);
+      for (const { image, bytes, type } of records)
+        tx.objectStore(store).add({ bytes, type }, image);
       await settled(tx);
     } finally {
       db.close();

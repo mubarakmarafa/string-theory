@@ -1,4 +1,4 @@
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -24,7 +24,7 @@ try {
       return play.call(this);
     };
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   await page.locator(".preview").click();
   await page.waitForSelector(".progress");

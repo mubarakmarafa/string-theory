@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser = await chromium.launch({
   channel: "chromium",
@@ -75,7 +75,7 @@ try {
         : { path: "public/take-0-1.mp3", contentType: "audio/mpeg" },
     );
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const ball = await page.locator(".pull .ball").boundingBox();
   const line = await card("line2").boundingBox();

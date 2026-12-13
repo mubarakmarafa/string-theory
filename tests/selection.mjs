@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch({ channel: "chromium" });
@@ -43,7 +43,7 @@ const shiftClick = async (target) => {
 };
 
 try {
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   // Sample the real dots above the card, plus a control band far from it.
   const surface = () =>

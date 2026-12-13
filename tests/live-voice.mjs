@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
-const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
+const host = solaURL;
 const directory = process.env.SCREENSHOTS;
 if (directory) await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({

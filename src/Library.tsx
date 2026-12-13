@@ -23,11 +23,15 @@ import {
   X,
 } from "lucide-react";
 import { Photo } from "./Photo";
-import { type Look, type Board, lines, time, preciseTime } from "./model";
+import { type Look, type Board, time, preciseTime } from "./model";
 import { type Player } from "./AssetFace";
 import { type Resolve } from "./composition";
 import { LibraryPreview, sourceBoard, type Entry } from "./LibraryPreview";
-import { musicLength, takeLength } from "./timing.mjs";
+import { takeLength } from "./timing.mjs";
+import { isEffect, trackLength } from "./tracks.mjs";
+import { recordedTake, takeFile, isStill } from "./sources.mjs";
+import { Waveform } from "./Waveform";
+import { vectorAssets } from "./Artwork";
 import peaks from "./peaks.json";
 import musicPeaks from "./music-peaks.json";
 import "./library.css";
@@ -123,30 +127,10 @@ function matchText(value: string, term: string) {
 
 const envelopes: Record<string, number[]> = peaks;
 
-function Waveform({ samples, music }: { samples: number[]; music: boolean }) {
-  const bars = 40;
-  const path = Array.from({ length: bars }, (_, i) => {
-    const from = Math.floor((i * samples.length) / bars);
-    const to = Math.floor(((i + 1) * samples.length) / bars);
-    const height = Math.max(1, ...samples.slice(from, to)) / (music ? 5 : 1);
-    return `M${i * 3 + 1.5} ${12 - height / 2}v${height}`;
-  }).join("");
-  return (
-    <svg
-      className="library-wave"
-      viewBox="0 0 120 24"
-      preserveAspectRatio="none"
-    >
-      <path d={path} stroke="currentColor" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 // Only probe an existing recording. Browsing or filtering the library
 // should never synthesize a new read.
 function useTakeDuration(line?: Board["lines"][number]) {
-  const index = line ? lines.indexOf(line.text) : -1;
-  const url = line && index >= 0 ? `/take-${line.voice}-${index}.mp3` : "";
+  const url = line && takeFile(line.text, line.voice);
   const [length, setLength] = useState<number>();
   useEffect(() => {
     setLength(undefined);
@@ -179,20 +163,30 @@ function Item({
   const { name, key, image, kind, disabled } = entry;
   const Icon = kinds[kind].icon;
   const action = kind === "asset" ? "Link " : "Add a copy of ";
-  const type = kinds[kind].label;
+  const type =
+    kind === "shot" && isStill(image)
+      ? "Image"
+      : kind === "music" && isEffect(entry.track)
+        ? "Sound"
+        : kinds[kind].label;
   const board = sourceBoard(entry, resolve);
+  const style =
+    kind === "graphic"
+      ? board?.graphics?.find((g) => g.id === entry.source)?.style
+      : undefined;
   const line =
     kind === "line"
       ? board?.lines.find((l) => l.id === entry.source)
       : undefined;
   const recording = useTakeDuration(line);
   const duration =
-    kind === "music" ? musicLength : (entry.duration ?? recording);
+    kind === "music" ? trackLength(entry.track) : (entry.duration ?? recording);
   const preview = "library:" + key;
   const active = player.preview === preview;
-  const canPlay = !!board && (!!duration || !!line);
+  const canPlay =
+    !!board && (!!duration || !!line) && !(kind === "shot" && isStill(image));
   const samples = line
-    ? envelopes[line.voice + "-" + lines.indexOf(line.text)]
+    ? envelopes[recordedTake(line.text, line.voice) ?? ""]
     : entry.track !== undefined
       ? musicPeaks[entry.track]
       : undefined;
@@ -208,8 +202,10 @@ function Item({
       ? type + " · " + detail
       : detail;
   const summary =
-    duration && !detail.includes(preciseTime(duration))
-      ? detail.split(" · ")[0] + " · " + time(Math.round(duration))
+    duration && canPlay && !detail.includes(preciseTime(duration))
+      ? detail.split(" · ")[0] +
+        " · " +
+        (duration < 2 ? preciseTime(duration) : time(Math.round(duration)))
       : detail;
   const label = active ? "Stop preview of " + name : "Preview " + name;
   return (
@@ -243,9 +239,11 @@ function Item({
         }}
         onClick={({ currentTarget }) => {
           // WebKit can leave focus on the board after a click. Keep Escape
-          // inside Assets, even when linking disables the row we just used.
+          // inside Assets if a link disables a row or a source moves to a board.
           const focus =
-            kind === "asset" ? currentTarget.closest("aside") : currentTarget;
+            kind === "asset" || entry.groupId === "builtin"
+              ? currentTarget.closest("aside")
+              : currentTarget;
           focus?.focus({ preventScroll: true });
           add(key);
         }}
@@ -253,6 +251,13 @@ function Item({
         <span className="library-thumb" aria-hidden="true">
           {image !== undefined && image >= 0 ? (
             <Photo image={image} look={entry.look} />
+          ) : style === "vignette" || style === "wordmark" ? (
+            <img
+              className={"library-art " + style}
+              src={vectorAssets[style]}
+              draggable={false}
+              alt=""
+            />
           ) : samples ? (
             <Waveform samples={samples} music={kind === "music"} />
           ) : entry.text ? (
@@ -295,7 +300,13 @@ function Item({
           ) : (
             <Play fill="currentColor" />
           )}
-          {!!duration && <span>{time(Math.round(duration))}</span>}
+          {!!duration && (
+            <span>
+              {duration < 2
+                ? preciseTime(duration)
+                : time(Math.round(duration))}
+            </span>
+          )}
         </button>
       )}
     </div>
