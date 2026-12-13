@@ -109,7 +109,8 @@ export function spreadCards(
   host?: string,
   placed: readonly string[] = [],
 ): Layout {
-  const panel = openedBox(open, boxes[open.id]);
+  const face = boxes[open.id];
+  const panel = openedBox(open, face);
   const cards: Neighbour[] = [];
   for (const id of loose) {
     const box = boxes[id];
@@ -124,8 +125,15 @@ export function spreadCards(
     if (id === host && open.side) {
       near.dx = open.side * Math.max(0, clearX - open.side * x);
     } else if (dx > 0 && dy > 0) {
-      if (dx < dy) near.dx = x < 0 ? -dx : dx;
-      else near.dy = y < 0 ? -dy : dy;
+      // Keep at least one separating edge for the entire move. Taking a
+      // shorter vertical route from beside the face could sweep through it.
+      const beside =
+        Math.abs(midX(box) - midX(face)) >= (box.width + face.width) / 2;
+      const aboveOrBelow =
+        Math.abs(midY(box) - midY(face)) >= (box.height + face.height) / 2;
+      if (beside === aboveOrBelow ? dx < dy : beside)
+        near.dx = (midX(box) < midX(face) ? -clearX : clearX) - x;
+      else near.dy = (midY(box) < midY(face) ? -clearY : clearY) - y;
     }
     cards.push(near);
   }

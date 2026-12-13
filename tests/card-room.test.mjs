@@ -96,7 +96,13 @@ test("each loose card and track can open without scattering a cut or crossing it
             expanded.y + expanded.height <= view.y + view.height + 0.01,
         );
         const others = loose.filter((key) => key !== id);
-        for (const step of [0.3, 0.5, 0.85, 1]) {
+        for (const step of [0.1, 0.3, 0.5, 0.7, 0.85, 1]) {
+          const growing = {
+            x: face.x + step * (expanded.x - face.x),
+            y: face.y + step * (expanded.y - face.y),
+            width: face.width + step * (expanded.width - face.width),
+            height: face.height + step * (expanded.height - face.height),
+          };
           const boxes = others.map((key) => {
             const b = rects[key];
             return {
@@ -106,10 +112,10 @@ test("each loose card and track can open without scattering a cut or crossing it
             };
           });
           for (const [i, a] of boxes.entries()) {
-            if (step === 1)
+            if (step === 1 || distance(face, rects[others[i]]) >= 0)
               assert.ok(
-                distance(a, expanded) >= -0.01,
-                id + " covered " + others[i],
+                distance(a, growing) >= -0.01,
+                [id, "covered", others[i], step, zoom].join(" "),
               );
             for (let j = i + 1; j < boxes.length; j++) {
               if (distance(rects[others[i]], rects[others[j]]) >= 0)
