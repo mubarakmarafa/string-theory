@@ -1,3 +1,5 @@
+import { visibleCards as objects } from "./grounding.mjs";
+
 export type Point = { x: number; y: number };
 export type Mark = {
   points: Point[];
@@ -125,22 +127,14 @@ export type Board = {
   cuts: (Cut & { line?: string })[];
   title?: string;
   workspace?: boolean;
+  cover?: string;
   assets?: AssetCard[];
   sections?: Section[];
   notes?: NoteCard[];
   music?: MusicCard[];
 };
 export const initial: Board = prepared;
-export function objects(board: Board) {
-  return [
-    ...board.shots.filter((s) => !s.hidden),
-    ...board.lines,
-    ...board.cuts,
-    ...(board.assets ?? []),
-    ...(board.notes ?? []),
-    ...(board.music ?? []),
-  ];
-}
+export { objects };
 export function describe(board: Board, id: string) {
   return objects(board).find((o) => o.id === id)?.name ?? "";
 }

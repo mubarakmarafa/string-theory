@@ -174,15 +174,28 @@ export function centerSections(board: Board) {
   });
 }
 
-export function floatCard(
-  page: Page,
-  id: string,
-  center: Point = { x: 0, y: 0 },
-) {
+export function floatCard(page: Page, id: string, center?: Point) {
   const size = sizeOf(id);
   const boxes = (page.board.sections ?? []).map(sectionBox);
   for (const [key, p] of Object.entries(page.layout))
     if (key !== id) boxes.push({ ...sizeOf(key), ...p });
+  // Let new versions sit side by side for comparison. A drag always wins
+  // over this initial placement, and existing cards never get rearranged.
+  if (!center && page.board.workspace && id.startsWith("asset")) {
+    const first = page.board.assets?.find((a) => page.layout[a.id]);
+    const anchor = first && page.layout[first.id];
+    if (anchor) {
+      for (let i = 1; i <= boxes.length + 1; i++) {
+        const x = anchor.x + (i % 3) * (size.width + 32);
+        const y = anchor.y + Math.floor(i / 3) * (size.height + 32);
+        if (!boxes.some((r) => intersects({ x, y, ...size }, r, 24))) {
+          center = { x: x + size.width / 2, y: y + size.height / 2 };
+          break;
+        }
+      }
+    }
+  }
+  center ??= { x: 0, y: 0 };
   const origin = {
     x: center.x - size.width / 2,
     y: center.y - size.height / 2,
