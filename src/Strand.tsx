@@ -283,7 +283,9 @@ export function Strand(props: Props) {
               : [];
           const cursor =
             state.arranging || inPanel ? null : state.cursor.current;
-          const over = cursor ? (hit(cursor, boxes) ?? "") : "";
+          const over = cursor
+            ? (hit(cursor, boxes, 0, !chosen.length) ?? "")
+            : "";
           const free =
             phase === "plan" && !inPanel && !drawing && !chosen.length;
           const { hover, magnet: pull } = state.tune;
@@ -322,6 +324,8 @@ export function Strand(props: Props) {
           const wrap = anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
+            hovering ? boxes.get(hovering)?.x : "",
+            hovering ? boxes.get(hovering)?.y : "",
             string.gap,
             string.rounding,
             string.tautness,

@@ -217,10 +217,20 @@ export function sample(points: Point[], count: number) {
     );
   });
 }
-export function hit(p: Point, boxes: Map<string, DOMRect>, slop = 0) {
+// One line can be heard at two different times. Preserve both entrances
+// for hit testing, but keep a single semantic ID in the instruction.
+type Box = [string, DOMRect];
+type Bounds = Map<string, DOMRect> & { instances?: Box[] };
+export function cardBounds(entries: Box[]): Bounds {
+  const bounds: Bounds = new Map(entries);
+  if (bounds.size !== entries.length) bounds.instances = entries;
+  return bounds;
+}
+export function hit(p: Point, boxes: Bounds, slop = 0, remember = false) {
   let best = Infinity,
     id: string | undefined;
-  for (const [name, r] of boxes) {
+  let face: DOMRect | undefined;
+  for (const [name, r] of boxes.instances ?? boxes) {
     const d = Math.hypot(
       Math.max(r.x - p.x, 0, p.x - r.right),
       Math.max(r.y - p.y, 0, p.y - r.bottom),
@@ -228,8 +238,10 @@ export function hit(p: Point, boxes: Map<string, DOMRect>, slop = 0) {
     if (d <= slop && d < best) {
       best = d;
       id = name;
+      face = r;
     }
   }
+  if (remember && boxes.instances && id && face) boxes.set(id, face);
   return id;
 }
 function encloses(path: Point[], p: Point) {
@@ -245,11 +257,7 @@ function encloses(path: Point[], p: Point) {
   }
   return inside;
 }
-export function classify(
-  mark: Mark,
-  boxes: Map<string, DOMRect>,
-  annotating = false,
-): Mark {
+export function classify(mark: Mark, boxes: Bounds, annotating = false): Mark {
   const ps = mark.points,
     a = ps[0],
     b = ps.at(-1)!;
@@ -267,7 +275,7 @@ export function classify(
   if (closed) {
     // Grazing the next card in a tight row shouldn't add it to a group.
     const inside = [];
-    for (const [id, r] of boxes)
+    for (const [id, r] of boxes.instances ?? boxes)
       if (encloses(ps, { x: r.x + r.width / 2, y: r.y + r.height / 2 }))
         inside.push(id);
     through.clear();

@@ -47,7 +47,7 @@ type Gesture = {
 } & (
   | { kind: "pan" }
   | { kind: "section"; section: SectionKind }
-  | { kind: "marquee"; faces: Map<string, DOMRect> }
+  | { kind: "marquee"; faces: [string, DOMRect][] }
   | {
       kind: "move";
       id: string;
@@ -101,7 +101,7 @@ export function marqueeBox(start: Point, end: Point): Rect {
 
 export function marqueeSelection(
   box: Rect,
-  faces: ReadonlyMap<string, Rect>,
+  faces: Iterable<[string, Rect]>,
   previous: readonly string[] = [],
 ) {
   const hits = Array.from(faces)
@@ -492,11 +492,11 @@ export function useCanvas({
       gesture.current = { ...start, kind: "section", section };
     } else if (!id) {
       // Cache only the faces. A box grazing a caption doesn't select its shot.
-      const faces = new Map<string, DOMRect>();
+      const faces: [string, DOMRect][] = [];
       for (const el of e.currentTarget.querySelectorAll<HTMLElement>(
         "[data-id]",
       ))
-        faces.set(el.dataset.id!, el.getBoundingClientRect());
+        faces.push([el.dataset.id!, el.getBoundingClientRect()]);
       gesture.current = { ...start, kind: "marquee", faces };
     } else {
       const { cards } = measure(e.currentTarget, camera);

@@ -52,6 +52,7 @@ import {
   type SectionKind,
   keys,
   classify,
+  cardBounds,
   hit,
   distance,
   describe,
@@ -148,15 +149,17 @@ function sameFootage(before: Scene, after: Scene, id: string) {
       after.shots.find((s) => s.id === shot)?.image,
   );
 }
-function boxes() {
+function boxes(at?: Point | null) {
   const stack = (el: HTMLElement) =>
     Number(el.closest<HTMLElement>(".tile")?.style.zIndex || 0);
-  return new Map(
-    Array.from(document.querySelectorAll<HTMLElement>("[data-id]"))
+  const bounds = cardBounds(
+    Array.from(document.querySelectorAll<HTMLElement>(".surface [data-id]"))
       .reverse()
       .sort((a, b) => stack(b) - stack(a))
       .map((el) => [el.dataset.id!, el.getBoundingClientRect()]),
   );
+  if (bounds.instances && at) hit(at, bounds, 0, true);
+  return bounds;
 }
 // A Shift selection is one ordered instruction. Only deliberate clicks
 // contribute members, even when the visible outline passes another card.
@@ -879,7 +882,7 @@ function Studio({
     )
       return;
     const before = areas.current;
-    const after = boxes();
+    const after = boxes(pointer.current);
     areas.current = after;
     const first = [...before.keys()].find((id) => after.has(id));
     const anchor = first && before.get(first),
@@ -1197,7 +1200,7 @@ function Studio({
       player.stop();
     }
     setPhase("plan");
-    areas.current = boxes();
+    areas.current = boxes(p);
     const selection = ids.length ? group(ids, areas.current) : undefined;
     voiceSelection.current = selection?.at;
     markList.current = selection ? [selection] : [];
@@ -1286,7 +1289,7 @@ function Studio({
   function begin(p: Point, shift = false) {
     if (finishing) return;
     extending.current = shift;
-    areas.current = boxes();
+    areas.current = boxes(p);
     pointer.current = p;
     const at = Date.now();
     live.current = {
@@ -1303,7 +1306,7 @@ function Studio({
     if (!planning) return;
     pointer.current = p;
     if (live.current) trace(live.current, p);
-    setFocus(hit(p, areas.current) ?? "");
+    setFocus(hit(p, areas.current, 0, !!live.current) ?? "");
   }
   function finish(p: Point, shift = false) {
     if (!live.current) return;
@@ -1416,7 +1419,7 @@ function Studio({
         !markList.current.length &&
         !log.reference &&
         !ingredient
-          ? hit(at, areas.current)
+          ? hit(at, areas.current, 0, true)
           : undefined;
       writingStart.current = { at, time: Date.now(), pointed };
       if (pointed) setFocus(pointed);
@@ -1564,7 +1567,7 @@ function Studio({
           world: canvas.world(),
           offsets: layout,
           layout: Object.fromEntries(
-            [...boxes()].map(([id, r]) => [
+            [...areas.current].map(([id, r]) => [
               id,
               [r.x, r.y, r.width, r.height].map(Math.round),
             ]),
@@ -2013,8 +2016,8 @@ function Studio({
     if (idle) return hasSelection ? "selected" : "rest";
     if (!planning) return phase;
     if (showVoice) return recording || mic.busy ? "listening" : "ready";
-    if (tool !== "pen") return "drawing";
     if (typed) return "writing";
+    if (tool !== "pen") return "drawing";
     return marks.length ? "marked" : "pickup";
   }
   const take = said.at(-1);
