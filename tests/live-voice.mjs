@@ -229,6 +229,7 @@ async function check(width, height) {
     const scene = JSON.parse(context.slice(context.indexOf("{")));
     assert.ok(scene.lines.some((line) => line.id === "line2"));
     assert.ok(scene.shots.some((shot) => shot.id === "shot3"));
+    assert.deepEqual(scene.focus, [{ id: "line2", name: "Line 2" }]);
     assert.deepEqual(scene.gestures, [{ kind: "group", through: ["line2"] }]);
     voice("input_audio_buffer.speech_started");
   }

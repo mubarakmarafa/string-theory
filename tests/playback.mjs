@@ -15,9 +15,12 @@ try {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: undefined });
     window.takes = [];
+    window.pictures = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      window.takes.push(new URL(this.src).pathname);
+      const track =
+        this instanceof HTMLVideoElement ? window.pictures : window.takes;
+      track.push(new URL(this.src).pathname);
       return play.call(this);
     };
   });
@@ -33,6 +36,10 @@ try {
   assert.deepEqual(
     await page.evaluate(() => window.takes),
     [0, 1, 2, 3].map((i) => "/take-0-" + i + ".mp3"),
+  );
+  assert.deepEqual(
+    await page.evaluate(() => window.pictures),
+    [0, 1, 2, 3].map((i) => "/clip-" + i + ".webm"),
   );
   assert.deepEqual(errors, []);
   console.log(

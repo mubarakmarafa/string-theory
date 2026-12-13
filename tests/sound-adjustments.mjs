@@ -26,12 +26,19 @@ try {
   // Observe real playback after source loading, when the browser can reset the rate.
   await page.addInitScript(() => {
     window.takes = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
+    // The muted picture decoder starts at its own 1.5s handle. Listen
+    // to the actual voice player so that it cannot count as a second cue.
+    const play = HTMLAudioElement.prototype.play;
+    HTMLAudioElement.prototype.play = function () {
       this.addEventListener(
         "playing",
         () => {
-          window.takes.push([this.playbackRate, this.volume, this.currentTime]);
+          window.takes.push([
+            this.playbackRate,
+            this.volume,
+            this.currentTime,
+            this.src,
+          ]);
         },
         { once: true },
       );
@@ -42,14 +49,15 @@ try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
   await boardReady(page);
   let index = 0;
-  async function check(rate = 1, volume = 1, start = 0) {
+  async function check(rate = 1, volume = 1, start = 0, file) {
     await page.waitForFunction((i) => window.takes.length > i, index, {
       timeout: 12000,
     });
-    const [speed, level, at] = await page.evaluate(
+    const [speed, level, at, source] = await page.evaluate(
       (i) => window.takes[i],
       index++,
     );
+    if (file) assert.ok(source.endsWith(file), source);
     assert.equal(speed, rate);
     assert.equal(level, volume);
     assert.ok(Math.abs(at - start) < 0.15, `Expected ${start}s, got ${at}s`);
@@ -71,8 +79,8 @@ try {
   await check(0.85, 0.25, 0.45);
   await plan();
   await page.locator(".preview").click();
-  await check(0.85, 0.25, 0.45);
-  await check();
+  await check(0.85, 0.25, 0.45, "/take-0-2.mp3");
+  await check(1, 1, 0, "/take-0-1.mp3");
   assert.deepEqual(errors, []);
   console.log("Line, assigned shot, confirmation and board cues passed.");
 } finally {

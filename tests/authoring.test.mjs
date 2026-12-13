@@ -341,13 +341,14 @@ test("inspecting a picture exposes no library, placement or authoring tools", as
   };
   const { request } = await run(input, [
     "report",
-    { question: "Which setting?" },
+    { purpose: "clarify", message: "Which setting?" },
   ]);
   assert.equal(request.input.catalog, undefined);
   assert.deepEqual(request.tools.map((a) => a.name).sort(), [
     "control",
     "grade",
     "report",
+    "shot_sound",
     "trim_shot",
   ]);
 });

@@ -18,7 +18,7 @@ const voice = {
   volume: field(0, 1, "Absolute gain. 0 is silent and 1 is full level."),
   start: field(0, 2, "Seconds to skip at the start of this take."),
 };
-const clip = {
+export const clipFields = {
   before: field(
     0.25,
     8,
@@ -71,7 +71,7 @@ export const voiceTool = mediaTool(
 );
 export const musicTool = mediaTool(
   "mix_music",
-  "Adjust music level, ducking or fades in context. For ducking give depth, leave overall volume alone. Default to following all narration. Set lines only to follow specific reads.",
+  "Set level, ducking or fades. For ducking, set depth, keeping overall volume. Use line IDs for chosen reads or a particular speaker.",
   {
     ...Object.fromEntries(
       Object.entries(levels).map(([k, values]) => [k, field(...values)]),
@@ -89,7 +89,7 @@ export const musicTool = mediaTool(
 export const clipTool = mediaTool(
   "edit_cut",
   "Trim a joined video around the picture edit or fade the sound at either outer edge. The existing picture join stays fixed in source footage. The saved settings are adjustable. Never use for crossfade between sources.",
-  clip,
+  clipFields,
   "cut",
 );
 
@@ -271,7 +271,7 @@ export function editCut(input, args, created) {
     fadeIn: asset.fadeIn ?? 0,
     fadeOut: asset.fadeOut ?? 0,
   };
-  const fields = requested(clip, args, current);
+  const fields = requested(clipFields, args, current);
   if (!fields) return ask("How many seconds should I keep or fade?");
   const changes = differences(fields, current);
   const updated = { ...asset, ...changes };
@@ -314,7 +314,7 @@ export function editCut(input, args, created) {
 
 export const narrationTool = mediaTool(
   "place_read",
-  "Place an existing voice line once over one or more pictures in Shots. This moves the line's start. Respect other voices.",
+  "Move the start of an existing line or let one read continue across pictures. Use once, keeping the other reads.",
   {
     first: {
       type: "string",
@@ -372,5 +372,69 @@ export function trimShot(input, { target, duration }) {
     },
     changed: [target],
     report: shot.name + " now lasts " + duration + "s.",
+  };
+}
+
+export const shotSoundTool = mediaTool(
+  "shot_sound",
+  "Mute or restore camera sound on a shot, or remove its own narration without deleting the line. To silence both, clear the line and mute the camera.",
+  {
+    sourceMuted: {
+      type: ["boolean", "null"],
+      description: "True mutes camera audio, false restores.",
+    },
+    line: {
+      type: ["string", "null"],
+      enum: ["none", null],
+      description: "none removes the voice assignment. Null keeps it.",
+    },
+  },
+  "shot",
+);
+
+export function shotSound(input, { target, line, sourceMuted }) {
+  const { board, inspector } = input;
+  const shot = board.shots.find((s) => s.id === target && !s.hidden);
+  if (!shot || !editable(input, target))
+    return ask("Which picture's sound should I adjust?");
+  if (
+    (line == null && sourceMuted == null) ||
+    (sourceMuted != null && typeof sourceMuted !== "boolean")
+  )
+    return ask("Should I change the camera sound or the voiceover?");
+  const next = { ...shot };
+  const parts = [];
+  if (line != null) {
+    const read = board.lines.find((l) => l.id === line);
+    if (line !== "none" && (!read || inspector !== target))
+      return ask("Which voice line should play here?");
+    const value = read?.id ?? "";
+    if ((shot.line || "") !== value) {
+      next.line = value;
+      delete next.voiceEnd;
+      parts.push(read ? read.name : "Voiceover removed");
+    }
+  }
+  if (sourceMuted != null && !!shot.sourceMuted !== sourceMuted) {
+    next.sourceMuted = sourceMuted;
+    parts.push(sourceMuted ? "Camera muted" : "Camera restored");
+  }
+  const placed = board.sections?.find((s) => s.kind === "voice");
+  const aside = next.line && placed && !placed.items.includes(next.line);
+  if (!parts.length)
+    return {
+      board,
+      changed: [],
+      report: "That sound is already set on " + shot.name + ".",
+    };
+  return {
+    board: { ...board, shots: board.shots.map((s) => (s === shot ? next : s)) },
+    changed: [target],
+    report:
+      parts.join(". ") +
+      " on " +
+      shot.name +
+      "." +
+      (aside ? " The voice is still set aside." : ""),
   };
 }

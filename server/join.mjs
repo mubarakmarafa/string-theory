@@ -1,6 +1,8 @@
 import { visibleCards } from "../src/grounding.mjs";
 
 const cutIds = ["cut1", "cut2", "cut3", "cut4"];
+export const nextCutId = (cuts = []) =>
+  cutIds.find((k) => !cuts.some((c) => c.id === k));
 const shot = { type: ["string", "null"] };
 
 export const joinTool = {
@@ -114,7 +116,7 @@ export function joinClips(
     };
   }
 
-  const id = cutIds.find((k) => !cuts.some((c) => c.id === k));
+  const id = nextCutId(cuts);
   if (!id || cuts.length >= cutIds.length)
     return ask("There are four joined clips. Which one should I adjust?");
   const shots = new Map(

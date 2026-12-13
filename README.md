@@ -26,6 +26,8 @@ Open the summer spot and play it once to hear which lines go with which pictures
 2. Press **V** and say “use the deeper voice for this line.” Your words appear beside the controls as you speak. Listen for a reply and talk over it to correct the plan. Press **V** again to stop, or leave the microphone open until you send. [See the conversation in the toolbar](docs/voice.md).
 3. Press **Enter** to send. Listen for a short confirmation and watch the strand wind back into the disc. Inspect the line to check its new speaker or play it back.
 
+You can ask a question first. Select **First look** and try “What would another 18 points of warmth do?” Send the question. The selection stays, so you can say “go ahead” or pick another shot and ask for the same treatment. The board remembers one exchange in this view. [See how questions and corrections work](docs/asking.md).
+
 To point as you talk, press **S** or pull the strand from the white disc, then press **V**. Rest over a card as you speak. To pair two objects, press **S** and drag from **First look** to **Line 3**. Press **A** to draw a circle, underline or scribble. Press **A** again to go back to selecting. Enter sends the whole plan.
 
 While arranging the board, drag a selected card to move the group. Scroll or Space-drag to pan, pinch to zoom and press **F** to fit. Moving an entire section keeps its order. Reordering shots changes the ad.
@@ -70,9 +72,9 @@ I can use **V** in the inspector too. Stop to edit the transcript or press **Ent
 
 Open the original summer spot. Press **S**, drag from **The grove** and let go in the gap between Lines 2 and 3, a few pixels nearer Line 2. Imagine you wanted Line 3. Press Enter.
 
-The agent uses the snapped line. Because the pointer landed outside the card, the string changes colour and stays. The bottom bar names the match. **Drag from Line 2 onto Line 3** and hit Enter again. That first change is rolled back before the new one is applied. You can also redraw or give a spoken correction.
+The string changes colour and stays. The bottom bar names the tentative match. The row holds still while you decide. **Drag from Line 2 onto Line 3** and hit Enter again. You can also redraw, give a spoken correction or choose **Keep**. Only the choice you accept enters history.
 
-![The tentative destination and correction below the work](docs/selection/wrong-result.png)
+![The tentative destination and correction below the work](docs/asking/tentative.png)
 
 A confident edit can still be wrong. After the strand returns, **Pull back last string** restores the previous board and the editable plan. The app makes no attempt to read your mind.
 
@@ -86,7 +88,8 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Read playhead | Derive the picture, source time and audible track from the playing card and elapsed seconds |
 | Read string | Ordered marks, named endpoints, speech segments, separate replies and timed focus |
 | Assign, swap, rewrite, cast | Change a pairing, exchange pictures, edit one line or switch a voice |
-| Compose | Start a separate cut from a brief or from selected source material |
+| Shot sound | Mute or restore camera audio, remove a voiceover or choose another read in the shot inspector |
+| Compose | Draft a separate cut from a brief or selection, with timed pictures, voice, music and graphics |
 | Write, reuse, place | Add written material, borrow from the library, or move something into or out of playback |
 | Move, tidy | Move selected cards or put lines back beneath their assigned pictures |
 | Place read, trim shot | Start one continuous read, limit its span or adjust the length of a picture |
@@ -97,10 +100,12 @@ The board gives every object a stable ID and a human name. While you speak, a vo
 | Alternate take, handoff | Compare two readings or replace the shared phrase between consecutive spoken cues |
 | Join, edit cut | Create a two-shot cut, adjust its sound timing, trim either side or fade its outer edges |
 | Grade, control | Choose relevant settings or write a slider that changes several together |
-| Report | Read back the actual change or ask a question when the request is unclear |
+| Report | Answer without editing or ask for a missing detail while keeping the plan available |
 | Undo | Restore the last board snapshot, including all changes in a single plan |
 
-A real language model chooses tools. For a single link without speech, the server offers just the edit for those two endpoints and a way to ask a question. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
+A real language model chooses tools for spoken directions and freeform plans. A single silent link already names both ends. It goes straight to the same pairing or swap tool, with a chance to correct a near miss. A selection alone waits for direction. The server checks arguments and applies them to a copy. The browser owns history, so the same rollback works for an inspector edit or a spoken correction.
+
+The [shared guide](src/direction.mjs) gives the listener and editor the same names for the controls. The [tool choices](server/choices.mjs) follow the actual selection and open inspector. An inspector can explain how to use another card while edits stay on the current draft. Each fresh request can include the last exchange in this view. The board keeps it in memory only.
 
 The [scene read](src/grounding.mjs) distinguishes what sits above a line from what plays with it. A shot can also be visible while a different one is audible. The [tool runner](server/runtime.mjs) stages edits together. For custom controls, the agent writes a small function. A [separate runtime](server/control.mjs) samples it inside WebAssembly and checks the output at each step. The card receives the results as data. Its controls stay responsive without calling a model while I drag.
 
@@ -128,6 +133,7 @@ Use HTTPS or loopback for the microphone. After unlocking, the browser asks the 
 - `node tests/workspace.mjs` visits a blank board, borrows and edits material, plays a nested cut and checks history after navigating and reloading. It uses the running app with paid actions blocked.
 - `node tests/workspace-authoring.mjs` checks cancelling and retrying a draft, renaming a section, importing a document and finding it in the library. It uses a fixed model response. With Playwright WebKit installed, set `BROWSER=webkit` to check the same flow with that engine.
 - `npx playwright install chromium` and `npm run check:browser` exercise the board with a running dev server. Set `LIVE=1` to test paid calls, correction and undo. The test also accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` output directory.
+- `node tests/retarget.mjs` checks a tentative link, stable card positions, correction, Keep, undo and redo. It also accepts `BROWSER=webkit`.
 - `node tests/selection.mjs` and `node tests/wrap.mjs` check Shift-click, group membership and the rendered ink. `node tests/tuning.mjs` checks the editor, saved values and keyboard handling.
 - `node tests/attention.mjs` measures the rendered bow, stretch, thinning and release, then verifies which cards reached the agent.
 - `node tests/select-voice.mjs` checks voice on one or several cards, typing and demo access. `node tests/marquee.mjs` checks all four edges of the string box, selection while speaking and deliberate drawing.

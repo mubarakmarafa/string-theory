@@ -6,6 +6,7 @@ import {
   type AssetCard,
   type Format,
   type Framing,
+  type Graphic,
   type Board,
   type Point,
   type NoteCard,
@@ -58,6 +59,7 @@ export type Draft = {
     voice: number;
   }[];
   music: number | null;
+  graphics?: Graphic[];
   duckDb?: number;
 };
 export type Writing = {
@@ -642,6 +644,10 @@ function compose(
     addTrack(b, "music").items.push(music(b, draft.music));
     if (draft.duckDb)
       b.music!.at(-1)!.duck = { ...initialDuck, depth: draft.duckDb };
+  }
+  if (draft.graphics?.length) {
+    b.graphics = draft.graphics;
+    addTrack(b, "graphics").items = draft.graphics.map((g) => g.id);
   }
   centerSections(b);
   const assets = (page.board.assets ??= []),

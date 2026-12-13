@@ -24,7 +24,7 @@ export const handoffTool = {
     name: "handoff",
     strict: true,
     description:
-      "Replace both occurrences of an existing echo between consecutive spoken lines. Use only for an explicit request to change the shared wording on both sides. Never supply entire lines. Ask if the boundary is unclear.",
+      "Replace both occurrences of an existing echo between consecutive spoken lines. Use only for an explicit request to change the shared wording on both sides. Never supply entire lines. Ask if the boundary is unclear. Use alone.",
     parameters: {
       type: "object",
       additionalProperties: false,
