@@ -1,0 +1,611 @@
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import {
+  AudioLines,
+  Clapperboard,
+  Layers,
+  Mic,
+  Music2,
+  Plus,
+  TriangleAlert,
+} from "lucide-react";
+import { type Board, type SectionKind, preciseTime } from "./model";
+import { type Resolve } from "./composition";
+import { type ReadInterval } from "./music";
+import { type Drop } from "./sections";
+import { recordedTake } from "./sources.mjs";
+import { trackLength } from "./tracks.mjs";
+import { preparedSeconds } from "./timing.mjs";
+import { Photo } from "./Photo";
+import { Waveform } from "./Waveform";
+import voiceSamples from "./peaks.json";
+import musicSamples from "./music-peaks.json";
+import {
+  type Axis,
+  type Row,
+  type Strip,
+  fractionAt,
+  hundredths,
+  insertAt,
+  rail,
+  retime,
+  rowGap,
+  rulerHeight,
+  secondsAt,
+  stripRange,
+  tracksFor,
+} from "./trackGeometry";
+import "./composition-tracks.css";
+
+export { trackHeight, trackRects } from "./trackGeometry";
+
+type Props = {
+  board: Board;
+  resolve?: Resolve;
+  timeline: boolean;
+  seconds: number;
+  playing?: boolean;
+  reads?: ReadInterval[];
+  seek: (seconds: number) => void;
+  picked: string[];
+  focus?: string;
+  select: (id: string, shift: boolean) => void;
+  inspect: (id: string) => void;
+  reorder: (ids: string[], drop: Drop) => void;
+  change: (next: Board) => void;
+  notice: (text: string) => void;
+  drop?: Drop;
+  add?: (kind: SectionKind) => void;
+  remove?: (id: string) => void;
+  idFor?: (id: string) => string;
+};
+
+const headings = {
+  shots: "Shots",
+  voice: "Voice",
+  graphics: "Graphics",
+  music: "Music",
+  effects: "Sounds",
+};
+const icons = {
+  shots: Clapperboard,
+  voice: Mic,
+  music: Music2,
+  effects: AudioLines,
+  graphics: Layers,
+};
+const pct = (n: number) => n * 100 + "%";
+const fraction = (x: number, box: DOMRect) =>
+  Math.max(0, Math.min(1, (x - box.left) / box.width));
+
+const views = new WeakMap<Element, ReturnType<typeof tracksFor>>();
+function point(element: Element | null, x: number) {
+  const root =
+    element?.closest(".composition-tracks") ??
+    element?.querySelector(".composition-tracks");
+  const ruler = root?.querySelector(".ct-ruler");
+  const view = root && views.get(root);
+  if (!view || !ruler) return;
+  return { ...view, position: fraction(x, ruler.getBoundingClientRect()) };
+}
+
+// The same mapping handles a drag from the canvas and one inside the edit.
+// Measure the transformed ruler each time, even when the camera is zoomed.
+export function trackSeconds(element: Element | null, clientX: number) {
+  const hit = point(element, clientX);
+  if (hit) return secondsAt(hit.axis, hit.position);
+}
+export function trackDrop(
+  element: Element | null,
+  clientX: number,
+  kind: SectionKind,
+): Drop | undefined {
+  const hit = point(element, clientX);
+  if (!hit) return;
+  const lane = hit.rows.find((row) => row.kind === kind);
+  return { kind, index: lane ? insertAt(hit.axis, lane, hit.position) : 0 };
+}
+
+function markers(axis: Axis) {
+  const { duration, slots } = axis;
+  if (slots.length)
+    return slots
+      .filter((_, i) => !(i % Math.ceil(slots.length / 8)))
+      .map((c) => c.start);
+  const step =
+    [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(
+      (s) => duration / s <= 9,
+    ) ?? duration / 8;
+  return Array.from({ length: Math.ceil(duration / step) }, (_, i) => i * step);
+}
+
+function Ruler({
+  axis,
+  seconds,
+  seek,
+}: Pick<Props, "seconds" | "seek"> & { axis: Axis }) {
+  const { duration, slots } = axis;
+  const steps = markers(axis);
+  const fine = slots.length ? 0 : 5;
+  function adjust(e: KeyboardEvent) {
+    const step = e.shiftKey ? 1 : 0.1;
+    const to = {
+      ArrowLeft: seconds - step,
+      ArrowRight: seconds + step,
+      ArrowUp: seconds + step,
+      ArrowDown: seconds - step,
+      Home: 0,
+      End: duration,
+    }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    seek(Math.max(0, Math.min(duration - 0.001, to)));
+  }
+  return (
+    <div
+      className="ct-ruler"
+      role="slider"
+      tabIndex={duration ? 0 : -1}
+      aria-label="Scrub composition"
+      aria-valuenow={+seconds.toFixed(2)}
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuetext={preciseTime(seconds)}
+      aria-disabled={!duration}
+      onKeyDown={adjust}
+    >
+      {steps.map((t, i) => {
+        const position = fractionAt(axis, t);
+        const next = steps[i + 1] ?? t + (steps[1] || duration);
+        return (
+          <span
+            key={i}
+            className="ct-tick"
+            style={{ left: pct(position), width: pct((next - t) / duration) }}
+            aria-hidden
+          >
+            {position < 0.91 && <span>{preciseTime(t)}</span>}
+            {Array.from({ length: fine ? fine - 1 : 0 }, (_, j) => (
+              <i key={j} style={{ left: pct((j + 1) / fine) }} />
+            ))}
+          </span>
+        );
+      })}
+      {!!duration && (
+        <span className="ct-end" aria-hidden>
+          {preciseTime(duration)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const voices: Record<string, number[]> = voiceSamples;
+
+const StripFace = memo(function StripFace({
+  board,
+  row,
+  axis,
+  clip,
+}: {
+  board: Board;
+  row: Row;
+  axis: Axis;
+  clip: Strip;
+}) {
+  const { id, start, end, name } = clip;
+  if (row.waiting)
+    return <span className="ct-text">{name} · Outside edit</span>;
+  if (row.kind === "shots") {
+    const cut = board.cuts.find((c) => c.id === id);
+    const source = board.shots.find((s) => s.id === (cut?.first ?? id));
+    const image =
+      source?.image ?? board.assets?.find((a) => a.id === id)?.cover;
+    const second = cut && board.shots.find((s) => s.id === cut.second);
+    return (
+      <>
+        {image !== undefined && image >= 0 ? (
+          <Photo image={image} look={source?.look} />
+        ) : (
+          <AudioLines />
+        )}
+        {second && (
+          <span className="ct-second">
+            <Photo image={second.image} look={second.look} />
+          </span>
+        )}
+        <span className="ct-length">{+(end - start).toFixed(2)}s</span>
+      </>
+    );
+  }
+  if (row.kind === "graphics") return <span className="ct-text">{name}</span>;
+  const line = board.lines.find((l) => l.id === id);
+  const song = board.music?.find((m) => m.id === id);
+  const samples = song
+    ? musicSamples[song.track]
+    : line && voices[recordedTake(line.text, line.voice) ?? ""];
+  if (!samples) return <span className="ct-text">{name}</span>;
+  // Sample only the audible part, taking account of trim, playback rate
+  // and the unequal time scale of adjacent storyboard thumbnails.
+  const offset = line?.sound?.start ?? 0;
+  const length = song
+    ? trackLength(song.track)
+    : (preparedSeconds(line) ?? end - start);
+  const skip = offset / (line?.sound?.rate ?? 1);
+  const { left, width } = stripRange(axis, row, clip);
+  const bars = Math.max(2, Math.round(width * 225));
+  const indexAt = (i: number) => {
+    const sec = secondsAt(axis, left + (width * i) / bars);
+    return Math.min(
+      samples.length - 1,
+      Math.max(
+        0,
+        Math.floor(
+          (samples.length * (sec - start + skip)) / (length + skip || 1),
+        ),
+      ),
+    );
+  };
+  const peaks = Array.from({ length: bars }, (_, i) => {
+    const from = indexAt(i);
+    return Math.max(...samples.slice(from, Math.max(from + 1, indexAt(i + 1))));
+  });
+  return <Waveform samples={peaks} bars={bars} music={!!song} />;
+});
+
+type Target = { row: Row; clip: Strip };
+type Drag = {
+  pointer: number;
+  x: number;
+  y: number;
+  box: DOMRect;
+  target?: Target;
+  moved: boolean;
+};
+type Intent =
+  | { kind: "remove" }
+  | { kind: "time"; seconds: number }
+  | { kind: "order"; index: number };
+type Preview = { target: Target; intent: Intent };
+const timed = ({ row, clip }: Target) =>
+  !!clip.anchor || row.role === "effects";
+
+export function CompositionTracks({
+  board,
+  resolve,
+  timeline,
+  seconds,
+  seek,
+  playing,
+  reads,
+  picked,
+  focus,
+  inspect,
+  select,
+  reorder,
+  change,
+  notice,
+  drop,
+  add,
+  remove,
+  idFor,
+}: Props) {
+  const view = useMemo(
+    () => tracksFor(board, timeline, resolve, reads),
+    [board, timeline, resolve, reads],
+  );
+  const { axis, rows } = view;
+  const ruler = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const [preview, show] = useState<Preview>();
+  const [active, setActive] = useState(false);
+
+  function cancel() {
+    drag.current = null;
+    show(undefined);
+    setActive(false);
+  }
+  useEffect(() => {
+    if (!active) return;
+    function key(e: globalThis.KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    }
+    window.addEventListener("keydown", key, { capture: true });
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", key, { capture: true });
+      window.removeEventListener("blur", cancel);
+    };
+  }, [active]);
+
+  function scrub(x: number, box: DOMRect) {
+    if (axis.duration)
+      seek(Math.min(axis.duration - 0.001, secondsAt(axis, fraction(x, box))));
+  }
+  function begin(e: PointerEvent, target?: Target) {
+    if (e.defaultPrevented || e.button || !e.isPrimary || !ruler.current)
+      return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const box = ruler.current.getBoundingClientRect();
+    drag.current = {
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      box,
+      target,
+      moved: false,
+    };
+    setActive(true);
+    if (!target) scrub(e.clientX, box);
+  }
+  function intent(e: PointerEvent, g: Drag, target: Target): Intent {
+    const { row, clip } = target;
+    if (remove) {
+      const bounds = e.currentTarget.getBoundingClientRect();
+      if (
+        e.clientY < bounds.top - 24 ||
+        e.clientY > bounds.bottom + 24 ||
+        e.clientX < bounds.left - 36 ||
+        e.clientX > bounds.right + 36
+      )
+        return { kind: "remove" };
+    }
+    if (timed(target)) {
+      const start =
+        fractionAt(axis, clip.start) + (e.clientX - g.x) / g.box.width;
+      return { kind: "time", seconds: hundredths(secondsAt(axis, start)) };
+    }
+    return {
+      kind: "order",
+      index: insertAt(axis, row, fraction(e.clientX, g.box)),
+    };
+  }
+  function move(e: PointerEvent) {
+    const g = drag.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    if (!g.target) return scrub(e.clientX, g.box);
+    if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 4) return;
+    g.moved = true;
+    show({ target: g.target, intent: intent(e, g, g.target) });
+  }
+  function apply(target: Target, action: Intent) {
+    const { row, clip } = target;
+    if (action.kind === "remove") return remove?.(clip.id);
+    if (action.kind === "time") {
+      const result = retime(board, clip, action.seconds);
+      if ("board" in result) change(result.board);
+      else notice(result.report);
+    } else if (action.index !== clip.index && action.index !== clip.index + 1) {
+      reorder([clip.id], { kind: row.kind, index: action.index });
+    }
+  }
+  function end(e: PointerEvent) {
+    const g = drag.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    cancel();
+    if (!g.target) return scrub(e.clientX, g.box);
+    if (g.moved) return apply(g.target, intent(e, g, g.target));
+    const { clip } = g.target;
+    if (!e.shiftKey && !g.target.row.waiting) seek(clip.start);
+    select(clip.id, e.shiftKey);
+  }
+  function shortcut(e: KeyboardEvent, target: Target) {
+    if (e.key === " " && e.currentTarget.matches(":focus-visible")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) inspect(target.clip.id);
+      return;
+    }
+    if (!e.altKey) return;
+    if (e.key === "Backspace" && remove) {
+      e.preventDefault();
+      e.stopPropagation();
+      remove(target.clip.id);
+      return;
+    }
+    const delta = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (timed(target))
+      return apply(target, {
+        kind: "time",
+        seconds: target.clip.start + delta * 0.1,
+      });
+    const adjacent =
+      target.row.strips[target.row.strips.indexOf(target.clip) + delta];
+    if (adjacent)
+      apply(target, {
+        kind: "order",
+        index: adjacent.index + (delta === 1 ? 1 : 0),
+      });
+  }
+
+  function tile(row: Row, clip: Strip, key: string) {
+    const selected = picked.includes(clip.id);
+    const current =
+      (playing || seconds > 0) && seconds >= clip.start && seconds < clip.end;
+    const { left, width } = stripRange(axis, row, clip);
+    const span = preciseTime(clip.start) + " – " + preciseTime(clip.end);
+    const title = [
+      clip.name,
+      !row.waiting && span,
+      clip.issue,
+      timed({ row, clip }) ? "Drag to retime" : "Drag to reorder",
+      remove && "Drag outside to set aside",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <button
+        key={key}
+        type="button"
+        data-id={idFor?.(clip.id) ?? clip.id}
+        data-track-index={clip.index}
+        data-muted={clip.silent || undefined}
+        data-warning={!!clip.issue || undefined}
+        data-hover={clip.id === focus || undefined}
+        data-moving={preview?.target.clip === clip || undefined}
+        className="ct-clip"
+        title={title}
+        aria-label={clip.name}
+        aria-description={title}
+        aria-keyshortcuts={
+          remove
+            ? "Space Alt+ArrowLeft Alt+ArrowRight Alt+Backspace"
+            : "Space Alt+ArrowLeft Alt+ArrowRight"
+        }
+        aria-pressed={selected}
+        aria-current={current ? "time" : undefined}
+        style={{ left: pct(left), width: pct(width) }}
+        onPointerDown={(e) => begin(e, { row, clip })}
+        onKeyDown={(e) => shortcut(e, { row, clip })}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          if (!e.shiftKey) inspect(clip.id);
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!e.detail) select(clip.id, e.shiftKey);
+        }}
+      >
+        <span className="ct-face" aria-hidden>
+          <StripFace board={board} row={row} axis={axis} clip={clip} />
+          {clip.issue && <TriangleAlert className="ct-warning" />}
+        </span>
+      </button>
+    );
+  }
+  return (
+    <div
+      className="composition-tracks"
+      role="group"
+      aria-label={timeline ? "Timeline" : "Storyboard"}
+      ref={(el) => {
+        if (el) views.set(el, view);
+      }}
+      style={
+        {
+          "--rail": rail + "px",
+          "--ct-gap": rowGap + "px",
+          "--ruler": rulerHeight + "px",
+        } as CSSProperties
+      }
+      data-mode={timeline ? "timeline" : "storyboard"}
+      data-edit={preview?.intent.kind}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="ct-scale" ref={ruler} onPointerDown={(e) => begin(e)}>
+        <Ruler axis={axis} seconds={seconds} seek={seek} />
+      </div>
+      <div className="ct-rows">
+        {rows.map((row, i) => {
+          const Icon = icons[row.role];
+          const label = headings[row.role];
+          const action =
+            preview?.target.row === row ? preview.intent : undefined;
+          const index =
+            action?.kind === "order"
+              ? action.index
+              : drop && rows.find((r) => r.kind === drop.kind) === row
+                ? drop.index
+                : undefined;
+          const before = row.strips.find((clip) => clip.index === index);
+          const x = before ? stripRange(axis, row, before).left : 1;
+          const occurrences = new Map<string, number>();
+          return (
+            <div
+              className="ct-row"
+              key={row.role + i}
+              data-track-kind={row.kind}
+              data-lane={row.role}
+              style={{ height: row.height }}
+              role="group"
+              aria-label={label}
+            >
+              {add ? (
+                <button
+                  className="ct-add"
+                  type="button"
+                  aria-label={"Add to " + label}
+                  title={"Add to " + label}
+                  onClick={() => add(row.kind)}
+                >
+                  <Icon />
+                  <Plus />
+                </button>
+              ) : (
+                <span className="ct-label" title={label}>
+                  <Icon />
+                </span>
+              )}
+              {row.strips.length ? (
+                <div className="ct-lane" onPointerDown={(e) => begin(e)}>
+                  {row.strips.map((clip) => {
+                    // Keep focus through repeated nudges, including when
+                    // the same music or layer appears more than once.
+                    const n = occurrences.get(clip.id) ?? 0;
+                    occurrences.set(clip.id, n + 1);
+                    return tile(row, clip, clip.id + "@" + n);
+                  })}
+                  {index !== undefined && (
+                    <i className="ct-insert" style={{ left: pct(x) }} />
+                  )}
+                  {action?.kind === "time" && (
+                    <i
+                      className="ct-insert"
+                      style={{ left: pct(fractionAt(axis, action.seconds)) }}
+                    >
+                      <span>{preciseTime(action.seconds)}</span>
+                    </i>
+                  )}
+                  {action?.kind === "remove" && (
+                    <span className="ct-away">Set aside</span>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="ct-empty"
+                  onClick={() => add?.("shots")}
+                  disabled={!add}
+                >
+                  {drop ? "Drop here" : "Drop clips here or add a shot"}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {drop &&
+        !rows.some((r) => r.kind === drop.kind) &&
+        !!rows[0].strips.length && (
+          <span className="ct-away">Add to {headings[drop.kind]}</span>
+        )}
+      {!!axis.duration && (
+        <span className="ct-playbar" aria-hidden>
+          <i style={{ left: pct(fractionAt(axis, seconds)) }} />
+        </span>
+      )}
+    </div>
+  );
+}

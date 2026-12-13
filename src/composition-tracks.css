@@ -1,0 +1,309 @@
+.composition-tracks {
+  --ct-gap: 6px;
+  --ct-radius: 8px;
+  --ct-ink: var(--control-ink);
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  color: var(--ct-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+.composition-tracks[data-mode="timeline"] {
+  --ct-radius: 5px;
+}
+.ct-scale {
+  margin-left: var(--rail);
+  height: var(--ruler);
+}
+.ct-ruler {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  cursor: ew-resize;
+  color: #67676b;
+  line-height: 15px;
+  font-weight: 520;
+}
+.ct-ruler[aria-disabled="true"] {
+  cursor: default;
+}
+.ct-tick,
+.ct-end {
+  position: absolute;
+  bottom: 3px;
+  height: 19px;
+  white-space: nowrap;
+}
+.ct-tick::before,
+.ct-tick i,
+.ct-end::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 4px;
+  background: #bababc;
+}
+.ct-tick i {
+  height: 3px;
+  background: #d3d3d5;
+}
+.ct-end,
+.ct-end::before {
+  right: 0;
+}
+.ct-rows {
+  display: grid;
+  gap: var(--ct-gap);
+}
+.ct-row {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  align-items: center;
+}
+.ct-label,
+.composition-tracks .ct-add {
+  width: 28px;
+  height: 28px;
+  color: #626266;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 7px;
+}
+.ct-label svg,
+.ct-add svg {
+  width: 16px;
+  height: 16px;
+  grid-area: 1 / 1;
+}
+.ct-add svg:last-child,
+.ct-add:is(:hover, :focus-visible) svg:first-child {
+  visibility: hidden;
+}
+.ct-add:is(:hover, :focus-visible) svg:last-child {
+  visibility: visible;
+}
+.ct-lane,
+.composition-tracks .ct-empty {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ct-radius);
+  background: #00000009;
+  cursor: ew-resize;
+}
+.composition-tracks .ct-empty {
+  color: #59595c;
+  border: 1px dashed #d4d4d5;
+  cursor: pointer;
+}
+.composition-tracks .ct-clip,
+.composition-tracks .ct-clip:not(:disabled):is(:active, :hover) {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0;
+  display: block;
+  min-width: 3px;
+  border-radius: var(--ct-radius);
+  cursor: grab;
+  transform: none;
+  background: transparent;
+  touch-action: none;
+}
+.ct-face {
+  position: absolute;
+  inset: 0 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #e7e7e9;
+  color: #424245;
+  border-radius: inherit;
+  pointer-events: none;
+  transition:
+    box-shadow 160ms ease-out,
+    opacity 160ms ease-out,
+    filter 160ms ease-out;
+}
+.ct-clip:first-child .ct-face {
+  left: 0;
+}
+.ct-clip:last-of-type .ct-face {
+  right: 0;
+}
+.ct-row[data-lane="shots"] .ct-face {
+  background: #1e1e20;
+  color: white;
+}
+.composition-tracks[data-mode="storyboard"]
+  .ct-row[data-lane="shots"]
+  .ct-face {
+  margin: 0 2px;
+}
+.composition-tracks[data-mode="storyboard"]
+  .ct-row[data-lane="shots"]
+  .ct-clip:first-child
+  .ct-face {
+  margin-left: 0;
+}
+.composition-tracks[data-mode="storyboard"]
+  .ct-row[data-lane="shots"]
+  .ct-clip:last-child
+  .ct-face {
+  margin-right: 0;
+}
+.ct-second {
+  position: absolute;
+  inset: 0 0 0 50%;
+  border-left: 1px solid #ffffff80;
+}
+.ct-length {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  color: white;
+  padding: 2px 5px;
+  background: #111113b8;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.ct-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 8px;
+}
+.ct-face .library-wave {
+  width: calc(100% - 8px);
+  height: 24px;
+  color: #59595d;
+}
+.ct-face .library-wave path {
+  stroke-width: 1.8;
+}
+.ct-row[data-lane="voice"] .ct-face {
+  background: #dddedf;
+}
+.ct-row[data-lane="voice"] .library-wave {
+  color: #3d3d41;
+}
+.ct-face .ct-warning {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  transform: translateY(-50%);
+  padding: 2px;
+  color: #603d08;
+  background: #fff0c9;
+  border-radius: 5px;
+  width: 20px;
+  height: 20px;
+}
+.ct-clip[data-warning] .ct-face {
+  background: #fff0c9;
+  color: #603d08;
+}
+.ct-clip[data-muted] .library-wave {
+  opacity: 0.4;
+}
+.ct-clip:is(:hover, [data-hover]) .ct-face {
+  filter: brightness(0.91);
+}
+.ct-clip[aria-current] .ct-face {
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 2.5px #75757a;
+}
+.ct-clip[aria-pressed="true"] .ct-face {
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 3.5px var(--ct-ink);
+}
+.ct-clip:is([aria-pressed="true"], [aria-current], :focus-visible) {
+  z-index: 1;
+}
+.ct-clip[data-moving] .ct-face {
+  opacity: 0.5;
+}
+.ct-playbar {
+  position: absolute;
+  inset: 14px 0 -2px var(--rail);
+  pointer-events: none;
+  z-index: 2;
+}
+.ct-playbar > i,
+.ct-insert {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ct-ink);
+  box-shadow: 0 0 0 1px #ffffffce;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.ct-playbar > i::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 10px;
+  height: 9px;
+  clip-path: polygon(0 0, 100% 0, 100% 48%, 50% 100%, 0 48%);
+  background: var(--ct-ink);
+}
+.ct-insert {
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  border-radius: 2px;
+  z-index: 3;
+}
+.ct-insert span,
+.ct-away {
+  pointer-events: none;
+  white-space: nowrap;
+  position: absolute;
+  font-style: normal;
+  top: -4px;
+  transform: translate(-50%, -100%);
+  padding: 4px 8px;
+  background: var(--ct-ink);
+  color: white;
+  border-radius: 7px;
+  box-shadow: var(--raised);
+}
+.ct-away {
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.composition-tracks[data-edit] .ct-playbar {
+  opacity: 0.35;
+}
+.composition-tracks[data-edit] .ct-clip:not(:disabled):active {
+  cursor: grabbing;
+}
+@container (width < 58px) {
+  .ct-length {
+    display: none;
+  }
+}
+@container (width < 24px) {
+  .ct-face .library-wave {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-face {
+    transition: none;
+  }
+}
