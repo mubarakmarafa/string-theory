@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { coil, redraw, tail, track, Traveller } from "../src/thread.ts";
+import {
+  coil,
+  defaultOrbitRadius,
+  redraw,
+  stillOrbit,
+  tail,
+  track,
+  Traveller,
+} from "../src/thread.ts";
 import { distance, sample } from "../src/model.ts";
+import { voiceWave } from "../src/voiceWave.ts";
 
 const length = (p) =>
   p.slice(1).reduce((sum, b, i) => sum + distance(p[i], b), 0);
@@ -29,7 +38,7 @@ test("a hovered arc tightens on click and a stretch carries through a group chan
   const motion = new Traveller();
   const route = track(a, [], [], 5, 19, "a", true);
   motion.follow(a);
-  for (let t = 0; t < 800; t += 16) motion.step(t, 16, a, route, 0, 1, 92, 0.6);
+  for (let t = 0; t < 800; t += 16) motion.step(t, 16, a, route, 0, {}, 0.6);
   const loose = length(motion.path);
   assert.ok(loose > route.length * 0.5 && loose < route.length * 0.61);
   assert.ok(length(motion.step(800, 16, a, route, 0)) > loose);
@@ -141,7 +150,11 @@ test("the waiting coil unwinds to its own tip and leaves no tether", () => {
     const pts = flight.step(t, 10, cursor, undefined, 0);
     assert.ok(length(pts) <= 92.001);
   }
-  assert.ok(flight.path.every((p) => distance(p, cursor) < 16));
+  assert.ok(
+    flight.path.every(
+      (p) => Math.abs(distance(p, cursor) - defaultOrbitRadius) < 2,
+    ),
+  );
   assert.deepEqual(
     tail(
       [
@@ -156,6 +169,69 @@ test("the waiting coil unwinds to its own tip and leaves no tether", () => {
     ],
   );
 });
+
+test("moving away leaves the unwinding part of a wrap on its card", () => {
+  const flight = new Traveller();
+  const rim = track(a, [], [], 5, 19, "a", true);
+  flight.follow(a);
+  for (let t = 0; t < 1000; t += 16) flight.step(t, 16, a, rim, 0);
+  const tip = flight.path.at(-1);
+  flight.step(1008, 16, tip, undefined, 0);
+  const end = flight.step(
+    1024,
+    16,
+    { x: tip.x + 20, y: tip.y + 18 },
+    undefined,
+    0,
+  )[0];
+  assert.ok(distance(end, rim.at(rim.closest(end))) < 0.1);
+});
+
+test("the orbit clears the dot through a turn and a burst of speech", () => {
+  const flight = new Traveller();
+  const start = { x: 250, y: 300 };
+  flight.follow(start);
+  let stretched = false;
+  for (let t = 0; t <= 4000; t += 16) {
+    // Let the orbit settle, then change direction several times.
+    const u = Math.max(0, t - 1200) / 180;
+    const p = {
+      x: start.x + 135 * Math.sin(u),
+      y: start.y + 35 * Math.sin(2 * u),
+    };
+    const level = t > 2400 ? Math.sin(t / 140) ** 2 : 0;
+    const path = flight.step(t, 16, p, undefined, level);
+    if (t < 1200) continue;
+    const radii = voiceWave(sample(path, 64), t, level).map((q) =>
+      distance(q, p),
+    );
+    // 10 px dot radius plus 2 px of stroke, with room for the wave.
+    assert.ok(Math.min(...radii) > 14);
+    stretched ||= Math.max(...radii) > defaultOrbitRadius + 12;
+    assert.ok(length(path) <= 92.001);
+  }
+  assert.ok(stretched);
+});
+
+test("the radius and tail settings also work with motion reduced", () => {
+  const center = { x: 90, y: 120 };
+  for (const orbitRadius of [16, defaultOrbitRadius, 32]) {
+    const flight = new Traveller();
+    flight.follow(center);
+    for (let t = 0; t < 1400; t += 16)
+      flight.step(t, 16, center, undefined, 0, { orbitRadius, tail: 80 });
+    const still = stillOrbit(center, orbitRadius, 80);
+    assert.ok(
+      still.every((p) => Math.abs(distance(p, center) - orbitRadius) < 0.01),
+    );
+    assert.ok(
+      flight.path.every((p) => Math.abs(distance(p, center) - orbitRadius) < 2),
+    );
+    assert.ok(Math.abs(length(flight.path) - length(still)) < 0.1);
+    assert.ok(length(still) <= 80);
+  }
+});
+
 test("a link leaves the strand on one card, even at a small zoom", () => {
   for (const box of [a, b, { ...a, width: 40, height: 18 }]) {
     const orbit = track(box);

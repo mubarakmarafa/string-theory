@@ -38,6 +38,8 @@ Try selecting **Line 2** and hovering over **First look**. Hold **Shift**. The s
 
 Open the sliders beside Help to try **Coil**, **Loop** or **Orbit** and tune the string and surface. Adjust **String** for slack and fit, **Magnet** for pull and thinning, **Wrapping** for the speed of the tips and **Hover** for the free arc. DialKit starts folded and saves your variations in this browser on this site. **Surface → System Cursor** keeps your usual pointer. **Surface → Dot Links** brings back the experimental dotted paths between paired cards. They start off.
 
+**String → Orbit Radius** changes how far the strand circles the dot. Press **S** over empty canvas to try it. The [22 px starting radius](docs/journal/README.md#a-wider-orbit) leaves the dot and the spacing around selected cards alone.
+
 **String → Ink** starts on **Difference**. The strand inverts whatever it crosses. If it gets lost against grey, try **Black & white** and adjust the sample size, threshold and softness. [Compare the same mark across four shots](docs/journal/README.md#whose-colour-is-it).
 
 **S**, **V** and **A** are temporary bindings in [the scene model](src/model.ts). **Backspace** removes a pending mark. **Esc** exits drawing or dismisses the plan. **⌘ Z** undoes an edit. Inside an asset, its title opens the reset control. With the selection and other controls clear, **Esc** goes up one board.

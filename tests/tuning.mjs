@@ -119,6 +119,11 @@ try {
       value,
     );
   };
+  assert.equal(
+    await slider("Orbit Radius").getAttribute("aria-valuenow"),
+    "22",
+  );
+  await change("Orbit Radius", 26);
   await change("Tautness", 0);
   await change("Opening", 12);
   await change("Rounding", 28);
