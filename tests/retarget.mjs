@@ -2,7 +2,7 @@ import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 import { direct } from "../server/agent.mjs";
 import { storageKey } from "../src/workspace.ts";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 // Exercise the complete gesture and pairing logic, without paying for a
 // spoken confirmation. A near miss must not shift the row before I fix it.
@@ -32,7 +32,7 @@ try {
     return route.fulfill({ json: await direct(body) });
   });
   page.setDefaultTimeout(8000);
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const key = (k) => page.keyboard.press(k);
   const card = (id) => page.locator('[data-id="' + id + '"]');

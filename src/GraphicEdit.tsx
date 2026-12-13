@@ -1,7 +1,9 @@
-import { useState, type RefObject } from "react";
+import { poster } from "./photos";
+import { useMemo, useState, type RefObject } from "react";
 import {
   AlignCenter,
   Circle,
+  Layers,
   Minus,
   Play,
   Square,
@@ -12,12 +14,18 @@ import {
 } from "lucide-react";
 import { type Board, type Graphic, preciseTime } from "./model";
 import { program } from "./timing.mjs";
-import { graphicName, spansFor } from "./graphics.mjs";
+import {
+  graphicLabels,
+  graphicName,
+  hasWords,
+  includeGraphic,
+  spansFor,
+} from "./graphics.mjs";
 import type { Resolve } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
 import type { usePlayer } from "./audio";
 import { Dial } from "./Dial";
-import { Artwork } from "./Artwork";
+import { Artwork, vectorAssets } from "./Artwork";
 
 type Props = {
   board: Board;
@@ -26,12 +34,15 @@ type Props = {
   resolve?: Resolve;
   preview: RefObject<HTMLDivElement | null>;
   edit: (g: Graphic) => void;
+  include: () => void;
 };
 const options = [
-  ["title", "Title", Type],
-  ["badge", "Badge", Tag],
-  ["bar", "Bar", Minus],
-  ["dot", "Circle", Circle],
+  ["title", Type],
+  ["badge", Tag],
+  ["bar", Minus],
+  ["dot", Circle],
+  ["wordmark", null],
+  ["vignette", null],
 ] as const;
 const rounded = (n: number) => Math.round(n * 100) / 100;
 const startTime = (s: { start: number; end: number }) => (s.start + s.end) / 2;
@@ -42,12 +53,17 @@ export function GraphicEdit({
   resolve,
   preview,
   edit,
+  include,
 }: Props) {
   const { duration, cues } = program(board, resolve);
   const shots = cues.filter((c) => !c.id.startsWith("line"));
   const placed = board.sections
     ?.find((s) => s.kind === "graphics")
     ?.items.includes(g.id);
+  const previewBoard = useMemo(
+    () => includeGraphic(board, g.id),
+    [board, g.id],
+  );
   const spans = spansFor(g, shots);
   const [scrub, setScrub] = useState<number>();
   const playing = player.playing === "board";
@@ -72,27 +88,34 @@ export function GraphicEdit({
       setScrub(undefined);
     edit({ ...next, name: graphicName(next) });
   };
-  const words = g.style === "title" || g.style === "badge";
+  const words = hasWords(g.style);
+  const fullBleed = g.style === "vignette";
   const destinations = [...board.shots, ...board.cuts, ...(board.assets ?? [])];
   const anchor = (id: string) => destinations.find((c) => c.id === id)!;
-  const move = (p: { x: number; y: number }) => set(p);
+  const move = fullBleed ? undefined : (p: { x: number; y: number }) => set(p);
   const point = !playing && visible;
-  const hint = !shots.length
-    ? "Add pictures to see this in context."
-    : !placed
-      ? "In scratch. Move to Graphics to include it."
-      : !spans.length
-        ? "Choose a shot or reduce the offset."
-        : !visible
-          ? "Outside the graphic’s timing."
-          : null;
+  function hint() {
+    if (!shots.length) return "Add pictures to see this in context.";
+    if (!spans.length) return "Choose a shot or reduce the offset.";
+    if (!visible) return "Outside the graphic’s timing.";
+    if (!placed)
+      return "Preview only. Add to Graphics to include it in the edit.";
+    if (playing) return "Playing the mix.";
+    return fullBleed
+      ? "The vignette fills the frame. Lower opacity for lighter edges."
+      : "Drag the graphic to place it. Pick the shots it follows below the picture.";
+  }
   return (
     <div className="inspect-body graphic-body">
       <div className="visual">
-        <div className="art-stage" ref={preview}>
+        <div
+          className="art-stage"
+          data-proof={!shots.length ? g.style : undefined}
+          ref={preview}
+        >
           {shots.length ? (
             <CompositionPicture
-              board={board}
+              board={previewBoard}
               resolve={resolve}
               seconds={time}
               clips={player.clips}
@@ -194,11 +217,7 @@ export function GraphicEdit({
                     }
                   >
                     {image != null && image >= 0 && (
-                      <img
-                        draggable={false}
-                        src={"/clip-" + image + ".webp"}
-                        alt=""
-                      />
+                      <img draggable={false} src={poster(image)} alt="" />
                     )}
                     <span>{i + 1}</span>
                   </button>
@@ -207,26 +226,42 @@ export function GraphicEdit({
             </div>
           </>
         )}
-        <p className="quote">
-          {hint ??
-            (playing
-              ? "Playing the mix."
-              : "Drag the graphic to place it. Pick the shots it follows below the picture.")}
-        </p>
+        <p className="quote">{hint()}</p>
+        {!placed && !board.workspace && (
+          <button
+            className="art-include"
+            type="button"
+            disabled={!!shots.length && !spans.length}
+            onClick={include}
+          >
+            <Layers />
+            Add to Graphics
+          </button>
+        )}
       </div>
       <div className="parameters">
         <div className="art-styles">
-          {options.map(([type, name, Icon]) => (
+          {options.map(([type, Icon]) => (
             <button
               key={type}
               type="button"
-              aria-label={name}
-              title={name}
+              aria-label={graphicLabels[type]}
+              title={graphicLabels[type]}
               aria-pressed={g.style === type}
               onClick={() => set({ style: type })}
             >
-              <Icon />
-              <span>{name}</span>
+              {Icon ? (
+                <Icon />
+              ) : (
+                <img
+                  className="art-sample"
+                  data-sample={type}
+                  src={vectorAssets[type]}
+                  alt=""
+                  draggable={false}
+                />
+              )}
+              <span>{graphicLabels[type]}</span>
             </button>
           ))}
         </div>
@@ -243,34 +278,40 @@ export function GraphicEdit({
             onChange={(e) => set({ text: e.target.value })}
           />
         )}
-        <div className="art-color">
-          <span>Color</span>
-          {["#ffffff", "#171719", "#ffdc56", "#fa6b36", "#8c72ff"].map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={"Color " + c}
-              aria-pressed={g.color.toLowerCase() === c}
-              onClick={() => set({ color: c })}
-              style={{ background: c }}
+        {!fullBleed && g.style !== "wordmark" && (
+          <div className="art-color">
+            <span>Color</span>
+            {["#ffffff", "#171719", "#ffdc56", "#fa6b36", "#8c72ff"].map(
+              (c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={"Color " + c}
+                  aria-pressed={g.color.toLowerCase() === c}
+                  onClick={() => set({ color: c })}
+                  style={{ background: c }}
+                />
+              ),
+            )}
+            <input
+              type="color"
+              aria-label="Custom color"
+              value={g.color}
+              onChange={(e) => set({ color: e.target.value })}
             />
-          ))}
-          <input
-            type="color"
-            aria-label="Custom color"
-            value={g.color}
-            onChange={(e) => set({ color: e.target.value })}
+          </div>
+        )}
+        {!fullBleed && (
+          <Dial
+            label="Size"
+            value={g.size}
+            min={40}
+            max={200}
+            change={(size) => set({ size })}
+            display={g.size + "%"}
+            reset={100}
           />
-        </div>
-        <Dial
-          label="Size"
-          value={g.size}
-          min={40}
-          max={200}
-          change={(size) => set({ size })}
-          display={g.size + "%"}
-          reset={100}
-        />
+        )}
         <Dial
           label="Opacity"
           value={g.opacity}
@@ -280,32 +321,37 @@ export function GraphicEdit({
           display={g.opacity + "%"}
           reset={100}
         />
-        <details className="art-position">
-          <summary>Position</summary>
-          <Dial
-            label="Horizontal"
-            min={0}
-            max={100}
-            step={0.1}
-            value={g.x}
-            change={(x) => set({ x })}
-            display={g.x + "%"}
-          />
-          <Dial
-            label="Vertical"
-            min={0}
-            max={100}
-            step={0.1}
-            value={g.y}
-            change={(y) => set({ y })}
-            display={g.y + "%"}
-            reset={100}
-          />
-          <button className="text-button" onClick={() => set({ x: 50, y: 50 })}>
-            <AlignCenter />
-            Center
-          </button>
-        </details>
+        {!fullBleed && (
+          <details className="art-position">
+            <summary>Position</summary>
+            <Dial
+              label="Horizontal"
+              min={0}
+              max={100}
+              step={0.1}
+              value={g.x}
+              change={(x) => set({ x })}
+              display={g.x + "%"}
+            />
+            <Dial
+              label="Vertical"
+              min={0}
+              max={100}
+              step={0.1}
+              value={g.y}
+              change={(y) => set({ y })}
+              display={g.y + "%"}
+              reset={100}
+            />
+            <button
+              className="text-button"
+              onClick={() => set({ x: 50, y: 50 })}
+            >
+              <AlignCenter />
+              Center
+            </button>
+          </details>
+        )}
         {!!shots.length && (
           <>
             <div className="art-timing">

@@ -28,7 +28,13 @@ import {
   useCanvas,
   type Layout,
 } from "./useCanvas";
-import { TuningRoot, tuningStyle, useTuning } from "./Tuning";
+import { campaign } from "./campaign";
+import {
+  TuningRoot,
+  tuningStyle,
+  useTuning,
+  type WorkspaceAction,
+} from "./Tuning";
 import { KeyboardGuide } from "./KeyboardGuide";
 import { Inspector } from "./Inspector";
 import { Board } from "./Board";
@@ -61,10 +67,15 @@ import { CreateCard, Library, useLibraryDrawer } from "./Library";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
+import { importPhotos, loadPhotos, photoTypes } from "./photos";
 import { useWorkspace } from "./useWorkspace";
 import {
   starter,
+  savedWorkspace,
+  storageKey,
+  type Workspace,
   addGraphic,
+  addPhotos,
   versions,
   versionChoices,
   author,
@@ -234,9 +245,24 @@ function CaptionText({
     </span>
   );
 }
-function Studio() {
-  const tune = useTuning();
-  const workspace = useWorkspace(notice);
+type Session = { pages: Workspace; key: string; warning?: string };
+const recent = "studio.workspace.recent";
+
+function Studio({
+  session,
+  switchTo,
+}: {
+  session: Session;
+  switchTo: (action: WorkspaceAction) => Promise<string | undefined>;
+}) {
+  const tune = useTuning(async (action) => {
+    const warning = await switchTo(action);
+    if (warning) notice(warning);
+  });
+  const workspace = useWorkspace(notice, session.pages, session.key);
+  useEffect(() => {
+    if (session.warning) notice(session.warning);
+  }, [session]);
   const { page, pages, current, entries, resolve, canUndo, canRedo } =
     workspace;
   const { board } = page;
@@ -528,6 +554,39 @@ function Studio() {
       focus: creator?.kind === "asset" ? change.created : undefined,
     };
   }
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const importing = useRef(false);
+  const activeImport = useRef<{ page: Page; idle: boolean } | null>(null);
+  useLayoutEffect(() => {
+    activeImport.current = { page, idle };
+    return () => {
+      activeImport.current = null;
+    };
+  }, [page, idle]);
+  async function addImages(files: File[], at?: Point) {
+    if (!idle || !files.length || importing.current) return;
+    if (files.length + board.shots.length > 32) {
+      notice("This board can hold up to 32 pictures. Try adding fewer images.");
+      return;
+    }
+    importing.current = true;
+    try {
+      const photos = await importPhotos(files);
+      const current = activeImport.current;
+      if (!current) return;
+      if (current.page !== page || !current.idle) {
+        notice("The board changed while the images loaded. Add them again.");
+        return;
+      }
+      stage(addPhotos(page, photos, at));
+    } catch (error) {
+      notice(
+        error instanceof Error ? error.message : "Couldn’t add the image.",
+      );
+    } finally {
+      importing.current = false;
+    }
+  }
   async function createItem(
     name: string,
     text: string,
@@ -628,7 +687,7 @@ function Studio() {
     const original =
       current === "a1"
         ? starter().a1
-        : emptyPage(board.title!, page.description);
+        : (campaign()[current] ?? emptyPage(board.title!, page.description));
     save({ ...original, board: { ...original.board, title: board.title } });
     requestAnimationFrame(canvas.fit);
   }
@@ -1733,6 +1792,19 @@ function Studio() {
             Unlock live tools
           </button>
         )}
+        <input
+          hidden
+          type="file"
+          ref={imagePicker}
+          multiple
+          accept={photoTypes.join(",")}
+          aria-label="Choose images"
+          onChange={(e) => {
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = "";
+            void addImages(files);
+          }}
+        />
         <AddMenu
           workspace={workspace}
           show={selected === "add"}
@@ -1741,6 +1813,10 @@ function Studio() {
           create={create}
           section={addSection}
           graphic={createGraphic}
+          photo={() => {
+            select("");
+            imagePicker.current?.click();
+          }}
         />
         {board.workspace ? (
           <button
@@ -1800,14 +1876,17 @@ function Studio() {
           onDragOver={(e) => {
             if (
               !idle ||
-              !e.dataTransfer.types.includes("application/x-studio-item")
+              (!e.dataTransfer.types.includes("Files") &&
+                !e.dataTransfer.types.includes("application/x-studio-item"))
             )
               return;
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
             const dest = findDrop(
               board,
-              draggedKind(e.dataTransfer.types),
+              e.dataTransfer.types.includes("Files")
+                ? "shots"
+                : draggedKind(e.dataTransfer.types),
               canvas.toWorld(point(e)),
             );
             setExternal((last) =>
@@ -1823,6 +1902,13 @@ function Studio() {
           onDrop={(e) => {
             e.preventDefault();
             setExternal(undefined);
+            if (e.dataTransfer.files.length) {
+              void addImages(
+                Array.from(e.dataTransfer.files),
+                canvas.toWorld(point(e)),
+              );
+              return;
+            }
             addItem(
               e.dataTransfer.getData("application/x-studio-item"),
               canvas.toWorld(point(e)),
@@ -2354,9 +2440,48 @@ function Studio() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <>
-    <Studio />
-    <TuningRoot />
-  </>,
+// A refresh opens the demo again. Keep a way back to the last edited
+// workspace, without overwriting the original project's separate save.
+const root = createRoot(document.getElementById("root")!);
+let revision = 0;
+async function switchTo(action: WorkspaceAction): Promise<string | undefined> {
+  const stamp = ++revision;
+  const citrus = action === "citrus";
+  const key = citrus ? storageKey : recent;
+  const saved = action === "resume" || citrus ? savedWorkspace(key) : undefined;
+  if (!saved && action === "resume")
+    return "There’s no saved edit in this browser yet.";
+  const pages =
+    saved ??
+    (citrus
+      ? starter()
+      : action === "blank"
+        ? { home: emptyPage("Workspace", "", true) }
+        : campaign());
+  const ok = !saved || (await loadPhotos(pages).catch(() => false));
+  if (stamp !== revision) return;
+  const url = new URL(location.href);
+  if (citrus) url.searchParams.set("workspace", "sola");
+  else url.searchParams.delete("workspace");
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
+  const warning = !ok
+    ? "Some imported photos are missing from this browser."
+    : action === "blank"
+      ? "Blank workspace. Refresh to return to Alder."
+      : undefined;
+  root.render(
+    <>
+      <Studio
+        key={stamp}
+        session={{ pages, key, warning }}
+        switchTo={switchTo}
+      />
+      <TuningRoot key={"tune" + stamp} />
+    </>,
+  );
+}
+void switchTo(
+  new URL(location.href).searchParams.get("workspace") === "sola"
+    ? "citrus"
+    : "example",
 );

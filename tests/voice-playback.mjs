@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage();
@@ -95,7 +95,7 @@ try {
       return play.call(this);
     };
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   await page.locator('[data-id="line3"]').click();
   await page.locator('[data-id="line4"]').click({ modifiers: ["Shift"] });

@@ -1,6 +1,18 @@
+import { addTrack, track } from "./sectionLayout.mjs";
+
+export const graphicLabels = {
+  title: "Title",
+  badge: "Badge",
+  bar: "Bar",
+  dot: "Circle",
+  wordmark: "Wordmark",
+  vignette: "Vignette",
+};
+export const styles = Object.keys(graphicLabels);
+export const hasWords = (style) => style === "title" || style === "badge";
+
 // The anchor uses available travel, so 100% puts the far edge of the
 // lettering at the safe margin even after a change of shape or copy.
-export const styles = ["title", "badge", "bar", "dot"];
 export const graphicRanges = {
   x: [0, 100, "Horizontal position from left (0) to right (100)."],
   y: [0, 100, "Vertical position from top (0) to bottom (100)."],
@@ -10,6 +22,18 @@ export const graphicRanges = {
   duration: [0, 600, "Seconds visible. 0 fills the available time."],
   fade: [0, 3, "Seconds to fade on and off."],
 };
+// Art is identified solely by style. A saved layer cannot carry a file,
+// URL or markup to be interpreted by the renderer.
+const graphicFields = new Set([
+  "id",
+  "name",
+  "style",
+  "text",
+  "color",
+  "over",
+  "edge",
+  ...Object.keys(graphicRanges),
+]);
 
 /** @param {string[]} [over] @returns {import("./model").Graphic} */
 export function newGraphic(board, over = []) {
@@ -36,12 +60,36 @@ export function newGraphic(board, over = []) {
   };
 }
 
+// The inspector can audition a loose layer without changing the saved
+// board. The tool and the manual placement button commit the same result.
+/**
+ * @param {import("./model").Board} board
+ * @param {string} id
+ */
+export function includeGraphic(board, id) {
+  if (
+    board.workspace ||
+    !board.graphics?.some((g) => g.id === id) ||
+    track(board, "graphics")?.items.includes(id)
+  )
+    return board;
+  const next = {
+    ...board,
+    sections: board.sections?.map((s) =>
+      s.kind === "graphics" ? { ...s, items: [...s.items] } : s,
+    ),
+  };
+  addTrack(next, "graphics").items.push(id);
+  return next;
+}
+
 export function validGraphic(g, board) {
   if (
     !g ||
     !styles.includes(g.style) ||
+    Object.keys(g).some((key) => !graphicFields.has(key)) ||
     typeof g.text !== "string" ||
-    (!["bar", "dot"].includes(g.style) && !g.text.trim()) ||
+    (hasWords(g.style) && !g.text.trim()) ||
     g.text.length > 64 ||
     typeof g.color !== "string" ||
     !/^#[0-9a-f]{6}$/i.test(g.color) ||
@@ -68,10 +116,8 @@ export function validGraphic(g, board) {
 }
 
 export function graphicName(g) {
-  const label = { bar: "Bar", dot: "Circle", title: "Title", badge: "Badge" }[
-    g.style
-  ];
-  return g.style === "title" || g.style === "badge"
+  const label = graphicLabels[g.style];
+  return hasWords(g.style)
     ? g.text.trim().replace(/\s+/g, " ").slice(0, 40) || label
     : label;
 }

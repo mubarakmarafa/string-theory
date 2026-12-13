@@ -1,6 +1,6 @@
 import { composition, type Resolve } from "./composition.ts";
 import type { Board, Framing, Format } from "./model";
-import { footage } from "./grounding.mjs";
+import { describePicture } from "./sources.mjs";
 
 // A version's parts are local addresses, even inside a nested sequence.
 // Never send the linked source document, notes, dials or unused takes.
@@ -10,17 +10,19 @@ function parts(board: Board, resolve?: Resolve, frame?: Framing) {
     pictures: pictures.slice(0, 48).map(({ key, start, end, shot, crop }) => ({
       key,
       name: shot.name,
-      content: footage[shot.image],
+      content: describePicture(shot.image),
       crop,
       start,
       end,
     })),
     graphics: Array.from(
       new Map(
-        layers.map(({ key, graphic: g }) => [
-          key,
-          { key, name: g.name, x: g.x, y: g.y, size: g.size, style: g.style },
-        ]),
+        layers
+          .filter(({ graphic }) => graphic.style !== "vignette")
+          .map(({ key, graphic: g }) => [
+            key,
+            { key, name: g.name, x: g.x, y: g.y, size: g.size, style: g.style },
+          ]),
       ).values(),
     ).slice(0, 32),
   };

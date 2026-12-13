@@ -1,7 +1,14 @@
+import { isEffect, maxCueStart } from "./tracks.mjs";
+
 export const initialDuck = { depth: 9, attack: 0.14, release: 0.48, floor: 0 };
 
 export const levels = {
-  volume: [0, 1, "Overall music gain. 1 is full level."],
+  volume: [0, 1, "Music or cue gain. 1 is full level."],
+  at: [
+    0,
+    maxCueStart,
+    "Sound cues only. Seconds from the start of the composition. Setting this also places a loose cue in Music.",
+  ],
   depth: [
     0,
     24,
@@ -28,9 +35,17 @@ export function validTargets(lines, ids) {
   );
 }
 export function validMix(song, ids) {
-  const { duck, volume, fadeIn, fadeOut } = song;
+  const { duck, volume, fadeIn, fadeOut, at } = song;
+  if (!inRange("volume", volume)) return false;
+  if (isEffect(song.track))
+    return (
+      (at === undefined || inRange("at", at)) &&
+      duck === undefined &&
+      fadeIn === undefined &&
+      fadeOut === undefined
+    );
   return (
-    inRange("volume", volume) &&
+    at === undefined &&
     (fadeIn === undefined || inRange("fadeIn", fadeIn)) &&
     (fadeOut === undefined || inRange("fadeOut", fadeOut)) &&
     (duck === undefined ||

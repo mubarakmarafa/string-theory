@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const isWebKit = process.env.BROWSER === "webkit";
 const browser = isWebKit
@@ -98,7 +98,7 @@ try {
     assert.deepEqual(box.covered, [], state + " has inaccessible controls");
     return box;
   }
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const rest = await check("rest");
   assert.equal(rest.width, rest.height);

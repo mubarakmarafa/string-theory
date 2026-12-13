@@ -80,10 +80,19 @@ const settings = {
     dotLinks: false,
     links: [1, 0, 1.6, 0.05],
   },
+  workspace: {
+    _collapsed: true,
+    blank: { type: "action", label: "Reset to blank" },
+    example: { type: "action", label: "Restore Alder" },
+    resume: { type: "action", label: "Resume last edit" },
+    citrus: { type: "action", label: "Open Sola" },
+  },
   reset: { type: "action", label: "Reset tuning" },
 } satisfies DialConfig;
 
-export function useTuning() {
+export type WorkspaceAction = "blank" | "example" | "resume" | "citrus";
+
+export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
   const { orb, string, magnet, wrapping, hover, surface } = useDialKit(
     "Tune",
     settings,
@@ -93,6 +102,10 @@ export function useTuning() {
       defaultCollapsed: true,
       onAction: (name) => {
         if (name === "reset") DialStore.resetValues(panelId);
+        else if (name.startsWith("workspace.")) {
+          DialStore.setPanelOpen(panelId, false);
+          switchWorkspace(name.slice("workspace.".length) as WorkspaceAction);
+        }
       },
     },
   );

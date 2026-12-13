@@ -2,18 +2,14 @@ import {
   AudioLines,
   Ellipsis,
   Film,
+  Image as PhotoIcon,
   Play,
   SlidersHorizontal,
   Square,
 } from "lucide-react";
 import { type CSSProperties, useLayoutEffect, useRef } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
-import {
-  type Board as Scene,
-  type SectionKind,
-  lines,
-  preciseTime,
-} from "./model";
+import { type Board as Scene, type SectionKind, preciseTime } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
 import { SectionFrame } from "./SectionFrame";
@@ -21,6 +17,7 @@ import { AssetFace, MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { type Drop, sectionBox, sectionOf, sizeOf, track } from "./sections";
 import { useCardPreview } from "./CutPlayer";
 import peaks from "./peaks.json";
+import { isStill, recordedTake } from "./sources.mjs";
 import { type usePlayer } from "./audio";
 
 const envelopes: Record<string, number[]> = peaks;
@@ -267,6 +264,8 @@ export function Board({
         <div className="caption">
           {index >= 0 ? (
             <span>{String(index + 1).padStart(2, "0")}</span>
+          ) : "image" in asset && isStill(asset.image) ? (
+            <PhotoIcon />
           ) : (
             <Film />
           )}
@@ -279,14 +278,15 @@ export function Board({
               <button
                 className="assigned"
                 onClick={() => player.play(id)}
-                title="Hear the assigned line"
+                title={"Hear " + linked.name}
+                aria-label={"Hear " + linked.name}
               >
                 {player.playing === id ? (
                   <Square fill="currentColor" />
                 ) : (
                   <AudioLines />
                 )}
-                {linked.name}
+                <span>{linked.name}</span>
               </button>
             )}
           <span className="spacer" />
@@ -405,7 +405,9 @@ export function Board({
             >
               <div className="meta">
                 {play(line.id)}
-                <span className="line-name">{line.name}</span>
+                <span className="line-name" title={line.name}>
+                  {line.name}
+                </span>
                 <span className="spacer" />
                 <span className="assignment">{assignment(line.id)}</span>
               </div>
@@ -415,7 +417,7 @@ export function Board({
                   "wave " + (player.playing === line.id ? "playing" : "")
                 }
               >
-                {envelopes[line.voice + "-" + lines.indexOf(line.text)]?.map(
+                {envelopes[recordedTake(line.text, line.voice) ?? ""]?.map(
                   (height, j) => (
                     <i
                       key={j}

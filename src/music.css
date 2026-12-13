@@ -3,6 +3,29 @@
   border-radius: 15px;
   background: #f7f7f8;
 }
+.cue-wave {
+  position: relative;
+  height: 112px;
+}
+.cue-wave path {
+  stroke: #484849;
+  stroke-width: 0.8;
+}
+.cue-wave .mix-now {
+  top: 0;
+}
+.cue-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.cue-start input {
+  width: 94px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 .score-meta,
 .score-key {
   display: flex;

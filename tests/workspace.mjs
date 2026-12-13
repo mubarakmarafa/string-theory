@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { workspaceReady } from "./board-ready.mjs";
+import { workspaceReady, solaURL } from "./board-ready.mjs";
 
-const host = process.env.STUDIO_URL || "http://127.0.0.1:5187";
+const host = solaURL;
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(8000);

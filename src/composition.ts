@@ -1,12 +1,9 @@
+import { isStill } from "./sources.mjs";
 import { spansFor } from "./graphics.mjs";
+import { musicSpans } from "./music.ts";
+import { isEffect } from "./tracks.mjs";
 import type { Board, MusicCard, Graphic, Framing, Crop } from "./model";
-import {
-  cutTiming,
-  musicLength,
-  program,
-  soundtrack,
-  voiceWindows,
-} from "./timing.mjs";
+import { cutTiming, program, soundtrack, voiceWindows } from "./timing.mjs";
 
 type Shot = Board["shots"][number];
 type Line = Board["lines"][number];
@@ -34,7 +31,7 @@ export function soloMusic(song: MusicCard) {
     shots: [],
     cuts: [],
     lines: [],
-    music: [song],
+    music: [isEffect(song.track) ? { ...song, at: 0 } : song],
     sections: [
       {
         id: "music",
@@ -78,15 +75,10 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
     const narration = new Map(
       voiceWindows(scene, cues).map((read) => [read.id, read]),
     );
-    const tracks = soundtrack(scene);
-    // Give every placed track time in a short spot. Longer edits repeat the
-    // playlist in section order, clipping just the final recording.
-    const slots = Math.max(tracks.length, Math.ceil(duration / musicLength));
-    const span = Math.min(musicLength, duration / (tracks.length || 1));
-    for (let i = 0; tracks.length && i < slots; i++) {
-      const music = tracks[i % tracks.length];
-      const start = origin + i * span;
-      const end = origin + Math.min(duration, (i + 1) * span);
+    for (const slot of musicSpans(soundtrack(scene), duration)) {
+      const { music } = slot;
+      const start = origin + slot.start;
+      const end = origin + slot.end;
       beds.push({
         file: `/music-${music.track}.mp3`,
         start,
@@ -127,7 +119,7 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
       if (shot) {
         pictures.push({ key: prefix + cue.id, start, end, shot, trim: 0 });
         // Preserve the original speech-only mix on narrated pictures.
-        if (!cue.line && !shot.sourceMuted)
+        if (!cue.line && !shot.sourceMuted && !isStill(shot.image))
           beds.push({
             file: file(shot),
             start,
@@ -165,7 +157,7 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
       const to = split + Math.min(handle, cut.offset + half);
       const shape = envelope(start, end, cut.fadeIn, cut.fadeOut);
       const volume = cut.volume ?? 1;
-      if (!first.sourceMuted && to > start)
+      if (!first.sourceMuted && !isStill(first.image) && to > start)
         beds.push({
           file: file(first),
           start,
@@ -175,7 +167,7 @@ export function composition(board: Board, resolve?: Resolve, frame?: Framing) {
           cross: { from, to, incoming: false },
           envelope: shape,
         });
-      if (!second.sourceMuted && from < end)
+      if (!second.sourceMuted && !isStill(second.image) && from < end)
         beds.push({
           file: file(second),
           start: Math.max(start, from),

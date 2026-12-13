@@ -1,8 +1,17 @@
+import {
+  cast,
+  pictures,
+  validPicture,
+  localImage,
+  pictureLimit,
+} from "../src/sources.mjs";
+import { isEffect, trackNames } from "../src/tracks.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
 import { addressedIds } from "./scope.mjs";
 
+const scores = [...trackNames.keys()].filter((i) => !isEffect(i));
 const kinds = ["note", "text", "document", "line"];
 const libraryKinds = [...kinds, "asset", "shot", "cut", "music", "graphic"];
 const short = (value, n = 64) =>
@@ -51,8 +60,8 @@ const name = {
 };
 const voice = {
   type: "integer",
-  enum: [0, 1],
-  description: "0 for Mara, 1 for Leo.",
+  enum: cast.map((_, i) => i),
+  description: "0 for Mara, 1 for Leo, 2 for Nell.",
 };
 const text = { type: "string" };
 const include = {
@@ -75,8 +84,8 @@ const shot = {
   },
   image: {
     type: "integer",
-    enum: [0, 1, 2, 3],
-    description: "Prepared footage index matching the source.",
+    description:
+      "Picture index matching the source. Use the exact id and index for an imported image.",
   },
   duration: {
     type: "number",
@@ -148,7 +157,19 @@ export function authoringTools(input, catalog, tool) {
           items: {
             type: "object",
             additionalProperties: false,
-            properties: { ...shot, source },
+            properties: {
+              ...shot,
+              source,
+              image: {
+                ...shot.image,
+                enum: [
+                  ...new Set([
+                    ...pictures.keys(),
+                    ...sources.map((s) => s.image).filter(localImage),
+                  ]),
+                ],
+              },
+            },
             required: Object.keys(shot),
           },
         },
@@ -156,7 +177,7 @@ export function authoringTools(input, catalog, tool) {
         duckDb,
         music: {
           type: ["integer", "null"],
-          enum: [0, 1, null],
+          enum: [...scores, null],
           description:
             "Soundtrack index, or null unless the user requests music.",
         },
@@ -197,21 +218,62 @@ export function authoringTools(input, catalog, tool) {
       ),
     );
   const playable = visibleCards(input.board).filter(media);
-  if (!input.board.workspace && playable.length)
+  if (!input.board.workspace && playable.length) {
+    const lines = input.board.lines.map((l) => l.id);
+    const pictures = playable
+      .filter((c) => /^(shot|cut)/.test(c.id))
+      .map((c) => c.id);
+    const reads =
+      lines.length && pictures.length
+        ? {
+            reads: {
+              type: ["array", "null"],
+              maxItems: 32,
+              description:
+                "If adding narration with pictures, bind each read to the requested picture here. Otherwise null. Silent shots may be deliberate.",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["line", "first", "through"],
+                properties: {
+                  line: { type: "string", enum: lines },
+                  first: {
+                    type: "string",
+                    enum: pictures,
+                    description: "Start the line on this picture.",
+                  },
+                  through: {
+                    type: ["string", "null"],
+                    enum: [...pictures, null],
+                    description:
+                      "Last picture for the voice, or null to continue until the next line.",
+                  },
+                },
+              },
+            },
+          }
+        : {};
     actions.push(
       tool(
         "place",
-        "Add existing local cards to their matching section for playback or move them out to the scratch area. Keep the order given. Use alone.",
-        { ids: list(playable.map((c) => c.id)), include },
+        "Add local cards to the current edit in order, or set them aside. Include picture and line IDs together, using reads for explicit timing. Existing members stay put. Use alone.",
+        { ids: list(playable.map((c) => c.id)), include, ...reads },
       ),
     );
+  }
   return actions;
 }
 
 export function authoringContext(catalog) {
   return {
     catalog,
-    footage: footage.map((picture, image) => ({ image, picture })),
+    footage: footage.map((picture, image) => ({
+      image,
+      picture,
+      seconds: pictures[image].seconds,
+      still: pictures[image].still,
+    })),
+    scores: scores.map((track) => ({ track, name: trackNames[track] })),
   };
 }
 
@@ -222,7 +284,7 @@ const validIds = (ids) =>
   ids.length &&
   ids.length <= 32 &&
   new Set(ids).size === ids.length;
-const validVoice = (value) => value === 0 || value === 1;
+const validVoice = (value) => Number.isInteger(value) && !!cast[value];
 
 // Creation happens in the client transaction that also owns placement,
 // membership and undo. Return only checked data, never an arbitrary board.
@@ -270,7 +332,7 @@ export function author(input, calls, catalog) {
       !cleanTitle(name) ||
       typeof description !== "string" ||
       description.length > 400 ||
-      ![0, 1, null].includes(music) ||
+      ![...scores, null].includes(music) ||
       !Array.isArray(shots) ||
       shots.length > 8
     )
@@ -287,16 +349,23 @@ export function author(input, calls, catalog) {
         typeof s.words !== "string" ||
         s.words.length > 120 ||
         !validVoice(s.voice) ||
-        ![0, 1, 2, 3].includes(s.image)
+        !validPicture(s.image)
       )
         return reply("Can we use shorter shots and lines in this version?");
+      if (s.duration > pictureLimit(s.image))
+        return reply(
+          pictures[s.image].name +
+            " has " +
+            pictureLimit(s.image) +
+            "s of footage. Which shot should fill the rest?",
+        );
       let source = sources.find((c) => c.id === s.source);
       if (s.source === null && scoped) {
         const matches = sources.filter((c) => c.image === s.image);
         if (matches.length === 1) source = matches[0];
       }
       if (
-        (s.source !== null || scoped) &&
+        (s.source !== null || scoped || localImage(s.image)) &&
         (!source || source.image !== s.image)
       )
         return reply("Which available shots should I use for this version?");
@@ -365,7 +434,10 @@ export function author(input, calls, catalog) {
     const entries = ids.map((id) => library.get(id));
     if (entries.some((item) => !item))
       return reply("Which library item do you mean?");
-    if (reduction != null && !entries.some((e) => e.kind === "music"))
+    if (
+      reduction != null &&
+      !entries.some((e) => e.kind === "music" && !isEffect(e.track))
+    )
       return reply("Which music should dip under the voice?");
     const title =
       entries.length === 1 ? entries[0].name : ids.length + " items";
@@ -378,18 +450,58 @@ export function author(input, calls, catalog) {
   }
 
   const cards = visibleCards(board).filter(media);
+  const reads = args.reads ?? [];
+  if (!Array.isArray(reads) || reads.length > 32 || (!include && reads.length))
+    return reply("Which lines should play with these pictures?");
+  const targets = new Set();
+  const starts = new Set();
+  const shots = board.sections?.find((s) => s.kind === "shots")?.items ?? [];
+  const canAnchor = (id) =>
+    /^(shot|cut)/.test(id) &&
+    cards.some((c) => c.id === id) &&
+    (shots.includes(id) || ids.includes(id)) &&
+    inScope(id);
+  for (const r of reads) {
+    if (
+      !board.lines.some((l) => l.id === r?.line) ||
+      !inScope(r.line) ||
+      !canAnchor(r.first) ||
+      (r.through != null && !canAnchor(r.through)) ||
+      targets.has(r.line) ||
+      starts.has(r.first)
+    )
+      return reply("Which picture should each selected line start on?");
+    targets.add(r.line);
+    starts.add(r.first);
+  }
+  const selectedIds = [...new Set([...ids, ...targets])];
   if (
     board.workspace ||
     !ids.every((id) => inScope(id) && cards.some((c) => c.id === id))
   )
     return reply("Which selected media should change sections?");
   const subject =
-    ids.length === 1
-      ? cards.find((c) => c.id === ids[0]).name
-      : ids.length + " cards";
-  return reply((include ? "Included " : "Set aside ") + subject + ".", {
-    type,
-    ids,
-    include,
-  });
+    selectedIds.length === 1
+      ? cards.find((c) => c.id === selectedIds[0]).name
+      : selectedIds.length + " cards";
+  const timing = reads.length
+    ? " Reads start on " +
+      reads.map((r) => cards.find((c) => c.id === r.first).name).join(", ") +
+      "."
+    : "";
+  return reply(
+    (include ? "Included " : "Set aside ") + subject + "." + timing,
+    {
+      type,
+      ids: selectedIds,
+      include,
+      ...(reads.length && {
+        reads: reads.map(({ line, first, through }) => ({
+          line,
+          first,
+          through: through ?? null,
+        })),
+      }),
+    },
+  );
 }

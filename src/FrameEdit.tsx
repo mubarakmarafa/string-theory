@@ -1,3 +1,4 @@
+import { poster } from "./photos";
 import { useMemo, useState, useRef, type RefObject } from "react";
 import {
   Play,
@@ -97,7 +98,13 @@ export function FrameEdit({
     else delete next.crops[key];
     edit(next);
   };
-  const items = Array.from(new Map(layers.map((l) => [l.key, l])).values());
+  const items = Array.from(
+    new Map(
+      layers
+        .filter((l) => l.graphic.style !== "vignette")
+        .map((l) => [l.key, l]),
+    ).values(),
+  );
   return (
     <div className="inspect-body frame-body">
       <div className="visual">
@@ -327,11 +334,7 @@ export function FrameEdit({
               aria-pressed={!layer && p.key === picture?.key}
               onClick={() => go(middle(p))}
             >
-              <img
-                alt=""
-                draggable={false}
-                src={"/clip-" + p.shot.image + ".webp"}
-              />
+              <img alt="" draggable={false} src={poster(p.shot.image)} />
               <span>{i + 1}</span>
             </button>
           ))}

@@ -3,7 +3,11 @@ import { direct } from "../server/agent.mjs";
 import { validScene } from "../server/scene.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest();
-const ids = ["EXAVITQu4vr4xnSDxMaL", "JBFqnCBsd6RMkjVDRZzb"];
+const ids = [
+  "EXAVITQu4vr4xnSDxMaL",
+  "JBFqnCBsd6RMkjVDRZzb",
+  "pFZP5JQG7iQjIQuC4Bku",
+];
 const json = (res, status, body) => {
   res.writeHead(status, {
     "Content-Type": "application/json",
@@ -171,7 +175,8 @@ export default async function studio(req, res) {
     ) {
       headers["Content-Type"] = "application/json";
       const result = await call(
-        "/text-to-speech/" + ids[body.voice === 1 ? 1 : 0],
+        "/text-to-speech/" +
+          ((Number.isInteger(body.voice) && ids[body.voice]) || ids[0]),
         JSON.stringify({ text: body.text, model_id: env.SPEECH_MODEL }),
       );
       if (!result.ok) throw Error("Speech returned " + result.status);

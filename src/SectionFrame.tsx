@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { isEffect } from "./tracks.mjs";
 import { type Board, type Section, type SectionKind, voices } from "./model";
 import { sectionBox, slot, gap, width, type Drop } from "./sections";
 
@@ -78,8 +79,23 @@ export function SectionFrame({
     );
   if (s.kind === "graphics" && count)
     meta = <span className="duration">Front layer last</span>;
-  if (s.kind === "music" && count)
-    meta = <span className="duration">Loops to fit</span>;
+  if (s.kind === "music" && count) {
+    const cues =
+      board.music?.filter((m) => s.items.includes(m.id) && isEffect(m.track))
+        .length ?? 0;
+    meta = (
+      <span className="duration">
+        {cues
+          ? [
+              count > cues ? "Music loops" : "",
+              cues + " " + (cues === 1 ? "cue" : "cues"),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "Loops to fit"}
+      </span>
+    );
+  }
   if (s.kind === "voice" && count)
     meta = (
       <div className="cast-picker">

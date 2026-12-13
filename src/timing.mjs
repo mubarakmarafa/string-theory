@@ -1,14 +1,16 @@
+import { cueStart, isEffect, trackLength } from "./tracks.mjs";
+import { pictures } from "./sources.mjs";
+
 // Original unsectioned boards used a fixed four-slot clock. Copies carry a
 // duration, so changing a picture or moving its card keeps its running time.
 export const timings = [0, 8, 15, 22, 30];
-export const musicLength = 30;
 
 export function shotDuration(board, id) {
   const index = board.shots.findIndex((shot) => shot.id === id);
   const shot = board.shots[index];
   if (!shot) return NaN;
   const source = board.sections || index >= 4 ? shot.image : index;
-  return shot.duration ?? timings[source + 1] - timings[source];
+  return shot.duration ?? pictures[source]?.seconds ?? 4;
 }
 
 // All visible times, including a paused frame, start at zero on the card.
@@ -31,7 +33,9 @@ function members(board, kind) {
   return board.sections?.find((s) => s.kind === kind)?.items ?? [];
 }
 
-/** @param {import("./model").Board} board */
+/** @param {import("./model").Board} board
+ * @returns {import("./model").MusicCard[]}
+ */
 export function soundtrack(board) {
   return members(board, "music").flatMap(
     (id) => board.music?.filter((m) => m.id === id) ?? [],
@@ -91,8 +95,18 @@ export function program(board, resolve) {
       else if (asset) add(id, linked(asset));
     }
     // An audio-only composition can be played without a placeholder shot.
-    if (!duration) for (const id of voices) add(id, 8, id);
-    if (!duration) duration = soundtrack(scene).length * musicLength;
+    if (!duration) {
+      for (const id of voices) add(id, 8, id);
+      let playlist = 0,
+        lastCue = 0;
+      for (const { track, at } of soundtrack(scene)) {
+        const length = trackLength(track);
+        if (isEffect(track)) lastCue = Math.max(lastCue, cueStart(at) + length);
+        else playlist += length;
+      }
+      // A bed follows the reads. A one-shot can have its own later tail.
+      duration = Math.max(duration || playlist, lastCue);
+    }
     return { duration, cues };
   }
   return sequence(board);

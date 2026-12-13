@@ -21,15 +21,11 @@ export type Speech = {
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review";
 export const keys = { pull: "s", voice: "v", annotate: "a" };
-export const names = ["The grove", "First look", "Citrus burst", "The coast"];
-export const lines = [
-  "It starts with a little sunshine, tucked away in a grove by the sea.",
-  "Crack open a can of Sola and let the afternoon slow down.",
-  "Real blood orange. A rush of bubbles. Just the right amount of bite.",
-  "Wherever you are, take a sip of summer. Sola sparkling orange.",
-];
+import { cast, pictures, summer } from "./sources.mjs";
 export { timings } from "./timing.mjs";
-export const voices = ["Mara", "Leo"] as const;
+export const voices = cast;
+export const names = pictures.slice(0, 4).map((p) => p.name);
+export const lines = summer;
 export const adjustments = [
   "brightness",
   "contrast",
@@ -71,7 +67,7 @@ export type Cut = CutMix & {
 export type Graphic = Point & {
   id: string;
   name: string;
-  style: "title" | "badge" | "bar" | "dot";
+  style: "title" | "badge" | "bar" | "dot" | "wordmark" | "vignette";
   text: string;
   color: string;
   size: number;
@@ -103,6 +99,7 @@ export type Ducking = {
   lines?: string[];
 };
 export type MusicCard = {
+  at?: number;
   duck?: Ducking;
   fadeIn?: number;
   fadeOut?: number;
@@ -170,6 +167,20 @@ export type Board = {
   graphics?: Graphic[];
 };
 export const initial: Board = prepared;
+// The source shelf is independent of any particular edit. In particular,
+// removing a shot from a project should not throw away the original.
+export const material: Board = {
+  shots: pictures.map((p, image) => ({
+    ...prepared.shots[0],
+    id: "shot" + (image + 1),
+    name: p.name,
+    image,
+    duration: p.seconds,
+    line: "",
+  })),
+  lines: [],
+  cuts: [],
+};
 export { objects };
 export function describe(board: Board, id: string) {
   return objects(board).find((o) => o.id === id)?.name ?? "";

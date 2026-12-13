@@ -554,3 +554,13 @@
   opacity: 1;
   cursor: progress;
 }
+
+.library-art.wordmark {
+  width: 74%;
+  height: auto;
+}
+.library-art.vignette {
+  width: 100%;
+  height: 100%;
+  background: #ece9e3;
+}

@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 import { runPlan } from "../server/runtime.mjs";
 
 const browser = await chromium.launch({
@@ -140,7 +140,7 @@ try {
     if (process.env.LIVE === "1") return route.continue();
     return route.fulfill({ json: { access: "open" } });
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   await card("shot2").click();
   await snap("selection");

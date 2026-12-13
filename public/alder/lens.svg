@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="288" fill="none" viewBox="0 0 512 288" preserveAspectRatio="none">
+<!-- SVG created with Arrow, by QuiverAI (https://quiver.ai) -->
+  <defs>
+    <radialGradient id="paint0_radial_1_2" cx="0" cy="0" r="1" gradientTransform="matrix(0 200 -355 0 256 144)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b120e" stop-opacity="0" offset="0.35"/>
+      <stop stop-color="#1b120e" stop-opacity="0.09" offset="0.60"/>
+      <stop stop-color="#1b120e" stop-opacity="0.27" offset="0.80"/>
+      <stop stop-color="#1b120e" stop-opacity="0.54" offset="1"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="288" fill="url(#paint0_radial_1_2)"/>
+</svg>

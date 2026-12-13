@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady, workspaceReady } from "./board-ready.mjs";
+import { boardReady, workspaceReady, solaURL } from "./board-ready.mjs";
 const browser =
   process.env.BROWSER === "webkit"
     ? await webkit.launch()
@@ -44,7 +44,7 @@ try {
     errors.push(action);
     return r.abort();
   });
-  await p.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187", {
+  await p.goto(solaURL, {
     timeout: 60000,
   });
   await boardReady(p);
@@ -144,8 +144,15 @@ try {
     );
     const title = item.locator("[data-graphic]");
     assert.equal(await title.innerText(), "A sip of sunshine");
-    const style = await title.evaluate((e) => [e.style.top, e.style.left]);
-    assert.deepEqual(style, id === "asset2" ? ["90%", "50%"] : ["0%", "0%"]);
+    const anchor = await title.evaluate((e) => {
+      const box = e.getBoundingClientRect();
+      const stage = e.parentElement.getBoundingClientRect();
+      return [
+        Math.round((100 * (box.top - stage.top)) / (stage.height - box.height)),
+        Math.round((100 * (box.left - stage.left)) / (stage.width - box.width)),
+      ];
+    });
+    assert.deepEqual(anchor, id === "asset2" ? [90, 50] : [0, 0]);
     await play(id).click();
     await item.locator(".composition-picture video").first().waitFor();
     await p.waitForFunction((id) => {

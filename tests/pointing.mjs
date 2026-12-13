@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { joinClips } from "../server/join.mjs";
 import { frameAt } from "../src/grounding.mjs";
 import { neutral } from "../src/model.ts";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const shots = process.env.SCREENSHOTS || "/tmp/string-checks";
 mkdirSync(shots, { recursive: true });
@@ -110,7 +110,7 @@ try {
         contentType: "audio/mpeg",
       });
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   const picture = await center("shot2"),
     line = await center("line3"),

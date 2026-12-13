@@ -1,3 +1,4 @@
+import { poster } from "./photos";
 import type { Look } from "./model";
 
 export function lookStyle(look?: Look) {
@@ -9,17 +10,27 @@ export function lookStyle(look?: Look) {
 }
 export function Photo({ image, look }: { image: number; look?: Look }) {
   const amount = look?.warmth ?? 0;
+  const url = poster(image);
   const tint = `rgb(${amount > 0 ? "255 154 51" : "64 141 255"} / ${Math.abs(amount)}%)`;
   return (
     <span
       className="photo"
+      data-source={image >= 4 ? "single" : undefined}
       style={{
         backgroundPosition:
-          (image % 2 ? "100%" : "0") + " " + (image > 1 ? "100%" : "0"),
+          image >= 4
+            ? "center"
+            : (image % 2 ? "100%" : "0") + " " + (image > 1 ? "100%" : "0"),
         ...lookStyle(look),
-        backgroundImage: amount
-          ? `linear-gradient(${tint},${tint}), url(/sola.png)`
-          : undefined,
+        backgroundImage:
+          image >= 4
+            ? url
+              ? (amount ? `linear-gradient(${tint},${tint}), ` : "") +
+                `url("${url}")`
+              : "none"
+            : amount
+              ? `linear-gradient(${tint},${tint}), url(/sola.png)`
+              : undefined,
         backgroundBlendMode: amount ? "soft-light" : undefined,
       }}
     />

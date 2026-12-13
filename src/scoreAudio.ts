@@ -1,6 +1,11 @@
 import type { Bed } from "./composition";
 import type { MusicCard } from "./model";
-import { musicCurve, musicLevel, type ReadInterval, type Level } from "./music";
+import {
+  musicCurve,
+  musicLevel,
+  type ReadInterval,
+  type Level,
+} from "./music.ts";
 
 function automate(
   clock: AudioContext,
@@ -11,10 +16,12 @@ function automate(
   live = false,
 ) {
   // Replace the remaining ramp without pausing the preview or seeking.
-  const elapsed = Math.max(from, clock.currentTime - origin);
-  const start = elapsed + (live ? 0.012 : 0);
-  if (live) {
-    level.cancelScheduledValues(clock.currentTime);
+  const elapsed = clock.currentTime - origin;
+  // A future cue can start at its new level even on its first transient.
+  const ramp = live && elapsed >= from;
+  const start = Math.max(from, elapsed) + (ramp ? 0.012 : 0);
+  if (live) level.cancelScheduledValues(clock.currentTime);
+  if (ramp) {
     level.setValueAtTime(level.value, clock.currentTime);
     level.linearRampToValueAtTime(musicLevel(points, start), origin + start);
   } else

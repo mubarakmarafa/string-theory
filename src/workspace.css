@@ -96,7 +96,8 @@ main:has(> .workspace) {
   font-size: var(--meta-type);
 }
 .workspace-board .caption .assigned {
-  min-width: 0;
+  flex: none;
+  max-width: 40%;
   height: var(--tap-size);
   font-size: var(--small-type);
   overflow: hidden;
@@ -128,6 +129,7 @@ main:has(> .workspace) {
   color: var(--muted);
 }
 .workspace-board .caption .clip-name,
+.workspace-board .assigned span,
 .line-name,
 .written-card strong {
   overflow: hidden;
@@ -154,7 +156,15 @@ main:has(> .workspace) {
 .workspace-board[data-compact] .caption {
   gap: 6px;
 }
+.workspace-board[data-compact] .assigned {
+  width: var(--tap-size);
+  padding: 0;
+}
 .workspace-board[data-compact] .assigned svg {
+  display: block;
+  width: var(--meta-type);
+}
+.workspace-board[data-compact] .assigned span {
   display: none;
 }
 .workspace-board .script-card .meta {
@@ -630,6 +640,11 @@ header .dark.create-asset {
   bottom: auto;
   transform: translateY(-50%);
 }
+.composition-cover .photo[data-source="single"] {
+  inset: 0;
+  transform: none;
+  aspect-ratio: auto;
+}
 /* Keep the rim and base of the upright can in the wide poster. */
 .composition-cover[data-cover="3"] .photo {
   top: -2.5%;
@@ -844,4 +859,11 @@ header .dark.create-asset {
 }
 .music-info svg {
   width: 16px;
+}
+
+.music-card .library-wave {
+  width: 100%;
+  min-height: 12px;
+  height: 23px;
+  color: #b5b5b7;
 }

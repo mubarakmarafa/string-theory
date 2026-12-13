@@ -1,3 +1,4 @@
+import { poster as sourceFile } from "./photos";
 import type { Point } from "./model";
 
 // Only the tone of a picture is needed. Reduce it to one colour per small
@@ -35,7 +36,9 @@ export function inkSample(layer: HTMLCanvasElement) {
     if (!id) return;
     if (!covers.has(id)) {
       const poster = new Image();
-      poster.src = "/clip-" + id + ".webp";
+      const url = sourceFile(+id);
+      if (!url) return;
+      poster.src = url;
       covers.set(id, poster);
     }
     return covers.get(id);

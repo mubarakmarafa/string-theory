@@ -2,7 +2,7 @@
 // or making paid calls. A delayed permission grant can arrive after key-up.
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
-import { boardReady } from "./board-ready.mjs";
+import { boardReady, solaURL } from "./board-ready.mjs";
 
 const browser =
   process.env.BROWSER === "webkit"
@@ -89,7 +89,7 @@ async function hold() {
   await wait(390);
 }
 try {
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await boardReady(page);
   await page.mouse.move(80, 140);
   await k.press("s");

@@ -1,3 +1,4 @@
+import { cast } from "../src/sources.mjs";
 import { boardTools, runPlan, withoutOverlap } from "./runtime.mjs";
 import {
   readBoard,
@@ -119,10 +120,10 @@ function toolsFor({ board, marks, speech }) {
       ),
       tool(
         "cast",
-        "Change the speaker for a line. Mara is lighter, Leo deeper. For a picture use its assigned line.",
+        "Change the speaker for a line. Mara is lighter, Leo deeper and Nell has a dry British delivery. For a picture use its assigned line.",
         {
           line,
-          voice: pick("Mara", "Leo"),
+          voice: pick(...cast),
         },
       ),
     );
@@ -441,7 +442,8 @@ export function perform(input, calls) {
     }
     if (name === "cast") {
       const l = get(args.line);
-      const voice = args.voice === "Leo" ? 1 : 0;
+      const voice = cast.indexOf(args.voice);
+      if (voice < 0) return review("Which voice should I use?");
       if (l.voice === voice) {
         unchanged.push(args.voice + " on " + l.name);
         continue;

@@ -1,4 +1,5 @@
 import type { MusicCard } from "./model.ts";
+import { cueStart, isEffect, trackLength } from "./tracks.mjs";
 
 export type ReadInterval = {
   start: number;
@@ -11,6 +12,41 @@ export type ReadInterval = {
 export type MusicSpan = { start: number; end: number; scope?: string };
 export type Level = { time: number; gain: number };
 export { initialDuck } from "./mixSpec.mjs";
+
+export function musicSpans(tracks: MusicCard[], duration: number) {
+  const spans: (MusicSpan & { music: MusicCard })[] = [];
+  const songs = tracks.filter(
+    (m) => !isEffect(m.track) && trackLength(m.track),
+  );
+  // Share short edits equally. When one recording runs out, divide the
+  // remaining time among the longer ones before repeating the playlist.
+  const lengths = songs.map((m) => trackLength(m.track)).sort((a, b) => a - b);
+  let room = duration,
+    share = 0;
+  for (const [i, length] of lengths.entries()) {
+    share = room / (lengths.length - i);
+    if (share <= length) break;
+    room -= length;
+  }
+  for (let i = 0, start = 0; songs.length && start < duration; i++) {
+    const music = songs[i % songs.length];
+    const end = start + Math.min(share, trackLength(music.track));
+    const stop = end + 1e-9 >= duration ? duration : end;
+    spans.push({ music, start, end: stop });
+    start = stop;
+  }
+  for (const music of tracks) {
+    if (!isEffect(music.track)) continue;
+    const start = cueStart(music.at);
+    if (start < duration)
+      spans.push({
+        music,
+        start,
+        end: Math.min(duration, start + trackLength(music.track)),
+      });
+  }
+  return spans;
+}
 
 // Treat short gaps between syllables as speech. Let a long pause breathe.
 // Audio is reduced to time ranges once, before playback, never per frame.
@@ -69,6 +105,13 @@ export function musicCurve(
 ): Level[] {
   const { start, end } = span,
     { volume, duck } = song;
+  // Keep a cue's recorded attack. A tiny ramp softens a cut-off tail.
+  if (isEffect(song.track))
+    return [
+      { time: start, gain: volume },
+      { time: Math.max(start, end - 0.005), gain: volume },
+      { time: end, gain: 0 },
+    ];
   const fadeIn = Math.min(end - start, song.fadeIn || 0.015);
   const fadeOut = Math.min(end - start - fadeIn, song.fadeOut || 0.08);
   const attack = duck?.attack ?? 0,

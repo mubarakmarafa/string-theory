@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright";
 import { author, readCatalog } from "../server/authoring.mjs";
 import { validScene } from "../server/scene.mjs";
-import { workspaceReady } from "./board-ready.mjs";
+import { workspaceReady, solaURL } from "./board-ready.mjs";
 
 // Exercise cancellation and recovery in the real dialog. The only simulated
 // decision is the set of takes in the draft, so this never spends a live call.
@@ -62,7 +62,7 @@ try {
     );
     await route.fulfill({ json: result }).catch(() => {});
   });
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await page.goto(solaURL);
   await workspaceReady(page);
   // Escape from a menu should keep the next keyboard action in its header.
   const trigger = button("Add to board");
