@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-point-at-an-edit)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#put-them-in-here)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -160,6 +160,8 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 [Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five) · [The first pixel](#the-first-pixel)
 
 [Room to open](#room-to-open) · [Drawing the microphone](#drawing-the-microphone) · [Pointing into the drawers](#can-i-point-at-an-edit) · [Watch all three gestures](media/on-the-board.mp4)
+
+[Put them in here](#put-them-in-here) · [Remove or move](#what-am-i-removing) · [Typing and pointing](#the-next-word-can-be-a-gesture) · [Room for the answer](#room-for-the-answer)
 
 ### Going inside the ad
 
@@ -784,5 +786,105 @@ I went back to the orange to check the thinner string. On the public board I cou
 | ![The black stroke breaks up around the glints on the fruit.](media/ink-arrival-before.png) | ![A continuous dark stroke changes to white across the darker centre of the orange.](media/ink-arrival-after.png) |
 
 The browser knew the size of the photo before it had the pixels. I was saving that empty first sample and using it over and over. I now wait for the photo to load before keeping a sample. The [check](../../tests/ink.mjs) slows down just this shot in Chromium. The other three can arrive first.
+
+### Put them in here
+
+> i should be able to do this no...? why does a composition have to be expanded before i work with it...?
+
+I had three things to point at. **Play it back** was the close-up of the hands. **After dark** was the view through the window. **New clip** was an empty composition above the film I already had open.
+
+I wanted the hands first, then the window. I ended the sentence over the empty card. The agent had the order right. It even had the name of the card.
+
+<img src="media/expand-first.webp" width="420" alt="The earlier reply asks me to expand New clip before it can add Play it back followed by After dark.">
+
+*I ran the original instruction through the earlier build and replayed that answer in its interface.*
+
+I’d made a folded composition playable. Why could I watch it from out here if I couldn’t put anything in it? The agent could arrange things on the sheet or put them on the open timeline. On another try it moved the two shots **beside** New clip.
+
+I gave it one more action. It can take an ordered list of things and a destination. Now I can leave the main film open while I put together a second cut.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/folded-assembly.webp">
+  <img src="media/in-here.gif" alt="The string visits the hands, the window and an empty card. After Enter the card fills with the first shot and moves into view above the answer.">
+</picture>
+
+[Watch the 27-second recording, including playback, Undo and Redo](media/in-here.mp4)
+
+I made the replay shorter so I could see which word landed on which card. The third point does a different job from the first two. It tells the agent **where** the edit goes.
+
+<img src="media/order-in-log.webp" width="320" alt="The Convo log pairs Use this one with Play it back, then this one with After dark, and Put them in here with New clip. The edit below names both shots in order.">
+
+The hands play for 2.25 seconds and the window for 3.25. I can undo the whole 5.5-second edit in the log. The empty card stays. The original film still runs for 13 seconds.
+
+### What am I removing?
+
+> i did the same thing just now with an expanded card and it removed the clips from the board... i kind of think that since compositions are just referencing things on the board, we should instance them in the composition, not move them... notice that the clips arent on the canvas anymore?
+
+I tried the other way around. I opened **New clip**, selected the window first, then the hands, and typed “i want you to take these clips and put them in here”.
+
+Both builds gave me the cut I asked for. Look at the space under **The hug**.
+
+| The first time | After changing what a track holds |
+| --- | --- |
+| ![Two shots on the timeline. A gap under The hug marks where the originals had been.](media/missing-shots.webp) | ![The same two shots appear on the timeline and in the column under The hug.](media/kept-shots.webp) |
+
+The first time I was tidying up after myself without meaning to. I might still want those two shots laid out there while I try a different ending.
+
+> let's do a pass on copywriting... for example "set aside" is super confusing... it should be like remove or extract... right? or... i mean if the clip exists on the board already and the clips in the composition are instances or references, it should just be remove...
+
+That question about a label turned into a question about ownership. Each use of a shot now has its own timing and controls. It plays the same footage. I can shorten the first use, leave the second alone and still find the full take where I put it.
+
+| I already have the original on the sheet | The only copy is in the edit |
+| --- | --- |
+| ![The selected timeline item offers Remove.](media/remove-instance.webp) | ![The selected timeline item offers Move to canvas.](media/move-to-canvas.webp) |
+| **Remove** drops this use from the timeline. | **Move to canvas** brings the take out where I can keep it. |
+
+I kept that second case for shots that started inside the film and for old edits where I can’t tell which loose card was the source. Guessing by name would be risky. There are already two shots called **Play it back** in Assets.
+
+### The next word can be a gesture
+
+> when typing, the string shouldnt rush back to the selection so fast hahaha right now it's so eager to go back... add a tiny bit of delay...
+
+I kept stopping halfway through “Use this and this one”. My hand had to leave the keyboard to show which one I meant. The string had already gone back to the first shot, and clicking the second could lose the first.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/add-them-here.webp">
+  <img src="media/write-and-point.gif" alt="I type Use this beside After dark. The string reaches towards Play it back. I click it, finish the thought, draw an arrow to the portrait and keep typing.">
+</picture>
+
+[Watch the 18-second recording with the toolbar and the written answer](media/write-and-point.mp4)
+
+<details>
+<summary>What I asked for while testing the first version</summary>
+
+> also if i selected things, and my cursor is hovering over something else it doesnt give me feedback that my cursor is also pointing elsewhere, i tried clicking and it seems to not want to select while im writing... we should still have that magnetic effect from before when i move my cursor, and i should still be able to select additional thing, or maybe still be able to use the toolbar to draw and point at something else, and the agent understands my intent.
+
+</details>
+
+I’m trying a short rest at the end of a word. The pen waits 350 ms, then lifts over 160 ms. Moving my hand takes it back straight away. The slight pull towards another card lets me try the sentence out before I commit to it. A click adds the card. Another click takes it out. I can still choose **Arrow** and finish typing on the same piece of paper.
+
+I found a smaller timing problem by doing nothing. If I paused over a shot before typing, the microphone had time to register a visit. Switching to text discarded that quiet take and the shot went with it. Now the first letter remembers what was underneath it if I haven’t made another mark.
+
+| I can speak | I’ve started writing |
+| --- | --- |
+| ![The toolbar says Listening and the microphone is red in a faint red circle.](media/mic-listening.webp) | ![The microphone is crossed out and the toolbar offers to add Play it back.](media/mic-muted.webp) |
+
+Red means the microphone is actually recording. It stays off while permission is pending. I wanted it to be easy to tell which part of the conversation the board could hear.
+
+### Room for the answer
+
+> let's also gently move the end result of an agent run to the middle of the screen so the summary at the bottom isnt blocking the user.
+
+Centring the card under a piece of paper was still a good way to hide it. I tried leaving the paper where I’d been writing and moving the view until I could read the answer and see what happened.
+
+![The handwritten reply stays beside the portrait film. Its clock now reads 11.5 seconds. Both source shots remain on the right and the summary is clear of the result.](media/room-for-reply.webp)
+
+The portrait already had six seconds of material. This time “Add them here” put the window and the hands **after** those six seconds. For now, pointing at the cover adds material at the end. I still want to try pointing at a particular beat.
+
+I’m giving the camera 380 ms. I can grab the sheet to interrupt it. Closing the summary quickly used to stop the move too, sometimes leaving a new clip just above the window. Now it finishes the trip. A question or a tentative correction leaves the view alone. **F** brings the whole board back.
+
+*Both recordings use the running board and a live editing agent. I drove the pointer and keyboard with a browser script. The first recording feeds in timed captions through a test microphone session. The second sends the typed words, the two selected cards and the arrow. The footage was prepared ahead of time. The recordings are silent.*
+
+[Repeat the edits](../testing.md#two-shots-and-a-destination) · [See the earlier version of the workspace](../workspace.md#the-edge-of-the-edit)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

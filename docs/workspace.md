@@ -24,9 +24,11 @@ Moving a shot around used to tell me very little. I could cover a heading and th
 
 Dragging within **Shots** changes the cut. Pull a shot out and its duration comes off the clock. If that shot was the only one using a particular read, the read goes with it. Bringing the shot back restores the pair. A shared line keeps playing wherever it is still needed.
 
-Hover over **Set aside** to see which read will come along. I tried putting one above the edit and the other below it. The camera zoomed so far out that the words became hard to read. Now the pair sits beside the two rows.
+I called this **Set aside** and used hover to show which read would come along. I tried putting one above the edit and the other below it. The camera zoomed so far out that the words became hard to read. I put the pair beside the two rows.
 
 ![A seven-second shot and its read set aside while the shorter edit remains playable](workspace/aside.png)
+
+I’ve since [changed what goes into a composition](journal/README.md#what-am-i-removing). A shot brought in from the sheet keeps its original there. **Remove** takes out that use. **Move to canvas** is for the case above, where there’s no original outside the edit.
 
 While I was dragging a shot back in, the picture in my hand covered the very line I was aiming for. I made the other cards slide apart to show the proposed slot. That exposed a different problem. Moving the pointer six pixels across a slot boundary could make the shot jump over two hundred. Now the opening moves independently, and the picture stays under the exact spot where I picked it up. The clock previews the change. **Esc** cancels the drag.
 
