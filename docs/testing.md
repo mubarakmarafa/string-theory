@@ -48,6 +48,7 @@ I repeated these directions on the [single surface](journal/README.md#one-surfac
 | Point at its thumbnail in **Convo log** and type “Same shot. Try minus 5 instead.” | The first shot reaches −5 with no fresh mark on the film. **Undo edit** brings back 15. |
 | Point at **Stay for dinner** in **Assets** and ask for a separate reference. | A folded version appears beside the current edit. **Ten more minutes** stays expanded. |
 | Select **Mina listens**, start a call and ask “Which shot is selected right now?” | The voice names the shot. Hanging up stops the microphone. Nothing has been edited. |
+| Select **First pass**, Shift-click **Jo laughs** and ask for half a second more with the audio left in place. | The shot grows from 3.25 to 3.75 seconds. All sixteen cards keep their positions. Open the log and undo the trim. |
 | Ask how to send the cut to a friend. | The reply points to **Download review video**. The board is unchanged. |
 
 The call used a prerecorded question through the browser microphone. I checked the transcript, the returned audio buffers and microphone release. Listening by ear is still useful for judging pace and delivery.

@@ -647,6 +647,22 @@ The reply now measures itself before it appears. I also tried the same edit with
 
 [Repeat the motion check](../testing.md#watch-the-toolbar-open)
 
+#### Half a second more
+
+The first yellow note asks if we can linger on Jo. I selected the note, Shift-clicked **Jo laughs** and pressed **/**. I typed “Try the First pass note here. Give Jo half a second more before we cut away. Keep the audio where it is.”
+
+Jo got the extra half-second. Three other clips moved across the board. Look at the night window in *After dark*. It started between the hug and the close-up of the ring. Somehow it ended up underneath the film.
+
+| First try | Same direction after the fix |
+| --- | --- |
+| ![After dark has moved underneath the cut, leaving a gap between the other two shots. The log says the only change was to Jo laughs.](media/half-second-jump.webp) | ![The night window is between the hug and the ring again. Jo laughs is 3.75 seconds long, and the note and clip both appear in the log.](media/half-second.webp) |
+
+Opening a film makes room around it. I send the agent those positions so “above this clip” makes sense. When the same coordinates came back, I compared them with the folded layout and accidentally saved a move. Now I compare them with the sheet the agent saw.
+
+I repeated the direction with the live editor. The third shot ran from 7.25 to 11 seconds. The soundtrack, voice lines and positions of all sixteen cards stayed put. **Undo** in the log put the cut back at 10.5 seconds.
+
+[Check the positions in both views](../../tests/surface.test.mjs) · [Try the edit in a browser](../../tests/written-reflow.mjs)
+
 **Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
