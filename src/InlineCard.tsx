@@ -1,176 +1,239 @@
 import {
   type ReactNode,
+  type Ref,
   useEffectEvent,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { clearSpace } from "./sections";
+import { openedBox, type Opening } from "./cardRoom";
 import type { Rect } from "./align";
-import type { NoteCard } from "./model";
-import { X } from "./icons";
+import type { NoteCard, Point } from "./model";
+import { X, Type, FileText, StickyNote } from "./icons";
 import "./inline-card.css";
 
-type Point = { x: number; y: number };
-const clamp = (x: number, low: number, high: number) =>
-  Math.max(low, Math.min(x, high));
-function geometry(id: string, small: boolean) {
-  const pane = document.querySelector(".surface")!.getBoundingClientRect();
-  const target = document.querySelector<HTMLElement>(
-    `.surface [data-id="${CSS.escape(id)}"]`,
-  );
-  const box = target?.getBoundingClientRect() ?? pane;
-  const bottom = Math.min(
-    pane.bottom - 18,
-    (document.querySelector(".dock")?.getBoundingClientRect().top ??
-      pane.bottom) - 16,
-  );
-  const width = Math.min(small ? 410 : 720, pane.width - 36);
-  const height = Math.min(small ? 310 : 464, bottom - pane.top - 18);
-  const x = clamp(
-    box.left + (box.width - width) / 2,
-    pane.left + 18,
-    pane.right - width - 18,
-  );
-  const y = clamp(
-    box.top + (box.height - height) / 2,
-    pane.top + 18,
-    bottom - height,
-  );
-  return { x, y, width, height };
-}
+export type CardEditor = { finish: (save: boolean) => boolean };
 
-// Expansion only changes the presentation. Closing a card restores every
-// neighbour to its original coordinate, including deliberate overlaps.
+// The outer box travels with the board. Animate inside it so a pan or a
+// pinch can interrupt the opening without changing either end of the move.
 export function InlineCard({
-  id,
-  small = false,
+  open,
+  at,
+  face,
+  from: origin,
+  closing,
+  onFold,
   children,
 }: {
-  id?: string;
-  small?: boolean;
+  open: Opening;
+  at: Point;
+  face: Rect;
+  from: Rect;
+  closing: boolean;
+  onFold: () => void;
   children: ReactNode;
 }) {
-  const [box, set] = useState(() => (id ? geometry(id, small) : undefined));
+  const frame = useRef<HTMLDivElement>(null);
+  const motion = useRef<Animation[]>([]);
+  const fold = useEffectEvent(onFold);
+  const box = openedBox(open, at);
   useLayoutEffect(() => {
-    if (!id || !box) return;
-    const face = document.querySelector<HTMLElement>(
-      `.surface [data-id="${CSS.escape(id)}"]`,
+    const card = frame.current!;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const { width, height, offset, scale } = open;
+    const from = (dx: number, dy: number, sx: number, sy: number) =>
+      `translate(${dx}px,${dy}px) scale(${sx},${sy})`;
+    const travel = (el: HTMLElement, transform: string) =>
+      el.animate([{ transform }, { transform: from(0, 0, 1, 1) }], {
+        duration: 400,
+        easing: "cubic-bezier(.26,.06,.2,1)",
+        fill: "both",
+      });
+    // The same picture fills the small face, then yields the right edge to
+    // the dials. No intervening veil or dissolve, even on a quick reversal.
+    const picture = card.querySelector<HTMLElement>(".visual .asset");
+    const effects = motion.current;
+    effects.push(
+      travel(
+        card,
+        from(
+          (origin.x - face.x - offset.x) / scale,
+          (origin.y - face.y - offset.y) / scale,
+          origin.width / scale / width,
+          origin.height / scale / height,
+        ),
+      ),
     );
-    const self = face?.closest(".tile");
-    const changed = new Set<HTMLElement>();
-    const zoom =
-      Number(
-        document
-          .querySelector<HTMLElement>(".workspace-board")
-          ?.style.getPropertyValue("--board-zoom"),
-      ) || 1;
-    const obstacles: Rect[] = [box];
-    const moving = new Map<HTMLElement, DOMRect>();
-    const offsets = new Map<HTMLElement, Point>();
-    for (const tile of document.querySelectorAll<HTMLElement>(
-      ".workspace-board .tile",
-    )) {
-      if (tile === self) continue;
-      const b = tile.getBoundingClientRect();
-      if (
-        b.right > box.x - 10 &&
-        b.x < box.x + box.width + 10 &&
-        b.bottom > box.y - 10 &&
-        b.y < box.y + box.height + 10
-      )
-        moving.set(tile, b);
-      else obstacles.push(b);
+    if (picture) {
+      const r = picture.getBoundingClientRect();
+      const pane = card.getBoundingClientRect();
+      if (r.width && r.height)
+        effects.push(
+          travel(
+            picture,
+            from(
+              ((pane.x - r.x) * width) / pane.width,
+              ((pane.y - r.y) * height) / pane.height,
+              pane.width / r.width,
+              pane.height / r.height,
+            ),
+          ),
+        );
     }
-    // Reserve the short moves first so a free edge can take a whole column.
-    for (const [el, b] of moving) {
-      const p = clearSpace(b, obstacles, 14);
-      offsets.set(el, { x: (p.x - b.x) / zoom, y: (p.y - b.y) / zoom });
-      obstacles.push({ ...p, width: b.width, height: b.height });
-    }
-    for (const [el, p] of offsets) {
-      el.style.translate = p.x + "px " + p.y + "px";
-      changed.add(el);
-    }
-    const resize = () => set(geometry(id, small));
-    window.addEventListener("resize", resize);
+    // Switching directly from a neighbour can start at a displaced face.
+    // Fold back to its resting place, even if we have panned or dragged.
+    const shell = effects[0].effect as KeyframeEffect;
+    const h = open.side
+      ? face.height
+      : (face.width * origin.height) / origin.width;
+    const rest = from(
+      -offset.x / scale,
+      -offset.y / scale,
+      face.width / scale / width,
+      h / scale / height,
+    );
+    void effects[0].finished.then(
+      () => {
+        if (effects[0]?.playbackRate > 0)
+          shell.setKeyframes([
+            { transform: rest },
+            { transform: from(0, 0, 1, 1) },
+          ]);
+      },
+      () => {},
+    );
     return () => {
-      window.removeEventListener("resize", resize);
-      for (const el of changed) el.style.removeProperty("translate");
+      for (const a of effects.splice(0)) a.cancel();
     };
-  }, [id, box, small]);
-  return !id || !box ? (
-    <>{children}</>
-  ) : (
+  }, []);
+  useLayoutEffect(() => {
+    const effects = motion.current;
+    if (
+      !effects.length ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      if (closing) fold();
+      return;
+    }
+    let live = true;
+    const card = frame.current!;
+    card.dataset.travelling = "";
+    // A third tap during the return reuses the motion with a fresh draft.
+    if (!closing && effects[1]) {
+      const picture = card.querySelector<HTMLElement>(".visual .asset");
+      (effects[1].effect as KeyframeEffect).target = picture;
+    }
+    for (const animation of effects) {
+      if (closing && animation.playState === "finished")
+        animation.effect?.updateTiming({
+          easing: "cubic-bezier(.8,0,.74,.94)",
+        });
+      animation.updatePlaybackRate(closing ? -1.45 : 1);
+      animation.play();
+    }
+    void Promise.allSettled(effects.map((a) => a.finished)).then(() => {
+      if (!live) return;
+      if (closing) fold();
+      else delete card.dataset.travelling;
+    });
+    return () => {
+      live = false;
+    };
+  }, [closing]);
+  return (
     <div
       className="inline-card"
-      style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
+      data-id={open.side ? undefined : open.id}
+      data-card={open.side ? undefined : open.id}
+      data-track-detail={open.side ? open.id : undefined}
+      data-folding={closing || undefined}
+      style={{
+        left: box.x,
+        top: box.y,
+        width: open.width,
+        height: open.height,
+        transform: `scale(${open.scale})`,
+      }}
     >
-      {children}
+      <div className="inline-content" ref={frame}>
+        {children}
+      </div>
     </div>
   );
 }
 
 export function NoteDetails({
+  ref,
   note,
   save,
   cancel,
 }: {
+  ref: Ref<CardEditor>;
   note: NoteCard;
   save: (updated: NoteCard) => void;
   cancel: () => void;
 }) {
   const [draft, edit] = useState(note);
   const panel = useRef<HTMLDialogElement>(null);
+  const Icon = { note: StickyNote, text: Type, document: FileText }[note.kind];
   function apply() {
-    if (draft.text.trim())
-      save({ ...draft, name: draft.name.trim() || note.name });
+    const name = draft.name.trim() || note.name;
+    if (draft.text.trim() && (draft.text !== note.text || name !== note.name))
+      save({ ...draft, name });
     else cancel();
   }
-  const commit = useEffectEvent(apply);
+  useImperativeHandle(ref, () => ({
+    finish(keep) {
+      if (keep) apply();
+      else cancel();
+      return true;
+    },
+  }));
   useLayoutEffect(() => {
-    const el = panel.current!;
-    el.show();
-    el.focus({ preventScroll: true });
-    const away = (e: PointerEvent) => {
-      if (!el.contains(e.target as Node)) commit();
-    };
-    window.addEventListener("pointerdown", away, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      el.close();
-    };
+    panel.current!.focus({ preventScroll: true });
   }, []);
   return (
     <dialog
       ref={panel}
+      open
+      tabIndex={-1}
       className="note-detail"
+      data-kind={note.kind}
       aria-label={"Edit " + note.name}
       onKeyDown={(e) => {
-        e.stopPropagation();
         if (e.nativeEvent.isComposing) return;
+        if (
+          e.key === "Escape" &&
+          e.currentTarget.closest(".surface[data-gesture]")
+        )
+          return;
+        if (
+          (e.key === " " || e.key.toLowerCase() === "f") &&
+          e.target === e.currentTarget
+        )
+          return;
+        e.stopPropagation();
         if (e.key === "Escape") {
           e.preventDefault();
           cancel();
         }
-        if (
-          (e.key === " " &&
-            !(e.target as Element).closest("textarea,input,button")) ||
-          ((e.ctrlKey || e.metaKey) && e.key === "Enter")
-        ) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
           apply();
         }
       }}
     >
       <div>
+        <Icon />
         <input
           aria-label="Name"
           value={draft.name}
           maxLength={60}
           onChange={(e) => edit({ ...draft, name: e.target.value })}
         />
-        <button aria-label="Cancel" onClick={cancel}>
+        <span className="spacer" />
+        <button aria-label="Cancel" title="Cancel (Esc)" onClick={cancel}>
           <X />
         </button>
       </div>
@@ -180,7 +243,12 @@ export function NoteDetails({
         maxLength={8000}
         onChange={(e) => edit({ ...draft, text: e.target.value })}
       />
-      <button className="dark" disabled={!draft.text.trim()} onClick={apply}>
+      <button
+        className="dark"
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+        disabled={!draft.text.trim()}
+        onClick={apply}
+      >
         Done
       </button>
     </dialog>

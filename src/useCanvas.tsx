@@ -147,7 +147,7 @@ function measure(pane: HTMLElement, camera: Camera, framing = false) {
     },
   );
   const sections = Array.from(
-    pane.querySelectorAll("[data-section], .board-brief"),
+    pane.querySelectorAll("[data-section], .board-brief, [data-track-detail]"),
     world,
   );
   return { cards, screen, sections };
@@ -377,7 +377,27 @@ export function useCanvas({
       }
     }
     function wheel(e: WheelEvent) {
-      if ((e.target as Element).closest(".popover")) return;
+      const target = e.target as Element;
+      if (target.closest(".popover")) return;
+      if (target.closest(".inline-card") && !e.ctrlKey && !e.metaKey) {
+        // Scroll a long set of controls locally. Elsewhere on the card the
+        // same two fingers pan the board, and pinch always zooms the board.
+        for (
+          let el: Element | null = target;
+          el && el !== pane;
+          el = el.parentElement
+        ) {
+          if (
+            (e.deltaY &&
+              el.scrollHeight > el.clientHeight + 1 &&
+              /auto|scroll/.test(getComputedStyle(el).overflowY)) ||
+            (e.deltaX &&
+              el.scrollWidth > el.clientWidth + 1 &&
+              /auto|scroll/.test(getComputedStyle(el).overflowX))
+          )
+            return;
+        }
+      }
       e.preventDefault();
       if (gesture.current) return;
       steer();
@@ -407,7 +427,7 @@ export function useCanvas({
       if (
         e.defaultPrevented ||
         e.isComposing ||
-        document.querySelector("dialog[open]")
+        document.querySelector("dialog:modal")
       )
         return;
       if (e.key === "Escape") {
@@ -426,14 +446,16 @@ export function useCanvas({
         e.altKey ||
         e.metaKey ||
         e.repeat ||
-        target?.closest("textarea,input,select,[contenteditable],.popover")
+        (target?.closest("textarea,input,select,[contenteditable],.popover") &&
+          !target.closest('.inline-card input[type="range"]'))
       )
         return;
       if (e.key === " ") {
         if (
           keyboardButton &&
           keyboardButton === target &&
-          !target?.hasAttribute("data-id")
+          !target?.hasAttribute("data-id") &&
+          !target?.closest(".inline-card")
         )
           return;
         if (space.current !== null || gesture.current) return;
@@ -449,7 +471,7 @@ export function useCanvas({
       if (
         performance.now() - space.current < 300 &&
         !gesture.current &&
-        !document.querySelector("dialog[open]")
+        !document.querySelector("dialog:modal")
       )
         tap();
       space.current = null;
@@ -477,6 +499,15 @@ export function useCanvas({
     if (target.closest(".popover")) return;
     const pan = e.button === 1 || space.current !== null;
     if (!pan && target.closest(".composition-tracks")) return;
+    if (
+      !pan &&
+      target.closest(".inline-card") &&
+      (!target.closest(
+        ".inline-card[data-card] :is(.inspector-head, .note-detail > div)",
+      ) ||
+        target.closest("input, button, select, textarea"))
+    )
+      return;
     // Clicking a card already reached with Tab won't fire another focusin.
     const face = target.closest("[data-id]");
     if (!pan && face && face === document.activeElement)
