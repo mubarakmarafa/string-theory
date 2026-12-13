@@ -250,10 +250,7 @@ function Item({
           add(key);
         }}
       >
-        <span
-          className="library-thumb"
-          aria-hidden="true"
-        >
+        <span className="library-thumb" aria-hidden="true">
           {image !== undefined && image >= 0 ? (
             <Photo image={image} look={entry.look} />
           ) : samples ? (
