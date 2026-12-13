@@ -101,6 +101,7 @@ export function reference(input, scene) {
     return {
       previous,
       board: inspectorView(scene, inspector),
+      frame: input.playhead?.id === inspector ? activeFrame(input) : undefined,
       inspector,
       ...(outputs?.[inspector] && {
         outputs: { [inspector]: outputs[inspector] },

@@ -194,6 +194,44 @@ test("the cut inspector supplies its clip and accepts just the requested sound o
     ["offset"],
   );
 });
+test("a paused inspector sees both sides of an early sound cut and ignores stale playheads", async (t) => {
+  const q = turn(["cut1"], "What shot do I see and what do I hear?");
+  q.inspector = "cut1";
+  q.board.cuts = [
+    {
+      id: "cut1",
+      name: "Teaser",
+      first: "shot4",
+      second: "shot1",
+      offset: -0.25,
+      before: 2,
+      after: 3,
+    },
+  ];
+  const answer = [
+    [
+      "report",
+      { purpose: "answer", message: "The coast with the sound of the grove." },
+    ],
+  ];
+  const requests = model(t, answer, answer, answer);
+  for (const position of [
+    { id: "cut1", seconds: 1.89 },
+    { id: "cut1", seconds: 2.42 },
+    { id: "shot1", seconds: 1 },
+  ]) {
+    const result = await direct({ ...q, playhead: position }, "test");
+    assert.ok(result.answer);
+    assert.deepEqual(result.changed, []);
+  }
+  const first = requests[0].context.frame;
+  assert.equal(first.seconds, 1.89);
+  assert.equal(first.picture, "shot4");
+  assert.equal(first.sound, "shot1");
+  assert.equal(requests[1].context.frame.picture, "shot1");
+  assert.ok(!requests[0].tools.some((t) => t.name === "grade"));
+  assert.equal(requests[2].context.frame, undefined);
+});
 test("an open canvas still offers creative actions in any language, scoped to the selection", async (t) => {
   const q = turn(["shot2"], "Est-ce que je peux faire une version verticale ?");
   q.board.music = [

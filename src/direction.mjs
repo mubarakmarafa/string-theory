@@ -16,14 +16,14 @@ export const help = [
   "For how-to answers, name the actual controls. A missing card can be added first.",
   "Play ad or Play asset plays the whole edit with sound. The play button on a shot or cut previews that clip.",
   "Double-click a shot for Voiceover → No voiceover. To span pictures, first free the next shot of its read. Inspect the line for Timing, Start on and Finish by.",
-  "Add music from Assets. Its inspector has Duck under voice, Reduction and Play mix. The menu picks one line or All voiceover. For one speaker or several lines, ask the agent in that inspector. It targets the matching reads.",
+  "Add music from Assets. In its inspector, enable Duck under voice to reveal Reduction and the line menu. Choose one line or All voiceover and check with Play mix. For one speaker or several lines, ask the agent in that inspector. It targets the matching reads.",
   "Add → Graphic places a layer. For a social size select the asset, choose Version and use Adjust on that version to reframe or move a graphic.",
 ].join(" ");
 
 const inspectors = {
   shot: "Picture grade, sliders, shot length, camera sound, voice assignment and alternate wording for an assigned read.",
   line: "Words, speaker (Mara lighter or Leo deeper), an alternate take switch, pace, level, start trim and which pictures the read spans.",
-  cut: "Joined clip length, J or L sound timing, internal crossfade, volume and outer fades. Clip preview plays source sound.",
+  cut: "Joined clip length, J or L sound timing, internal crossfade, volume and outer fades. Clip preview plays source sound. At the playhead frame.picture is visible and frame.sound names the source heard, which can be different.",
   music:
     "Track level, fades, ducking depth, lead, recovery, minimum gain and which reads trigger the dip.",
   graphic:

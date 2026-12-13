@@ -50,7 +50,7 @@ const controls = {
 };
 const report = tool(
   "report",
-  "Use alone. Answer for questions about the board or how to do something. Clarify when an edit needs a missing target, choice or supported alternative. Up to 145 characters.",
+  "Use alone. Answer for questions about the board or how to do something. Clarify when an edit needs a missing target, choice or supported alternative. Use display names. Omit internal IDs. Up to 145 characters.",
   { purpose: pick("answer", "clarify"), message: text },
 );
 

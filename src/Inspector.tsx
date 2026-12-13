@@ -39,7 +39,7 @@ import {
   inspectorView,
   exchange,
 } from "./direction.mjs";
-import { readBoard } from "./grounding.mjs";
+import { readBoard, frameAt } from "./grounding.mjs";
 import { ReadTiming } from "./ReadTiming";
 import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
@@ -151,13 +151,24 @@ export function Inspector({
   const adjusting = () =>
     preview.current?.querySelector<HTMLElement>(".frame-box")?.dataset
       .adjusting;
+  function pausedAt() {
+    if (!cut) return;
+    const at =
+      preview.current?.querySelector<HTMLElement>(".cut-frames")?.dataset
+        .seconds;
+    if (at !== undefined && Number.isFinite(Number(at))) return Number(at);
+  }
   const discuss = useMemo(
     () =>
-      rememberScene((part?: string) =>
+      rememberScene((part?: string, seconds?: number) =>
         dialogue(
           {
             ...inspectorView(readBoard(draft), id),
             inspector: id,
+            frame:
+              seconds === undefined
+                ? undefined
+                : frameAt(draft, { id, seconds }),
             previous: lastTurn,
             ...(version && {
               outputs: outputContext(draft, resolve, [id]),
@@ -181,7 +192,7 @@ export function Inspector({
       sendAfterVoice.current = false;
     },
     setError,
-    () => discuss(adjusting()),
+    () => discuss(adjusting(), pausedAt()),
   );
   const listening = mic.recording || mic.busy;
   useLayoutEffect(() => {
@@ -321,6 +332,7 @@ export function Inspector({
         return;
       }
       const now = Date.now();
+      const seconds = pausedAt();
       const response = await request(
         "direct",
         {
@@ -331,15 +343,7 @@ export function Inspector({
             outputs: outputContext(draft, resolve, [id]),
             adjusting: adjusting(),
           }),
-          playhead: cut
-            ? {
-                id,
-                seconds: Number(
-                  preview.current?.querySelector<HTMLElement>(".cut-frames")
-                    ?.dataset.seconds,
-                ),
-              }
-            : undefined,
+          playhead: seconds === undefined ? undefined : { id, seconds },
           marks: [{ kind: "group", through: [id], at: now, end: now }],
           speech: [
             spoken.current ?? {
