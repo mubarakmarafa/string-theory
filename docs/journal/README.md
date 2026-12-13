@@ -632,6 +632,21 @@ I made two passes over the board and toolbar at desktop and laptop sizes. Adjust
 
 I gave the edges the same timing, let the rows fade inside the closing frame and kept the resting strand registered to its button. [The browser check](../../tests/campaign.mjs) now measures the centre **during** the fold. A row stops taking clicks as soon as it starts to disappear.
 
+#### Give the reply room to open
+
+On one run I saw the buttons arrive while the black background was still the size of “Reading your marks…”. I was waiting a frame to measure the words. On a slow frame that was enough to leave **Undo edit** floating on white.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/reply.png">
+  <img src="media/reply.gif" alt="The short progress bar opens into a reply about the colour of Mina listens. Undo edit returns the tools and the strand travels back into the microphone.">
+</picture>
+
+*An edit and its undo, cropped from a live run in WebKit.*
+
+The reply now measures itself before it appears. I also tried the same edit with different parts of the drawing switched off. Moving dots across the whole sheet was taking time away from the opening. I kept a brief pulse along the edges of the changed clips. That feels like a better place to look anyway.
+
+[Repeat the motion check](../testing.md#watch-the-toolbar-open)
+
 **Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
