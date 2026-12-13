@@ -21,7 +21,8 @@ const errors = [],
   plans = [];
 let recordings = 0,
   locked = false;
-const transcript = "Use the deeper voice.";
+let transcript = "Use the deeper voice.";
+let answer = false;
 page.on("pageerror", (error) => errors.push(error.message));
 const save = async (name) => {
   if (!process.env.SCREENSHOTS) return;
@@ -92,6 +93,16 @@ try {
     }
     if (body.action === "direct") {
       plans.push(body);
+      if (answer)
+        return route.fulfill({
+          json: {
+            board: body.board,
+            changed: [],
+            answer: true,
+            review: false,
+            report: "Leo is the deeper voice.",
+          },
+        });
       return route.fulfill({
         json: {
           board: body.board,
@@ -152,6 +163,39 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(plans.length, 2);
   assert.equal(recordings, 2);
+  // A factual question keeps its selected card, ready for a short follow-up.
+  locked = false;
+  await page.reload();
+  await boardReady(page);
+  answer = true;
+  async function ask(text) {
+    transcript = text;
+    await page.keyboard.press("v");
+    await page.locator(".recording").waitFor();
+    await page.waitForTimeout(590);
+    await page.keyboard.press("v");
+    await page.locator(".user-words").filter({ hasText: text }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".hint.answer").waitFor();
+  }
+  await card("line2").click();
+  await ask("Which voice is deeper?");
+  await page.locator(".strand[data-orbit=line2]").waitFor();
+  assert.ok(!(await page.getByLabel("Undo", { exact: true }).isEnabled()));
+  assert.equal(await page.locator(".recall").count(), 0);
+  await ask("What was the name again?");
+  assert.deepEqual(plans.at(-1).previous, {
+    request: "Which voice is deeper?",
+    reply: "Leo is the deeper voice.",
+    focus: ["line2"],
+    status: "answered",
+  });
+  await page.getByRole("button", { name: "Back to parent board" }).click();
+  await card("asset1").waitFor();
+  await page.waitForFunction(() => !document.documentElement.dataset.travel);
+  await ask("How long is this spot?");
+  assert.equal(plans.at(-1).previous, undefined);
+  assert.equal(plans.at(-1).marks.length, 0);
   assert.deepEqual(errors, []);
   console.log(
     "Direct voice for singles and groups, Enter, text editing and locked access passed.",
