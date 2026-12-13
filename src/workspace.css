@@ -40,6 +40,13 @@ main:has(> .workspace) {
   z-index: 3;
 }
 .workspace-board {
+  /* Compensate small controls and labels at the common fit sizes. Leave
+     card geometry in world coordinates, even when zoomed out further. */
+  --label-scale: clamp(1, 1 / var(--board-zoom), 1.55);
+  --tap-size: round(up, 24px * var(--label-scale), 1px);
+  --hit-size: max(28px, var(--tap-size));
+  --small-type: calc(11px * var(--label-scale));
+  --meta-type: calc(12px * var(--label-scale));
   position: relative;
   width: 0;
   height: 0;
@@ -63,6 +70,39 @@ main:has(> .workspace) {
 .workspace-board .caption {
   margin-top: 5px;
   min-width: 0;
+  font-size: calc(13px * var(--label-scale));
+  line-height: 1.35;
+}
+.workspace-board .caption > span:first-child {
+  font-size: var(--meta-type);
+}
+.workspace-board .caption .assigned {
+  min-width: 0;
+  height: var(--tap-size);
+  font-size: var(--small-type);
+  overflow: hidden;
+}
+.workspace-board .caption .tiny,
+.workspace-board .mini-play {
+  width: var(--hit-size);
+  height: var(--hit-size);
+}
+.workspace-board .tiny svg,
+.track .section-add svg {
+  width: calc(18px * var(--label-scale));
+  height: calc(18px * var(--label-scale));
+}
+.workspace-board .mini-play svg {
+  width: var(--small-type);
+}
+.workspace-board .clip-toggle {
+  font-size: var(--small-type);
+  height: var(--tap-size);
+  min-width: calc(44px * var(--label-scale));
+}
+.workspace-board .clip-toggle svg {
+  width: calc(10px * var(--label-scale));
+  height: calc(10px * var(--label-scale));
 }
 .workspace-board .caption > svg {
   width: 15px;
@@ -77,14 +117,37 @@ main:has(> .workspace) {
 }
 .workspace-board .script-card {
   padding: 16px;
-  gap: 11px;
+  gap: 10px;
 }
 .workspace-board .script-card p {
   font-size: 15px;
+  line-height: 1.42;
+  margin-bottom: 0;
+}
+.workspace-board[data-compact] .script-card {
+  padding: 12px;
+  gap: 6px;
+}
+.workspace-board[data-compact] .script-card p {
+  font-size: clamp(15px, 13px * var(--label-scale), 18px);
+  line-height: 1.33;
+}
+.workspace-board[data-compact] .caption {
+  gap: 6px;
+}
+.workspace-board[data-compact] .assigned svg {
+  display: none;
 }
 .workspace-board .script-card .meta {
   min-width: 0;
   color: var(--muted);
+  font-size: var(--meta-type);
+}
+main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 4px var(--purple),
+    0 4px 16px #5635e222;
 }
 .workspace-board .mini-play:not(:hover) {
   background: var(--ws-active);
@@ -101,6 +164,7 @@ main:has(> .workspace) {
 }
 .workspace-board .assignment {
   white-space: nowrap;
+  font-size: var(--small-type);
 }
 .workspace-board .wave {
   min-height: 18px;
@@ -323,12 +387,13 @@ header .dark.create-asset {
   gap: 8px;
   height: 54px;
   padding: 0 18px 0 20px;
-  font-size: 14px;
+  font-size: calc(14px * var(--label-scale));
+  line-height: 1.42;
   cursor: grab;
 }
 .track > .row-label > svg {
-  width: 17px;
-  height: 17px;
+  width: calc(17px * var(--label-scale));
+  height: calc(17px * var(--label-scale));
   color: var(--ws-secondary);
 }
 .section-name {
@@ -341,10 +406,15 @@ header .dark.create-asset {
 .track .count {
   background: #e2e2e5;
   color: var(--ws-secondary);
+  font-size: var(--small-type);
+  width: calc(19px * var(--label-scale));
+  height: calc(19px * var(--label-scale));
+  flex: none;
 }
 .track .section-add {
-  height: 28px;
-  width: 28px;
+  height: var(--hit-size);
+  width: var(--hit-size);
+  flex: none;
   border-radius: 8px;
   margin-right: -6px;
 }
@@ -353,6 +423,8 @@ header .dark.create-asset {
 }
 .track .duration {
   margin-right: 3px;
+  font-size: var(--meta-type);
+  white-space: nowrap;
 }
 .track > .row-label input {
   width: 220px;
@@ -388,7 +460,8 @@ header .dark.create-asset {
   animation-duration: 160ms;
 }
 .track .voice-picker {
-  height: 28px;
+  height: var(--hit-size);
+  font-size: var(--meta-type);
 }
 .section-empty {
   width: calc(100% - 36px);

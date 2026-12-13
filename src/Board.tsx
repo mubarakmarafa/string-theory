@@ -6,8 +6,9 @@ import {
   LoaderCircle,
   Play,
   SlidersHorizontal,
+  Square,
 } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { type CSSProperties, useLayoutEffect, useRef } from "react";
 import type { BoardCanvas } from "./useCanvas";
 import { type Board as Scene, type SectionKind, lines, time } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
@@ -159,6 +160,7 @@ export function Board({
   changed,
   resolve,
   drop,
+  companion,
   add,
   remove,
 }: {
@@ -174,6 +176,7 @@ export function Board({
   changed: string[];
   resolve: (ref: string) => Scene | undefined;
   drop?: Drop;
+  companion?: string;
   add: (kind: SectionKind) => void;
   remove: (kind: SectionKind) => void;
 }) {
@@ -203,6 +206,7 @@ export function Board({
       section ? "placed" : "loose",
       picked.includes(id) ? (dragging ? "picked dragged" : "picked") : "",
       focus === id ? "focus" : "",
+      companion === id ? "companion" : "",
       changed.includes(id) ? "changed" : "",
       active?.id === id || active?.line === id ? "current" : "",
     ]
@@ -237,7 +241,7 @@ export function Board({
       }}
     >
       {player.playing === id ? (
-        <Pause size={12} fill="currentColor" />
+        <Square size={12} fill="currentColor" />
       ) : (
         <Play size={12} fill="currentColor" />
       )}
@@ -274,7 +278,11 @@ export function Board({
                 onClick={() => player.play(id)}
                 title="Hear the assigned line"
               >
-                {player.playing === id ? <Pause /> : <AudioLines />}
+                {player.playing === id ? (
+                  <Square fill="currentColor" />
+                ) : (
+                  <AudioLines />
+                )}
                 {linked.name}
               </button>
             )}
@@ -299,16 +307,20 @@ export function Board({
     <div
       className="board workspace-board"
       ref={light}
-      style={{
-        transform:
-          "translate3d(" +
-          view.x +
-          "px," +
-          view.y +
-          "px,0) scale(" +
-          view.zoom +
-          ")",
-      }}
+      data-compact={view.zoom < 0.9 || undefined}
+      style={
+        {
+          "--board-zoom": view.zoom,
+          transform:
+            "translate3d(" +
+            view.x +
+            "px," +
+            view.y +
+            "px,0) scale(" +
+            view.zoom +
+            ")",
+        } as CSSProperties
+      }
     >
       {brief && (
         <div

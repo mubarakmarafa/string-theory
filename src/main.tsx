@@ -323,6 +323,18 @@ function Studio() {
   const one = canvas.picked.length === 1 ? canvas.picked[0] : undefined;
   const chosen = board.assets?.find((a) => a.id === one);
   const member = one && sectionOf(board, one);
+  // Preview the same membership change that the dock will commit. A shared
+  // read, or one set aside separately, stays where the editor put it.
+  const membership = useMemo(() => {
+    if (!one || board.workspace || !accepts(one)) return;
+    const next = enroll(page, [one], !member);
+    const read = board.lines.find(
+      (l) =>
+        l.id !== one &&
+        !!sectionOf(board, l.id) !== !!sectionOf(next.board, l.id),
+    );
+    return { next, read };
+  }, [page, one, member]);
   function commonKind(ids: string[]) {
     const kind = accepts(ids[0]);
     return ids.every((id) => accepts(id) === kind) ? kind : undefined;
@@ -1431,6 +1443,7 @@ function Studio() {
               add={addTo}
               remove={removeSection}
               drop={target}
+              companion={membership?.read?.id}
               inspect={inspect}
               change={replace}
               selected={selected}
@@ -1784,16 +1797,24 @@ function Studio() {
                         )}
                       </button>
                     )}
-                    {idle && !board.workspace && one && accepts(one) && (
+                    {idle && one && membership && (
                       <button
                         className="membership"
+                        aria-description={
+                          membership.read
+                            ? `Also moves ${membership.read.name} ${member ? "to scratch space" : "back into Voiceover"}`
+                            : undefined
+                        }
                         title={
-                          member
+                          (member
                             ? "Move to scratch space"
-                            : "Include in playback"
+                            : "Include in playback") +
+                          (membership.read
+                            ? " with " + membership.read.name
+                            : "")
                         }
                         onClick={() => {
-                          const next = enroll(page, [one], !member);
+                          const { next } = membership;
                           const hint = !member && voiceHint(next.board, [one]);
                           if (hint) return notice(hint);
                           save(next);

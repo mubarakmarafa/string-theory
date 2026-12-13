@@ -345,6 +345,25 @@ function bringBack(page: Page, id: string, index: number) {
   delete page.layout[id];
 }
 
+// Use the free column beside the edit for an automatic Set aside. Wait for
+// both rows to shrink, then line up a picture and its read with their peers.
+function parkBeside(page: Page, source: Section, id: string) {
+  const row = track(page.board, source.kind)!;
+  const read = page.parked?.[id];
+  const voice = read && track(page.board, "voice");
+  const right = (s: Section) => s.x + sectionBox(s).width;
+  const x = (voice ? Math.max(right(row), right(voice)) : right(row)) + 32;
+  function position(item: string, section: Section) {
+    const size = sizeOf(item);
+    floatCard(page, item, {
+      x: x + size.width / 2,
+      y: section.y + heading + size.height / 2,
+    });
+  }
+  position(id, row);
+  if (read && voice && !voice.items.includes(read)) position(read, voice);
+}
+
 // Only a deliberate drop or an explicit section action changes membership.
 // Source clips, draft controls and the other boards stay intact.
 export function place(
@@ -383,19 +402,21 @@ export function place(
       }
     }
     if (target.kind !== "music") pair(board, target.kind, ids);
-  } else {
+  } else if (dragged) {
     for (const id of ids) {
-      const pos = dragged?.[id] ?? original[id];
-      if (pos && dragged) next.layout[id] = { ...pos };
-      else
-        floatCard(
-          next,
-          id,
-          pos ? { x: pos.x + width / 2, y: pos.y + 90 } : undefined,
-        );
+      const pos = dragged[id] ?? original[id];
+      if (pos) next.layout[id] = { ...pos };
+      else floatCard(next, id);
     }
   }
   setAsideUnused(next, page.board);
+  if (!target && !dragged) {
+    for (const id of ids) {
+      const source = sectionOf(page.board, id);
+      if (source) parkBeside(next, source, id);
+      else if (!next.layout[id]) floatCard(next, id);
+    }
+  }
   reflow(next);
   return next;
 }
