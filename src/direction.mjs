@@ -11,7 +11,7 @@ export const navigation =
   "Select or Shift-click, V for voice, A to draw, S for pointing, Enter to send. Double-click or Space opens an original. Cmd/Ctrl I inspects a selection. Assets brings in library material. Version makes a linked size. Undo is per board.";
 
 const inspectors = {
-  shot: "Picture grade, sliders, shot length, voice assignment and alternate wording for an assigned read.",
+  shot: "Picture grade, sliders, shot length, camera sound, voice assignment and alternate wording for an assigned read.",
   line: "Words, speaker (Mara lighter or Leo deeper), an alternate take switch, pace, level, start trim and which pictures the read spans.",
   cut: "Joined clip length, J or L sound timing, internal crossfade, volume and outer fades. Clip preview plays source sound.",
   music:

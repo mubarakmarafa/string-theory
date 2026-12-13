@@ -34,7 +34,7 @@ const editors = {
     "rewrite",
     "cast",
   ],
-  shot: ["control", "alternate_take", "grade", "trim_shot"],
+  shot: ["control", "alternate_take", "grade", "trim_shot", "shot_sound"],
   cut: ["control", "edit_cut", "join"],
 };
 
@@ -73,6 +73,7 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
     mix_voice: writableVoice,
     place_read: writableVoice,
     trim_shot: writableShot,
+    shot_sound: writableShot,
     mix_music: has(board.music),
     reframe: board.assets?.some((a) => a.frame && editable(input, a.id)),
     alternate_take: !!word,
@@ -108,6 +109,20 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
       description,
       parameters: { properties },
     } = t.function;
+    if (inspector && name === "shot_sound")
+      return tool(
+        name,
+        "Set the voiceover and/or camera sound for this shot. Leave unchanged fields null.",
+        {
+          ...properties,
+          target: pick(inspector),
+          line: {
+            ...properties.line,
+            enum: [...lines, "none", null],
+            description: "Use a voice line ID or none to clear.",
+          },
+        },
+      );
     if (inspector && name === "join")
       return tool(
         name,

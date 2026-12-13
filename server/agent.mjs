@@ -160,6 +160,7 @@ function toolsFor({ board, marks, speech }) {
     place_read:
       !board.workspace && board.sections && pictures.length && lines.length,
     trim_shot: board.sections && shots.length,
+    shot_sound: board.sections && shots.length,
     alternate_take: lines.length,
     handoff: lines.length >= 2,
   };

@@ -11,6 +11,8 @@ import {
   voiceTool,
   narrationTool,
   trimShotTool,
+  shotSoundTool,
+  shotSound,
   timeVoice,
   trimShot,
   musicTool,
@@ -66,6 +68,7 @@ const actions = [
   [voiceTool, mixVoice],
   [narrationTool, timeVoice],
   [trimShotTool, trimShot],
+  [shotSoundTool, shotSound],
   [musicTool, mixMusic],
   [graphicTool, editGraphic],
   [reframeTool, reframe],
@@ -282,7 +285,12 @@ export async function runPlan(input, calls, perform) {
       const conflict = voiceScope(current, args.target);
       if (conflict) return review(conflict);
     }
-    if (name === "mix_voice" || name === "mix_music" || name === "edit_cut") {
+    if (
+      name === "mix_voice" ||
+      name === "mix_music" ||
+      name === "edit_cut" ||
+      name === "shot_sound"
+    ) {
       for (const [key, value] of Object.entries(args)) {
         if (key === "target" || value === null) continue;
         const field = args.target + "." + key;

@@ -348,6 +348,7 @@ test("inspecting a picture exposes no library, placement or authoring tools", as
     "control",
     "grade",
     "report",
+    "shot_sound",
     "trim_shot",
   ]);
 });

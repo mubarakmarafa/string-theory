@@ -333,3 +333,46 @@ test("a new spot can include a timed badge on the second use of a source with on
     assert.deepEqual(failure.board, q.board);
   }
 });
+
+test("shot inspection can silence both sources without removing a take, and attach another read", async (t) => {
+  const input = {
+    ...turn(["shot2"], "No camera or voice, please."),
+    inspector: "shot2",
+  };
+  input.board.shots[1].voiceEnd = "shot3";
+  const untouched = structuredClone(input.board);
+  const silence = { target: "shot2", sourceMuted: true, line: "none" };
+  const calls = model(
+    t,
+    [["shot_sound", silence]],
+    [["shot_sound", { target: "shot2", sourceMuted: null, line: "line4" }]],
+    [["shot_sound", { ...silence, target: "shot1" }]],
+    [["shot_sound", { ...silence, line: "line12" }]],
+    [
+      ["shot_sound", silence],
+      ["shot_sound", { ...silence, sourceMuted: false }],
+    ],
+  );
+  const muted = await direct(input, "test");
+  assert.deepEqual(muted.changed, ["shot2"]);
+  assert.deepEqual(muted.board.lines, untouched.lines);
+  assert.equal(muted.board.shots[1].line, "");
+  assert.equal(muted.board.shots[1].voiceEnd, undefined);
+  assert.ok(muted.board.shots[1].sourceMuted);
+  const plan = composition(muted.board);
+  assert.equal(plan.voices.length, 3);
+  assert.equal(plan.beds.length, 0);
+  const later = await direct({ ...input, board: muted.board }, "test");
+  assert.equal(later.board.shots[1].line, "line4");
+  assert.ok(later.board.shots[1].sourceMuted);
+  assert.deepEqual(later.board.lines, untouched.lines);
+  const offered = calls[0].tools.find((t) => t.name === "shot_sound").parameters
+    .properties;
+  assert.deepEqual(offered.target.enum, ["shot2"]);
+  assert.ok(offered.line.enum.includes("line4"));
+  for (let i = 0; i < 3; i++) {
+    const fail = await direct(input, "test");
+    assert.ok(fail.review);
+    assert.deepEqual(fail.board, untouched);
+  }
+});

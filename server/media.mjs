@@ -374,3 +374,67 @@ export function trimShot(input, { target, duration }) {
     report: shot.name + " now lasts " + duration + "s.",
   };
 }
+
+export const shotSoundTool = mediaTool(
+  "shot_sound",
+  "Mute or restore camera sound on a shot, or remove its own narration without deleting the line. To silence both, clear the line and mute the camera.",
+  {
+    sourceMuted: {
+      type: ["boolean", "null"],
+      description: "True mutes camera audio, false restores.",
+    },
+    line: {
+      type: ["string", "null"],
+      enum: ["none", null],
+      description: "none removes the voice assignment. Null keeps it.",
+    },
+  },
+  "shot",
+);
+
+export function shotSound(input, { target, line, sourceMuted }) {
+  const { board, inspector } = input;
+  const shot = board.shots.find((s) => s.id === target && !s.hidden);
+  if (!shot || !editable(input, target))
+    return ask("Which picture's sound should I adjust?");
+  if (
+    (line == null && sourceMuted == null) ||
+    (sourceMuted != null && typeof sourceMuted !== "boolean")
+  )
+    return ask("Should I change the camera sound or the voiceover?");
+  const next = { ...shot };
+  const parts = [];
+  if (line != null) {
+    const read = board.lines.find((l) => l.id === line);
+    if (line !== "none" && (!read || inspector !== target))
+      return ask("Which voice line should play here?");
+    const value = read?.id ?? "";
+    if ((shot.line || "") !== value) {
+      next.line = value;
+      delete next.voiceEnd;
+      parts.push(read ? read.name : "Voiceover removed");
+    }
+  }
+  if (sourceMuted != null && !!shot.sourceMuted !== sourceMuted) {
+    next.sourceMuted = sourceMuted;
+    parts.push(sourceMuted ? "Camera muted" : "Camera restored");
+  }
+  const placed = board.sections?.find((s) => s.kind === "voice");
+  const aside = next.line && placed && !placed.items.includes(next.line);
+  if (!parts.length)
+    return {
+      board,
+      changed: [],
+      report: "That sound is already set on " + shot.name + ".",
+    };
+  return {
+    board: { ...board, shots: board.shots.map((s) => (s === shot ? next : s)) },
+    changed: [target],
+    report:
+      parts.join(". ") +
+      " on " +
+      shot.name +
+      "." +
+      (aside ? " The voice is still set aside." : ""),
+  };
+}
