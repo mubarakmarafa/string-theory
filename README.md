@@ -2,9 +2,11 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I've described both things in a text box, I've already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Step inside an asset](docs/workspace.md) · [Explore the inspector](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Read the design journal](docs/journal/README.md) · [Step inside an asset](docs/workspace.md) · [Explore the inspector](docs/inspector.md) · [Follow thirteen editing sessions](docs/creative-workflows.md) · [Look inside the agent](server/agent.mjs)
 
 ![A thirty-second commercial and a shorter cut side by side](docs/workspace/versions.png)
+
+Two moments from the journal are [the second strand that turned out to be a focus ring](docs/journal/README.md#what-happens-when-my-hand-moves-on) and [the menu that covered the next thing I wanted to select](docs/journal/README.md#what-should-one-click-do).
 
 ## Play it here or open it up
 

@@ -4,11 +4,13 @@
 
 I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest sketch](#the-opening-at-the-bottom)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
 ## 12 December 2026
+
+[First mark](#drawing-a-play) · [Pickup](#picking-up-the-same-piece-of-string) · [Selection](#why-am-i-selecting-it-twice) · [Hover](#what-happens-when-my-hand-moves-on) · [Voice](#a-pause-before-actually) · [Inspector](#what-should-one-click-do) · [Thirteen edits](#the-picture-at-nine-seconds)
 
 ### Drawing a play
 
@@ -155,6 +157,8 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom)
+
 ### Going inside the ad
 
 > now i sort of understand why there's a play ad button at the top right.
@@ -200,3 +204,41 @@ I’m trying to keep time near the decision that needs it. To lower music under 
 I’m curious how far I can get with these little slices of time before I want to see them all together.
 
 [Voice and music](../mix.md) · [Graphics and linked versions](../formats.md) · [Three frames of the same edit](../formats/formats.png)
+
+### Keep the mistake still
+
+I let go between two lines and the string picked Line 2. It asked if that was the right match. I reached for Line 2 to drag the end over to Line 3.
+
+By the time I got there, Line 2 had moved.
+
+| My first attempt at a preview | The same guess with the row held still |
+| --- | --- |
+| ![Line 2 jumps into the first slot. Line 1 drops below the row.](media/moving-target.png) | ![All four lines stay in their slots and a red strand shows the proposed match on Line 2.](../asking/tentative.png) |
+
+The first preview had already tidied the board around a guess. That was a particularly bad time to move anything. I need the arrangement I remember so I can show the agent where I meant to land.
+
+Now I can [drag the end to Line 3](../asking/retarget.png), correct it out loud or keep the original pairing. One undo gets me back to where I started. I’m still interested in [a small handwritten question](../handwriting.md) for a genuinely ambiguous mark. That’s a separate experiment. Most of the time I think seeing the target is enough.
+
+[The correction and its follow-up](../asking.md) · [What changed in the agent](https://github.com/mubarakmarafa/string-theory/pull/19)
+
+### The opening at the bottom
+
+I sketched the canvas as a big light card resting on a dark surface. I wanted to punch a hole through it for the string. The first drawing took a bite out of the edge.
+
+![The original notch opens through the lower edge. The next sketch leaves canvas below the circular opening.](media/edge.png)
+
+One suggestion was to leave the circle alone and open the controls beside it. I had something else in mind.
+
+> no just make it into a pill, like stretch it and contract it
+
+One opening, widening as I need more room. Then I noticed the little bars I’d put next to the transcript.
+
+> the string is already the wave form.
+
+![Two studies of the same spoken direction. The lower one gives the space occupied by a second meter back to the words.](media/listening.png)
+
+The words tell me what the board heard. The strand moving around the coast tells me where those words are going. I want to see how that feels when I’m talking and looking at the shot, with the asset library sliding out underneath the canvas.
+
+*These are sketches. I’m trying a circle that stays centred on the visible canvas, with a strip of light underneath it. The next thing to try is interrupting the motion halfway through.*
+
+[Five shell studies](../surface-studies/README.md) · [The design questions](https://github.com/mubarakmarafa/string-theory/issues/15) · [Back to the first mark](#drawing-a-play)
