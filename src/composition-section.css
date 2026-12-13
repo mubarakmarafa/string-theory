@@ -1,9 +1,9 @@
 .workspace-board .reel-tile {
   --shell-pad: 14px;
   transition:
-    transform 240ms cubic-bezier(0.2, 0.78, 0.2, 1),
-    width 230ms ease,
-    height 230ms ease;
+    transform var(--board-travel),
+    width var(--board-travel),
+    height var(--board-travel);
 }
 .workspace-board .reel-tile.dragged,
 .surface[data-gesture="move"] .tile {

@@ -4,10 +4,10 @@
 }
 .surface:not([data-gesture]) .workspace-board .tile:not(.dragged) {
   transition:
-    translate 240ms cubic-bezier(0.2, 0.75, 0.25, 1),
-    transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1),
-    width 230ms ease,
-    height 230ms ease;
+    translate var(--board-travel),
+    transform var(--board-travel),
+    width var(--board-travel),
+    height var(--board-travel);
 }
 .inline-card .note-detail {
   position: absolute;

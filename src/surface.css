@@ -53,7 +53,7 @@ main > header {
   padding: 0 calc(var(--canvas-inset) + 8px);
   background: none;
   border: 0;
-  color: #f6f6f7;
+  color: var(--inverse-ink);
 }
 main > header .icon,
 main > header .title svg {

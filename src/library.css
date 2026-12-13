@@ -1,12 +1,12 @@
 /* The library shares the frame’s surface. Only the work sheet moves. */
 .library {
-  --muted: #afafb7;
+  --muted: var(--drawer-muted);
   --ws-focus: 0 0 0 1.5px #ffffff;
   --side: 22px;
   --enter: #ffffff11;
   --over: #ffffff1b;
   color-scheme: dark;
-  color: #f6f6f7;
+  color: var(--inverse-ink);
   width: var(--library-width);
   flex: none;
   display: flex;

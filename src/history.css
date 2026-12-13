@@ -19,14 +19,14 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
 
 .history {
   --side: 22px;
-  --muted: #afafb7;
+  --muted: var(--drawer-muted);
   position: relative;
   flex: none;
   width: var(--history-width, 300px);
   display: flex;
   flex-direction: column;
   color-scheme: dark;
-  color: #f6f6f7;
+  color: var(--inverse-ink);
   background: var(--back-surface);
   font-size: var(--ws-type);
 }
@@ -170,7 +170,7 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   color: #dadade;
 }
 .history-line[data-history-part="request"] .history-words {
-  color: #f6f6f7;
+  color: var(--inverse-ink);
 }
 .history-list .history-target {
   display: flex;
