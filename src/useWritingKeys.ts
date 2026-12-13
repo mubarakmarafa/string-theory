@@ -14,17 +14,31 @@ export function useWritingKeys() {
     if (key) clearTimeout(key.timer);
     return key;
   }
+  // Measure the gap between letters, not the time a key spends down.
+  // A slow frame (or a long press) must not turn a word into a tool.
+  function released(entry: First) {
+    if (!entry.run || entry.timer !== undefined) return;
+    entry.timer = window.setTimeout(() => {
+      if (entry === first.current) cancel()?.run?.();
+    }, 260);
+  }
   function queue(key: string, run?: () => void) {
     cancel();
     const entry: First = { key, run };
     first.current = entry;
-    // A held S has its own timer. Start this one only after a tap.
-    if (run)
-      entry.timer = window.setTimeout(() => {
-        if (entry === first.current) cancel()?.run?.();
-      }, 215);
+    // The hold-to-talk handler supplies S's tap action on release.
+    if (key === keys.pull) released(entry);
   }
   useEffect(() => {
+    const up = (event: KeyboardEvent) => {
+      const entry = first.current;
+      if (
+        entry &&
+        entry.key !== keys.pull &&
+        event.key.toLowerCase() === entry.key
+      )
+        released(entry);
+    };
     const pointer = () => {
       const run = first.current?.run;
       if (run) {
@@ -35,11 +49,13 @@ export function useWritingKeys() {
     const hide = () => {
       if (document.hidden) cancel();
     };
+    window.addEventListener("keyup", up, true);
     window.addEventListener("pointerdown", pointer, true);
     window.addEventListener("blur", cancel);
     document.addEventListener("visibilitychange", hide);
     return () => {
       cancel();
+      window.removeEventListener("keyup", up, true);
       window.removeEventListener("pointerdown", pointer, true);
       window.removeEventListener("blur", cancel);
       document.removeEventListener("visibilitychange", hide);

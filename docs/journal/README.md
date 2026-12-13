@@ -463,3 +463,11 @@ The two changes came from live requests. I checked the silence too. Two edits we
 For now I keep the last sixty exchanges per board, up to a hundred and twenty across the session. A reference can carry a name, an order of pointing and a frame time. If I’ve removed the original card I can still use the words. Reusing its old slot for another picture shouldn’t make that picture a target.
 
 I’m still trying the timing of the first letter. “Same” starts with the same key I use to put the string away. I can feel the difference when I hesitate. I also want to see how many notes I leave around before I start tidying them.
+
+#### A little warmer
+
+I tried that hesitation again on a second browser. I typed “a little warmer” and saw “rmer”. A pause of just over a second between pressing and releasing **A** had turned on drawing. The next **a** in “warmer” turned it off again.
+
+![The whole phrase a little warmer on the board with Citrus burst still selected after holding the first key.](media/a-little-warmer.png)
+
+I’d measured how long the key was down. Now I wait for the gap *after* it comes up. I left **S** with its own hold gesture. For a deliberate pause, tapping **Space** over the canvas with the string out puts the pen down before I type anything. The 260 ms gap is a working default.
