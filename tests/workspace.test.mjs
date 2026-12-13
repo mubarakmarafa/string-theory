@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { moveCards } from "../server/move.mjs";
 import { objects } from "../src/model.ts";
 import { program } from "../src/timing.mjs";
 import { place, track, positions } from "../src/sections.ts";
@@ -270,4 +271,41 @@ test("a full library keeps prepared sounds and the selected board's active shots
     scene.filter((c) => c.kind === "music" && c.groupId === "builtin").length,
     2,
   );
+});
+
+test("putting a shot before or after another one maintains membership at both edges", () => {
+  const { a1 } = starter();
+  const input = { board: a1.board, offsets: positions(a1) };
+  for (const [id, anchor, relation, order] of [
+    ["shot4", "shot3", "left", [1, 2, 4, 3]],
+    ["shot4", "shot1", "left", [4, 1, 2, 3]],
+    ["shot1", "shot4", "right", [2, 3, 4, 1]],
+  ]) {
+    const result = moveCards(input, {
+      ids: [id],
+      anchor,
+      relation,
+      dx: 0,
+      dy: 0,
+      gap: 20,
+    });
+    const page = applyEdit(a1, result.board, input.offsets);
+    const { duration, cues } = program(page.board);
+    assert.equal(duration, 30);
+    assert.deepEqual(
+      cues.map((c) => c.id),
+      order.map((i) => "shot" + i),
+    );
+    assert.deepEqual(
+      cues.map((c) => c.line),
+      order.map((i) => "line" + i),
+    );
+    assert.deepEqual(page.layout, {});
+  }
+  const move = moveCards(
+    { ...input, layout: { shot1: [0, 0, 270, 214] } },
+    { ids: ["shot1"], relation: "nudge", anchor: null, dx: 0, dy: -60, gap: 0 },
+  );
+  assert.equal(move.review, true);
+  assert.equal(program(a1.board).duration, 30);
 });

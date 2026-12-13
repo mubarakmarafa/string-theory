@@ -23,7 +23,6 @@ import {
   reconcile,
   sectionOf,
   sizeOf,
-  sectionBox,
   accepts,
   findDrop,
   type Drop,
@@ -614,19 +613,10 @@ export function applyEdit(
   for (const { id } of moved) {
     const p = offsets[id];
     const { width, height } = sizeOf(id, !!sectionOf(board, id));
-    const kind = board.sections?.find((s) => {
-      const box = sectionBox(s);
-      return (
-        p.x + width / 2 >= box.x &&
-        p.x + width / 2 <= box.x + box.width &&
-        p.y + height / 2 >= box.y &&
-        p.y + height / 2 <= box.y + box.height
-      );
+    const destination = findDrop(result.board, accepts(id), {
+      x: p.x + width / 2,
+      y: p.y + height / 2,
     });
-    const destination =
-      kind && kind.kind === accepts(id)
-        ? findDrop(result.board, kind.kind, { x: p.x + 1, y: p.y + 1 })
-        : undefined;
     result = place(result, [id], destination, offsets);
   }
   return result;
