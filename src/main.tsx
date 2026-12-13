@@ -1586,10 +1586,12 @@ function Studio({
         y: box.top + box.height / 2,
       };
     if (!writing.current?.value) {
+      // Turning the mic off discards a silent hover on the next render.
+      // Keep the card under the first letter available if no marks survive.
       const pointed =
         cursor.current &&
         !anchor &&
-        !markList.current.length &&
+        markList.current.every((mark) => mark.kind === "hover") &&
         !log.reference &&
         !ingredient
           ? hit(at, areas.current, 0, true)

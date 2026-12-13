@@ -131,6 +131,9 @@ try {
   await wait(395);
   await page.mouse.move(...(await center("shot6")));
   await plan();
+  // Linger long enough to register a voice hover before choosing to type.
+  // The silent take is dropped. The first letter still points at this card.
+  if (!safari) await page.locator('.hint[data-targets="shot6"]').waitFor();
   await type("Keep this one");
   await orbit("shot6");
   await point("shot7");
