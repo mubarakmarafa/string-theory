@@ -9,12 +9,11 @@ import {
 import { frameAt, visibleCards } from "./grounding.mjs";
 import { recordedTake, validPicture } from "./sources.mjs";
 import { isEffect } from "./tracks.mjs";
+import { changes, type EditEvidence } from "./historyActions.ts";
 
 export type HistoryStatus =
   "applied" | "answered" | "clarifying" | "draft" | "undone" | "failed";
-export type HistoryCapture = {
-  board?: Board;
-  after?: Board;
+export type HistoryCapture = EditEvidence & {
   selected?: string[];
   marks?: Pick<Mark, "kind" | "from" | "to" | "through" | "at">[];
   speech?: Speech[];
@@ -24,8 +23,8 @@ export type HistoryCapture = {
   status?: HistoryStatus;
   source?: "board" | "inspector" | "create" | "typed";
   typed?: boolean;
-  changed?: string[];
-  created?: string;
+  transaction?: string;
+  scope?: string;
 };
 
 type Kind =
@@ -64,6 +63,7 @@ export type HistoryPick = {
   part: Line["part"] | "target";
   target?: number;
   line?: number;
+  action?: number;
 };
 type Exchange = {
   request: string;
@@ -96,6 +96,9 @@ export type HistoryEntry = Exchange & {
   at: number;
   lines: Line[];
   targets: HistoryTarget[];
+  scope?: string;
+  transaction?: string;
+  actions: string[];
 };
 
 const perBoard = 60;
@@ -111,6 +114,11 @@ function text(value = "", limit = 240) {
     .trim();
   if (words.length <= limit) return words;
   return words.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+}
+
+export function historyActions(input: HistoryCapture) {
+  if (input.status && input.status !== "applied") return [];
+  return changes(input).map((row) => text(row));
 }
 
 // A listener can reply several times before Enter. Its "after" is a short
@@ -443,7 +451,8 @@ export function createHistoryLog() {
         : before;
     const cards = context(input, input.board ?? board, before, current);
     cards.targets = cards.targets.map((target) => locate(target, current));
-    if (!words.lines.length && !cards.targets.length) {
+    const actions = historyActions({ board, ...input, status });
+    if (!words.lines.length && !cards.targets.length && !actions.length) {
       if (!entries.some((e) => e.page === page)) pages.delete(page);
       return;
     }
@@ -451,6 +460,9 @@ export function createHistoryLog() {
       id: String(++sequence),
       at: Date.now(),
       page,
+      scope: text(input.scope ?? board.title, 96),
+      transaction: status === "applied" ? input.transaction : undefined,
+      actions,
       source: input.source ?? "board",
       status,
       ...((input.typed || input.source === "typed") && { typed: true }),
@@ -464,13 +476,79 @@ export function createHistoryLog() {
     for (const key of pages.keys()) if (!retained.has(key)) pages.delete(key);
     return entry.id;
   }
+
+  // A preview becomes a real action only after the user keeps it. Preserve
+  // the original words, pointing times and miniature of what they chose.
+  function promote(id: string | undefined, input: HistoryCapture) {
+    const entry = entries.find((e) => e.id === id);
+    const { board, after } = input;
+    if (
+      !entry ||
+      !["clarifying", "draft"].includes(entry.status) ||
+      !board ||
+      !after
+    )
+      return;
+    const before = observe(entry.page, board);
+    const current = observe(entry.page, after);
+    const changes = context(
+      { after, changed: input.changed, created: input.created },
+      board,
+      before,
+      current,
+    ).targets;
+    // All change-only thumbnails are appended after the selection, visits
+    // and frame. Replacing that tail leaves their indices undisturbed.
+    const targets = entry.targets.flatMap((t) => {
+      const roles = t.roles.filter((r) => r !== "changed" && r !== "created");
+      return roles.length ? [locate({ ...t, roles }, current)] : [];
+    });
+    for (const change of changes) {
+      const target = targets.find((t) => t.life && t.life === change.life);
+      if (target) target.roles.push(...change.roles);
+      else if (targets.length < maxTargets)
+        targets.push(locate(change, current));
+    }
+    entries = entries.map((e) =>
+      e.id === id
+        ? {
+            ...e,
+            status: "applied",
+            transaction: input.transaction,
+            scope: text(input.scope ?? e.scope, 96),
+            actions: historyActions({ ...input, status: "applied" }),
+            targets,
+          }
+        : e,
+    );
+  }
+
+  function setUndone(transaction: string, undone: boolean) {
+    if (!transaction) return;
+    const from = undone ? "applied" : "undone";
+    const status = undone ? "undone" : "applied";
+    if (
+      !entries.some((e) => e.transaction === transaction && e.status === from)
+    )
+      return;
+    entries = entries.map((e) =>
+      e.transaction === transaction && e.status === from ? { ...e, status } : e,
+    );
+  }
   return {
     get entries() {
       return entries;
     },
     record,
+    promote,
+    setUndone,
     observe,
-    clear(page: string) {
+    clear(page?: string) {
+      if (page === undefined) {
+        entries = [];
+        pages.clear();
+        return;
+      }
       entries = entries.filter((e) => e.page !== page);
       pages.delete(page);
     },
@@ -483,6 +561,7 @@ export function createHistoryLog() {
 export function historyPayload(
   entries: HistoryEntry[],
   pick?: HistoryPick,
+  page?: string,
 ): HistoryPayload | undefined {
   if (!pick || !["request", "reply", "live", "target"].includes(pick.part))
     return;
@@ -511,6 +590,16 @@ export function historyPayload(
     (!Number.isInteger(pick.line) || line?.part !== pick.part)
   )
     return;
+  const action =
+    pick.action === undefined ? undefined : entry.actions[pick.action];
+  if (
+    pick.action !== undefined &&
+    (!Number.isInteger(pick.action) || !action || line || pick.part !== "reply")
+  )
+    return;
+  // A request from a different composition is still useful as an example.
+  // Slot IDs can coincide. Only the active scope can supply live targets.
+  const other = page !== undefined && entry.page !== page;
   return {
     request,
     reply,
@@ -518,13 +607,14 @@ export function historyPayload(
     status,
     part: pick.part,
     ...(line && { quote: text(line.text) }),
+    ...(action && { quote: action }),
     ...(pointed !== undefined && { pointed }),
     ...(typed && { typed }),
     ...(replies && { replies: replies.map((r) => ({ ...r })) }),
     ...(frame && { frame: { ...frame } }),
     ...(visits && { visits: visits.map((v) => ({ ...v })) }),
     targets: targets.map(({ id, kind, name, roles, detail, missing }) => ({
-      ...(missing ? { missing } : { id }),
+      ...(other || missing ? { missing: true as const } : { id }),
       kind,
       name,
       roles: roles.slice(),

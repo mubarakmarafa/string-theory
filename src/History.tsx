@@ -19,8 +19,10 @@ import {
   ImageOff,
   Link2,
   Music2,
+  PanelRight,
   StickyNote,
   Type,
+  Undo2,
   X,
 } from "lucide-react";
 import { preciseTime, type Board } from "./model";
@@ -40,22 +42,26 @@ import {
 } from "./historyLog";
 import "./history.css";
 
-export type { HistoryCapture, HistoryPick, HistoryPayload } from "./historyLog";
+export {
+  historyActions,
+  type HistoryCapture,
+  type HistoryEntry,
+  type HistoryPick,
+  type HistoryPayload,
+} from "./historyLog";
 
 export function useHistory(page: string, board: Board) {
   const [store] = useState(createHistoryLog);
-  const [all, show] = useState(store.entries);
+  const [entries, show] = useState(store.entries);
   const [pick, attach] = useState<HistoryPick>();
   useLayoutEffect(() => {
     store.observe(page, board);
     show(store.entries);
   }, [page, board, store]);
-  useLayoutEffect(() => attach(undefined), [page]);
-  const entries = useMemo(
-    () => all.filter((e) => e.page === page),
-    [all, page],
+  const payload = useMemo(
+    () => historyPayload(entries, pick, page),
+    [entries, pick, page],
   );
-  const payload = useMemo(() => historyPayload(entries, pick), [entries, pick]);
   const record = useCallback(
     (input: HistoryCapture) => {
       const key = store.record(page, board, input);
@@ -64,8 +70,16 @@ export function useHistory(page: string, board: Board) {
     },
     [page, board, store],
   );
+  function promote(id: string | undefined, input: HistoryCapture) {
+    store.promote(id, input);
+    show(store.entries);
+  }
+  function setUndone(transaction: string, undone: boolean) {
+    store.setUndone(transaction, undone);
+    show(store.entries);
+  }
   function clear() {
-    store.clear(page);
+    store.clear();
     show(store.entries);
     attach(undefined);
   }
@@ -73,6 +87,8 @@ export function useHistory(page: string, board: Board) {
     page,
     entries,
     record,
+    promote,
+    setUndone,
     clear,
     attach,
     payload,
@@ -94,8 +110,11 @@ export function historyPick(element: Element | null): HistoryPick | undefined {
     historyPart: part,
     historyTarget,
     historyLine,
+    historyAction,
   } = button.dataset;
   if (!entry) return;
+  if (part === "reply" && historyAction !== undefined)
+    return { entry, part, action: Number(historyAction) };
   if (part === "target") return { entry, part, target: Number(historyTarget) };
   if (part === "request" && historyLine === undefined) return { entry, part };
   if (part === "request" || part === "live" || part === "reply")
@@ -116,15 +135,15 @@ export function HistoryButton({
       type="button"
       id="history-toggle"
       className="history-toggle"
-      aria-label="History"
-      title="History"
+      aria-label="Convo log"
+      title="Convo log"
       aria-expanded={open}
       aria-controls="board-history"
       disabled={disabled}
       onClick={toggle}
     >
-      <HistoryIcon />
-      History
+      <PanelRight />
+      Convo log
     </button>
   );
 }
@@ -209,8 +228,8 @@ function Targets({
         const frame = entry.frame?.target === i ? entry.frame : undefined;
         const changed = roles.includes("changed") || roles.includes("created");
         const role =
-          changed && roles.length === 1 && entry.status === "draft"
-            ? "Draft"
+          changed && roles.length === 1 && entry.status !== "applied"
+            ? statuses[entry.status] || "Referenced"
             : roleLabel[roles[0]];
         const context = [
           frame ? "At " + preciseTime(frame.seconds) : role,
@@ -265,7 +284,7 @@ function Targets({
                 <small key={j}>{line}</small>
               ))}
             </span>
-            {changed && entry.status === "applied" && (
+            {changed && entry.status === "applied" && !entry.actions.length && (
               <Check aria-hidden="true" />
             )}
           </button>
@@ -298,15 +317,89 @@ const statuses = {
   undone: "Undone",
 };
 
-const Turn = memo(function Turn({
-  entry,
-  pick,
-  disabled,
-}: {
+type TurnProps = {
   entry: HistoryEntry;
   pick?: HistoryPick;
   disabled: boolean;
-}) {
+  scope?: string;
+  onUndo?: (transaction: string) => void;
+  canUndo: boolean;
+  planning?: boolean;
+};
+
+function Actions({
+  entry: { id, status, actions, transaction },
+  pick,
+  disabled,
+  planning,
+  canUndo,
+  onUndo,
+}: TurnProps) {
+  const [expanded, show] = useState(() => (pick?.action ?? 0) >= 3);
+  const revert = status === "applied" && transaction && onUndo;
+  if (!actions.length && !revert) return null;
+  return (
+    <div className="history-actions" role="group" aria-label="Agent actions">
+      {(expanded ? actions : actions.slice(0, 3)).map((action, i) => (
+        <button
+          type="button"
+          className="history-action"
+          key={i}
+          data-history-entry={id}
+          data-history-part="reply"
+          data-history-action={i}
+          disabled={disabled}
+          aria-label={"Refer to edit · " + action}
+          aria-pressed={pick?.action === i}
+        >
+          {status === "undone" ? <Undo2 aria-hidden /> : <Check aria-hidden />}
+          <span>{action}</span>
+        </button>
+      ))}
+      {(actions.length > 3 || revert) && (
+        <div className="history-controls">
+          {actions.length > 3 && (
+            <button
+              type="button"
+              className="history-more"
+              aria-expanded={expanded}
+              onClick={() => show(!expanded)}
+            >
+              {expanded
+                ? "Show fewer edits"
+                : "Show all " + actions.length + " edits"}
+            </button>
+          )}
+          {revert &&
+            (canUndo ? (
+              <button
+                type="button"
+                className="history-undo"
+                aria-label="Undo this edit"
+                aria-description={actions.join(". ")}
+                title={
+                  planning
+                    ? "Finish your instruction before undoing"
+                    : "Undo this edit"
+                }
+                disabled={disabled || planning}
+                onClick={() => onUndo(transaction)}
+              >
+                <Undo2 aria-hidden /> Undo
+              </button>
+            ) : (
+              <small title="This edit can’t be undone on its own">
+                Undo unavailable
+              </small>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const Turn = memo(function Turn(turn: TurnProps) {
+  const { entry, pick, disabled, scope } = turn;
   const { id, lines, targets, source, status, at } = entry;
   const before: number[] = [],
     after: number[] = [];
@@ -327,6 +420,11 @@ const Turn = memo(function Turn({
   const silent = first === -1 && (before.length > 0 || !lines.length);
   return (
     <li className="history-entry" data-status={status}>
+      {scope && (
+        <div className="history-scope" title={scope}>
+          {scope}
+        </div>
+      )}
       {silent && (
         <>
           <button
@@ -396,6 +494,7 @@ const Turn = memo(function Turn({
         );
       })}
       {!!after.length && <Targets {...props} indices={after} />}
+      <Actions {...turn} />
     </li>
   );
 });
@@ -407,6 +506,8 @@ type Props = {
   disabled?: boolean;
   planning?: boolean;
   recording?: boolean;
+  canUndo?: (transaction: string) => boolean;
+  onUndo?: (transaction: string) => void;
 };
 
 export function History({
@@ -415,7 +516,8 @@ export function History({
   onPick,
   disabled = false,
   planning,
-  recording,
+  canUndo,
+  onUndo,
 }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -424,13 +526,18 @@ export function History({
   const [confirm, ask] = useState(false);
   const { page, entries, reference } = log;
   const last = entries.at(-1)?.id;
+  const scopes = entries.some(
+    (entry) => entry.page !== page || entry.scope !== entries[0].scope,
+  );
   const pickOnPause = useEffectEvent((button: HTMLElement) => {
     const pick = historyPick(button);
     if (
       pick &&
       (pick.entry !== reference?.entry ||
         pick.line !== reference.line ||
-        pick.target !== reference.target) &&
+        pick.target !== reference.target ||
+        pick.action !== reference.action) &&
+      button.isConnected &&
       button.matches(":hover") &&
       document.hasFocus() &&
       !document.hidden
@@ -438,10 +545,10 @@ export function History({
       onPick(pick);
   });
 
-  // Hover is only evidence during an active take. Crossing a row on the
-  // way to another one, scrolling or putting down the string cancels it.
+  // A held point can accompany speech or typing. Passing through the drawer,
+  // scrolling or putting down the string must never pick a passing row.
   useEffect(() => {
-    if (disabled || !planning || !recording || !hover) return;
+    if (disabled || !planning || !hover) return;
     const timer = window.setTimeout(() => pickOnPause(hover), 420);
     function cancel() {
       setHover(null);
@@ -451,7 +558,7 @@ export function History({
       window.clearTimeout(timer);
       window.removeEventListener("blur", cancel);
     };
-  }, [disabled, planning, recording, hover]);
+  }, [disabled, planning, hover]);
 
   function dismiss() {
     close();
@@ -495,7 +602,7 @@ export function History({
       latest();
       if (keyboard) focusEnd();
     }
-  }, [page]);
+  }, []);
   useLayoutEffect(() => {
     const panel = list.current!;
     function followEnd() {
@@ -546,17 +653,17 @@ export function History({
     <aside
       className="history"
       id="board-history"
-      aria-label="History"
+      aria-label="Convo log"
       data-planning={planning || undefined}
       onKeyDown={navigate}
     >
       <div className="history-heading">
-        History
+        Convo log
         <button
           type="button"
           className="icon"
-          aria-label="Close history"
-          title="Close history"
+          aria-label="Close Convo log"
+          title="Close Convo log"
           onClick={dismiss}
         >
           <X />
@@ -591,20 +698,28 @@ export function History({
         }}
       >
         {entries.length ? (
-          <ol role="list" aria-label="Directions and replies">
-            {entries.map((entry) => (
+          <ol role="list" aria-label="Directions, replies and edits">
+            {entries.map((entry, i) => (
               <Turn
                 key={entry.id}
                 entry={entry}
                 pick={reference?.entry === entry.id ? reference : undefined}
                 disabled={disabled}
+                planning={planning}
+                scope={
+                  scopes && entries[i - 1]?.scope !== entry.scope
+                    ? entry.scope
+                    : undefined
+                }
+                canUndo={!!(entry.transaction && canUndo?.(entry.transaction))}
+                onUndo={onUndo}
               />
             ))}
           </ol>
         ) : (
           <div className="history-empty" role="status">
-            Your words, the agent’s replies and the cards you point to will
-            appear here.
+            Your words, the cards you point to and the agent’s replies and edits
+            will appear here.
           </div>
         )}
       </div>
@@ -624,22 +739,22 @@ export function History({
         {planning && reference ? (
           <HistoryReference log={log} />
         ) : !entries.length || disabled ? (
-          "This board only · Until you reload"
-        ) : recording ? (
-          "Pause over a line or card to refer to it."
+          "This session only · Clears on reload"
         ) : planning ? (
-          "Point to a line or card with the string."
+          "Pause over a line, card or edit to refer to it."
         ) : (
           <>
             <span>
               {confirm
-                ? "Clear this board’s history?"
-                : "Click a line or card to refer back."}
+                ? "Clear the Convo log?"
+                : "Click a line, card or edit to refer back."}
             </span>
             <button
               type="button"
-              aria-label={confirm ? "Confirm clear history" : "Clear history"}
-              title="Clear this board’s history for this session"
+              aria-label={
+                confirm ? "Confirm clear Convo log" : "Clear Convo log"
+              }
+              title="Clear the Convo log for this session"
               // Safari drops button focus before the second click. Keep the
               // confirmation until the user actually moves somewhere else.
               onMouseDown={(event) => event.preventDefault()}
@@ -686,7 +801,7 @@ export function HistoryReference({
     target !== undefined && card
       ? moment + card.name
       : payload.quote || payload.request || names || payload.reply;
-  const missing = card?.missing && target !== undefined;
+  const missing = target !== undefined && payload.targets[target]?.missing;
   return (
     <div
       className="history-reference"
@@ -700,8 +815,8 @@ export function HistoryReference({
       </span>
       <button
         type="button"
-        aria-label="Remove history reference"
-        title="Remove history reference"
+        aria-label="Remove reference"
+        title="Remove reference"
         onClick={() => {
           if (remove) remove();
           else log.attach(undefined);
