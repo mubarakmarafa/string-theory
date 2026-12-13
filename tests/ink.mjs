@@ -21,7 +21,11 @@ try {
     route.fulfill({ json: { access: "open" } }),
   );
   await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+    // A browser without a microphone can omit mediaDevices entirely.
+    // Keep permission pending so the fallback message cannot cover the ink.
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: () => new Promise(() => {}) },
+    });
   });
   await page.goto(solaURL);
   await boardReady(page);
