@@ -9,110 +9,8 @@ main:has(> .workspace) {
   --ws-radius: 10px;
   --ws-type: 13px;
   --ws-focus: 0 0 0 1.5px var(--purple);
-  --library-width: 280px;
 }
 
-/* The field, camera and every card share the same origin, even when the
-   library takes part of the window. The header stays outside the camera. */
-.workspace {
-  display: flex;
-}
-.workspace > .surface {
-  flex: 1;
-  min-width: 0;
-  padding-bottom: 98px;
-}
-.library-open .dock {
-  left: calc(50% + var(--library-width) / 2);
-}
-.library-open .zoom {
-  left: calc(22px + var(--library-width));
-}
-.library-open .recall {
-  left: calc(162px + var(--library-width));
-}
-.library-open .paper {
-  left: var(--library-width);
-  width: calc(100vw - var(--library-width));
-}
-.library-open .library {
-  position: relative;
-  z-index: 3;
-}
-/* Match the existing elements across a drawer change. Each tile retains
-   its own edge and depth, even as the camera fits the available width. */
-:root[data-drawer] {
-  view-transition-name: none;
-  --drawer-time: 200ms;
-  --drawer-ease: cubic-bezier(0.32, 0.1, 0.24, 1);
-  --drawer-motion: var(--drawer-time) var(--drawer-ease);
-}
-:root[data-drawer]
-  :is(
-    .workspace-board .track,
-    .workspace-board .tile,
-    .board-brief,
-    .empty-start,
-    .dock,
-    .zoom,
-    .recall
-  ) {
-  view-transition-name: match-element;
-}
-:root[data-drawer] .library {
-  view-transition-name: drawer;
-}
-:root[data-drawer] .strand {
-  view-transition-name: dock-string;
-}
-:root[data-drawer]::view-transition-group(*) {
-  animation-duration: var(--drawer-time);
-  animation-timing-function: var(--drawer-ease);
-}
-:root[data-drawer]::view-transition-old(*),
-:root[data-drawer]::view-transition-new(*) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-:root[data-drawer]::view-transition-old(*) {
-  opacity: 0;
-}
-::view-transition-group(drawer) {
-  z-index: 3;
-}
-:root[data-drawer]::view-transition-new(drawer) {
-  animation: reveal-library var(--drawer-motion) both;
-}
-:root[data-drawer]::view-transition-old(drawer) {
-  opacity: 1;
-  animation: hide-library var(--drawer-motion) both;
-}
-::view-transition-group(dock-string) {
-  z-index: 7;
-}
-:root[data-drawer]::view-transition-new(dock-string) {
-  opacity: 0;
-}
-:root[data-drawer]::view-transition-old(dock-string) {
-  opacity: 1;
-  transform-origin: top left;
-  animation: move-string var(--drawer-motion) both;
-}
-@keyframes reveal-library {
-  from {
-    transform: translateX(-100%);
-  }
-}
-@keyframes hide-library {
-  to {
-    transform: translateX(-100%);
-  }
-}
-@keyframes move-string {
-  to {
-    transform: var(--strand-shift, none);
-  }
-}
 .workspace-board {
   /* Compensate small controls and labels at the common fit sizes. Leave
      card geometry in world coordinates, even when zoomed out further. */
@@ -326,6 +224,7 @@ main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
   animation-duration: 240ms;
 }
 ::view-transition-image-pair(board) {
+  border-radius: var(--canvas-radius);
   isolation: isolate;
   overflow: hidden;
 }
@@ -362,10 +261,6 @@ main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
     opacity: 1;
   }
 }
-header .brand {
-  width: 28px;
-  height: 28px;
-}
 header .divider {
   margin: 0 13px;
 }
@@ -376,12 +271,12 @@ header :is(.library-toggle, .add-item, .dark) {
   flex: none;
 }
 header :is(.library-toggle, .add-item) {
-  color: #444;
+  color: inherit;
   gap: 8px;
 }
 header :is(.library-toggle, .add-item)[aria-expanded="true"]:enabled {
-  background: var(--ws-active);
-  color: var(--ws-ink);
+  background: #ffffff29;
+  color: #fff;
 }
 header :is(.library-toggle, .add-item) svg {
   width: 16px;
@@ -389,7 +284,7 @@ header :is(.library-toggle, .add-item) svg {
 }
 header .add-item svg:last-child {
   width: 13px;
-  color: #737373;
+  color: #c6c6ca;
 }
 header .trail,
 .crumb,
@@ -483,12 +378,6 @@ header :is(.dark.create-asset, .dark.preview) {
   }
   .trail .crumb:nth-last-child(3) {
     display: none;
-  }
-  .library-open .recall {
-    left: calc(136px + var(--library-width));
-    max-width: 44px;
-    font-size: 0;
-    gap: 0;
   }
 }
 .track {

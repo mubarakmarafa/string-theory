@@ -1,0 +1,273 @@
+/* The surface, pointer layer and full-window effects use one rectangle.
+   A wider left inset exposes the library without moving the right edge. */
+:root {
+  --back-surface: #1c1c1f;
+  --canvas-inset: 16px;
+  --canvas-top: 70px;
+  --canvas-radius: 28px;
+  --library-width: 288px;
+  --utility-bottom: calc(var(--canvas-inset) + 30px);
+}
+main {
+  --canvas-left: var(--canvas-inset);
+  background: var(--back-surface);
+}
+main.library-open {
+  --canvas-left: calc(var(--canvas-inset) + var(--library-width));
+}
+.workspace {
+  display: flex;
+  height: calc(100dvh - var(--canvas-top));
+  padding: 0 var(--canvas-inset) var(--canvas-inset);
+}
+.workspace > .surface {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding-bottom: 98px;
+  border-radius: var(--canvas-radius);
+}
+main .paper {
+  inset: var(--canvas-top) var(--canvas-inset) var(--canvas-inset)
+    var(--canvas-left);
+  width: auto;
+  height: auto;
+  border-radius: var(--canvas-radius);
+}
+main :is(.strand, .shimmer-frame) {
+  clip-path: inset(
+    var(--canvas-top) var(--canvas-inset) var(--canvas-inset) var(--canvas-left)
+      round var(--canvas-radius)
+  );
+}
+
+/* Keep navigation and playback on the back surface. */
+main > header {
+  --muted: #b9b9c1;
+  height: var(--canvas-top);
+  padding: 0 calc(var(--canvas-inset) + 8px);
+  background: none;
+  border: 0;
+  color: #f6f6f7;
+}
+main > header .icon,
+main > header .title svg {
+  color: var(--muted);
+}
+main > header .divider {
+  background: #ffffff21;
+  flex: none;
+}
+main > header :is(.library-toggle, .add-item) {
+  background: #ffffff0d;
+  box-shadow: inset 0 0 0 1px #ffffff0b;
+  padding: 0 13px;
+  font-weight: 500;
+}
+main > header button:not(:disabled, .popover button):hover {
+  color: #fff;
+  background: #ffffff1c;
+}
+main > header .dark {
+  background: #fafafa;
+  color: var(--ws-ink);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+main > header .dark:not(:disabled):hover {
+  color: #141416;
+  background: #e7e7eb;
+}
+main > header .popover {
+  color: var(--ws-ink);
+  --muted: #6a6870;
+}
+main > header button:focus-visible,
+.library button:focus-visible {
+  outline-color: #b6a3ff;
+}
+main > header .popover button:focus-visible {
+  outline-color: var(--purple);
+}
+
+/* The zoom group and Help flank the opening. */
+main :is(.zoom, .help, .recall) {
+  bottom: var(--utility-bottom);
+}
+main .zoom {
+  left: calc(var(--canvas-left) + 22px);
+}
+main .recall {
+  left: calc(var(--canvas-left) + 152px);
+}
+main .help,
+main .guide {
+  right: calc(var(--canvas-inset) + 22px);
+}
+main .guide {
+  bottom: calc(var(--utility-bottom) + 46px);
+  max-height: calc(100dvh - var(--canvas-top) - var(--utility-bottom) - 62px);
+  overflow: auto;
+}
+main .toast {
+  top: calc(var(--canvas-top) + 16px);
+  left: calc((100% + var(--canvas-left) - var(--canvas-inset)) / 2);
+}
+body .dialkit-root .dialkit-panel[data-position="bottom-right"] {
+  right: calc(var(--canvas-inset) + 68px);
+  bottom: calc(var(--utility-bottom) - 3px);
+}
+
+/* Snapshot the sheet with its tiles grouped inside the moving edge. The
+   drawer itself stays still. The strand follows the card or the opening. */
+:root[data-drawer] {
+  view-transition-name: none;
+  --drawer-time: 240ms;
+  --drawer-ease: cubic-bezier(0.25, 0.78, 0.28, 1);
+}
+:root[data-drawer] .library {
+  view-transition-name: drawer;
+}
+:root[data-drawer] .surface {
+  view-transition-name: sheet;
+  view-transition-group: contain;
+}
+:root[data-drawer] .zoom {
+  view-transition-name: zoom;
+}
+:root[data-drawer] .dock {
+  view-transition-name: opening;
+}
+:root[data-drawer] .recall {
+  view-transition-name: recall;
+}
+:root[data-drawer] .help {
+  view-transition-name: help;
+}
+:root[data-drawer] .dialkit-panel[data-position="bottom-right"] {
+  view-transition-name: tuning;
+}
+@supports (view-transition-group: contain) {
+  :root[data-drawer]
+    :is(
+      .workspace-board .track,
+      .workspace-board .tile,
+      .board-brief,
+      .empty-start
+    ) {
+    view-transition-name: match-element;
+  }
+}
+:root[data-drawer] .strand {
+  view-transition-name: dock-string;
+}
+:root[data-drawer]::view-transition-group(*) {
+  animation-duration: var(--drawer-time);
+  animation-timing-function: var(--drawer-ease);
+}
+:root[data-drawer]::view-transition-old(*),
+:root[data-drawer]::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-drawer]::view-transition-old(*) {
+  opacity: 0;
+}
+:root[data-drawer]::view-transition-old(drawer) {
+  opacity: 1;
+}
+:root[data-drawer]::view-transition-group(drawer) {
+  z-index: 0;
+}
+:root[data-drawer]::view-transition-group(sheet) {
+  z-index: 1;
+  overflow: clip;
+  border-radius: var(--canvas-radius);
+}
+:root[data-drawer]::view-transition-old(sheet),
+:root[data-drawer]::view-transition-new(sheet) {
+  height: 100%;
+  width: 100%;
+  object-fit: fill;
+}
+:root[data-drawer]::view-transition-group(zoom),
+:root[data-drawer]::view-transition-group(help),
+:root[data-drawer]::view-transition-group(tuning),
+:root[data-drawer]::view-transition-group(recall),
+:root[data-drawer]::view-transition-group(opening) {
+  z-index: 5;
+}
+:root[data-drawer]::view-transition-group(dock-string) {
+  z-index: 7;
+}
+:root[data-drawer]::view-transition-new(dock-string) {
+  opacity: 0;
+}
+:root[data-drawer]::view-transition-old(dock-string) {
+  opacity: 1;
+  transform-origin: top left;
+  animation: move-string var(--drawer-time) var(--drawer-ease) both;
+}
+@keyframes move-string {
+  to {
+    transform: var(--strand-shift, none);
+  }
+}
+
+@media (max-width: 1100px) {
+  :root {
+    --library-width: 244px;
+    --canvas-inset: 12px;
+    --canvas-top: 62px;
+    --canvas-radius: 22px;
+  }
+}
+@media (max-width: 1180px) {
+  main .recall {
+    left: auto;
+    right: calc(var(--canvas-inset) + 120px);
+    width: 36px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 1468px) {
+  main.library-open .recall {
+    left: auto;
+    right: calc(var(--canvas-inset) + 120px);
+    width: 36px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 890px) {
+  main > header .unlock {
+    font-size: 0;
+    gap: 0;
+    margin-right: 4px;
+  }
+  main > header :is(.library-toggle, .add-item) {
+    padding: 0 9px;
+    gap: 6px;
+  }
+  main > header .trail .crumb {
+    display: none;
+  }
+}
+@media (max-width: 908px) {
+  :root:has(main.library-open) {
+    --utility-bottom: calc(var(--canvas-inset) + 116px);
+  }
+}
+@media (max-width: 664px) {
+  :root {
+    --utility-bottom: calc(var(--canvas-inset) + 116px);
+  }
+  main > header :is(.library-toggle, .add-item) {
+    font-size: 0;
+    gap: 0;
+  }
+  main > header .add-item svg:last-child {
+    display: none;
+  }
+}

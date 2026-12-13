@@ -94,6 +94,7 @@ import {
 } from "./sections";
 import { program } from "./timing.mjs";
 import "./workspace.css";
+import "./surface.css";
 
 const point = (e: { clientX: number; clientY: number }) => ({
   x: e.clientX,
@@ -306,6 +307,9 @@ function Studio() {
     if (message.includes("demo code")) select("access");
   }
   const player = usePlayer(board, notice, resolve);
+  useLayoutEffect(() => {
+    if (!library && player.preview.startsWith("library:")) player.finishClip();
+  }, [library, player.preview]);
   const canvas = useCanvas({
     layout,
     page: current,
@@ -1485,6 +1489,7 @@ function Studio() {
     <main
       className={library ? "library-open" : undefined}
       style={tuningStyle(tune)}
+      onDragEnd={() => setExternal(undefined)}
       onPlayCapture={player.preview ? player.stopReply : undefined}
       onPointerDown={(e) => {
         if (!(e.target as HTMLElement).closest("button,.popover,.script-card"))
@@ -1527,7 +1532,12 @@ function Studio() {
         </button>
         <i className="divider" />
         {access === "locked" && (
-          <button className="unlock" onClick={() => select("access")}>
+          <button
+            className="unlock"
+            aria-label="Unlock live tools"
+            title="Unlock live tools"
+            onClick={() => select("access")}
+          >
             <LockKeyhole />
             Unlock live tools
           </button>
@@ -1576,6 +1586,9 @@ function Studio() {
         {library && (
           <Library
             entries={entries}
+            player={player}
+            resolve={resolve}
+            idle={idle}
             current={board.title!}
             currentId={current}
             close={() => showLibrary(false)}
