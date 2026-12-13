@@ -71,7 +71,7 @@ export const voiceTool = mediaTool(
 );
 export const musicTool = mediaTool(
   "mix_music",
-  "Adjust music level, ducking or fades in context. For ducking give depth, leave overall volume alone. Default to following all narration. Set lines only to follow specific reads.",
+  "Set level, ducking or fades. For ducking, set depth, keeping overall volume. Use line IDs for chosen reads or a particular speaker.",
   {
     ...Object.fromEntries(
       Object.entries(levels).map(([k, values]) => [k, field(...values)]),
@@ -314,7 +314,7 @@ export function editCut(input, args, created) {
 
 export const narrationTool = mediaTool(
   "place_read",
-  "Place an existing voice line once over one or more pictures in Shots. This moves the line's start. Respect other voices.",
+  "Move the start of an existing line or let one read continue across pictures. Use once, keeping the other reads.",
   {
     first: {
       type: "string",

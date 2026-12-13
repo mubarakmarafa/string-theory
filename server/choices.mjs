@@ -1,0 +1,146 @@
+import { editorKind } from "../src/direction.mjs";
+import { activeFrame, editable, selectedIds } from "./scope.mjs";
+import { canEditHandoff } from "./handoff.mjs";
+import { wordingTarget } from "./wording.mjs";
+
+export function tool(name, description, properties) {
+  return {
+    type: "function",
+    function: {
+      name,
+      description,
+      strict: true,
+      parameters: {
+        type: "object",
+        properties,
+        required: Object.keys(properties),
+        additionalProperties: false,
+      },
+    },
+  };
+}
+export const pick = (...values) => ({ type: "string", enum: values });
+export const sides = ["above", "below", "left", "right"];
+
+const editors = {
+  version: ["reframe"],
+  graphic: ["graphic"],
+  music: ["mix_music"],
+  line: [
+    "control",
+    "alternate_take",
+    "mix_voice",
+    "place_read",
+    "rewrite",
+    "cast",
+  ],
+  shot: ["control", "alternate_take", "grade", "trim_shot"],
+  cut: ["control", "edit_cut", "join"],
+};
+
+// Scope by what the user can edit here. The language model decides what
+// they meant. Validation in each tool still protects against a bad plan.
+export function choicesFor(input, all, { shots, lines, spoken }) {
+  const { inspector, board, marks } = input;
+  const kind = editorKind(inspector);
+  const selected = selectedIds(marks);
+  const picks = marks.filter((m) => m.kind === "group" || m.kind === "circle");
+  const selection = picks.at(-1)?.through;
+  const pair =
+    selection?.length === 2 && selection.every((id) => shots.includes(id))
+      ? selection
+      : null;
+  const has = (cards) => cards?.some((c) => editable(input, c.id));
+  const any = (ids) => !selected || ids.some((id) => selected.includes(id));
+  const clip = has(board.cuts);
+  const canJoin = !!pair || (!picks.length && shots.length >= 2);
+  const writableVoice = has(board.lines);
+  const writableShot = any(shots);
+  const anchor = selected?.length === 1 && selected[0];
+  const relative = anchor && lines.includes(anchor);
+  const word = spoken && wordingTarget(input);
+  const allowed = {
+    undo: input.canUndo !== false,
+    grade: writableShot || relative || !!activeFrame(input),
+    cast: writableVoice,
+    rewrite: writableVoice,
+    swap: writableShot,
+    assign: writableShot || any(lines) || clip,
+    tidy: any(lines),
+    join: canJoin || clip,
+    edit_cut: canJoin || clip,
+    control: writableShot || writableVoice || clip,
+    mix_voice: writableVoice,
+    place_read: writableVoice,
+    trim_shot: writableShot,
+    mix_music: has(board.music),
+    reframe: board.assets?.some((a) => a.frame && editable(input, a.id)),
+    alternate_take: !!word,
+    handoff: spoken && canEditHandoff(input),
+    graphic:
+      !board.workspace ||
+      has(board.graphics) ||
+      !selected?.some((id) => /^(shot|asset|cut)/.test(id)),
+  };
+  const singleDial =
+    inspector &&
+    editors[kind]?.includes("control") &&
+    input.speech.some((s) =>
+      /\b(one|single|custom)\b[^.!?]{0,40}\b(slider|control|dial)\b/i.test(
+        s.text,
+      ),
+    );
+  const available = all.filter(({ function: { name } }) => {
+    if (name === "report") return true;
+    if (input.brief) return name === "compose";
+    if (inspector) {
+      if (singleDial) return name === "control";
+      return (
+        editors[kind]?.includes(name) && (name !== "alternate_take" || word)
+      );
+    }
+    return !Object.hasOwn(allowed, name) || allowed[name];
+  });
+
+  const tools = available.map((t) => {
+    const {
+      name,
+      description,
+      parameters: { properties },
+    } = t.function;
+    if (inspector && name === "join")
+      return tool(
+        name,
+        "Change the joined clip's sound offset in seconds. Negative for early (J), positive for late (L), zero for straight.",
+        { offset: properties.offset },
+      );
+    if (inspector && name !== "report") {
+      const field = properties.target
+        ? "target"
+        : properties.line
+          ? "line"
+          : "shot";
+      return tool(name, description, {
+        ...properties,
+        [field]: pick(inspector),
+      });
+    }
+    if (name === "alternate_take" && word)
+      return tool(name, description, { ...properties, target: pick(word) });
+    if (name === "grade" && anchor && !shots.includes(anchor)) {
+      const references = relative ? sides : [];
+      return tool(name, description, {
+        ...properties,
+        shot: pick(...references, ...(activeFrame(input) ? ["frame"] : [])),
+      });
+    }
+    if (pair && name === "join")
+      return tool(
+        name,
+        "Join the two selected shots into a separate clip. Sound offset in seconds, negative for early (J), positive for late (L), zero for straight.",
+        { offset: properties.offset },
+      );
+    return t;
+  });
+  return { tools, pair, singleDial };
+}

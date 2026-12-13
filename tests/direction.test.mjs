@@ -83,3 +83,103 @@ test("voice describes the open controls and reuses the scene until focus changes
   assert.match(live, /Enter/);
   assert.ok(live.includes("no editing tools"));
 });
+
+function model(t, ...plans) {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    const { instructions, tools, input } = JSON.parse(options.body);
+    requests.push({ instructions, tools, context: JSON.parse(input) });
+    const next = plans.shift();
+    assert.ok(next, "extra inference");
+    return Response.json({
+      status: "completed",
+      output: next.map(([name, args]) => ({
+        type: "function_call",
+        name,
+        arguments: JSON.stringify(args),
+      })),
+    });
+  });
+  return requests;
+}
+test("the line inspector can dub and recast its own read in a single decision", async (t) => {
+  const q = turn(["line2"], "Dilo en español con la voz más grave.");
+  q.inspector = "line2";
+  const calls = model(
+    t,
+    [
+      ["rewrite", { line: "line2", words: "Destapa una Sola." }],
+      ["cast", { line: "line2", voice: "Leo" }],
+    ],
+    [["cast", { line: "line4", voice: "Leo" }]],
+  );
+  const change = await direct(q, "test");
+  assert.deepEqual(change.changed, ["line2"]);
+  assert.equal(change.board.lines[1].text, "Destapa una Sola.");
+  assert.equal(change.board.lines[1].voice, 1);
+  const { context, tools, instructions } = calls[0];
+  assert.equal(context.inspector, "line2");
+  assert.ok(!context.catalog);
+  assert.ok(
+    !tools.some((t) =>
+      ["join", "graphic", "grade", "move", "reuse"].includes(t.name),
+    ),
+  );
+  assert.deepEqual(
+    tools.find((t) => t.name === "cast").parameters.properties.line.enum,
+    ["line2"],
+  );
+  assert.doesNotMatch(instructions, /crossfade|graphic placement/);
+  const bad = await direct(q, "test");
+  assert.ok(bad.review);
+  assert.deepEqual(bad.board, q.board);
+});
+
+test("the cut inspector supplies its clip and accepts just the requested sound offset", async (t) => {
+  const q = turn(["cut1"], "Let the first sound hang on another 300 ms.");
+  q.inspector = "cut1";
+  q.board.cuts = [
+    { id: "cut1", name: "Teaser", first: "shot3", second: "shot1", offset: 0 },
+  ];
+  const requests = model(t, [["join", { offset: 0.3 }]]);
+  const result = await direct(q, "test");
+  assert.equal(result.board.cuts[0].offset, 0.3);
+  assert.equal(q.board.cuts[0].offset, 0);
+  assert.deepEqual(result.changed, ["cut1"]);
+  assert.deepEqual(
+    requests[0].context.board.shots.map((s) => s.id),
+    ["shot1", "shot3"],
+  );
+  assert.deepEqual(
+    requests[0].tools.find((t) => t.name === "join").parameters.required,
+    ["offset"],
+  );
+});
+test("an open canvas still offers creative actions in any language, scoped to the selection", async (t) => {
+  const q = turn(["shot2"], "Est-ce que je peux faire une version verticale ?");
+  q.board.music = [
+    { id: "music1", name: "Evening light", track: 1, volume: 0.4 },
+  ];
+  const requests = model(t, [
+    ["report", { question: "Select the spot in the workspace." }],
+  ]);
+  const result = await direct(q, "test");
+  assert.deepEqual(result.changed, []);
+  const names = requests[0].tools.map((t) => t.name);
+  for (const available of [
+    "assign",
+    "grade",
+    "control",
+    "compose",
+    "write_card",
+    "graphic",
+    "cast",
+    "move",
+    "place",
+  ])
+    assert.ok(names.includes(available), available);
+  for (const invalid of ["join", "edit_cut", "mix_music", "tidy"])
+    assert.ok(!names.includes(invalid), invalid);
+  assert.deepEqual(requests[0].context.selection, ["shot2"]);
+  assert.match(requests[0].instructions, /Versions share/);
+});
