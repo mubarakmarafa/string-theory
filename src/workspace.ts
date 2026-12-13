@@ -715,9 +715,11 @@ function compose(
 // Creating a fifth read is useful even when all four shots have a voice.
 // Keep it available and tell the editor how to choose a replacement.
 export function voiceHint(board: Board, ids: string[]) {
-  if (board.workspace) return;
-  if (!ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id)))
-    return placementProblem(board, ids);
+  if (
+    board.workspace ||
+    !ids.some((id) => accepts(id) === "voice" && !sectionOf(board, id))
+  )
+    return;
   return track(board, "voice")?.items.length
     ? "That take is in scratch. Drop it into Voiceover at the line you want to replace."
     : "That take is in scratch. Add a shot or a cut to give it a place to play.";
@@ -810,7 +812,10 @@ export function author(
     return {
       page: next,
       changed: [...changed],
-      hint: action.include ? voiceHint(next.board, action.ids) : undefined,
+      hint: action.include
+        ? (voiceHint(next.board, action.ids) ??
+          placementProblem(next.board, [...changed]))
+        : undefined,
     };
   }
   const ids: string[] = [];

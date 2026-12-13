@@ -115,6 +115,7 @@ export const describePicture = (id) =>
     : pictures[id]?.content;
 
 export const cast = ["Mara", "Leo", "Nell"];
+export const delivery = ["Warm", "Deep", "Dry"];
 export const summer = [
   "It starts with a little sunshine, tucked away in a grove by the sea.",
   "Crack open a can of Sola and let the afternoon slow down.",

@@ -5,7 +5,7 @@ import { AssetEdit } from "./AssetEdit";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
-import { isStill, pictureLimit } from "./sources.mjs";
+import { delivery, isStill, pictureLimit } from "./sources.mjs";
 import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1126,7 +1126,7 @@ export function Inspector({
                   >
                     {voices.map((v, j) => (
                       <option key={v} value={j}>
-                        {v} · {j ? "Deep" : "Warm"}
+                        {v} · {delivery[j]}
                       </option>
                     ))}
                   </select>

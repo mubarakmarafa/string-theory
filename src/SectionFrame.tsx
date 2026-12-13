@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { isEffect } from "./tracks.mjs";
+import { delivery } from "./sources.mjs";
 import { type Board, type Section, type SectionKind, voices } from "./model";
 import { sectionBox, slot, gap, width, type Drop } from "./sections";
 
@@ -131,7 +132,7 @@ export function SectionFrame({
               >
                 <i className={"swatch v" + i} />
                 {v}
-                <small>{i ? "Deep" : "Warm"}</small>
+                <small>{delivery[i]}</small>
                 {i === single && <Check />}
               </button>
             ))}
