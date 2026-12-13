@@ -51,12 +51,11 @@ export function Location({
   const root = page.board.workspace;
   return (
     <>
-      <img className="brand" src="/loop.svg" alt="String Theory" />
-      <i className="divider" />
       <button
         className="library-toggle"
         id="library-toggle"
         aria-label="Assets"
+        title="Assets"
         aria-expanded={open}
         aria-controls="asset-library"
         disabled={!idle}
@@ -97,6 +96,7 @@ export function Location({
         <div className="current-level">
           <button
             className="title"
+            title={page.board.title}
             disabled={!idle}
             aria-expanded={selected === "project"}
             onClick={() => {
@@ -161,6 +161,7 @@ export function AddMenu({
       <button
         className="add-item"
         aria-label="Add to board"
+        title="Add to board"
         aria-expanded={show}
         disabled={!idle}
         onClick={toggle}

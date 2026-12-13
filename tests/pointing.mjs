@@ -139,6 +139,16 @@ try {
   assert.equal(await words.textContent(), "Use this one here.");
   await wait(920);
   await snap("speech");
+  // Moving over another target while correcting a word must not replace
+  // the draft. On blur, the revised words follow their original visit.
+  await words.hover();
+  const field = page.getByRole("textbox", { name: "Edit transcript" });
+  await field.fill("Use this shot here.");
+  await page.mouse.move(...picture);
+  assert.equal(await field.textContent(), "Use this shot here.");
+  await field.blur();
+  await words.locator("mark", { hasText: /^Use this shot$/ }).waitFor();
+  assert.equal(plans.length, 0);
   await page.keyboard.press("Enter");
   await page.waitForSelector(".paper.review");
   assert.equal(plans.length, 1);
@@ -148,7 +158,7 @@ try {
   );
   assert.deepEqual(
     plans[0].marks.map((m) => m.speech),
-    [["Use this one"], ["here."]],
+    [["Use this shot"], ["here."]],
   );
   await page.keyboard.press("Escape");
   await page.keyboard.press("Backspace");

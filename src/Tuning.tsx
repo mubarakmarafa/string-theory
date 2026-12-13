@@ -18,12 +18,23 @@ const settings = {
       ],
       default: "coil",
     },
-    diameter: [62, 44, 96, 1],
+    diameter: [60, 44, 96, 1],
     speed: [1, 0, 3, 0.05],
   },
   string: {
     _collapsed: true,
-    stroke: [1, 0.5, 2, 0.05],
+    ink: {
+      type: "select",
+      options: [
+        { value: "difference", label: "Difference" },
+        { value: "value", label: "Black & white" },
+      ],
+      default: "difference",
+    },
+    stroke: [1.5, 0.5, 3, 0.05],
+    sampleSize: [18, 0, 40, 1],
+    threshold: [46, 20, 80, 1],
+    softness: [7, 0, 40, 1],
     tail: [92, 40, 200, 1],
     pace: [1, 0.2, 2.5, 0.05],
     gap: [5, 0, 32, 0.5],
@@ -57,6 +68,7 @@ const settings = {
   },
   surface: {
     _collapsed: true,
+    systemCursor: false,
     radius: [15, 0, 36, 1],
     paper: "#fbfbfb",
     dots: [0.6, 0, 1, 0.05],
@@ -95,9 +107,14 @@ export function tuningStyle({ orb, string, surface }: Tuning) {
   // pass at the defaults and attenuate a layer only when it needs to differ.
   const links = surface.dotLinks ? 0.6 * surface.links : 0;
   const alpha = Math.max(surface.dots, links, 0.001);
+  // For background brightness b, burn gives (b - low) / (1 - low).
+  // Dodge stretches that into a 0–1 ramp centred on the threshold.
+  const range = Math.max(0.008, string.softness / 100);
+  const burn = 1 - string.threshold / 100 + range / 2;
   return {
+    "--ink-burn": burn,
+    "--ink-dodge": 1 - range / burn,
     "--orb-diameter": orb.diameter + "px",
-    "--disc-size": "var(--orb-diameter)",
     "--card-radius": surface.radius + "px",
     "--paper": surface.paper,
     "--field-opacity": alpha,
@@ -107,7 +124,7 @@ export function tuningStyle({ orb, string, surface }: Tuning) {
     "--light-opacity": Math.min(1, string.light),
     "--light-filter":
       string.light > 1
-        ? "drop-shadow(0 0 2px rgb(121 78 255 / " + (string.light - 1) + "))"
+        ? "drop-shadow(0 0 2px rgb(255 255 255 / " + (string.light - 1) + "))"
         : "none",
   } as CSSProperties;
 }

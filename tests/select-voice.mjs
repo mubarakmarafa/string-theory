@@ -54,6 +54,19 @@ async function directVoice(ids, name) {
   await page.getByText(transcript, { exact: true }).waitFor({ timeout: 5000 });
   assert.equal(recordings, sent + 1);
   assert.equal(plans.length, sent);
+  let expected = transcript;
+  if (name === "single") {
+    const field = page.getByRole("textbox", { name: "Edit transcript" });
+    await field.fill("An accidental change");
+    await field.press("Escape");
+    assert.equal(await field.textContent(), transcript);
+    await field.fill("Use a warmer ");
+    await page.keyboard.type("voice.");
+    expected = "Use a warmer voice.";
+    assert.equal(await field.textContent(), expected);
+    assert.equal(await page.locator(".recording").count(), 0);
+    assert.equal(plans.length, sent);
+  }
   await page.keyboard.press("Enter");
   await page.locator(".paper.review").waitFor({ timeout: 5000 });
   assert.equal(plans.length, sent + 1);
@@ -64,10 +77,10 @@ async function directVoice(ids, name) {
   );
   assert.deepEqual(
     speech.map((segment) => segment.text),
-    [transcript],
+    [expected],
   );
   assert.equal(marks[0].kind, "group");
-  assert.deepEqual(marks[0].speech, [transcript]);
+  assert.deepEqual(marks[0].speech, [expected]);
   assert.deepEqual(speech[0].focus, []);
 }
 

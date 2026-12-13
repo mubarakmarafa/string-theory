@@ -4,7 +4,7 @@
 
 I keep trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest sketch](#the-opening-at-the-bottom)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#whose-colour-is-it)
 
 *I put these entries together from the builds, recordings and my conversation with a coding assistant. The short quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The clips are silent excerpts, cropped or slowed down to make the gestures easier to see.*
 
@@ -157,7 +157,7 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom)
+[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it)
 
 ### Going inside the ad
 
@@ -239,6 +239,64 @@ One opening, widening as I need more room. Then I noticed the little bars I’d 
 
 The words tell me what the board heard. The strand moving around the coast tells me where those words are going. I want to see how that feels when I’m talking and looking at the shot, with the asset library sliding out underneath the canvas.
 
-*These are sketches. I’m trying a circle that stays centred on the visible canvas, with a strip of light underneath it. The next thing to try is interrupting the motion halfway through.*
+*These are sketches. I wanted to try interrupting the motion halfway through. Where does the strand go if I pick it up and put it straight back?*
 
-[Five shell studies](../surface-studies/README.md) · [The design questions](https://github.com/mubarakmarafa/string-theory/issues/15) · [Back to the first mark](#drawing-a-play)
+[Five shell studies](../surface-studies/README.md) · [The design questions](https://github.com/mubarakmarafa/string-theory/issues/15)
+
+### Watch the coast
+
+Here’s the opening on the running board. Watch the last picture as the library opens. I’ve already picked the coast. I want to go looking for another take without losing my place.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/library.png">
+  <img src="media/library.gif" alt="The canvas gives way on the left. The coast stays wrapped as the library switches from thumbnails to a list and closes.">
+</picture>
+
+The right edge stays put. The opening at the bottom follows the middle of the space I have left. If I move the board while the library is open, that’s where I want to come back to.
+
+There’s a smaller version of the same problem at my fingertip. If I’m about to pick a word and the arrow turns into a ring, which pixel am I pointing at?
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/hand.png">
+  <img src="media/hand.gif" alt="The coil unwinds from the circle into a small ring at the pointer. It wraps Line 3, then travels back as the pill closes.">
+</picture>
+
+The tip becomes the centre of the ring. I’m trying the arrow again as soon as the strand takes hold. I can still move that card or reach for another one.
+
+### One number
+
+A useful test for the opening was to give it a direction, let the agent read it back, then change just one number.
+
+![During a recorded voice test, the strand holds Line 3 and the words in the opening ask for 75% volume. The asset library stays open.](media/live-pill.png)
+
+The voice heard **75%** and repeated it. With the mic stopped, the words looked like text I could fix. At first I could highlight the number and that was it.
+
+Now I can type over it. Here’s the same run after narrowing the window.
+
+| Before Enter | After Enter |
+| --- | --- |
+| ![The stopped transcript now asks for 65% volume.](media/pill-correction.png) | ![The reply confirms Line 3 at 0.9 times speed and 65% volume.](media/pill-reply.png) |
+
+I ran a recorded direction through the live agent. It made one edit, to Line 3, at **65%**. Even after hearing the old number back, I could still change my mind.
+
+### Whose colour is it?
+
+> the violet holds too much of an opinion
+
+For a while, every picture I put on the board ended up next to the same violet. I wanted to see what would happen if the work got to choose the colour. I tried the same stroke across the four pictures three ways.
+
+**Pick black or white at every pixel.** Look at the rim of the can. Every glint of light puts a tiny break in the line.
+
+![A hard brightness threshold puts white flecks in the black stroke over the can and the cut orange.](media/ink-threshold.png)
+
+**Look a little further around each point.** The flecks go away. The line still changes abruptly when it crosses the can.
+
+![A wider sample removes the short reversals. The line turns black, then white again as it crosses the picture.](media/ink-sampled.png)
+
+**Difference.** A white strand inverts what it crosses. It’s dark on the paper, light in the opening and blue over an orange. That blue only turns up because there’s an orange there.
+
+![The same curve borrows its colours from the four pictures, turning orange over the sea and blue over the fruit.](media/ink-difference.png)
+
+I’m keeping **Difference** as the default. The place I still lose it is half-grey. I left **Black & white** in **Tune → String → Ink** so I can try both on a different edit.
+
+[What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)

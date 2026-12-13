@@ -37,9 +37,9 @@ main:has(.inspector[open]) .strand {
   border-radius: 22px;
   padding: 16px 22px 18px;
   box-shadow:
-    0 0 0 1px #17112c0a,
-    0 4px 10px #17112c09,
-    0 22px 78px #17112c1a;
+    0 0 0 1px #1212140a,
+    0 4px 10px #12121409,
+    0 22px 78px #1212141a;
 }
 .inspector-head,
 .inspector-foot,
@@ -109,8 +109,8 @@ main:has(.inspector[open]) .strand {
   height: 30px;
 }
 .asset-foot .compare[aria-pressed="true"] {
-  color: var(--purple);
-  background: #f1eeff;
+  color: var(--control-ink);
+  background: #ededee;
 }
 .parameters {
   border-left: 1px solid #ededee;
@@ -224,7 +224,7 @@ main:has(.inspector[open]) .strand {
   box-shadow: var(--raised);
 }
 .wording-switch[aria-checked="true"] span {
-  background: var(--purple);
+  background: var(--control-ink);
 }
 .wording-switch[aria-checked="true"] span::before {
   transform: translateX(13px);
@@ -254,7 +254,7 @@ main:has(.inspector[open]) .strand {
 }
 .inspector-panel .text-button {
   font-size: 12px;
-  color: var(--purple);
+  color: var(--control-ink);
   padding: 0 6px;
 }
 .inspector-foot {
@@ -294,7 +294,7 @@ main:has(.inspector[open]) .strand {
   outline: none;
 }
 .script-preview:focus-within {
-  box-shadow: 0 0 0 1.5px #6646ef80;
+  box-shadow: 0 0 0 1.5px #22222580;
 }
 .line-shots > div {
   margin-top: 12px;
@@ -349,7 +349,7 @@ main:has(.inspector[open]) .strand {
   resize: none;
 }
 .ask-control:focus-within {
-  box-shadow: 0 0 0 1.5px #6646ef99;
+  box-shadow: 0 0 0 1.5px #22222599;
 }
 .ask-control :is(input, textarea):focus-visible {
   outline: none;
@@ -376,14 +376,14 @@ main:has(.inspector[open]) .strand {
   background: #f1f1f3;
 }
 .ask-control .ask-voice[aria-pressed="true"] {
-  color: var(--purple);
-  background: #f1eeff;
+  color: var(--control-ink);
+  background: #ededee;
 }
 .ask-voice[aria-pressed="true"] svg {
   width: 12px;
 }
 .inspect-message.proposal {
-  color: var(--purple);
+  color: var(--control-ink);
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -424,7 +424,7 @@ main:has(.inspector[open]) .strand {
   color: #202020;
 }
 .cut-mode button[aria-pressed="true"] svg {
-  color: var(--purple);
+  color: var(--control-ink);
 }
 .timing-label,
 .cut-sources,
@@ -503,6 +503,6 @@ main:has(.inspector[open]) .strand {
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--purple);
+  background: var(--control-ink);
   height: 3px;
 }

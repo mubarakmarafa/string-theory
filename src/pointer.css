@@ -1,0 +1,28 @@
+main .canvas-pointer {
+  position: fixed;
+  inset: -17px auto auto -17px;
+  width: 44px;
+  height: 48px;
+  z-index: 40;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.6px #0006);
+}
+
+/* Hide the system cursor only while its replacement is mounted and has
+   a real mouse position. Native controls and dragging keep their cursors. */
+@supports selector(:has(*)) {
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    main > .canvas-pointer[data-present]:not([data-paused]) {
+      visibility: visible;
+    }
+    main:has(> .canvas-pointer[data-present]:not([data-paused]))
+      :is(
+        .surface,
+        .paper.plan,
+        .surface .tile > [data-id],
+        .surface .caption
+      ) {
+      cursor: none;
+    }
+  }
+}

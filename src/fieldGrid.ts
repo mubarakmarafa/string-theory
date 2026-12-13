@@ -54,6 +54,9 @@ export function drawGrid(
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = getComputedStyle(root).color;
     touched.clear();
+    // Moving the edge of the canvas isn't a swipe across the dots.
+    previous = undefined;
+    energy = 0;
     for (let i = 0; i * pitch < width; i++)
       for (let j = 0; j * pitch < height; j++) {
         ctx.globalAlpha = opacity(Boolean(i % 2 || j % 2));
@@ -103,7 +106,7 @@ export function drawGrid(
     }
   }
 
-  const thread = strand && pane.parentElement?.querySelector(".strand");
+  const thread = strand && pane.closest("main")?.querySelector(".strand");
   const wake = () => {
     if (!frame) {
       last = performance.now();

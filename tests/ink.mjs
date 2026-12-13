@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { chromium, webkit } from "playwright";
+import { boardReady } from "./board-ready.mjs";
+
+// Compare the *composited* stroke. The underlying Rive artboard is white
+// in both modes, so its alpha alone can't tell us which ink was visible.
+const browser =
+  process.env.BROWSER === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({ channel: "chromium" });
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 2,
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/studio", (route) =>
+    route.fulfill({ json: { access: "open" } }),
+  );
+  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187");
+  await boardReady(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const slider = (name) => page.getByRole("slider", { name, exact: true });
+  async function tune(changes = {}, mode) {
+    await button("Tune").click();
+    if ((await button("String").getAttribute("aria-expanded")) === "false")
+      await button("String").click();
+    for (const [name, value] of Object.entries(changes)) {
+      await slider(name).press("Enter");
+      const field = page.getByLabel(name + " value", { exact: true });
+      await field.fill(String(value));
+      await field.press("Enter");
+    }
+    if (mode === "reset") {
+      await button("Reset tuning").click();
+      await button("Ink Difference").waitFor();
+    } else if (mode) {
+      await page.getByRole("button", { name: /^Ink / }).click();
+      await page.getByRole("option", { name: mode }).click();
+    }
+    assert.equal(await slider("Stroke").getAttribute("aria-valuenow"), "1.5");
+    await button("Tune").click();
+    await page.mouse.move(90, 446);
+  }
+
+  const shot = await page.locator('[data-id="shot3"]').boundingBox();
+  const row = Math.round(shot.y + shot.height * 0.45);
+  const y = 112;
+  await page.addStyleTag({
+    content: `.surface {
+    background:linear-gradient(90deg,#fafafa 25%,#808080 25% 50%,#222 50% 75%,#cf6d2b 75%) !important;
+  } .field {opacity:0 !important}`,
+  });
+  await page.keyboard.press("a");
+  for (const height of [y, row]) {
+    await page.mouse.move(114, height);
+    await page.mouse.down();
+    await page.mouse.move(1326, height, { steps: 42 });
+    await page.mouse.up();
+    await page.mouse.move(90, 446);
+  }
+
+  async function pixels(height) {
+    const png = await page.screenshot({
+      clip: { x: 0, y: height - 1, width: 1440, height: 2 },
+    });
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext(
+        "2d",
+      );
+      ctx.drawImage(image, 0, 0);
+      const samples = ctx.getImageData(
+        0,
+        image.height / 2,
+        image.width,
+        1,
+      ).data;
+      return Array.from({ length: 1440 }, (_, i) =>
+        Array.from(samples.slice(i * 8, i * 8 + 3)),
+      );
+    }, png.toString("base64"));
+  }
+  // An isolated reversal within four pixels is usually a specular highlight
+  // or a single dark seed. Broad changes on the same picture should survive.
+  function reversals(line) {
+    let short = 0,
+      total = 0;
+    let last = shot.x;
+    for (let i = Math.ceil(shot.x) + 5; i < shot.x + shot.width - 5; i++) {
+      if (line[i][0] > 127 === line[i - 1][0] > 127) continue;
+      if (i - last <= 4) short++;
+      last = i;
+      total++;
+    }
+    return { short, total };
+  }
+  async function checkDifference() {
+    await page.locator(".ink-masks").waitFor({ state: "hidden" });
+    const line = await pixels(y);
+    assert.ok(line[500].every((c) => c >= 125 && c <= 130));
+    assert.ok(line[1200].every((v, i) => Math.abs(v - [48, 146, 212][i]) < 3));
+  }
+  await checkDifference();
+  await tune({}, "Black & white");
+  await page.locator(".ink-sample").waitFor();
+  const initial = await pixels(y);
+  for (const i of [200, 500, 860, 1200]) {
+    const light = i === 860;
+    assert.ok(
+      initial[i].every((c) => (light ? c > 245 : c < 10)),
+      JSON.stringify({ i, rgb: initial[i] }),
+    );
+  }
+  const smooth = reversals(await pixels(row));
+  await tune({ "Sample Size": 0, Softness: 0 });
+  await page.locator(".ink-sample").waitFor({ state: "hidden" });
+  const raw = reversals(await pixels(row));
+  assert.ok(
+    raw.short > 4 && smooth.short < raw.short / 2,
+    JSON.stringify({ raw, smooth }),
+  );
+  await tune({ Threshold: 60 });
+  assert.ok((await pixels(y))[500].every((c) => c > 245));
+  await tune({}, "reset");
+  await checkDifference();
+  await tune({}, "Black & white");
+  await page.locator(".ink-sample").waitFor();
+  assert.deepEqual((await pixels(y))[500], initial[500]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".pull").waitFor();
+  // The button is visible before the strand finishes travelling home.
+  await page.locator(".strand[data-white]").waitFor();
+  assert.equal(await page.locator(".ink-masks canvas:visible").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Difference on first visit and reset. Optional black & white reversals",
+    raw.short,
+    "to",
+    smooth.short,
+  );
+} finally {
+  await browser.close();
+}

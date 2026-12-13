@@ -192,7 +192,7 @@ function Activity({
         baseOpacity={0.06}
         maxOpacity={0.41}
         tint={0.3}
-        tintVar="--purple"
+        tintVar="--control-ink"
         ripple={ripple}
         ripplePush={3.5}
         rippleBoost={0.218}

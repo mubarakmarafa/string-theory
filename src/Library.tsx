@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   AudioLines,
@@ -6,6 +6,10 @@ import {
   Clapperboard,
   FileText,
   Film,
+  Grid2X2,
+  List,
+  Play,
+  Square,
   Link2,
   Layers,
   ListFilter,
@@ -19,7 +23,13 @@ import {
   X,
 } from "lucide-react";
 import { Photo } from "./Photo";
-import type { Look } from "./model";
+import { type Look, type Board, lines, time, preciseTime } from "./model";
+import { type Player } from "./AssetFace";
+import { type Resolve } from "./composition";
+import { LibraryPreview, sourceBoard, type Entry } from "./LibraryPreview";
+import { musicLength, takeLength } from "./timing.mjs";
+import peaks from "./peaks.json";
+import musicPeaks from "./music-peaks.json";
 import "./library.css";
 
 // Lay out the drawer and the camera once. Animate the browser's painted
@@ -111,19 +121,81 @@ function matchText(value: string, term: string) {
   );
 }
 
+const envelopes: Record<string, number[]> = peaks;
+
+function Waveform({ samples, music }: { samples: number[]; music: boolean }) {
+  const bars = 40;
+  const path = Array.from({ length: bars }, (_, i) => {
+    const from = Math.floor((i * samples.length) / bars);
+    const to = Math.floor(((i + 1) * samples.length) / bars);
+    const height = Math.max(1, ...samples.slice(from, to)) / (music ? 5 : 1);
+    return `M${i * 3 + 1.5} ${12 - height / 2}v${height}`;
+  }).join("");
+  return (
+    <svg
+      className="library-wave"
+      viewBox="0 0 120 24"
+      preserveAspectRatio="none"
+    >
+      <path d={path} stroke="currentColor" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Only probe an existing recording. Browsing or filtering the library
+// should never synthesize a new read.
+function useTakeDuration(line?: Board["lines"][number]) {
+  const index = line ? lines.indexOf(line.text) : -1;
+  const url = line && index >= 0 ? `/take-${line.voice}-${index}.mp3` : "";
+  const [length, setLength] = useState<number>();
+  useEffect(() => {
+    setLength(undefined);
+    if (!url) return;
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => setLength(audio.duration);
+    audio.src = url;
+    return () => {
+      audio.onloadedmetadata = null;
+      audio.removeAttribute("src");
+    };
+  }, [url]);
+  return length && line ? takeLength(length, line.sound) : undefined;
+}
+
+type Media = { player: Player; resolve: Resolve };
+
 function Item({
   entry,
   add,
   term,
+  player,
+  resolve,
 }: {
-  entry: LibraryEntry;
+  entry: Entry;
   add(key: string): void;
   term: string;
-}) {
+} & Media) {
   const { name, key, image, kind, disabled } = entry;
   const Icon = kinds[kind].icon;
   const action = kind === "asset" ? "Link " : "Add a copy of ";
   const type = kinds[kind].label;
+  const board = sourceBoard(entry, resolve);
+  const line =
+    kind === "line"
+      ? board?.lines.find((l) => l.id === entry.source)
+      : undefined;
+  const recording = useTakeDuration(line);
+  const duration =
+    kind === "music" ? musicLength : (entry.duration ?? recording);
+  const preview = "library:" + key;
+  const active = player.preview === preview;
+  const canPlay = !!board && (!!duration || !!line);
+  const samples = line
+    ? envelopes[line.voice + "-" + lines.indexOf(line.text)]
+    : entry.track !== undefined
+      ? musicPeaks[entry.track]
+      : undefined;
   const at = term ? entry.detail.toLowerCase().indexOf(term) : -1;
   const start = Math.max(0, at - 40);
   const end = Math.max(start + 160, at + term.length);
@@ -135,45 +207,98 @@ function Item({
     term && at < 0 && type.toLowerCase().includes(term)
       ? type + " · " + detail
       : detail;
+  const summary =
+    duration && !detail.includes(preciseTime(duration))
+      ? detail.split(" · ")[0] + " · " + time(Math.round(duration))
+      : detail;
+  const label = active ? "Stop preview of " + name : "Preview " + name;
   return (
-    <button
-      type="button"
-      className="library-item"
-      aria-label={disabled ? name + " · " + disabled : action + name}
-      aria-description={detail}
-      title={disabled || [action + name + " to the board", detail].join("\n")}
-      disabled={!!disabled}
-      draggable={!disabled}
-      onDragStart={({ dataTransfer }) => {
-        dataTransfer.effectAllowed = "copy";
-        dataTransfer.setData("application/x-studio-item", key);
-        // Dragover can read types, but the actual payload is protected until drop.
-        dataTransfer.setData("application/x-studio-" + kind, "");
-        dataTransfer.setData("application/x-studio-key-" + key, "");
-      }}
-      onClick={({ currentTarget }) => {
-        // WebKit can leave focus on the board after a click. Keep Escape
-        // inside Assets, even when linking disables the row we just used.
-        const focus =
-          kind === "asset" ? currentTarget.closest("aside") : currentTarget;
-        focus?.focus({ preventScroll: true });
-        add(key);
-      }}
+    <div
+      className="library-entry"
+      data-kind={kind}
+      data-previewing={active || undefined}
     >
-      <span className="library-thumb" aria-hidden="true">
-        {image !== undefined && image >= 0 ? (
-          <Photo image={image} look={entry.look} />
-        ) : (
-          <Icon />
-        )}
-      </span>
-      <span className="library-label">
-        <span>{matchText(name, term)}</span>
-        <small>{matchText(disabled || description, term)}</small>
-      </span>
-      {!disabled &&
-        (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
-    </button>
+      <button
+        type="button"
+        className="library-item"
+        aria-label={disabled ? name + " · " + disabled : action + name}
+        aria-description={
+          entry.group +
+          " · " +
+          (summary === detail ? detail : summary + " · " + detail)
+        }
+        title={[
+          disabled || action + name + " to the board",
+          detail,
+          entry.group,
+        ].join("\n")}
+        disabled={!!disabled}
+        draggable={!disabled}
+        onDragStart={({ dataTransfer }) => {
+          dataTransfer.effectAllowed = "copy";
+          dataTransfer.setData("application/x-studio-item", key);
+          // Dragover can read types, but the actual payload is protected until drop.
+          dataTransfer.setData("application/x-studio-" + kind, "");
+          dataTransfer.setData("application/x-studio-key-" + key, "");
+        }}
+        onClick={({ currentTarget }) => {
+          // WebKit can leave focus on the board after a click. Keep Escape
+          // inside Assets, even when linking disables the row we just used.
+          const focus =
+            kind === "asset" ? currentTarget.closest("aside") : currentTarget;
+          focus?.focus({ preventScroll: true });
+          add(key);
+        }}
+      >
+        <span className="library-thumb" aria-hidden="true">
+          {image !== undefined && image >= 0 ? (
+            <Photo image={image} look={entry.look} />
+          ) : samples ? (
+            <Waveform samples={samples} music={kind === "music"} />
+          ) : entry.text ? (
+            <span className="library-excerpt">
+              {matchText(entry.text, term)}
+            </span>
+          ) : (
+            <Icon />
+          )}
+          {active && board && (
+            <LibraryPreview
+              board={board}
+              entry={entry}
+              resolve={resolve}
+              player={player}
+            />
+          )}
+        </span>
+        <span className="library-label">
+          <span>{matchText(name, term)}</span>
+          <small>
+            {matchText(disabled || (term ? description : summary), term)}
+          </small>
+        </span>
+        {!disabled &&
+          (kind === "asset" ? <Link2 /> : <Plus className="add-copy" />)}
+      </button>
+      {canPlay && (
+        <button
+          className="library-preview"
+          type="button"
+          aria-label={label}
+          title={label}
+          onClick={() =>
+            active ? player.finishClip() : player.previewClip(preview)
+          }
+        >
+          {active ? (
+            <Square fill="currentColor" />
+          ) : (
+            <Play fill="currentColor" />
+          )}
+          {!!duration && <span>{time(Math.round(duration))}</span>}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -181,22 +306,61 @@ export function Library({
   entries,
   current,
   currentId,
+  player,
+  resolve,
+  idle,
   close,
   add,
 }: {
-  entries: LibraryEntry[];
+  entries: Entry[];
+  idle: boolean;
   current: string;
   currentId?: string;
   close(): void;
   add(key: string): void;
-}) {
+} & Media) {
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryEntry["kind"] | "">("");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const anchor = useRef<{ row: HTMLElement; offset: number } | null>(null);
+  function switchView(next: typeof view) {
+    if (next === view) return;
+    const panel = list.current!;
+    const { top, bottom } = panel.getBoundingClientRect();
+    const rows = [...panel.querySelectorAll<HTMLElement>(".library-entry")];
+    const visible = (row: HTMLElement) => {
+      const box = row.getBoundingClientRect();
+      return box.bottom > top && box.top < bottom;
+    };
+    const row =
+      rows.find(
+        (r) => r.matches(":focus-within, [data-previewing]") && visible(r),
+      ) ?? rows.find(visible);
+    if (row)
+      anchor.current = { row, offset: row.getBoundingClientRect().top - top };
+    setView(next);
+  }
+  useLayoutEffect(() => {
+    const panel = list.current!;
+    if (anchor.current) {
+      const { row, offset } = anchor.current;
+      anchor.current = null;
+      const rect = row.getBoundingClientRect();
+      const target = Math.max(
+        0,
+        Math.min(offset, panel.clientHeight - rect.height),
+      );
+      panel.scrollTop += rect.top - panel.getBoundingClientRect().top - target;
+    }
+  }, [view]);
+  useLayoutEffect(() => {
+    list.current!.scrollTop = 0;
+  }, [filter, query]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const term = query.trim().toLowerCase();
-  const groups = new Map<string, LibraryEntry[]>();
+  const groups = new Map<string, Entry[]>();
   for (const entry of entries) {
     if (filter && entry.kind !== filter) continue;
     if (
@@ -238,7 +402,14 @@ export function Library({
       resize.disconnect();
       panel.removeEventListener("scroll", edges);
     };
-  }, [filter, query, collapsed, entries]);
+  }, [filter, query, collapsed, entries, view]);
+  useLayoutEffect(() => {
+    if (
+      player.preview.startsWith("library:") &&
+      !list.current?.querySelector("[data-previewing]")
+    )
+      player.finishClip();
+  }, [filter, query, collapsed, entries, player.preview]);
   function dismiss() {
     close();
     document.getElementById("library-toggle")?.focus({ preventScroll: true });
@@ -254,6 +425,8 @@ export function Library({
       tabIndex={-1}
       aria-label="Asset library"
       className="library"
+      data-view={view}
+      inert={!idle}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -270,14 +443,27 @@ export function Library({
     >
       <div className="library-heading">
         Assets
-        <button
-          type="button"
-          className="icon"
-          aria-label="Close assets"
-          onClick={dismiss}
-        >
-          <X />
-        </button>
+        <div className="library-modes" role="group" aria-label="Asset view">
+          {(["grid", "list"] as const).map((mode) => {
+            const label = mode === "grid" ? "Grid view" : "List view";
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-label={label}
+                aria-pressed={view === mode}
+                title={label}
+                onPointerDown={(e) => {
+                  if (list.current?.contains(document.activeElement))
+                    e.preventDefault();
+                }}
+                onClick={() => switchView(mode)}
+              >
+                {mode === "grid" ? <Grid2X2 /> : <List />}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="library-filters">
         <div className="library-search">
@@ -339,7 +525,11 @@ export function Library({
           <X />
         </button>
       )}
-      <div ref={list} className="library-list" key={filter + ":" + query}>
+      <div
+        ref={list}
+        className="library-list"
+        data-searching={!!term || undefined}
+      >
         {[...groups].map(([id, items]) => {
           const { group: name, groupId } = items[0];
           const here = currentId ? groupId === currentId : name === current;
@@ -358,15 +548,25 @@ export function Library({
                   )
                 }
               >
-                <ChevronRight />
                 <span title={name}>{matchText(name, term)}</span>
                 {here && <small>· Current</small>}
                 <span className="count">{items.length}</span>
+                <ChevronRight />
               </button>
-              {open &&
-                items.map((entry) => (
-                  <Item key={entry.key} entry={entry} add={add} term={term} />
-                ))}
+              {open && (
+                <div className="library-items">
+                  {items.map((entry) => (
+                    <Item
+                      key={entry.key}
+                      entry={entry}
+                      add={add}
+                      term={term}
+                      player={player}
+                      resolve={resolve}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}

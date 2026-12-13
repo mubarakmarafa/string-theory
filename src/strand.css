@@ -1,0 +1,61 @@
+/* The shader draws into a small moving tile. Clip its stationary parent in
+   the same viewport coordinates as the full-size strand. */
+.shimmer-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: difference;
+  z-index: 2;
+}
+main:has(.inspector[open]) .shimmer-frame {
+  visibility: hidden;
+}
+
+/* White Difference ink inverts the picture underneath it. In black and
+   white mode, remove chroma and steepen the luma curve *inside* the ink
+   first. Burn sets the low end of the transition, dodge sets its width. */
+.strand {
+  mix-blend-mode: difference;
+}
+.strand[data-white] {
+  mix-blend-mode: normal;
+}
+.ink-masks:not([hidden]) {
+  display: contents;
+}
+.ink-masks canvas {
+  position: fixed;
+  top: var(--ink-y);
+  left: var(--ink-x);
+  width: var(--ink-w);
+  height: var(--ink-h);
+  z-index: 2;
+  pointer-events: none;
+  clip-path: inset(
+    calc(var(--canvas-top) - var(--ink-y))
+      calc(var(--ink-x) + var(--ink-w) - 100vw + var(--canvas-inset))
+      calc(var(--ink-y) + var(--ink-h) - 100dvh + var(--canvas-inset))
+      calc(var(--canvas-left) - var(--ink-x)) round var(--canvas-radius)
+  );
+}
+.ink-masks:is(.idle, .plan) canvas {
+  z-index: 7;
+}
+.ink-luma {
+  mix-blend-mode: color;
+}
+.ink-burn {
+  mix-blend-mode: color-burn;
+  filter: brightness(var(--ink-burn));
+}
+.ink-dodge {
+  mix-blend-mode: color-dodge;
+  filter: brightness(var(--ink-dodge));
+}
+main:has(.inspector[open]) .ink-masks,
+:root[data-drawer] .ink-masks {
+  display: none;
+}
+:root[data-drawer]::view-transition-group(dock-string) {
+  mix-blend-mode: difference;
+}
