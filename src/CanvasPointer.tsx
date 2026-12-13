@@ -93,11 +93,11 @@ export const CanvasPointer = memo(function CanvasPointer({
         animate={{
           d,
           fillOpacity: pointing ? 0 : 1,
-          stroke: pointing ? "#6146e8" : "#171619",
           strokeWidth: pointing ? 2 : 0.6,
         }}
         transition={transition}
-        fill="#171619"
+        stroke="#171719"
+        fill="#171719"
       />
       <motion.circle
         initial={false}
@@ -106,7 +106,7 @@ export const CanvasPointer = memo(function CanvasPointer({
         r="2.5"
         stroke="white"
         strokeWidth="0.8"
-        fill="#6146e8"
+        fill="#171719"
       />
     </svg>
   );

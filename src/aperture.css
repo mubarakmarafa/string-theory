@@ -155,7 +155,7 @@ main:has(> .dock[data-state="answer"] .pull) {
   cursor: grabbing;
 }
 .dock button:focus-visible {
-  outline-color: #c1afff;
+  outline-color: #ffffff;
   outline-offset: 1px;
 }
 .dock .pull:focus-visible {
@@ -222,8 +222,8 @@ main:has(> .dock[data-state="answer"] .pull) {
   box-shadow: none;
 }
 .dock .tools .ink[aria-pressed="true"] {
-  background: #b7a5fc2b;
-  color: #c6b8ff;
+  background: #ffffff24;
+  color: #ffffff;
 }
 .dock .tools .membership {
   min-width: 34px;
@@ -310,7 +310,7 @@ main:has(> .dock[data-state="answer"] .pull) {
 }
 .dock .live-reply {
   margin-top: 5px;
-  color: #c4b7ff;
+  color: #dfdfe2;
 }
 .dock .voice-fallback {
   margin-top: 5px;
@@ -327,10 +327,10 @@ main:has(> .dock[data-state="answer"] .pull) {
   height: 17px;
   width: 2px;
   margin-left: 3px;
-  background: #b6a3ff;
+  background: #ffffff;
 }
 .dock .user-words mark {
-  background: #bba5ff45;
+  background: #ffffff36;
   color: #fff;
   border-radius: 3px;
 }

@@ -8,7 +8,7 @@ main:has(> .workspace) {
   --ws-height: 34px;
   --ws-radius: 10px;
   --ws-type: 13px;
-  --ws-focus: 0 0 0 1.5px var(--purple);
+  --ws-focus: 0 0 0 1.5px var(--control-ink);
 }
 
 .workspace-board {
@@ -35,8 +35,8 @@ main:has(> .workspace) {
 .workspace-board .tile.dragged > [data-id] {
   box-shadow:
     0 0 0 0.5px #0002,
-    0 5px 12px #26185814,
-    0 14px 36px #22194125;
+    0 5px 12px #18181b14,
+    0 14px 36px #14141625;
 }
 .workspace-board .picked > [data-id] {
   transform-origin: top left;
@@ -151,8 +151,8 @@ main:has(> .workspace) {
 main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
   box-shadow:
     0 0 0 2px white,
-    0 0 0 4px var(--purple),
-    0 4px 16px #5635e222;
+    0 0 0 4px var(--control-ink),
+    0 4px 16px #10101222;
 }
 .workspace-board .mini-play:not(:hover) {
   background: var(--ws-active);
@@ -438,7 +438,7 @@ header :is(.dark.create-asset, .dark.preview) {
   margin: 0;
   height: 30px;
   padding: 0 8px;
-  outline-color: var(--purple);
+  outline-color: var(--control-ink);
 }
 .section-grip {
   position: absolute;
@@ -482,23 +482,23 @@ header :is(.dark.create-asset, .dark.preview) {
 }
 .section-empty:not(:disabled):is(:hover, :focus-visible) {
   background: #fff;
-  border-color: var(--purple);
+  border-color: var(--control-ink);
 }
 .section-empty svg {
   width: 16px;
 }
 .track.receiving {
-  background: #eeeafe;
-  box-shadow: inset 0 0 0 1.5px var(--purple);
+  background: #ededee;
+  box-shadow: inset 0 0 0 1.5px var(--control-ink);
 }
 .track.receiving .section-empty {
-  color: var(--purple);
-  border-color: var(--purple);
+  color: var(--control-ink);
+  border-color: var(--control-ink);
 }
 .insert-slot {
   position: absolute;
   background: #fff9;
-  border: 2px dashed #ac9cf5;
+  border: 2px dashed #939398;
   border-radius: var(--card-radius);
   pointer-events: none;
 }
@@ -507,7 +507,7 @@ header :is(.dark.create-asset, .dark.preview) {
   top: calc(100% + 12px);
   left: 0;
   font-size: var(--meta-type);
-  color: var(--purple);
+  color: var(--control-ink);
   font-variant-numeric: tabular-nums;
 }
 /* Wait for the outgoing caption to clear this slot before numbering it. */
@@ -524,7 +524,7 @@ header :is(.dark.create-asset, .dark.preview) {
   /* The guide sits in the slot, behind the card held in the hand. */
   z-index: 99999;
   box-shadow: 0 0 0 1.5px white;
-  background: var(--purple);
+  background: var(--control-ink);
   border-radius: 2px;
   width: 3px;
   transform: translateX(-50%);
@@ -590,7 +590,7 @@ header :is(.dark.create-asset, .dark.preview) {
   border-radius: 20px;
   box-shadow:
     0 0 0 0.5px #18171b20,
-    0 2px 4px #1b16330c,
+    0 2px 4px #1717190c,
     0 8px 16px #18181c08;
 }
 .composition-card.compact {

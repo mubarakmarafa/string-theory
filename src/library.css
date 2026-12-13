@@ -1,7 +1,7 @@
 /* The library shares the frame’s surface. Only the work sheet moves. */
 .library {
   --muted: #afafb7;
-  --ws-focus: 0 0 0 1.5px #b6a3ff;
+  --ws-focus: 0 0 0 1.5px #ffffff;
   --side: 22px;
   --enter: #ffffff11;
   --over: #ffffff1b;
@@ -167,8 +167,8 @@
   margin-top: 10px;
 }
 .library-list mark {
-  color: #f5f1ff;
-  background: #6b57ad;
+  color: #ffffff;
+  background: #525255;
   border-radius: 3px;
 }
 .library-group {
@@ -286,13 +286,7 @@
 .library .library-wave {
   width: 82%;
   height: 45%;
-  color: #cac7de;
-}
-.library [data-track="0"] .library-wave {
-  color: #eac196;
-}
-.library [data-track="1"] .library-wave {
-  color: #beb1f1;
+  color: #d5d5d8;
 }
 .library-excerpt {
   display: -webkit-box;
@@ -479,9 +473,9 @@
   border-radius: 20px;
   outline: none;
   box-shadow:
-    0 0 0 1px #17112c0a,
-    0 4px 10px #17112c09,
-    0 22px 78px #17112c1a;
+    0 0 0 1px #1212140a,
+    0 4px 10px #12121409,
+    0 22px 78px #1212141a;
 }
 .create-card[open] {
   animation: open 160ms ease-out;

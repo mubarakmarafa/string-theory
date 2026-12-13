@@ -253,7 +253,6 @@ function Item({
         <span
           className="library-thumb"
           aria-hidden="true"
-          data-track={entry.track}
         >
           {image !== undefined && image >= 0 ? (
             <Photo image={image} look={entry.look} />

@@ -192,7 +192,7 @@
 .art-color button[aria-pressed="true"] {
   box-shadow:
     0 0 0 2px #fff,
-    0 0 0 3.5px var(--purple);
+    0 0 0 3.5px var(--control-ink);
 }
 .art-styles {
   gap: 2px;

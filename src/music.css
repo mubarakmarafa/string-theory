@@ -50,7 +50,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #b1a2ff;
+  background: #a1a1a5;
   border-radius: 5px;
 }
 .read-bands span[data-muted="true"] {
@@ -93,12 +93,12 @@
   transform: translate(-50%, -50%);
 }
 .music-body .mix-handle:hover {
-  background: #f3edff;
-  box-shadow: 0 0 0 2px var(--purple);
+  background: #eaeaec;
+  box-shadow: 0 0 0 2px var(--control-ink);
 }
 .mix-now {
   width: 1px;
-  background: var(--purple);
+  background: var(--control-ink);
   position: absolute;
   top: -34px;
   bottom: 0;
@@ -112,7 +112,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--purple);
+  background: var(--control-ink);
 }
 .mix-scrub {
   margin: 8px 0 15px;
@@ -135,7 +135,7 @@
   background: #49494b;
 }
 .score-key span:first-child:before {
-  background: #b1a2ff;
+  background: #a1a1a5;
 }
 .mix-play {
   border-radius: 20px;

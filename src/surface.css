@@ -84,10 +84,10 @@ main > header .popover {
 }
 main > header button:focus-visible,
 .library button:focus-visible {
-  outline-color: #b6a3ff;
+  outline-color: #ffffff;
 }
 main > header .popover button:focus-visible {
-  outline-color: var(--purple);
+  outline-color: var(--control-ink);
 }
 
 /* The zoom group and Help flank the opening. */

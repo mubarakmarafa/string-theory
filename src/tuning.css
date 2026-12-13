@@ -33,7 +33,7 @@ body .dialkit-root[data-theme="light"] {
   --dial-glass-bg: white;
   --dial-shadow: var(--lift);
   --dial-shadow-collapsed: var(--raised);
-  --dial-focus-ring: var(--purple);
+  --dial-focus-ring: var(--control-ink);
 }
 .dialkit-root .dialkit-panel-inner[data-collapsed="true"] {
   border-color: transparent;
@@ -47,7 +47,7 @@ body .dialkit-root[data-theme="light"] {
 }
 .dialkit-panel-inner[data-collapsed="true"]
   .dialkit-folder-header-top:focus-visible {
-  outline: 2px solid var(--purple);
+  outline: 2px solid var(--control-ink);
   outline-offset: -2px;
 }
 .dialkit-root .dialkit-panel-inner[data-collapsed="true"] .dialkit-panel-icon {

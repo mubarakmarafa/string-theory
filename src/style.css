@@ -7,7 +7,7 @@
     sans-serif;
   color: #202020;
   --muted: #6a6870;
-  --purple: #6646ef;
+  --control-ink: #222225;
   --raised: 0 0 0 0.5px #0002, 0 1px 1px #0000000f, 0 2px 4px #0000000a;
   --lift: 0 0 0 0.5px #0002, 0 2px 5px #0001, 0 10px 32px #0001;
   letter-spacing: -0.02em;
@@ -55,7 +55,7 @@ body {
 }
 :where(main) button:focus-visible,
 :where(main) [tabindex]:focus-visible {
-  outline: 2px solid var(--purple);
+  outline: 2px solid var(--control-ink);
   outline-offset: 3px;
 }
 :where(main) svg {
@@ -264,12 +264,11 @@ header {
   height: 16px;
   display: block;
   border-radius: 50%;
-  background:
-    radial-gradient(at 25% 15%, #ffc8a6, transparent 60%),
-    linear-gradient(110deg, #fa6545, #da3fa8 60%, #7479ef);
+  background: radial-gradient(at 28% 25%, #ffffff, #a5a5a7 50%, #38383b);
+  box-shadow: inset 0 0 0 0.5px #0002;
 }
 .swatch.v1 {
-  background: linear-gradient(140deg, #7af1ea, #3690ec 55%, #342893);
+  background: radial-gradient(at 64% 72%, #e2e2e4, #505054 58%, #27272b);
 }
 .script-card {
   padding: clamp(13px, 1.23vw, 20px);
@@ -331,7 +330,7 @@ header {
 }
 .current .wave i,
 .playing i {
-  background: var(--purple);
+  background: var(--control-ink);
   animation: sound 0.65s ease-in-out alternate infinite;
 }
 @keyframes sound {
@@ -348,9 +347,9 @@ header {
   > [data-id]:hover:not(:has(.mini-play:hover)),
 .tile.focus:not(.current) > [data-id] {
   box-shadow:
-    0 0 0 0.5px #211b3729,
-    0 3px 7px #211b3712,
-    0 11px 26px #211b371c;
+    0 0 0 0.5px #18181b29,
+    0 3px 7px #18181b12,
+    0 11px 26px #18181b1c;
   --edge-opacity: 1;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -366,7 +365,7 @@ header {
     padding: 1px;
     background: radial-gradient(
       ellipse 60% 90% at var(--edge, 50% 50%),
-      var(--edge-color, #55488060),
+      var(--edge-color, #39393b60),
       transparent
     );
     mask:
@@ -380,8 +379,8 @@ header {
 .current > :is(.shot, .script-card) {
   box-shadow:
     0 0 0 2px white,
-    0 0 0 4px var(--purple),
-    0 3px 10px #5635e222;
+    0 0 0 4px var(--control-ink),
+    0 3px 10px #10101222;
 }
 .current > .shot:after {
   content: "";
@@ -395,7 +394,7 @@ header {
   position: absolute;
   top: 0;
   left: 0;
-  background: var(--purple);
+  background: var(--control-ink);
 }
 .popover,
 .floating {
@@ -614,8 +613,8 @@ small {
   font-weight: 500;
   font-size: 11px;
   gap: 4px;
-  color: #6343be;
-  background: #f0ecfd;
+  color: #2c2c2e;
+  background: #efeff1;
 }
 .assigned svg {
   width: 14px;

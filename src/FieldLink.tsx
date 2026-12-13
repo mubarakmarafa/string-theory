@@ -77,7 +77,7 @@ export function FieldLink({
       );
       const paper = getComputedStyle(pane).backgroundColor;
       const ink = getComputedStyle(el).color;
-      const accent = getComputedStyle(el).getPropertyValue("--purple");
+      const accent = getComputedStyle(el).getPropertyValue("--control-ink");
       const dot = (x: number, y: number, r: number) => {
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
