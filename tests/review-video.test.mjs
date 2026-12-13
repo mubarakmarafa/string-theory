@@ -40,8 +40,20 @@ function recording(
       return {
         file: new TextDecoder().decode(data),
         duration: 1.8,
+        numberOfChannels: 1,
+        length: 1800,
         sampleRate: 1000,
         getChannelData: () => new Float32Array(1800).fill(1, 200, 1200),
+      };
+    },
+    createBuffer(channels, length, sampleRate) {
+      const samples = new Float32Array(length);
+      return {
+        file: "paced",
+        length,
+        sampleRate,
+        numberOfChannels: channels,
+        getChannelData: () => samples,
       };
     },
     createGain() {
@@ -177,10 +189,12 @@ test("an auditioned read keeps its trim, rate and level, and ducks the song", as
   });
   (await ready)();
   assert.equal(files.length, 4);
-  const read = sources.find((s) => s.buffer.file === "cached");
-  assert.deepEqual(read.startAt, [10.5, 0.3]);
+  const read = sources.find((s) => s.buffer.file === "paced");
+  assert.deepEqual(read.startAt, [10.5, 0]);
+  assert.equal(read.buffer.length, 1000);
+  assert.equal(read.buffer.getChannelData(0)[0], 1);
   assert.equal(read.stopAt, 11.5);
-  assert.equal(read.playbackRate.value, 1.5);
+  assert.equal(read.playbackRate.value, undefined);
   assert.equal(read.gain.gain.value, 0.7);
   assert.ok(
     sources[0].gain.gain.points.some(

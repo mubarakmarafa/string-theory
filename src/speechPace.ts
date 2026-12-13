@@ -1,15 +1,15 @@
 // The wire carries 24 kHz mono PCM. Playing it faster on an audio buffer
 // would also raise the speaker's pitch. Overlap adjacent 20 ms pieces,
 // choosing a nearby join whose waveform matches the previous piece.
-const hop = 480;
-const radius = 180;
 const empty = new Float32Array();
-const fade = Float32Array.from(
-  { length: hop },
-  (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / hop),
-);
 
-function match(input: Float32Array, previous: number, at: number) {
+function match(
+  input: Float32Array,
+  previous: number,
+  at: number,
+  hop: number,
+  radius: number,
+) {
   let best = at,
     score = -Infinity;
   for (let p = Math.max(0, at - radius); p <= at + radius; p += 2) {
@@ -36,10 +36,23 @@ export class SpeechPace {
   private buffer: Float32Array = empty;
   private position = 0;
   private overlap = -1;
+  private readonly hop: number;
+  private readonly radius: number;
+  private readonly fade: Float32Array;
+
+  constructor(sampleRate = 24000) {
+    this.hop = Math.round(sampleRate * 0.02);
+    this.radius = Math.round(sampleRate * 0.0075);
+    this.fade = Float32Array.from(
+      { length: this.hop },
+      (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / this.hop),
+    );
+  }
 
   push(input: Float32Array, pace: number) {
     // The ordinary speaking rate needs neither processing nor extra latency.
     if (pace === 1 && !this.buffer.length) return input;
+    const { hop, radius, fade } = this;
     const data = new Float32Array(this.buffer.length + input.length);
     data.set(this.buffer);
     data.set(input, this.buffer.length);
@@ -48,7 +61,9 @@ export class SpeechPace {
     while (Math.round(this.position) + radius + 2 * hop <= data.length) {
       const target = Math.round(this.position);
       const from =
-        this.overlap < 0 ? target : match(data, this.overlap, target);
+        this.overlap < 0
+          ? target
+          : match(data, this.overlap, target, hop, radius);
       for (let i = 0; i < hop; i++) {
         const sample = data[from + i];
         output[written++] =

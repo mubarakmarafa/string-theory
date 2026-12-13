@@ -38,6 +38,26 @@ for (const pace of [0.75, 0.95, 1.1, 1.25]) {
   );
 }
 
+for (const hz of [44100, 48000]) {
+  test(
+    "review audio at " + hz + " Hz changes speed without transposing the read",
+    () => {
+      const voice = new SpeechPace(hz);
+      const input = Float32Array.from({ length: hz }, (_, i) =>
+        Math.sin((2 * Math.PI * 160 * i) / hz),
+      );
+      const out = voice.push(input, 1.3);
+      const frequency =
+        (out.filter((v, i) => out[i - 1] < 0 && v >= 0).length * hz) /
+        out.length;
+      assert.ok(Math.abs(frequency - 160) < 2);
+      assert.ok(
+        Math.abs((out.length + voice.finish().length) / hz - 1 / 1.3) < 0.04,
+      );
+    },
+  );
+}
+
 test("an interruption drops the overlap before the next voice", () => {
   const voice = new SpeechPace();
   voice.push(take, 0.95);

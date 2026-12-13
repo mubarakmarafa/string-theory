@@ -2,6 +2,7 @@ import { composition, type Resolve } from "./composition.ts";
 import { centre } from "./frames.mjs";
 import type { Board, Crop, Framing } from "./model";
 import { speechIntervals } from "./music.ts";
+import { SpeechPace } from "./speechPace.ts";
 import { prepareScore } from "./scoreAudio.ts";
 import { takeFile } from "./sources.mjs";
 import { measuredRead, preparedSeconds } from "./timing.mjs";
@@ -56,6 +57,36 @@ type Lookup = (
   text: string,
   voice: number,
 ) => Promise<Blob | string | undefined>;
+
+// A buffer rate change transposes the speaker. Use the same overlapping
+// speech windows as the live call so speed changes preserve the voice.
+function pacedRead(
+  clock: AudioContext,
+  buffer: AudioBuffer,
+  trim: number,
+  rate: number,
+) {
+  if (rate === 1) return { buffer, offset: trim };
+  const start = Math.round(trim * buffer.sampleRate);
+  const length = Math.max(1, Math.round((buffer.length - start) / rate));
+  const output = clock.createBuffer(
+    buffer.numberOfChannels,
+    length,
+    buffer.sampleRate,
+  );
+  for (let i = 0; i < buffer.numberOfChannels; i++) {
+    const pace = new SpeechPace(buffer.sampleRate);
+    const speech = pace.push(buffer.getChannelData(i).subarray(start), rate);
+    const track = output.getChannelData(i);
+    track.set(speech.subarray(0, length));
+    if (speech.length < length)
+      track.set(
+        pace.finish().subarray(0, length - speech.length),
+        speech.length,
+      );
+  }
+  return { buffer: output, offset: 0 };
+}
 
 export async function prepareReviewMix(
   { beds, voices }: ReturnType<typeof reviewPlan>,
@@ -112,7 +143,15 @@ export async function prepareReviewMix(
                 end: Math.min(end, start + (p.end - trim) / rate),
               }))
           : undefined;
-        return { line: line.id, scope, start, end, sound, phrases, buffer };
+        return {
+          line: line.id,
+          scope,
+          start,
+          end,
+          sound,
+          phrases,
+          ...pacedRead(clock, buffer, trim, rate),
+        };
       }),
     ),
   ]);
@@ -124,10 +163,9 @@ export async function prepareReviewMix(
       const source = clock.createBufferSource();
       const gain = clock.createGain();
       source.buffer = read.buffer;
-      source.playbackRate.value = read.sound?.rate ?? 1;
       gain.gain.value = read.sound?.volume ?? 1;
       source.connect(gain).connect(destination);
-      source.start(origin + read.start, read.sound?.start ?? 0);
+      source.start(origin + read.start, read.offset);
       source.stop(origin + read.end);
     }
     return time;
