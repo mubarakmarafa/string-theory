@@ -1,3 +1,4 @@
+import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
 import { visibleCards } from "../src/grounding.mjs";
@@ -102,6 +103,7 @@ export function validScene(input) {
     !assets.every(
       (a) =>
         typeof a.ref === "string" &&
+        (a.frame === undefined || validFrame(a.frame)) &&
         Number.isFinite(a.duration) &&
         a.duration >= 0,
     )

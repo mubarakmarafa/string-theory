@@ -4,11 +4,14 @@ import {
   preciseTime,
   voices,
   type AssetCard,
+  type Format,
+  type Framing,
   type Board,
   type Point,
   type NoteCard,
 } from "./model.ts";
 import type { LibraryEntry } from "./Library";
+import { formats, formatName } from "./frames.mjs";
 import { newGraphic } from "./graphics.mjs";
 import { initialDuck } from "./mixSpec.mjs";
 import { program, cutTiming, shotDuration } from "./timing.mjs";
@@ -35,6 +38,7 @@ export type Workspace = Record<string, Page>;
 type Ingredient = LibraryEntry & {
   groupId: string;
   source?: string;
+  frame?: Framing;
   sourceMuted?: boolean;
   duration?: number;
   order?: number;
@@ -67,6 +71,7 @@ export type Writing = {
 };
 export type Direction =
   | Draft
+  | { type: "versions"; source: string; formats: Format[] }
   | Writing
   | {
       type: "place" | "reuse";
@@ -122,14 +127,20 @@ export function coverShot(board: Board) {
   return shots.find((s) => s.id === board.cover) ?? shots[0];
 }
 
-function assetInfo(ref: string, page: Page, id: string): AssetCard {
+function assetInfo(
+  ref: string,
+  page: Page,
+  id: string,
+  frame?: Framing,
+): AssetCard {
   const { board, description } = page;
   const { cues, duration } = program(board);
   const items = track(board, "shots")?.items ?? [];
   return {
     ref,
     id,
-    name: board.title!,
+    name: frame ? formatName(board.title!, frame.format) : board.title!,
+    ...(frame && { frame }),
     description,
     duration,
     count: items.length,
@@ -157,7 +168,7 @@ export function refresh(pages: Workspace): Workspace {
     active.add(ref);
     let changed = false;
     const assets = page.board.assets?.map((a) => {
-      const current = assetInfo(a.ref, visit(a.ref), a.id);
+      const current = assetInfo(a.ref, visit(a.ref), a.id, a.frame);
       if (JSON.stringify(a) === JSON.stringify(current)) return a;
       changed = true;
       return current;
@@ -210,7 +221,9 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
     const info = assetInfo(ref, page, "");
     if (ref !== home && ref !== current) {
       const cyclic = wouldLoop(pages, current, ref);
-      const present = pages[current].board.assets?.some((a) => a.ref === ref);
+      const present = pages[current].board.assets?.some(
+        (a) => a.ref === ref && !a.frame,
+      );
       items.push({
         key: ref + "_board",
         group,
@@ -228,6 +241,40 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
             : undefined,
         image: info.cover,
         look: coverShot(board)?.look,
+      });
+    }
+    // A version borrows the same edit. Its local crop travels as a starting
+    // point when I bring this particular format onto another board.
+    for (const asset of board.assets ?? []) {
+      if (
+        !asset.frame ||
+        ref === current ||
+        asset.ref === current ||
+        !pages[asset.ref]
+      )
+        continue;
+      const present = pages[current].board.assets?.some(
+        (a) => a.ref === asset.ref && a.frame?.format === asset.frame?.format,
+      );
+      items.push({
+        key: ref + "_" + asset.id + "_view",
+        group,
+        groupId: asset.ref,
+        kind: "asset",
+        name: asset.name,
+        detail:
+          "Linked version · " +
+          asset.frame.format +
+          " · " +
+          preciseTime(asset.duration),
+        image: asset.cover,
+        duration: asset.duration,
+        frame: asset.frame,
+        disabled: wouldLoop(pages, current, asset.ref)
+          ? "Contains this board"
+          : present
+            ? "Already on board"
+            : undefined,
       });
     }
     const { cues } = program(board);
@@ -373,6 +420,7 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         duration,
         order,
         sourceMuted,
+        frame,
         line,
         text,
       }) => ({
@@ -387,6 +435,7 @@ export function catalog(items: Ingredient[], selected: string[] = []) {
         order,
         sourceMuted,
         line,
+        ...(frame && { format: frame.format }),
         text: kind === "line" ? text : undefined,
       }),
     );
@@ -412,9 +461,14 @@ function copyTo(
   if (entry.kind === "asset") {
     const all = (b.assets ??= []),
       id = nextId(all, "asset");
-    if (all.some((a) => a.ref === entry.groupId))
+    if (
+      all.some(
+        (a) =>
+          a.ref === entry.groupId && a.frame?.format === entry.frame?.format,
+      )
+    )
       throw Error("That asset is already on this board.");
-    all.push(assetInfo(entry.groupId, pages[entry.groupId], id));
+    all.push(assetInfo(entry.groupId, pages[entry.groupId], id, entry.frame));
     return id;
   }
   if (!entry.source && entry.kind === "music") return music(b, entry.track!);
@@ -552,6 +606,42 @@ export function voiceHint(board: Board, ids: string[]) {
     : "That take is in scratch. Add a shot or a cut to give it a place to play.";
 }
 
+export function versionChoices(board: Board, source: AssetCard) {
+  return formats.filter(
+    (format) =>
+      !board.assets?.some(
+        (a) => a.ref === source.ref && a.frame?.format === format,
+      ),
+  );
+}
+export function versions(
+  pages: Workspace,
+  current: string,
+  source: string,
+  ratios: Format[],
+): Change {
+  const page = copyPage(pages[current]),
+    assets = page.board.assets ?? [];
+  const original = assets.find((a) => a.id === source);
+  if (!original || !original.count || original.cover < 0)
+    throw Error("Choose an asset that has pictures.");
+  const choices = versionChoices(page.board, original);
+  if (
+    !ratios.length ||
+    new Set(ratios).size !== ratios.length ||
+    ratios.some((r) => !choices.includes(r))
+  )
+    throw Error("Choose another format. Each version has its own card.");
+  const changed = ratios.map((format) => {
+    const id = nextId(assets, "asset");
+    const frame: Framing = { format, crops: {}, placements: {} };
+    assets.push(assetInfo(original.ref, pages[original.ref], id, frame));
+    floatCard(page, id);
+    return id;
+  });
+  return { page, created: changed[0], changed };
+}
+
 export function author(
   pages: Workspace,
   current: string,
@@ -560,6 +650,8 @@ export function author(
   at?: Point,
   drop?: Drop,
 ): Change {
+  if (action.type === "versions")
+    return versions(pages, current, action.source, action.formats);
   if (action.type === "compose")
     return compose(pages, current, action, library);
   let page = copyPage(pages[current]);
@@ -703,7 +795,7 @@ export function applyEdit(
   let result = next;
   for (const { id } of moved) {
     const p = offsets[id];
-    const { width, height } = sizeOf(id, !!sectionOf(board, id));
+    const { width, height } = sizeOf(id, !!sectionOf(board, id), board);
     const destination = findDrop(result.board, accepts(id), {
       x: p.x + width / 2,
       y: p.y + height / 2,

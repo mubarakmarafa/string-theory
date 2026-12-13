@@ -9,13 +9,18 @@ const short = (value, n = 64) =>
 // Library entries describe available copies. The original board, controls
 // and document contents stay out of the decision unless brought on stage.
 export function readCatalog({ catalog: items = [], board }) {
-  const linked = new Set(board.assets?.map((a) => a.ref));
+  const linked = new Set(
+    board.assets?.map((a) => a.ref + "@" + (a.frame?.format ?? "")),
+  );
   return items
     .filter(
       (item) =>
         item &&
         !item.disabled &&
-        !(item.kind === "asset" && linked.has(item.groupId)) &&
+        !(
+          item.kind === "asset" &&
+          linked.has(item.groupId + "@" + (item.format ?? ""))
+        ) &&
         typeof item.name === "string" &&
         typeof item.id === "string" &&
         /^[a-zA-Z0-9_-]{1,96}$/.test(item.id) &&

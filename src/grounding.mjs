@@ -157,6 +157,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
     assets: board.assets?.map((asset) => ({
       ...card(asset, "asset"),
       groupId: asset.ref,
+      frame: asset.frame,
       description: asset.description,
       duration: asset.duration,
       shots: asset.count,

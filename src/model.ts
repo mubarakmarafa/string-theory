@@ -111,7 +111,15 @@ export type MusicCard = {
   track: number;
   volume: number;
 };
+export type Format = "9:16" | "1:1" | "4:5" | "16:9";
+export type Crop = Point & { zoom: number };
+export type Framing = {
+  format: Format;
+  crops: Record<string, Crop>;
+  placements: Record<string, Partial<Pick<Graphic, "x" | "y" | "size">>>;
+};
 export type AssetCard = {
+  frame?: Framing;
   id: string;
   name: string;
   ref: string;

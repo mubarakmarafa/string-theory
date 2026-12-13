@@ -211,7 +211,7 @@ export function Board({
     const moving = dragging && picked.includes(id);
     const p = proposed?.layout[id] ?? layout[id];
     const section = sectionOf(board, id);
-    const size = sizeOf(id, !!section);
+    const size = sizeOf(id, !!section, board);
     // Put the tile in the provisional slot but keep its face under the
     // cursor. Releasing it animates that offset back to zero.
     const lift = moving && proposed && canvas.lift;

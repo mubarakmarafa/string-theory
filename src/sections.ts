@@ -1,3 +1,4 @@
+import { formatSizes } from "./frames.mjs";
 import {
   objects,
   type Board,
@@ -51,8 +52,13 @@ export function accepts(id: string): SectionKind | undefined {
   if (id.startsWith("music")) return "music";
   if (id.startsWith("graphic")) return "graphics";
 }
-export function sizeOf(id: string, placed = false) {
-  if (id.startsWith("asset") && !placed) return cardSize;
+export function sizeOf(id: string, placed = false, board?: Board) {
+  if (id.startsWith("asset") && !placed) {
+    const frame = board?.assets?.find((a) => a.id === id)?.frame;
+    if (!frame) return cardSize;
+    const { width, height } = formatSizes[frame.format];
+    return { width, height: height + 76 };
+  }
   const kind = accepts(id);
   return { width, height: kind ? heights[kind] : 184 };
 }
@@ -167,12 +173,27 @@ export function centerSections(board: Board) {
 }
 
 export function floatCard(page: Page, id: string, center?: Point) {
-  const size = sizeOf(id);
+  const size = sizeOf(id, false, page.board);
   const boxes = (page.board.sections ?? []).map(sectionBox);
   for (const [key, p] of Object.entries(page.layout))
-    if (key !== id) boxes.push({ ...sizeOf(key), ...p });
+    if (key !== id) boxes.push({ ...sizeOf(key, false, page.board), ...p });
   // Let new versions sit side by side for comparison. A drag always wins
   // over this initial placement, and existing cards never get rearranged.
+  const version = page.board.assets?.find((a) => a.id === id && a.frame);
+  if (!center && version) {
+    const siblings =
+      page.board.assets?.filter(
+        (a) => a.ref === version.ref && page.layout[a.id] && a.id !== id,
+      ) ?? [];
+    const last = siblings.at(-1);
+    if (last) {
+      const { x, y } = page.layout[last.id];
+      center = {
+        x: x + sizeOf(last.id, false, page.board).width + 32 + size.width / 2,
+        y: y + size.height / 2,
+      };
+    }
+  }
   if (!center && page.board.workspace && id.startsWith("asset")) {
     const first = page.board.assets?.find((a) => page.layout[a.id]);
     const anchor = first && page.layout[first.id];
@@ -215,7 +236,7 @@ function reflow(page: Page) {
       delete page.layout[id];
       continue;
     }
-    const box = { ...p, ...sizeOf(id) };
+    const box = { ...p, ...sizeOf(id, false, page.board) };
     if (boxes.some((b) => intersects(b, box, 8))) {
       const place = clearSpace(box, [...boxes, ...loose], gap);
       Object.assign(box, place);
@@ -346,7 +367,7 @@ function parkBeside(page: Page, source: Section, id: string) {
   const right = (s: Section) => s.x + sectionBox(s).width;
   const x = (voice ? Math.max(right(row), right(voice)) : right(row)) + 32;
   function position(item: string, section: Section) {
-    const size = sizeOf(item);
+    const size = sizeOf(item, false, page.board);
     floatCard(page, item, {
       x: x + size.width / 2,
       y: section.y + heading + size.height / 2,
