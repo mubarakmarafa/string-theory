@@ -176,3 +176,62 @@ export function editGraphic(input, args, created) {
     report: action + label + " " + where + (placed ? timing : "") + ".",
   };
 }
+
+// A new edit has no IDs yet. Numbering refers to the requested sequence,
+// including when the same source appears more than once.
+const { target: _target, ...creation } = properties;
+const plan = {
+  ...creation,
+  over: {
+    type: ["array", "null"],
+    items: { type: "integer", minimum: 1, maximum: 8 },
+    description:
+      "One-based positions in the NEW shot list. [] covers the edit.",
+  },
+};
+export const draftGraphics = {
+  type: ["array", "null"],
+  maxItems: 8,
+  description:
+    "Optional on-screen titles or shapes. Only when requested. Null leaves a field at its default.",
+  items: {
+    type: "object",
+    properties: plan,
+    required: Object.keys(plan),
+    additionalProperties: false,
+  },
+};
+export function draftLayers(clips, layers) {
+  if (layers == null || (Array.isArray(layers) && !layers.length)) return {};
+  if (!Array.isArray(layers) || layers.length > 8 || !clips.length)
+    return review("Which pictures should carry the graphics?");
+  const shots = clips.map(({ image, duration }, i) => ({
+    id: "shot" + (i + 1),
+    image,
+    duration,
+  }));
+  let board = { shots, lines: [], cuts: [], sections: [] };
+  addTrack(board, "shots").items = shots.map((s) => s.id);
+  for (const layer of layers) {
+    if (
+      !layer ||
+      typeof layer !== "object" ||
+      Array.isArray(layer) ||
+      Object.keys(layer).some((k) => !Object.hasOwn(plan, k))
+    )
+      return review("Which on-screen graphic should I add?");
+    const indices = layer.over ?? [];
+    if (
+      !Array.isArray(indices) ||
+      indices.some((n) => !Number.isInteger(n) || n < 1 || n > shots.length)
+    )
+      return review("Which picture in the new edit should carry the graphic?");
+    const result = editGraphic(
+      { board, marks: [] },
+      { ...layer, target: null, over: indices.map((n) => shots[n - 1].id) },
+    );
+    if (result.review) return result;
+    board = result.board;
+  }
+  return { graphics: board.graphics };
+}

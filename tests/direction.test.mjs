@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { direct } from "../server/agent.mjs";
-import { starter } from "../src/workspace.ts";
+import { starter, author } from "../src/workspace.ts";
+import { composition } from "../src/composition.ts";
 import {
   dialogue,
   rememberScene,
@@ -259,4 +260,76 @@ test("a follow-up has one bounded reference while the active selection supplies 
   assert.equal(limited.request.length, 480);
   assert.equal(limited.reply.length, 200);
   assert.deepEqual(limited.focus, ["shot1", "line2"]);
+});
+
+test("a new spot can include a timed badge on the second use of a source with one uninterrupted read and music", async (t) => {
+  const pages = starter();
+  const q = {
+    brief: true,
+    board: pages.home.board,
+    speech: [{ text: "Three cuts with a closing badge." }],
+    marks: [],
+  };
+  const draft = {
+    name: "Little sun",
+    description: "Three cuts",
+    music: 1,
+    duckDb: 9,
+    shots: [0, 2, 0].map((image, i) => ({
+      source: null,
+      image,
+      duration: 2,
+      sourceMuted: true,
+      words: i ? "" : "Just a little sun.",
+      voice: 0,
+    })),
+    graphics: [
+      {
+        style: "badge",
+        text: "Last sip",
+        color: "#ffdc56",
+        edge: "end",
+        duration: 1,
+        x: 90,
+        y: 8,
+        over: [3],
+      },
+    ],
+  };
+  const plans = [
+    draft,
+    ...[
+      [{ over: [4] }],
+      [{ over: [2], offset: 3 }],
+      [{ over: [1], target: "graphic1" }],
+      [null],
+      "logo",
+    ].map((graphics) => ({ ...draft, graphics })),
+  ];
+  const calls = model(t, ...plans.map((d) => [["compose", d]]));
+  const result = await direct(q, "test");
+  assert.equal(result.review, false);
+  const { child } = author(pages, "home", result.authoring, []);
+  const scene = child.page.board;
+  assert.equal(scene.music[0].duck.depth, 9);
+  assert.equal(scene.graphics[0].id, "graphic1");
+  assert.deepEqual(scene.graphics[0].over, ["shot3"]);
+  assert.deepEqual(
+    scene.sections.map((s) => s.kind),
+    ["shots", "voice", "music", "graphics"],
+  );
+  const playback = composition(scene);
+  assert.equal(playback.voices.length, 1);
+  assert.equal(playback.voices[0].end, 6);
+  assert.deepEqual(
+    playback.layers.map((l) => [l.start, l.end]),
+    [[5, 6]],
+  );
+  assert.equal(calls.length, 1);
+  for (const bad of plans.slice(1)) {
+    const failure = await direct(q, "test");
+    assert.ok(failure.review, JSON.stringify(bad.graphics));
+    assert.equal(failure.authoring, undefined);
+    assert.deepEqual(failure.board, q.board);
+  }
 });

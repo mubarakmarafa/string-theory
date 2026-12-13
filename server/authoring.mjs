@@ -1,3 +1,4 @@
+import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
 import { addressedIds } from "./scope.mjs";
@@ -151,6 +152,7 @@ export function authoringTools(input, catalog, tool) {
             required: Object.keys(shot),
           },
         },
+        graphics: draftGraphics,
         duckDb,
         music: {
           type: ["integer", "null"],
@@ -307,6 +309,8 @@ export function author(input, calls, catalog) {
         voice: s.voice,
       });
     }
+    const layers = draftLayers(clips, args.graphics);
+    if (layers.review) return reply(layers.report);
     const duration = clips.reduce((sum, s) => sum + s.duration, 0);
     const detail = duration
       ? Number(duration.toFixed(2)) + "s"
@@ -318,6 +322,7 @@ export function author(input, calls, catalog) {
       name: name.trim(),
       description: description.trim(),
       shots: clips,
+      ...layers,
       music,
       ...(music !== null ? dip : {}),
     });
