@@ -76,6 +76,9 @@ export function snapshot(
   const ids = marks.flatMap((m) =>
     m.kind === "link" && m.from && m.to ? [m.from, m.to] : m.through,
   );
+  // A previous step can make the very film we need to address. Keep
+  // that destination visible even if the pointer stayed over a loose take.
+  if (step) for (const done of step.finished) ids.push(...done.targets);
   const picked = board.assets
     ?.filter((a) => ids.includes(a.id))
     .map((a) => a.ref);

@@ -143,6 +143,39 @@ test("later steps read newly created IDs and geometry, then save as one undo", a
   assert.equal(ledger.pages, result.pages);
 });
 
+test("an incidental hover does not hide named sources or a newly composed film", async (t) => {
+  const seen = decisions(
+    t,
+    [["plan_edits", plan]],
+    [["compose", compose]],
+    [["versions", link]],
+  );
+  const hover = {
+    kind: "hover",
+    from: "shot2",
+    to: "shot2",
+    through: ["shot2"],
+  };
+  const result = await run({
+    brief: {
+      ...brief,
+      marks: [hover],
+      speech: [
+        {
+          text: "Make Evening Edit with After dark then Play it back and make a linked square version.",
+        },
+      ],
+    },
+  });
+  assert.equal(result.review, false, result.report);
+  assert.deepEqual(
+    seen[0].data.string.marks[0].objects.map((item) => item.id),
+    ["shot2"],
+  );
+  assert.equal(seen[2].data.outputs.asset3.pictures.length, 2);
+  assert.deepEqual(result.changed, ["asset3", "asset4"]);
+});
+
 test("a rejected or cancelled step leaves the earlier draft entirely private", async () => {
   const before = structuredClone(start);
   const answers = [

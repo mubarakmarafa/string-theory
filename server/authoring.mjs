@@ -202,8 +202,7 @@ function assemblyScope(input, catalog) {
   const destinations = assets.filter(
     (a) => focus.has(a.id) || pointed.includes(a.id),
   );
-  const words = input.speech
-    .map((s) => s.text)
+  const words = [input.step?.instruction, ...input.speech.map((s) => s.text)]
     .join(" ")
     .toLowerCase();
   const candidates = destinations.length

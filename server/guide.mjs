@@ -68,7 +68,7 @@ export function guide(input, tools) {
       );
     if (marks.length)
       notes.push(
-        "Use selection order, enclosures and timed focus. Arrows point from start to end. A shape is an annotation unless asked to add a graphic. Respect the selection except for an explicit neighbor, assigned read or paused frame. Later corrections win.",
+        "Use selection order, enclosures and timed focus. Arrows point from start to end. A shape is an annotation unless asked to add a graphic. An explicitly named source takes priority over incidental hover. Respect the selection except for an explicit neighbor, assigned read or paused frame. Later corrections win.",
       );
     if (marks.some((m) => m.kind === "link" || m.kind === "point"))
       notes.push(

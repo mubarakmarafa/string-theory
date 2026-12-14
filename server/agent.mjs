@@ -508,6 +508,30 @@ function withSource(plan, local) {
   };
 }
 
+// Resting a pointer on the board is still useful evidence for “this”.
+// It mustn't hide a different source explicitly named in a direction.
+// Keep the original pointing transcript in readString either way.
+function scopeForTools(input) {
+  if (
+    input.library ||
+    !input.marks.length ||
+    input.marks.some((m) => m.kind !== "hover")
+  )
+    return input;
+  const words = input.speech
+    .map((s) => s.text)
+    .join(" ")
+    .toLowerCase();
+  const hovered = new Set(input.marks.flatMap((m) => m.through));
+  const named = visibleCards(input.board).some(
+    (c) =>
+      !hovered.has(c.id) &&
+      c.name?.trim().length >= 3 &&
+      words.includes(c.name.toLowerCase()),
+  );
+  return named || input.step?.finished.length ? { ...input, marks: [] } : input;
+}
+
 export async function direct(request, key) {
   const library = libraryItem(request);
   if (
@@ -523,7 +547,7 @@ export async function direct(request, key) {
         : "I can’t find that item in Assets. Point to it again.",
     };
   const gestures = referencedPlan(request);
-  const input = withSource(gestures, library?.local);
+  const input = withSource(scopeForTools(gestures), library?.local);
   if (input.history) {
     const missing = input.history.targets[input.history.pointed]?.missing;
     const silent = !input.speech.some((s) => s.text?.trim());
