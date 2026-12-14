@@ -16,36 +16,15 @@ async function point() {
   return { x, y };
 }
 
-// Compare the rendered outlines to the original 24 px artwork at the
-// physical click point. Splitting a curve must not change its silhouette.
-const originals = {
-  arrow: {
-    anchor: 3.37195,
-    d: "M5.9772 2.76754C3.98919 2.08778 2.08777 3.98917 2.76754 5.97719L7.68519 20.3592C8.43653 22.5565 11.5045 22.663 12.4064 20.523L14.7382 14.9899C14.786 14.8764 14.8764 14.786 14.9899 14.7382L20.523 12.4064C22.663 11.5045 22.5565 8.43653 20.3592 7.68519L5.9772 2.76754Z",
-  },
-  circle: {
-    anchor: 12,
-    d: "M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2Z",
-  },
+// Compare the arrow to the original artwork at the physical click point.
+// Only its contrast can change when the strand starts to follow it.
+const arrow = {
+  anchor: 3.37195,
+  d: "M5.9772 2.76754C3.98919 2.08778 2.08777 3.98917 2.76754 5.97719L7.68519 20.3592C8.43653 22.5565 11.5045 22.663 12.4064 20.523L14.7382 14.9899C14.786 14.8764 14.8764 14.786 14.9899 14.7382L20.523 12.4064C22.663 11.5045 22.5565 8.43653 20.3592 7.68519L5.9772 2.76754Z",
 };
-async function aligned(shape, at) {
+async function aligned(at, inverted = false) {
   await cursor.waitFor();
-  const expected = originals[shape];
-  await page.waitForFunction(
-    (shape) => {
-      const svg = document.querySelector(".canvas-pointer");
-      const opacity = +getComputedStyle(svg.querySelector("g")).opacity;
-      const start = svg.querySelector("path").getPointAtLength(0);
-      return (
-        svg.dataset.shape === shape &&
-        (shape === "arrow"
-          ? opacity === 1 && Math.abs(start.x - 2.60525) < 0.001
-          : opacity === 0 && Math.abs(start.y + 10) < 0.001)
-      );
-    },
-    shape,
-    { timeout: 2500 },
-  );
+  assert.equal(await cursor.count(), 1);
   const actual = await cursor.evaluate(
     (svg, { x, y, anchor, d }) => {
       const path = svg.querySelector("path");
@@ -65,20 +44,26 @@ async function aligned(shape, at) {
           Math.hypot(p.x - x + anchor - q.x, p.y - y + anchor - q.y),
         );
       }
+      const ink = svg.closest(".strand-ink");
       return {
         error,
+        fill: getComputedStyle(path).fill,
+        blend: ink && getComputedStyle(ink).mixBlendMode,
         native: getComputedStyle(document.elementFromPoint(x, y)).cursor,
       };
     },
-    { ...at, ...expected },
+    { ...at, ...arrow },
   );
-  assert.ok(actual.error < 0.1, shape + " offset " + actual.error);
+  assert.ok(actual.error < 0.1, "Arrow offset " + actual.error);
   assert.equal(actual.native, "none");
+  assert.equal(actual.fill, inverted ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
+  assert.equal(actual.blend, inverted ? "difference" : null);
 }
 
 async function native(at, tab = page) {
-  for (const layer of [".canvas-pointer", ".pointer-inverse"])
-    await tab.locator(layer).waitFor({ state: "hidden", timeout: 2000 });
+  await tab
+    .locator(".canvas-pointer")
+    .waitFor({ state: "hidden", timeout: 2000 });
   const value = await tab.evaluate(
     ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor,
     at,
@@ -106,7 +91,7 @@ try {
   await open();
   // The clip buttons double as string targets. Ordinary hovering should
   // show exactly one native cursor, including over nested icons and gaps.
-  await aligned("arrow", await point());
+  await aligned(await point());
   await control(".reel-screen", "grab");
   await control(".ct-add", "pointer");
   await control(".ct-ruler", "ew-resize");
@@ -137,60 +122,43 @@ try {
   await native(released);
   await key("Escape");
   await page.mouse.up();
-  await aligned("arrow", released);
+  await aligned(released);
   await key("Escape"); // Clear the strip focused by Space.
   const rest = await control(".ct-clip", "grab");
   await key("/");
-  await aligned("circle", rest);
+  await aligned(rest, true);
   await key("Escape");
   assert.equal(await native(rest), "grab");
-  // Reverse the pickup halfway through. The leading edge should stay on
-  // the same curve instead of restarting from either finished silhouette.
+  // The arrow must stay under a stationary hand from the first frame
+  // of pickup through the instant of release.
   const origin = await point();
   await page.clock.pauseAt(
     new Date(await page.evaluate(() => Date.now() + 180)),
   );
-  const leadingEdge = () =>
-    cursor.evaluate((svg) => {
-      const path = svg.querySelector("path");
-      const edge = path
-        .getPointAtLength(0)
-        .matrixTransform(path.getScreenCTM());
-      return edge.y;
-    });
   await key("/");
-  await page.clock.runFor(64);
-  const halfway = await leadingEdge();
-  assert.ok(
-    halfway > origin.y - 9 && halfway < origin.y - 2,
-    "intermediate outline",
-  );
-  await page.keyboard.press("Escape");
-  await page.clock.runFor(16);
-  assert.ok(
-    Math.abs((await leadingEdge()) - halfway) < 3,
-    "continuous reversal",
-  );
-  await page.clock.runFor(760);
+  for (const ms of [0, 16, 48, 160, 420]) {
+    if (ms) await page.clock.runFor(ms);
+    await aligned(origin, true);
+  }
+  await key("Escape");
+  await aligned(origin);
   await page.clock.resume();
-  await aligned("arrow", origin);
 
-  // Clicking the coil and pausing on the control used to play the whole
-  // morph out of sight. Reveal it only once, on the first move onto paper.
+  // Pick up from the toolbar, cross the canvas, stop to orbit, visit a
+  // native control, then come back. There should be one arrow throughout.
   await page.locator(".pull").click();
   await page.clock.pauseAt(
     new Date(await page.evaluate(() => Date.now() + 440)),
   );
   await cursor.waitFor({ state: "hidden" });
-  await page.mouse.move(origin.x, origin.y);
-  await page.clock.runFor(64);
-  const revealed = await leadingEdge();
-  assert.ok(
-    revealed > origin.y - 9 && revealed < origin.y - 2,
-    "visible pickup",
-  );
-  await page.clock.runFor(420);
-  await aligned("circle", origin);
+  for (let i = 0; i < 12; i++) {
+    const at = { x: origin.x + (i - 11) * 13, y: origin.y };
+    await page.mouse.move(at.x, at.y);
+    await page.clock.runFor(16);
+    await aligned(at, true);
+  }
+  await page.clock.runFor(720);
+  await aligned(origin, true);
   const cancel = await button("Cancel").boundingBox();
   await page.mouse.move(
     cancel.x + cancel.width / 2,
@@ -199,25 +167,25 @@ try {
   await cursor.waitFor({ state: "hidden" });
   await page.mouse.move(origin.x, origin.y);
   await page.clock.runFor(32);
-  assert.ok(Math.abs((await leadingEdge()) - origin.y + 10) < 0.01);
+  await aligned(origin, true);
   await page.clock.resume();
   await page.keyboard.press("Escape");
-  await aligned("arrow", origin);
+  await aligned(origin);
   const zooms = new Set();
   for (const zoom of [null, "Zoom out", "Zoom in", "Zoom in"]) {
     if (zoom) await button(zoom).click();
     zooms.add(await page.locator(".zoom").innerText());
     let at = await point();
-    await aligned("arrow", at);
+    await aligned(at);
     if (!zoom) await save("arrow");
     await key("/");
     await page.mouse.move(125, 145);
     at = await point();
-    await aligned("circle", at);
-    if (!zoom) await save("circle");
+    await aligned(at, true);
+    if (!zoom) await save("following");
     await page.mouse.click(at.x, at.y);
     await page.locator(".strand[data-orbit=shot6]").waitFor();
-    await aligned("arrow", at);
+    await aligned(at);
     if (!zoom) await save("held");
     await page.keyboard.press("Escape");
     await page.locator(".paper").waitFor({ state: "hidden" });
@@ -236,7 +204,7 @@ try {
     y: Math.round(rect.y + rect.height / 2),
   };
   await page.mouse.move(reference.x, reference.y);
-  await aligned("circle", reference);
+  await aligned(reference, true);
   await key("Escape");
   await button("Assets").click();
   await page.waitForFunction(() => !document.documentElement.dataset.drawer);
@@ -248,7 +216,7 @@ try {
   await native({ x: at.x + 20, y: at.y + 15 });
   await page.mouse.up();
   await page.keyboard.up("Space");
-  await aligned("arrow", await point());
+  await aligned(await point());
   await page.locator(".clip-toggle").first().hover();
   await cursor.waitFor({ state: "hidden" });
   const over = await point();
@@ -258,7 +226,7 @@ try {
   await native({ x: over.x + 30, y: over.y + 15 });
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await aligned("arrow", await point());
+  await aligned(await point());
   await page.keyboard.press("Tab");
   await native(over);
   assert.ok(
@@ -275,7 +243,7 @@ try {
   // Keyboard focus can pan the card. Check the current hit point.
   const reduced = await point();
   await key("/");
-  await aligned("circle", reduced);
+  await aligned(reduced, true);
   await page.keyboard.press("Escape");
   if (!safari) {
     await page.emulateMedia({ forcedColors: "active" });
@@ -303,7 +271,7 @@ try {
   await touch.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Pointer silhouettes, timeline capture, stationary handoffs, zoom and native cursor fallbacks passed.",
+    "Arrow geometry, pickup, following, timeline capture, stationary handoffs, zoom and native cursor fallbacks passed.",
   );
 } finally {
   await browser.close();

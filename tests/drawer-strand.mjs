@@ -97,7 +97,7 @@ async function wrapped(item) {
 async function visit(item) {
   await item.hover();
   await wrapped(item);
-  await get('.canvas-pointer[data-present][data-shape="circle"]').waitFor({
+  await get(".strand-ink .canvas-pointer[data-present]").waitFor({
     state: "attached",
   });
 }

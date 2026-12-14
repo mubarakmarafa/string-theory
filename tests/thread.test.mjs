@@ -187,7 +187,7 @@ test("moving away leaves the unwinding part of a wrap on its card", () => {
   assert.ok(distance(end, rim.at(rim.closest(end))) < 0.1);
 });
 
-test("the orbit clears the dot through a turn and a burst of speech", () => {
+test("the orbit clears the arrow through a turn and a burst of speech", () => {
   const flight = new Traveller();
   const start = { x: 250, y: 300 };
   flight.follow(start);
@@ -205,7 +205,7 @@ test("the orbit clears the dot through a turn and a burst of speech", () => {
     const radii = voiceWave(sample(path, 64), t, level).map((q) =>
       distance(q, p),
     );
-    // 10 px dot radius plus 2 px of stroke, with room for the wave.
+    // The arrow fits in a 12 px radius around its visual centre.
     assert.ok(Math.min(...radii) > 14);
     stretched ||= Math.max(...radii) > defaultOrbitRadius + 12;
     assert.ok(length(path) <= 92.001);

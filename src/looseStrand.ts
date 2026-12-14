@@ -175,7 +175,7 @@ export class LooseStrand {
     const arc = length / r;
     const base = heading + curl * arc * (drawn - 0.5);
 
-    // The spring can open up a gap behind the dot. As the hand passes
+    // The spring can open up a gap behind the tip. As the hand passes
     // back through the curl, keep that offset from pulling either tip in.
     const dx = m.x - p.x,
       dy = m.y - p.y;

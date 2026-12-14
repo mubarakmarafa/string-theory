@@ -87,22 +87,44 @@ try {
     "black arrow",
   );
   await page.keyboard.press("/");
+  const matches = (rgb, expected) =>
+    rgb.every((channel, i) => Math.abs(channel - expected[i]) < 3);
+  const overOrange = [48, 146, 212];
   for (const height of [y, row]) {
     await page.mouse.move(114, height);
     await page.mouse.down();
     await page.mouse.move(1326, height, { steps: 42 });
     if (height === y) {
-      // On the left of the centre the pointer overlaps the live stroke.
-      // Applying Difference twice there would punch an orange hole in it.
-      const across = (await pixels(y)).slice(1318, 1335);
+      // The stroke starts at the press and reaches the pointed tip. The
+      // old circle could hide up to ten missing pixels at the end.
+      // WebKit can paint the SVG one frame before the Rive canvas.
+      await page.waitForFunction((y) => {
+        const canvas = document.querySelector("canvas.strand");
+        const scale = canvas.width / innerWidth;
+        const ctx = canvas.getContext("2d");
+        return [114, 1326].every(
+          (x) => ctx.getImageData(x * scale, y * scale, 1, 1).data[3] > 200,
+        );
+      }, y);
+      const line = await pixels(y);
+      assert.ok(line.slice(114, 124).every((rgb) => matches(rgb, [5, 5, 5])));
+      const end = line.slice(1316, 1331);
       assert.ok(
-        across.every((rgb) =>
-          rgb.every((c, i) => Math.abs(c - [48, 146, 212][i]) < 3),
-        ),
-        JSON.stringify(across),
+        end.every((rgb) => matches(rgb, overOrange)),
+        JSON.stringify(end),
       );
     }
     await page.mouse.up();
+    if (height === y) {
+      // Lay the wider part of the arrow across the finished stroke.
+      // A second inversion would punch an orange hole through it.
+      await page.mouse.move(1320, y - 6);
+      const across = (await pixels(y)).slice(1316, 1336);
+      assert.ok(
+        across.every((rgb) => matches(rgb, overOrange)),
+        JSON.stringify(across),
+      );
+    }
     await page.mouse.move(90, 446);
   }
 
@@ -147,7 +169,7 @@ try {
     await page.locator(".ink-masks").waitFor({ state: "hidden" });
     const line = await pixels(y);
     assert.ok(line[500].every((c) => c >= 125 && c <= 130));
-    assert.ok(line[1200].every((v, i) => Math.abs(v - [48, 146, 212][i]) < 3));
+    assert.ok(matches(line[1200], overOrange));
   }
   await checkDifference();
   // Chromium can report dimensions as soon as the WebP header arrives.

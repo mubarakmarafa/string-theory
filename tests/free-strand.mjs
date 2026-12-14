@@ -23,9 +23,9 @@ try {
   await key("/");
   await page.clock.runFor(960);
 
-  // Measure the painted strand separately from the SVG dot. Both use
-  // screen coordinates even though the paper has moved.
-  async function bounds() {
+  // Follow around the body of the arrow. Drawing must still start at
+  // its tip, even after a pan and while the strand is catching up.
+  async function bounds(offset = 8) {
     return ink.evaluate(
       (canvas, [x, y]) => {
         const ctx = canvas.getContext("2d");
@@ -59,12 +59,15 @@ try {
         }
         return box;
       },
-      [x, y],
+      [x + offset, y + offset],
     );
   }
 
   const rest = await bounds();
-  assert.ok(rest.count > 100 && rest.far < 30, JSON.stringify(rest));
+  assert.ok(
+    rest.count > 100 && rest.min > 17 && rest.far < 27,
+    JSON.stringify(rest),
+  );
   x++;
   await page.mouse.move(x, y);
   await page.clock.runFor(96);
@@ -87,7 +90,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(x, y + 84, { steps: 8 });
   await page.clock.runFor(32);
-  const line = await bounds();
+  const line = await bounds(0);
   assert.ok(
     Math.abs(line.left) < 4 && Math.abs(line.right) < 4,
     JSON.stringify(line),
