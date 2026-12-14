@@ -683,7 +683,7 @@ export function useCanvas({
     stopGlide();
     blockClick.current = false;
     const target = e.target as Element;
-    if (target.closest(".popover")) return;
+    if (target.closest(".popover, .media-preview, .preview-open")) return;
     const pan = e.button === 1 || space.current !== null;
     if (!pan && target.closest(".composition-tracks")) return;
     if (

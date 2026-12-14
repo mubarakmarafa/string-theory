@@ -419,7 +419,7 @@ export function useCardPreview(
       {enabled ? Math.ceil(end - at) : +end.toFixed(2)}s
     </button>
   );
-  return { enabled, picture, progress, control };
+  return { enabled, picture, progress, control, at };
 }
 
 export function CutPlayer({

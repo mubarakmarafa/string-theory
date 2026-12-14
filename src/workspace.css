@@ -105,12 +105,10 @@ main:has(> .workspace) {
   font-size: var(--small-type);
   overflow: hidden;
 }
-.workspace-board .caption .tiny,
 .workspace-board .mini-play {
   width: var(--hit-size);
   height: var(--hit-size);
 }
-.workspace-board .tiny svg,
 .track .section-add svg {
   width: calc(18px * var(--label-scale));
   height: calc(18px * var(--label-scale));
@@ -185,7 +183,7 @@ main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
   background: var(--ws-active);
   color: var(--ws-ink);
 }
-.workspace-board :is(.voice-picker, .tiny, .assigned, .clip-toggle) {
+.workspace-board :is(.voice-picker, .assigned, .clip-toggle) {
   border-radius: 8px;
 }
 .workspace-board :is(.clip-toggle, .asset-play) {
@@ -193,10 +191,6 @@ main:has(.membership:is(:hover, :focus-visible)) .companion > [data-id] {
 }
 .workspace-board :is(.clip-toggle, .asset-play):not(:disabled):hover {
   background: #141415d9;
-}
-.workspace-board .assignment {
-  white-space: nowrap;
-  font-size: var(--small-type);
 }
 .workspace-board .wave {
   min-height: 18px;
@@ -848,24 +842,10 @@ header .dark.create-asset {
   line-height: 1.46;
   -webkit-line-clamp: 6;
 }
-.music-card .meta,
-.music-info {
-  font-size: 13px;
-}
-.music-info {
-  display: flex;
-  align-items: center;
-  margin-top: auto;
-  gap: 7px;
-  color: var(--muted);
-}
-.music-info svg {
-  width: 16px;
-}
-
 .music-card .library-wave {
+  margin: auto 0;
   width: 100%;
   min-height: 12px;
-  height: 23px;
+  height: 34px;
   color: #b5b5b7;
 }

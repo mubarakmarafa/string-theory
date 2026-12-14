@@ -15,6 +15,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
+import { PreviewButton } from "./MediaPreview";
 import { Photo } from "./Photo";
 import { ArtworkStack } from "./Artwork";
 import { composition, type Layer, type Resolve } from "./composition";
@@ -335,7 +336,7 @@ export function CompositionSection({
           !current &&
           e.button === 0 &&
           !e.shiftKey &&
-          !(e.target as Element).closest(".reel-fold")
+          !(e.target as Element).closest(".reel-fold, .preview-open")
         )
           activate();
       }}
@@ -457,6 +458,7 @@ export function CompositionSection({
               Add media
             </button>
           ) : null}
+          {duration > 0 && <PreviewButton media={asset} position={t} />}
           {!open && playing && (
             <i
               className="reel-progress"
