@@ -19,7 +19,7 @@ type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
   result?: { key: string; targets: Rect[] };
-  commit: (next: Layout, ids: string[], at: Point) => void;
+  commit: (drag: Drag, release: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
   sidebar: boolean;
@@ -29,16 +29,17 @@ type Options = {
   select: (id: string) => void;
   onSpaceTap?: () => void;
 };
+type Drag = {
+  kind: "move";
+  layout: Layout;
+  guides: Guide[];
+  at: Point;
+  ids: string[];
+  grip: Point;
+};
 type Preview =
   | { kind: "pan" }
-  | {
-      kind: "move";
-      layout: Layout;
-      guides: Guide[];
-      at: Point;
-      ids: string[];
-      grip: Point;
-    }
+  | Drag
   | { kind: "section"; section: SectionKind; delta: Point }
   | { kind: "marquee"; box: Rect };
 type Gesture = {
@@ -59,6 +60,7 @@ type Gesture = {
       moving: Card[];
       others: Card[];
       bounds: Rect;
+      last?: Drag;
     }
 );
 
@@ -823,15 +825,16 @@ export function useCanvas({
     }
     // Describe the press in the moving group's coordinates. The lifted
     // preview can shrink about this point without changing hit testing.
-    setPreview({
+    g.last = {
       kind: "move",
       layout: next,
       guides: snap.guides,
       at: toWorld(here(e)),
       grip: { x: g.origin.x + dx + snap.dx, y: g.origin.y + dy + snap.dy },
       ids: g.moving.map((c) => c.id),
-    });
-    return next;
+    };
+    setPreview(g.last);
+    return g.last;
   }
   function togglePick(id: string) {
     select("");
@@ -844,16 +847,14 @@ export function useCanvas({
   function finish(e: ReactPointer<HTMLElement>) {
     const g = gesture.current;
     if (!g || e.pointerId !== g.pointer) return;
-    const next = move(e);
+    // A release can carry a stale position or different modifier keys.
+    // Save the last drag sample, including its guides, even if React
+    // hasn't painted it yet. A quick flick can arrive without a move.
+    const next = g.kind === "move" && g.last ? g.last : move(e);
     gesture.current = null;
     setPreview(null);
     blockClick.current = g.active || g.kind === "pan" || g.additive;
-    if (next && g.kind === "move")
-      commit(
-        next,
-        g.moving.map((c) => c.id),
-        toWorld(here(e)),
-      );
+    if (next) commit(next, toWorld(here(e)));
     if (g.active && g.kind === "section")
       moveSection?.(g.section, {
         x: (e.clientX - g.start.x) / view.zoom,
