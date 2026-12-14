@@ -17,8 +17,9 @@ async function read(fit = true) {
   const area = await page.locator(".surface").boundingBox();
   const tools = await page.locator(".dock").boundingBox();
   const cards = await tileList();
+  separate(cards);
   const world = {};
-  for (const [i, [id, b]] of cards.entries()) {
+  for (const [id, b] of cards) {
     if (fit)
       assert.ok(
         b.left >= area.x &&
@@ -27,6 +28,12 @@ async function read(fit = true) {
           b.bottom <= tools.y,
         id + " outside the usable area",
       );
+    world[id] = [(b.x - board.x) / board.zoom, (b.y - board.y) / board.zoom];
+  }
+  return { board, world };
+}
+function separate(cards) {
+  for (const [i, [id, b]] of cards.entries())
     for (const [other, c] of cards.slice(i + 1))
       assert.ok(
         Math.max(
@@ -37,9 +44,6 @@ async function read(fit = true) {
         ) > 0,
         id + " covered " + other,
       );
-    world[id] = [(b.x - board.x) / board.zoom, (b.y - board.y) / board.zoom];
-  }
-  return { board, world };
 }
 function tileList() {
   return page
@@ -48,14 +52,23 @@ function tileList() {
       items.map((el) => [el.dataset.card, el.getBoundingClientRect().toJSON()]),
     );
 }
-async function drag(id, dx, dy, held) {
+async function drag(id, dx, dy, held, sample = false) {
   const b = await tile(id).boundingBox();
   const x = b.x + b.width * 0.3;
   const y = b.y + b.height * (id === "asset2" ? 0.045 : 0.45);
   await page.mouse.move(x, y);
   await page.keyboard.down("Meta");
   await page.mouse.down();
-  await page.mouse.move(x + dx, y + dy, { steps: 14 });
+  if (sample) {
+    // A clip can tuck under the raised edit to change sides. The rest of
+    // the board should stay clear, even while the hand is still moving.
+    for (let step = 1; step <= 65; step++) {
+      const t = step / 65;
+      await page.mouse.move(x + dx * t, y + dy * t);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      separate((await tileList()).filter(([key]) => key !== id));
+    }
+  } else await page.mouse.move(x + dx, y + dy, { steps: 14 });
   await held?.();
   await page.mouse.up();
   await page.keyboard.up("Meta");
@@ -79,7 +92,7 @@ try {
   await read();
   await button("Undo").click();
   returned(both, await read());
-  await drag("asset2", 312, 10);
+  await drag("asset2", 312, 10, undefined, true);
   const close = await read();
   await snap("neighbours");
   assert.ok(close.world.shot6[0] < close.world.asset2[0]);

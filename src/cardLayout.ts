@@ -16,6 +16,7 @@ type Card = {
   id: string;
   box: Rect;
   home: Rect;
+  anchor: Rect;
   weight: number;
   fixed: boolean;
 };
@@ -30,8 +31,17 @@ const apart = (a: Rect, b: Rect, gap: number) =>
 // Keep one separating edge for the whole animation. If two cards start
 // side by side and finish stacked, their corners can cross halfway there
 // even though both arrangements look fine in a still.
-const edge = (a: Card, b: Card): Axis =>
-  space(a.home, b.home, "x") > space(a.home, b.home, "y") ? "x" : "y";
+const wider = (a: Rect, b: Rect): Axis =>
+  space(a, b, "x") > space(a, b, "y") ? "x" : "y";
+function edge(a: Card, b: Card, gap: number): Axis {
+  // A third card passing through a row can briefly make the vertical
+  // gap larger. Keep the row as long as its original gap still works.
+  if (!a.fixed && !b.fixed) {
+    const original = wider(a.anchor, b.anchor);
+    if (space(a.home, b.home, original) >= gap - 0.001) return original;
+  }
+  return wider(a.home, b.home);
+}
 const side = (a: Rect, b: Rect, axis: Axis) =>
   Math.sign(center(b, axis) - center(a, axis)) || 1;
 
@@ -47,8 +57,14 @@ function growIntoSpace(card: Card, cards: Card[], gap: number) {
     const cross = axis === "x" ? "y" : "x";
     let from = card.home[axis] - free;
     let to = card.home[axis];
-    for (const { home } of cards) {
-      if (home === card.home || space(card.box, home, cross) >= gap) continue;
+    for (const other of cards) {
+      const { home } = other;
+      if (
+        other === card ||
+        space(card.box, home, cross) >= gap ||
+        edge(card, other, gap) !== axis
+      )
+        continue;
       if (home[axis] + size(home, axis) <= card.home[axis])
         from = Math.max(from, home[axis] + size(home, axis) + gap);
       if (card.home[axis] + size(card.home, axis) <= home[axis])
@@ -92,7 +108,7 @@ function push(
       if (other === card) continue;
       if (resizing) {
         if (
-          edge(card, other) !== axis ||
+          edge(card, other, gap) !== axis ||
           side(card.home, other.home, axis) !== sign
         )
           continue;
@@ -139,7 +155,14 @@ export function settleCards(
         x: box.x + home.x - folded[id].x,
         y: box.y + home.y - folded[id].y,
       };
-    return { id, box, home, weight: opened.includes(id) ? 3 : 1, fixed };
+    return {
+      id,
+      box,
+      home,
+      anchor: folded?.[id] ?? home,
+      weight: opened.includes(id) ? 3 : 1,
+      fixed,
+    };
   });
   // Fix the grip first, then keep open films nearer their intended centres.
   // Address order breaks symmetric ties independently of the paint order.
@@ -160,7 +183,7 @@ export function settleCards(
     for (let j = i + 1; j < cards.length; j++) {
       const b = cards[j];
       if (preview && a.fixed && b.fixed) continue;
-      const axisToKeep = rest && edge(a, b);
+      const axisToKeep = rest && edge(a, b, gap);
       if (axisToKeep) {
         if (
           space(a.box, b.box, axisToKeep) >= gap - 0.001 &&

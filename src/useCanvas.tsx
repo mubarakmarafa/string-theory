@@ -204,10 +204,11 @@ export function useCanvas({
     const board = surface.current?.querySelector(".workspace-board");
     for (const motion of board?.getAnimations({ subtree: true }) ?? []) {
       if (
-        motion instanceof CSSTransition &&
-        /^(left|top|transform|translate|width|height|padding-.+|margin-.+)$/.test(
-          motion.transitionProperty,
-        )
+        motion.id === "change-side" ||
+        (motion instanceof CSSTransition &&
+          /^(left|top|transform|translate|width|height|padding-.+|margin-.+)$/.test(
+            motion.transitionProperty,
+          ))
       )
         motion.finish();
     }
