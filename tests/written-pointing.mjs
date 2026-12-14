@@ -140,7 +140,10 @@ try {
     await wait(780);
   }
   assert.equal(await view(), manual);
-  await button("Back to tools").click();
+  // Steering the camera after a result acknowledges it without
+  // swallowing the pan. The previous turn stays in the log.
+  await page.locator(".receipt").waitFor({ state: "detached" });
+  await page.locator(".dock.idle").waitFor();
   await page.locator(".handwriting-pad").waitFor({ state: "hidden" });
   await page.locator(".surface").focus();
   await key("Escape");

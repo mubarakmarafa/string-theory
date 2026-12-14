@@ -585,11 +585,10 @@ small {
   touch-action: none;
   cursor: default;
 }
-.paper.working {
-  cursor: progress;
+.paper:is(.working, .done) {
+  pointer-events: none;
 }
-.paper.review,
-.paper.done {
+.paper.review {
   cursor: pointer;
 }
 :where(main) kbd {

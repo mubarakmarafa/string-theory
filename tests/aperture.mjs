@@ -213,7 +213,7 @@ try {
         );
     }
   }
-  await dock.getByText("Edit words", { exact: true }).click();
+  await dock.getByRole("button", { name: "Edit words", exact: true }).click();
   await check("writing");
   await dock.getByRole("button", { name: "Cancel" }).click();
   await check("rest");

@@ -288,7 +288,11 @@ try {
   await recording.waitFor();
   await wait(580);
   await tool("Send").click();
-  await tool("See last reply in Convo log").waitFor();
+  await page
+    .locator('.voice-progress [data-stage="answered"] .turn-update')
+    .filter({ hasText: "Ready." })
+    .waitFor();
+  await tool("Open Convo log").waitFor();
   await listeningIndicator(true);
   assert.equal(await requests(), opens + 1);
   await wait(440);

@@ -35,6 +35,7 @@ import {
   type Arrival,
   type Direction,
 } from "./turnProgress";
+import { TurnCards, Checklist } from "./TurnCards";
 import { Photo } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
@@ -157,7 +158,8 @@ export function historyPick(element: Element | null): HistoryPick | undefined {
   if (part === "reply" && historyAction !== undefined)
     return { entry, part, action: Number(historyAction) };
   if (part === "target") return { entry, part, target: Number(historyTarget) };
-  if (part === "request" && historyLine === undefined) return { entry, part };
+  if ((part === "request" || part === "reply") && historyLine === undefined)
+    return { entry, part };
   if (part === "request" || part === "live" || part === "reply")
     return { entry, part, line: Number(historyLine) };
 }
@@ -374,20 +376,17 @@ type TurnProps = {
   scope?: string;
   onUndo?: (transaction: string) => void;
   canUndo: boolean;
+  keep?: () => void;
   planning?: boolean;
 };
 
 function Actions({
-  entry: { id, status, actions, transaction },
+  entry: { id, status, actions },
   pick,
   disabled,
-  planning,
-  canUndo,
-  onUndo,
 }: TurnProps) {
   const [expanded, show] = useState(() => (pick?.action ?? 0) >= 3);
-  const revert = status === "applied" && transaction && onUndo;
-  if (!actions.length && !revert) return null;
+  if (!actions.length) return null;
   return (
     <div className="history-actions" role="group" aria-label="Agent actions">
       {(expanded ? actions : actions.slice(0, 3)).map((action, i) => (
@@ -406,43 +405,72 @@ function Actions({
           <span>{action}</span>
         </button>
       ))}
-      {(actions.length > 3 || revert) && (
-        <div className="history-controls">
-          {actions.length > 3 && (
-            <button
-              type="button"
-              className="history-more"
-              aria-expanded={expanded}
-              onClick={() => show(!expanded)}
-            >
-              {expanded
-                ? "Show fewer edits"
-                : "Show all " + actions.length + " edits"}
-            </button>
-          )}
-          {revert &&
-            (canUndo ? (
-              <button
-                type="button"
-                className="history-undo"
-                aria-label="Undo this edit"
-                aria-description={actions.join(". ")}
-                title={
-                  planning
-                    ? "Finish your instruction before undoing"
-                    : "Undo this edit"
-                }
-                disabled={disabled || planning}
-                onClick={() => onUndo(transaction)}
-              >
-                <Undo /> Undo
-              </button>
-            ) : (
-              <small title="This edit can’t be undone on its own">
-                Undo unavailable
-              </small>
-            ))}
-        </div>
+      {actions.length > 3 && (
+        <button
+          type="button"
+          className="history-more"
+          aria-expanded={expanded}
+          onClick={() => show(!expanded)}
+        >
+          {expanded
+            ? "Show fewer edits"
+            : "Show all " + actions.length + " edits"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Decision({
+  entry,
+  keep,
+  onUndo,
+  planning,
+  canUndo,
+  disabled,
+}: TurnProps) {
+  const { status, actions, transaction } = entry;
+  if (status === "undone")
+    return (
+      <div className="history-controls">
+        <small>Reverted</small>
+      </div>
+    );
+  if (status !== "applied" || !transaction || !onUndo) return null;
+  return (
+    <div className="history-controls">
+      {keep ? (
+        <button
+          className="history-keep"
+          aria-label="Keep this edit"
+          onClick={keep}
+        >
+          <Check />
+          Keep
+        </button>
+      ) : (
+        <small>On the board</small>
+      )}
+      {canUndo ? (
+        <button
+          type="button"
+          className="history-undo"
+          aria-label="Undo this edit"
+          aria-description={actions.join(". ")}
+          title={
+            planning
+              ? "Finish your instruction before undoing"
+              : "Undo this edit"
+          }
+          disabled={disabled || planning}
+          onClick={() => onUndo(transaction)}
+        >
+          <Undo /> Undo
+        </button>
+      ) : (
+        <small title="This edit can’t be undone on its own">
+          Undo unavailable
+        </small>
       )}
     </div>
   );
@@ -465,12 +493,87 @@ const Turn = memo(function Turn(turn: TurnProps) {
   const first = lines.findIndex((line) => line.part === "request");
   const props = { entry, pick, disabled };
   const date = new Date(at);
+  const [full, showWords] = useState(false);
+  const outlined =
+    !!entry.work && first !== -1 && lines[first].text.length > 135;
+  const detailed = entry.work && entry.actions.length && stage === "applied";
   const stamp = (
     <time dateTime={date.toISOString()} title={date.toLocaleString()}>
       {time.format(date)}
     </time>
   );
   const silent = first === -1 && (before.length > 0 || !lines.length);
+  const linesByCard = (replies: boolean) =>
+    lines.map(({ part, text }, i) => {
+      if ((part === "reply") !== replies) return null;
+      const user = part === "request";
+      const who = user ? "You" : "Agent";
+      const label = user
+        ? !entry.reply && statusLabel
+          ? statusLabel
+          : source === "inspector"
+            ? "Inspector"
+            : source === "create"
+              ? "Brief"
+              : ""
+        : part === "live"
+          ? "Live"
+          : statusLabel;
+      return (
+        <div key={i}>
+          <button
+            type="button"
+            className="history-line"
+            data-history-entry={id}
+            data-history-part={part}
+            data-history-line={i}
+            aria-label={
+              "Refer to " + (user ? "your words" : "the reply") + " · " + text
+            }
+            aria-description={[label, time.format(date)]
+              .filter(Boolean)
+              .join(" · ")}
+            aria-pressed={pick?.line === i}
+            disabled={disabled}
+            title="Refer to this in a new plan"
+          >
+            <span className="history-by">
+              <TurnSignal
+                vertical
+                stage={user ? "user" : part === "live" ? "answered" : stage}
+                animate={!user && !!turn.fresh}
+              />
+              {who}
+              {label && <small>{label}</small>}
+              <Link />
+              {!i && !silent && stamp}
+            </span>
+            <span className="history-words" dir="auto">
+              {i === first && outlined && !full
+                ? entry.work?.interpretation
+                : part === "reply" && detailed
+                  ? entry.actions.length + " steps completed"
+                  : text}
+            </span>
+          </button>
+          {i === first && outlined && (
+            <button
+              className="history-more"
+              aria-expanded={full}
+              onClick={() => showWords(!full)}
+            >
+              {full ? "Show plan" : "Original words"}
+            </button>
+          )}
+          {i === first && !!before.length && (
+            <Targets {...props} indices={before} />
+          )}
+        </div>
+      );
+    });
+  const decision =
+    (status === "applied" && entry.transaction && turn.onUndo) ||
+    status === "undone";
   return (
     <li className="history-entry" data-status={status}>
       {scope && (
@@ -478,82 +581,50 @@ const Turn = memo(function Turn(turn: TurnProps) {
           {scope}
         </div>
       )}
-      {silent && (
-        <>
-          <button
-            type="button"
-            className="history-line"
-            data-history-entry={id}
-            data-history-part="request"
-            aria-label="Refer to this selection"
-            aria-pressed={pick?.part === "request"}
-            disabled={disabled}
-          >
-            <span className="history-by">
-              <TurnSignal vertical stage="user" animate={false} />
-              You
-              <Link />
-              {stamp}
-            </span>
-          </button>
-          {!!before.length && <Targets {...props} indices={before} />}
-        </>
-      )}
-      {lines.map(({ part, text }, i) => {
-        const user = part === "request";
-        const who = user ? "You" : "Agent";
-        const label = user
-          ? !entry.reply && statusLabel
-            ? statusLabel
-            : source === "inspector"
-              ? "Inspector"
-              : source === "create"
-                ? "Brief"
-                : ""
-          : part === "live"
-            ? "Live"
-            : statusLabel;
-        return (
-          <div key={i}>
-            <button
-              type="button"
-              className="history-line"
-              data-history-entry={id}
-              data-history-part={part}
-              data-history-line={i}
-              aria-label={
-                "Refer to " + (user ? "your words" : "the reply") + " · " + text
-              }
-              aria-description={[label, time.format(date)]
-                .filter(Boolean)
-                .join(" · ")}
-              aria-pressed={pick?.line === i}
-              disabled={disabled}
-              title="Refer to this in a new plan"
-            >
-              <span className="history-by">
-                <TurnSignal
-                  vertical
-                  stage={user ? "user" : part === "live" ? "answered" : stage}
-                  animate={!user && !!turn.fresh}
-                />
-                {who}
-                {label && <small>{label}</small>}
-                <Link />
-                {!i && !silent && stamp}
-              </span>
-              <span className="history-words" dir="auto">
-                {text}
-              </span>
-            </button>
-            {i === first && !!before.length && (
-              <Targets {...props} indices={before} />
+      <TurnCards
+        vertical
+        stage={stage}
+        direction={
+          <>
+            {silent && (
+              <>
+                <button
+                  type="button"
+                  className="history-line"
+                  data-history-entry={id}
+                  data-history-part="request"
+                  aria-label="Refer to this selection"
+                  aria-pressed={pick?.part === "request"}
+                  disabled={disabled}
+                >
+                  <span className="history-by">
+                    <TurnSignal vertical stage="user" animate={false} />
+                    You
+                    <Link />
+                    {stamp}
+                  </span>
+                </button>
+                {!!before.length && <Targets {...props} indices={before} />}
+              </>
             )}
-          </div>
-        );
-      })}
-      {!!after.length && <Targets {...props} indices={after} />}
-      <Actions {...turn} />
+            {linesByCard(false)}
+          </>
+        }
+        action={
+          <>
+            {linesByCard(true)}
+            {!entry.reply && (
+              <div className="history-by without-words">
+                <TurnSignal vertical stage={stage} />
+                Agent <small>{statusLabel || "Reply"}</small>
+              </div>
+            )}
+            {!!after.length && <Targets {...props} indices={after} />}
+            <Actions {...turn} />
+          </>
+        }
+        decision={decision && <Decision {...turn} />}
+      />
     </li>
   );
 });
@@ -561,6 +632,9 @@ const Turn = memo(function Turn(turn: TurnProps) {
 type Props = {
   log: Log;
   pending?: Direction;
+  checking?: string;
+  keep?: () => void;
+  cancel?: () => void;
   close: () => void;
   onPick: (pick: HistoryPick) => void;
   disabled?: boolean;
@@ -573,6 +647,9 @@ type Props = {
 export function History({
   log,
   pending,
+  checking,
+  keep,
+  cancel,
   close,
   onPick,
   disabled = false,
@@ -741,6 +818,7 @@ export function History({
               <Turn
                 key={entry.id}
                 entry={entry}
+                keep={checking === entry.id ? keep : undefined}
                 fresh={entry.id === last && entry.id !== initial.current}
                 pick={reference?.entry === entry.id ? reference : undefined}
                 disabled={disabled}
@@ -760,20 +838,45 @@ export function History({
                 className="history-entry history-pending"
                 data-status="working"
               >
-                <div className="history-line" data-history-part="request">
-                  <span className="history-by">
-                    <TurnSignal vertical stage="user" /> You
-                  </span>
-                  <span className="history-words" dir="auto">
-                    {pending.request}
-                  </span>
-                </div>
-                <div className="history-line">
-                  <span className="history-by">
-                    <TurnSignal vertical stage="working" /> Agent{" "}
-                    <small>Working…</small>
-                  </span>
-                </div>
+                <TurnCards
+                  vertical
+                  stage="working"
+                  direction={
+                    <div className="history-line" data-history-part="request">
+                      <span className="history-by">
+                        <TurnSignal vertical stage="user" />{" "}
+                        {pending.work ? "The plan" : "You"}
+                      </span>
+                      <span className="history-words" dir="auto">
+                        {pending.work?.interpretation ?? pending.request}
+                      </span>
+                    </div>
+                  }
+                  action={
+                    <div className="history-line">
+                      <span className="history-by">
+                        <TurnSignal vertical stage="working" /> Agent{" "}
+                        <small>Working…</small>
+                      </span>
+                      {pending.work && <Checklist work={pending.work} />}
+                    </div>
+                  }
+                  decision={
+                    cancel && (
+                      <div className="history-controls">
+                        <small>In progress</small>
+                        <button
+                          className="history-undo"
+                          aria-label="Cancel this edit"
+                          onClick={cancel}
+                        >
+                          <X />
+                          Cancel
+                        </button>
+                      </div>
+                    )
+                  }
+                />
               </li>
             )}
           </ol>
@@ -861,7 +964,11 @@ export function HistoryReference({
   const label =
     target !== undefined && card
       ? moment + card.name
-      : payload.quote || payload.request || names || payload.reply;
+      : payload.quote ||
+        (payload.part === "reply" && payload.reply) ||
+        payload.request ||
+        names ||
+        payload.reply;
   const missing = target !== undefined && payload.targets[target]?.missing;
   return (
     <div

@@ -24,7 +24,9 @@ export function drawerRim() {
       current?.removeAttribute("data-wrapped");
       current = button;
       list =
-        button?.closest<HTMLElement>(".library-list,.history-list") ?? null;
+        button?.closest<HTMLElement>(
+          ".library-list,.history-list,.turn-cards.turn-summary",
+        ) ?? null;
       entered = now;
       if (button) {
         const { libraryKey, historyPart, historyAction } = button.dataset;

@@ -21,6 +21,7 @@ type Props = {
   phase: Phase;
   arrival?: Arrival;
   executing: boolean;
+  taskTargets?: string[];
   sidebar: boolean;
   history: boolean;
   pen: { readonly current: Point | null };
@@ -220,7 +221,8 @@ export function Strand(props: Props) {
           }
 
           dirty = false;
-          ink.begin(string.ink === "value", string.sampleSize);
+          const completed = phase === "done" && !!state.taskTargets?.length;
+          ink.begin(!completed && string.ink === "value", string.sampleSize);
           const sx = 1200 / innerWidth,
             sy = 800 / innerHeight;
           const paint = (
@@ -264,7 +266,7 @@ export function Strand(props: Props) {
           // The original selection takes it back on re-entry to the board.
           const row = state.drawer.current;
           const pointingAtRow =
-            state.sidebar &&
+            (state.sidebar || row?.matches(".turn-pick")) &&
             phase === "plan" &&
             !stroke &&
             !state.pen.current &&
@@ -304,7 +306,7 @@ export function Strand(props: Props) {
             const points = sample(mark.points, knots - 2).map((p, j) => {
               if (reduced) return p;
               const k = j / (knots - 3);
-              const wave = busy ? Math.sin(t * 0.012 - 13 * k) * 3 : 0;
+              const wave = busy ? Math.sin(t * 0.01 - 13 * k) * 1.6 : 0;
               const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
@@ -318,11 +320,15 @@ export function Strand(props: Props) {
           // Keep the same path slot for the disc, pickup, cursor and card rims.
           // A hover can guide a loose end, but can never add to a selection.
           const target = state.writtenPick ?? marks.at(-1);
-          const chosen =
-            phase !== "idle" &&
-            !inPanel &&
-            !state.pointing &&
-            (target?.kind === "group" || target?.kind === "point")
+          // Follow the actual outcome. The selection can be larger than
+          // the change, or the tool can have made an entirely new card.
+          const work = state.taskTargets?.filter((id) => boxes.has(id));
+          const chosen = work?.length
+            ? work
+            : phase !== "idle" &&
+                !inPanel &&
+                !state.pointing &&
+                (target?.kind === "group" || target?.kind === "point")
               ? target.through
               : [];
           const cursor =
@@ -599,7 +605,7 @@ export function Strand(props: Props) {
             );
             if (!reduced && busy) {
               pts.forEach((p, i) => {
-                p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
+                p.y += Math.sin(t * 0.009 + i * 0.23) * 0.95;
               });
             }
             state.strandTip.current = atRest
@@ -617,8 +623,8 @@ export function Strand(props: Props) {
             );
             let width = atRest
               ? 2.25 + lift * 0.4
-              : busy
-                ? 3.3
+              : busy || completed
+                ? 2.05
                 : route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65 *
@@ -704,7 +710,14 @@ export function Strand(props: Props) {
         paused={props.pointerPaused}
         system={props.tune.surface.systemCursor}
       >
-        <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+        <canvas
+          aria-hidden
+          ref={canvas}
+          className={"strand " + props.phase}
+          data-result={
+            (props.phase === "done" && !!props.taskTargets?.length) || undefined
+          }
+        />
       </CanvasPointer>
     </>
   );

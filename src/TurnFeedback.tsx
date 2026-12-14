@@ -64,6 +64,7 @@ export function useTurnFeedback() {
     advance,
     finish,
     clear: () => set([]),
+    dismiss: () => set((list) => (list[0]?.outcome ? list.slice(1) : list)),
     pending: turns.find((turn) => !turn.outcome),
     head,
     leaving: !!head && leaving === head.id,

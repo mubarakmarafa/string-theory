@@ -22,6 +22,7 @@ main .canvas-pointer {
         .surface .caption,
         .library[data-planning] .library-item,
         .library[data-planning] .library-item *,
+        .dock.plan .turn-pick,
         .history[data-planning] [data-history-entry],
         .history[data-planning] [data-history-entry] *
       ) {

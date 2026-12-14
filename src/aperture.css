@@ -60,9 +60,6 @@ main {
 .dock.plan {
   z-index: 8;
 }
-.dock.working {
-  border-radius: 28px;
-}
 /* Keep the tools centred on their final hit positions. Anchoring to the
    shrinking left edge would slide the mic away during a second pickup. */
 .dock.idle:not(:has(.popover, .brief-reply)) {
@@ -89,8 +86,6 @@ main {
 .home-tools,
 .drawing-tools,
 .working-tools,
-.receipt-top,
-.receipt-actions,
 .conversation,
 .cast-list,
 .ingredient-chip {
@@ -348,15 +343,19 @@ main {
   flex: none;
   padding: 0 6px;
 }
-.dock .voice-progress .voice-result {
-  height: auto;
-  min-height: 42px;
-  padding-block: 4px;
-  width: 0;
-  flex: 1;
-  justify-content: flex-start;
-  margin-left: -4px;
-  padding-inline: 4px;
+.dock .plan-tools:has(.voice-progress .turn-cards) {
+  width: min(638px, var(--shelf-room));
+  max-width: var(--shelf-room);
+  padding: 8px;
+}
+.dock .plan-tools:has(.voice-progress .turn-cards) > .tool-row {
+  max-width: 410px;
+  margin-inline: auto;
+}
+.dock .voice-progress:has(.turn-cards) {
+  padding: 0;
+  border-top: none;
+  margin: 4px 0 8px;
 }
 .dock .voice-progress > span > svg {
   width: 15px;
@@ -471,8 +470,14 @@ main {
   padding: 8px 10px 8px 18px;
   gap: 12px;
 }
-.working-tools:has(.turn-summary) {
-  width: min(352px, var(--shelf-room));
+.dock .working-tools:has(.turn-cards),
+.dock .receipt {
+  padding: 8px;
+  max-width: var(--shelf-room);
+}
+.dock .working-hint {
+  text-align: center;
+  font-size: 12px;
 }
 .working-tools > span {
   flex: 1;
@@ -485,30 +490,10 @@ main {
     transform: rotate(1turn);
   }
 }
-.receipt {
-  width: min(352px, var(--shelf-room));
-  padding: 10px 14px 12px;
-}
-.receipt-top {
-  margin: 0 -3px 2px 3px;
-}
-.receipt-top .turn-signal {
-  margin-right: 6px;
-}
-.receipt-top strong {
-  flex: 1;
-  font-weight: 540;
-}
-.dock .receipt-top button {
-  --size: 32px;
-  color: #ceced3;
-}
-.dock .receipt-top .end-call {
-  --size: 36px;
+.dock .step-tools .end-call {
   position: relative;
-  margin-right: 4px;
 }
-.dock .receipt-top .end-call svg {
+.dock .step-tools .end-call svg {
   position: absolute;
   opacity: 0;
   color: white;
@@ -519,103 +504,16 @@ main {
 .dock .end-call:is(:hover, :focus-visible) .call-orb {
   opacity: 0.3;
 }
-.receipt-text {
-  overflow: auto;
-  overscroll-behavior: contain;
-  max-height: min(26dvh, 206px);
-  padding: 0 4px;
-  margin-bottom: 13px;
-  scrollbar-width: thin;
-  user-select: text;
-  overflow-wrap: anywhere;
-}
-.dock .receipt-text:focus-visible {
-  outline: 2px solid var(--inverse-ink);
-  outline-offset: 1px;
-  border-radius: 5px;
-}
-.receipt-text p {
-  margin: 0;
-  line-height: 1.43;
-}
-.request-line,
-.repair {
-  color: #bdbdc4;
-  white-space: pre-wrap;
-}
-.request-line {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.receipt[data-typed] .request-line {
-  -webkit-line-clamp: 1;
-}
-.receipt-text .agent-line {
-  margin-top: 7px;
-  font-size: 14px;
-  font-weight: 470;
-}
-.receipt-text .repair {
-  margin-top: 7px;
-  font-size: 12px;
-}
-.receipt-text ul {
-  font-size: 12px;
-  line-height: 17px;
-  padding: 9px 0 0;
-  margin: 9px 0 0;
-  border-top: 1px solid #ffffff22;
-  color: #dddde0;
-}
-.receipt-text li {
-  display: flex;
-  gap: 7px;
-  align-items: flex-start;
-}
-.receipt-text li + li {
-  margin-top: 3px;
-}
-.dock .more-actions {
-  padding: 0 5px;
-  font-size: 12px;
-  --size: 28px;
-}
-.receipt-actions {
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.receipt-actions button {
-  background: #ffffff0c;
-  --size: 34px;
-  padding: 0 10px;
-}
-.receipt-actions .send {
-  margin-left: auto;
-}
-.receipt-actions .send kbd {
+.dock .decision-card .send kbd {
   font-size: 11px;
   min-width: 16px;
   height: 16px;
   color: inherit;
   border-color: #0002;
 }
-.dock button.next-plan {
-  display: flex;
-  width: 100%;
-  --size: 28px;
-  margin-top: 7px;
+.dock .turn-card .repair {
   color: var(--shelf-muted);
   font-size: 12px;
-}
-.next-plan kbd {
-  color: inherit;
-  min-width: 16px;
-  height: 16px;
-  background: #ffffff0a;
-  border-color: #ffffff28;
-  font-size: 10px;
 }
 main .access {
   left: var(--shelf-x);
@@ -624,18 +522,6 @@ main .access {
   right: auto;
   bottom: calc(var(--canvas-inset) + 134px);
   border-radius: 16px;
-}
-@media (max-height: 780px) {
-  .receipt[data-typed] {
-    padding-block: 7px 9px;
-  }
-  .receipt[data-typed] .receipt-text {
-    margin-bottom: 9px;
-  }
-  .receipt[data-typed] .receipt-text ul {
-    margin-top: 6px;
-    padding-top: 6px;
-  }
 }
 @media (max-width: 1160px) {
   .dock .home-tools .inspect kbd {

@@ -443,7 +443,9 @@ export function useCanvas({
       bounds(result.targets),
       pane.getBoundingClientRect(),
       summary.getBoundingClientRect(),
-      main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
+      main
+        .querySelector(".handwriting-pad:not([data-closing])")
+        ?.getBoundingClientRect(),
     );
     if (goal === view) return;
     steer(false);
@@ -470,7 +472,7 @@ export function useCanvas({
   // is on top, the hand should steer exactly the same camera.
   useLayoutEffect(() => {
     const pane = surface.current!;
-    const input = paper.current ?? pane;
+    const input = enabled ? pane : (paper.current ?? pane);
     const anchor = (p: { clientX: number; clientY: number }) => {
       const { left, top } = pane.getBoundingClientRect();
       return { x: p.clientX - left - center.x, y: p.clientY - top - center.y };

@@ -701,6 +701,13 @@ export function historyPayload(
     status,
     part: pick.part,
     ...(line && { quote: text(line.text) }),
+    ...(!line &&
+      pick.part === "request" &&
+      entry.work && { quote: text(entry.work.interpretation) }),
+    ...(!line &&
+      !action &&
+      pick.part === "reply" &&
+      reply && { quote: text(reply) }),
     ...(action && { quote: action }),
     ...(pointed !== undefined && { pointed }),
     ...(typed && { typed }),

@@ -1,7 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TurnSummary, useTurnFeedback } from "./TurnFeedback";
-import { addedWork, stageFor, type Outcome } from "./turnProgress";
+import { DirectionCards } from "./TurnCards";
+import {
+  addedWork,
+  stageFor,
+  type Outcome,
+  type Direction as Feedback,
+} from "./turnProgress";
 import {
   ArrowUp,
   Crop,
@@ -355,14 +361,10 @@ function Studio({
   const currentDirection = directions[0];
   const progress = useTurnFeedback();
   const [finishing, setFinishing] = useState(false);
-  const [receipt, setReceipt] = useState<{
-    id: number;
-    entry?: string;
-    request: string;
-    actions: string[];
-    work?: Work;
-    stage: ReturnType<typeof stageFor>;
-  }>();
+  const [receipt, setReceipt] = useState<Feedback>();
+  // If a new instruction starts directly from a result, those two cards
+  // stay addressable until the next send, even with both drawers shut.
+  const [echo, setEcho] = useState<Feedback>();
   const [released, setReleased] = useState(false);
   const voiceSelection = useRef<number | undefined>(undefined);
   const playhead = useRef<Playhead | undefined>(undefined);
@@ -384,7 +386,7 @@ function Studio({
   const opening = typeof inspection === "string" ? undefined : inspection;
   const inline =
     opening &&
-    phase === "idle" &&
+    (phase === "idle" || phase === "working" || phase === "done") &&
     rects[inspecting] &&
     Boolean(opening.side) === !!sectionOf(board, inspecting)
       ? opening
@@ -435,9 +437,12 @@ function Studio({
     let last: Point | null = null,
       frame = 0;
     const locate = (el: Element | null) => {
-      boundary.current =
-        el?.closest(".dock,.dialkit-panel,.handwriting-pad,.zoom,.popover") ??
-        (el?.closest(".surface,.paper,.library,.history") ? null : true);
+      boundary.current = el?.closest(".turn-pick")
+        ? null
+        : (el?.closest(
+            ".dock,.dialkit-panel,.handwriting-pad,.zoom,.popover",
+          ) ??
+          (el?.closest(".surface,.paper,.library,.history") ? null : true));
       cursor.current =
         el?.closest(".surface,.paper") && !el.closest(".popover") ? last : null;
     };
@@ -513,6 +518,10 @@ function Studio({
     review = phase === "review",
     done = phase === "done",
     idle = phase === "idle";
+  const interactive = idle || working || done;
+  const handBusy = useRef(false);
+  const steered = useRef(false);
+  const stayHere = useRef<string | undefined>(undefined);
   // Run the same renderer without giving it the board's input layer.
   const demo = idle && tune.stringDemo;
   const tracking = planning || demo;
@@ -523,15 +532,20 @@ function Studio({
   }, [demo]);
   // Only one board layer can receive focus. Hand the keyboard back to
   // the board when the plan ends, without re-selecting a dismissed card.
-  const wasIdle = useRef(idle);
+  const wasInteractive = useRef(interactive);
   useLayoutEffect(() => {
-    if (wasIdle.current === idle) return;
-    wasIdle.current = idle;
-    if (idle && document.activeElement !== document.body) return;
+    if (wasInteractive.current === interactive) return;
+    wasInteractive.current = interactive;
+    if (
+      interactive &&
+      document.activeElement !== document.body &&
+      !document.activeElement?.closest(".paper")
+    )
+      return;
     document
-      .querySelector<HTMLElement>(idle ? ".surface" : ".paper")
+      .querySelector<HTMLElement>(interactive ? ".surface" : ".paper")
       ?.focus({ preventScroll: true });
-  }, [idle]);
+  }, [interactive]);
   function notice(message: string) {
     setError(message);
     clearTimeout(noticeTimer.current);
@@ -550,7 +564,7 @@ function Studio({
   const presented = progress.head
     ? progress.head.outcome?.entry
     : done || review
-      ? receipt?.entry
+      ? receipt?.outcome?.entry
       : undefined;
   const marking = () => !!live.current || !!retarget.current;
   useLayoutEffect(() => {
@@ -576,16 +590,19 @@ function Studio({
     : done && !catchingUp && edit?.transaction
       ? { key: edit.transaction, ids: edit.created ? [edit.created] : changed }
       : undefined;
-  const result = subject && {
-    key: subject.key,
-    targets: subject.ids.flatMap((id) => {
-      const member =
-        sectionOf(board, id) ||
-        (!addition && edit && sectionOf(edit.before, id));
-      const target = source && member ? source.id : id;
-      return rects[target] ? [rects[target]] : [];
-    }),
-  };
+  const result =
+    subject && subject.key !== stayHere.current
+      ? {
+          key: subject.key,
+          targets: subject.ids.flatMap((id) => {
+            const member =
+              sectionOf(board, id) ||
+              (!addition && edit && sectionOf(edit.before, id));
+            const target = source && member ? source.id : id;
+            return rects[target] ? [rects[target]] : [];
+          }),
+        }
+      : undefined;
   const canvas = useCanvas({
     layout: shown,
     result,
@@ -609,7 +626,7 @@ function Studio({
             : [...new Set([...(inline.placed ?? []), ...ids])],
         });
     },
-    enabled: idle,
+    enabled: interactive,
     select,
     onSpaceTap: () => {
       if (selected) return;
@@ -619,6 +636,7 @@ function Studio({
       else if (inline && !inline.closing) editor.current?.finish(true);
     },
   });
+  handBusy.current = canvas.busy;
   const { zoom } = canvas.camera;
   const hasSelection = canvas.picked.length > 0;
   const one = canvas.picked.length === 1 ? canvas.picked[0] : undefined;
@@ -816,7 +834,8 @@ function Studio({
     return !inline || inline.closing || editor.current?.finish(true);
   }
   function focusFilm(id: string) {
-    if (source?.id === id || !idle || !workspace.opened.includes(id)) return;
+    if (source?.id === id || !interactive || !workspace.opened.includes(id))
+      return;
     if (!finishEditing()) return;
     if (player.playing === "board") player.stop();
     if (workspace.focus(id)) {
@@ -950,13 +969,13 @@ function Studio({
   const importing = useRef(false);
   const activeImport = useRef<{ page: Page; idle: boolean } | null>(null);
   useLayoutEffect(() => {
-    activeImport.current = { page, idle };
+    activeImport.current = { page, idle: interactive };
     return () => {
       activeImport.current = null;
     };
-  }, [page, idle]);
+  }, [page, interactive]);
   async function addImages(files: File[], at?: Point) {
-    if (!idle || !files.length || importing.current) return;
+    if (!interactive || !files.length || importing.current) return;
     if (files.length + board.shots.length > 32) {
       notice("This board can hold up to 32 pictures. Try adding fewer images.");
       return;
@@ -1079,7 +1098,7 @@ function Studio({
     setCreator(undefined);
   }
   function addItem(key: string, at?: Point) {
-    if (!idle) return;
+    if (!interactive) return;
     const item = entries.find((e) => e.key === key);
     if (!item) return;
     const kind = accepts(item.kind);
@@ -1132,7 +1151,7 @@ function Studio({
     );
   }
   function activate(id: string) {
-    if (idle && !canvas.busy && id) openCard(id);
+    if (interactive && !canvas.busy && id) openCard(id);
   }
   function openCard(id: string) {
     if (!finishEditing()) return;
@@ -1533,6 +1552,7 @@ function Studio({
     continueVoice(false);
     setFinishing(false);
     setReceipt(undefined);
+    setEcho(undefined);
     if (!committed) progress.clear();
     wantsMic.current = false;
     player.stopReply();
@@ -1566,6 +1586,7 @@ function Studio({
     if (!finishEditing()) return;
     canvas.settleTargets();
     reset();
+    if (carry && (done || review)) setEcho(receipt);
     setError("");
     saved.current = null;
     setCall(talking);
@@ -1696,14 +1717,14 @@ function Studio({
     saved.current = null;
   }
   function pickHistory(pick: HistoryPick) {
-    if (!idle && !planning && !done) return;
+    if (!idle && !planning && !done && !review) return;
     if (!planning) start(cursor.current ?? undefined, true, true, call);
     log.attach(pick);
   }
   function takeReference(p: Point) {
     if (!planning) return false;
     const el = document.elementFromPoint(p.x, p.y);
-    const excerpt = historyOpen ? historyPick(el) : undefined;
+    const excerpt = historyPick(el);
     const key = library ? libraryPick(el) : undefined;
     if (!excerpt && !key) return false;
     drawer.current = referenceButton(el);
@@ -1903,6 +1924,7 @@ function Studio({
       const draft = snapshot();
       const take = mic.seal(true);
       if (take) {
+        setEcho(undefined);
         queue((old) => [...old, { ...draft, take, caption: mic.partial }]);
         continueVoice(true);
         // Keep the live pointer and its tool. A still hand will get a new
@@ -1938,6 +1960,7 @@ function Studio({
     if (access !== "open") return select("access");
     if ((draft.history || draft.library) && !draft.text && !draft.said.length)
       return notice("Type or say what you’d like to do with this reference.");
+    setEcho(undefined);
     queue((old) => [...old, draft]);
     setPhase("working");
     setFocus("");
@@ -2035,6 +2058,7 @@ function Studio({
             "Mark",
         )
         .join(" · ");
+    steered.current = false;
     const direction = progress.begin(
       requestLabel,
       submitted.flatMap((m) => m.through),
@@ -2071,6 +2095,11 @@ function Studio({
       });
       if (signal.aborted) return;
       if (result.work) task(result.work);
+      // Don't move a card out from under a pointer. Wait only for the
+      // current drag to end, then reconcile with the position just saved.
+      while (handBusy.current && !signal.aborted)
+        await new Promise(requestAnimationFrame);
+      if (signal.aborted) return;
       const livePages = workspace.latest();
       if (result.undo && livePages !== pages)
         throw Error(
@@ -2129,14 +2158,13 @@ function Studio({
         };
         entry = log.record(captured, { defer: true });
         const actions = historyActions(captured);
-        progress.finish(direction, { ...outcome, entry, reply, actions });
+        const completed = { ...outcome, entry, reply, actions };
+        progress.finish(direction, completed);
         setReceipt({
           id: direction,
-          entry,
           request: requestLabel,
-          actions,
           work: result.work,
-          stage: stageFor(outcome),
+          outcome: completed,
         });
         if (!more) setLibraryKey(undefined);
         if (written) {
@@ -2161,7 +2189,13 @@ function Studio({
         if (!workspace.publish(ready))
           throw Error("I couldn’t save that edit. Try again.");
         result.board = ready.home.board;
-        showBoard(result.board);
+        if (steered.current)
+          stayHere.current = workspace.lastTransaction.current;
+        if (
+          !steered.current ||
+          !sameFootage(board, result.board, player.preview)
+        )
+          showBoard(result.board);
         if (result.assembly) {
           turn.assembly = result.assembly;
           const { destination, layers } = result.assembly;
@@ -2346,7 +2380,7 @@ function Studio({
         !e.altKey &&
         !e.shiftKey &&
         k === "i" &&
-        idle
+        interactive
       ) {
         e.preventDefault();
         const id = cardTarget();
@@ -2358,7 +2392,7 @@ function Studio({
         !e.altKey &&
         !e.shiftKey &&
         k === "a" &&
-        idle &&
+        interactive &&
         !selected &&
         !target.closest(".library,.history")
       ) {
@@ -2409,7 +2443,7 @@ function Studio({
         target.closest("button:not([data-id]),a,[role=button]:not([data-id])")
       )
         return;
-      if (k === "enter" && idle && !selected) {
+      if (k === "enter" && interactive && !selected) {
         const id = e.shiftKey ? target.dataset.id : cardTarget();
         if (!id && !target.dataset.id) return;
         e.preventDefault();
@@ -2421,7 +2455,11 @@ function Studio({
         e.preventDefault();
         void send(!stringKey.held());
       } else if (k === "backspace" && planning) undoMark();
-      else if (idle && hasSelection && (k === "backspace" || k === "delete")) {
+      else if (
+        interactive &&
+        hasSelection &&
+        (k === "backspace" || k === "delete")
+      ) {
         e.preventDefault();
         save(removeCards(page, canvas.picked));
         canvas.clearSelection();
@@ -2744,7 +2782,7 @@ function Studio({
             entries={entries}
             player={player}
             resolve={resolve}
-            idle={idle}
+            idle={interactive}
             current={board.title!}
             currentId={current}
             planning={planning}
@@ -2758,11 +2796,20 @@ function Studio({
           className="surface"
           tabIndex={-1}
           aria-label={board.title || "Workspace"}
-          inert={!idle}
+          inert={!interactive}
           {...canvas.surfaceProps}
+          onPointerDownCapture={(event) => {
+            if (working || progress.pending) steered.current = true;
+            if (done) reset();
+            canvas.surfaceProps.onPointerDownCapture(event);
+          }}
+          onWheelCapture={() => {
+            if (working || progress.pending) steered.current = true;
+            if (done) reset();
+          }}
           onDragOver={(e) => {
             if (
-              !idle ||
+              !interactive ||
               (!e.dataTransfer.types.includes("Files") &&
                 !e.dataTransfer.types.includes("application/x-studio-item"))
             )
@@ -2899,6 +2946,9 @@ function Studio({
           <History
             log={log}
             pending={progress.pending}
+            cancel={working && !drain ? reset : undefined}
+            checking={done ? receipt?.outcome?.entry : undefined}
+            keep={accept}
             close={() => showHistory(false)}
             planning={planning}
             recording={recording}
@@ -2925,7 +2975,11 @@ function Studio({
       )}
       <Handwriting
         ref={writing}
-        visible={planning || working || done || review}
+        visible={
+          planning ||
+          (working && !progress.pending?.work) ||
+          ((done || review) && !receipt?.work)
+        }
         pen={pen}
         strandTip={strandTip}
         active={planning && !selected}
@@ -2935,12 +2989,19 @@ function Studio({
       <Strand
         arrival={log.arrival}
         executing={!!progress.pending}
+        taskTargets={
+          done && saved.current?.transaction
+            ? changed
+            : working
+              ? progress.pending?.targets
+              : undefined
+        }
         boundary={boundary}
         pen={pen}
         drawer={drawer}
         writtenPick={held}
         pointing={demo || (planning && !anchored)}
-        pointerPaused={canvas.busy || inModal || (!planning && !idle)}
+        pointerPaused={canvas.busy || inModal || review}
         sidebar={library || historyOpen}
         history={historyOpen}
         phase={demo ? "plan" : phase}
@@ -3051,6 +3112,8 @@ function Studio({
         <CircleHelp />
       </button>
       <ToolShelf
+        onPick={pickHistory}
+        reference={log.reference}
         avoid={review && match?.kind === "link" ? match.to : undefined}
         phase={phase}
         state={dockState()}
@@ -3354,11 +3417,17 @@ function Studio({
               </div>
             )}
             {!historyOpen && <HistoryReference log={log} />}
-            {((recording && !drafting && !finishing) || progress.head) && (
+            {((recording && !drafting && !finishing) ||
+              progress.head ||
+              echo) && (
               <VoiceProgress
                 pending={directions.length}
                 caption={currentDirection?.caption}
-                item={progress.head}
+                item={progress.head ?? echo}
+                dismiss={() => {
+                  setEcho(undefined);
+                  progress.dismiss();
+                }}
                 leaving={progress.leaving}
                 listening={recording && !drafting && !finishing}
                 finish={() => void send()}
@@ -3455,32 +3524,45 @@ function Studio({
         ) : working || catchingUp ? (
           <div className="working-tools" role="status">
             {progress.head ? (
-              <TurnSummary
+              <DirectionCards
                 key={progress.head.id}
                 item={progress.head}
                 leaving={progress.leaving}
                 queued={directions.length - 1}
+                onLog={() => showHistory(true)}
+                controls={
+                  catchingUp ? (
+                    <button className="latest-reply" onClick={progress.clear}>
+                      Latest reply
+                    </button>
+                  ) : !drain ? (
+                    <button
+                      onClick={reset}
+                      title="Cancel (Esc)"
+                      aria-label="Cancel"
+                    >
+                      <X />
+                      Cancel
+                    </button>
+                  ) : (
+                    <span className="working-hint">Finishing…</span>
+                  )
+                }
               />
             ) : (
               <>
                 <Spinner className="spinner" />
                 <span>{label}</span>
+                {!drain && (
+                  <button
+                    onClick={reset}
+                    title="Cancel (Esc)"
+                    aria-label="Cancel"
+                  >
+                    <X />
+                  </button>
+                )}
               </>
-            )}
-            {catchingUp ? (
-              <button className="latest-reply" onClick={progress.clear}>
-                Latest reply
-              </button>
-            ) : (
-              !drain && (
-                <button
-                  onClick={reset}
-                  title="Cancel (Esc)"
-                  aria-label="Cancel"
-                >
-                  <X />
-                </button>
-              )
             )}
           </div>
         ) : (
@@ -3488,7 +3570,7 @@ function Studio({
             phase={review ? "review" : "done"}
             summary={receipt}
             added={addedWork(
-              log.entries.findLast((e) => e.id === receipt?.entry),
+              log.entries.findLast((e) => e.id === receipt?.outcome?.entry),
             )}
             reply={label}
             typed={writtenReply}
@@ -3505,10 +3587,7 @@ function Studio({
             revert={revertResult}
             redraw={() => pullBack(false)}
             again={() => start(undefined, true, true, call)}
-            openLog={() => {
-              reset();
-              showHistory(true);
-            }}
+            openLog={() => showHistory(true)}
           >
             {call && (
               <button

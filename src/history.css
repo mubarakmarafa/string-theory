@@ -51,25 +51,71 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   scroll-padding-block: 16px;
   padding: 2px 2px 12px var(--side);
 }
-.history-list ol {
+.history-list > ol {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 .history-entry {
   position: relative;
-  padding-left: 9px;
+  transition: opacity 160ms ease-out;
+}
+.history-entry:not(:last-child):not(
+    :hover,
+    :focus-within,
+    :has([aria-pressed="true"])
+  ) {
+  opacity: 0.74;
 }
 .history-entry + .history-entry {
   margin-top: 18px;
 }
-.history-entry::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 15px;
-  bottom: 8px;
-  border-left: 1px solid #ffffff23;
+.history-entry .turn-stack {
+  gap: 4px;
+}
+.history-entry .turn-card {
+  padding: 5px;
+  border-radius: 13px;
+}
+.history-entry .direction-card {
+  border-bottom-left-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+.history-entry .action-card {
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+.history-entry .action-card:has(+ .decision-card) {
+  border-bottom-left-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+.history-entry .decision-card {
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+.history-entry .turn-checklist {
+  margin-top: 8px;
+}
+.history-entry .history-by.without-words {
+  padding: 6px 8px;
+}
+.history-entry .history-controls .history-keep {
+  display: flex;
+  width: auto;
+  gap: 5px;
+  color: var(--turn-saved);
+  font-weight: 520;
+  font-size: 12px;
+}
+.history-entry .history-controls svg {
+  width: 14px;
+  height: 14px;
+}
+.history-entry .direction-card .history-by:has([data-step="user"]) {
+  color: var(--turn-you);
+}
+.history-entry[data-status="applied"] .action-card .history-by {
+  color: var(--turn-saved);
 }
 .history-scope {
   margin: 0 8px 8px;
@@ -80,9 +126,6 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.history-entry:has(.history-scope)::before {
-  top: 41px;
 }
 .history button:not(:disabled):hover {
   color: white;
@@ -122,12 +165,6 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
 }
 .history-pending .history-by small {
   color: var(--turn-work);
-}
-.history-entry[data-status="working"]::before {
-  border: 0;
-  width: 1px;
-  background: linear-gradient(var(--turn-you), var(--turn-work));
-  opacity: 0.5;
 }
 .history-by small,
 .history-by time,
@@ -229,7 +266,6 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 .history-controls .history-undo {
   width: auto;

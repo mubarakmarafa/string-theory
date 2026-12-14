@@ -22,10 +22,35 @@ main:has(.inspector[open]) .shimmer-frame {
 .strand-ink:has(.strand.idle, .strand.plan) {
   z-index: 7;
 }
+/* While referencing the current direction, the card edge itself is the target. */
+.strand-ink:has(
+  .strand.plan:is([data-hover^="drawer-"], [data-orbit^="drawer-"])
+) {
+  z-index: 9;
+}
 /* Pickup can move the arrow into this group a frame before the resting
    mic redraws. Only an idle coil may turn off the arrow's contrast. */
 .strand-ink:has(.strand.idle[data-white]) {
   mix-blend-mode: normal;
+}
+
+/* Keep the same Rive path after a commit. A green line tells the editor
+   where a change landed. Only the editor can decide whether to keep it. */
+.strand-ink:has(.strand[data-result]) {
+  mix-blend-mode: normal;
+}
+.strand[data-result] {
+  filter: brightness(0) saturate(100%) invert(54%) sepia(47%) saturate(638%)
+    hue-rotate(104deg) brightness(93%);
+  opacity: 0.92;
+}
+.strand.working {
+  opacity: 0.47;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strand:is(.working, .done) {
+    transition: opacity 240ms ease-out;
+  }
 }
 
 /* While pointing or returning, give the trailing end the whole open
