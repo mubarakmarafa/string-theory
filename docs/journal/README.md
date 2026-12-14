@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#three-directions-one-breath)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#keep-the-arrow)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow)
 
 ### On top of this
 
@@ -1003,5 +1003,24 @@ The part I care about is when each decision takes effect. **Enter** keeps the wo
 *How I recorded this.* I used the running board, a scripted pointer and synthetic speech fed through a browser microphone. The captions, editing calls and changes in the spoken run are live. I’ve left the provisional captions in. The clip of the window uses the manual controls. For the [slow-response check](../../tests/continuous-dictation.mjs) I held the first answer until I’d finished speaking all three directions.
 
 [Repeat the layer and listening checks](../testing.md#three-directions-on-one-mic) · [Try the earlier single direction](#put-them-in-here)
+
+### Keep the arrow
+
+> let's get rid of the circle, and instead keep the pointer when the string is following...
+
+I spent a while trying to get the distance between the dot and the string right. Then I watched them move together. Once I saw a little creature swimming across the board, I couldn't unsee it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/keep-the-arrow.png">
+  <img src="media/keep-the-arrow.gif" width="564" alt="The same sweep twice. Above, a round dot leads the line. Below, the arrow keeps its shape as the strand catches up and circles it.">
+</picture>
+
+[Watch the arrow alone · 6.5 seconds](media/keep-the-arrow.mp4)
+
+My first pass kept the orbit centred on the tip. On a tight turn the loose end caught up and touched the back of the arrow. I moved the centre of the orbit eight pixels down and right, into the body of the arrow. The tip still decides where I point.
+
+<img src="media/pen-tip.png" width="524" alt="An enlarged test stroke on orange. On the left a gap separates the stroke and the arrow. On the right they meet at the tip.">
+
+The dot had been hiding something. I drew a long underline and found eight pixels of air between the pen and the line. Rounding the bends in the string had also shortened both ends. I pinned the first and last points of the stroke. Now I can put the arrow exactly where I want the underline to finish.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
