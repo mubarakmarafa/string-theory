@@ -280,7 +280,8 @@ export async function runPlan(input, calls, perform) {
     layout: { ...(input.world ?? input.layout) },
   };
   current.world = current.layout;
-  const steps = [];
+  const steps = [],
+    arrangements = [];
   const changed = new Set(base.changed),
     reports = base.report && !base.unchanged && !tentative ? [base.report] : [];
   const settings = new Map(),
@@ -313,7 +314,10 @@ export async function runPlan(input, calls, perform) {
     const result = await apply.get(name)(current, args, created);
     if (result.review)
       return { ...review(result.report), repair: result.repair };
-    if (result.steps) steps.push(...result.steps);
+    if (result.steps) {
+      steps.push(...result.steps);
+      arrangements.push(result.interpretation);
+    }
     for (const key of result.fields ?? []) {
       const field = args.target + "." + key;
       if (sliders.has(field))
@@ -361,11 +365,7 @@ export async function runPlan(input, calls, perform) {
     ...(steps.length && {
       steps,
       interpretation:
-        steps.length === 1
-          ? steps[0].label
-          : "Organize " +
-            steps.reduce((n, s) => n + s.targets.length, 0) +
-            " cards by type",
+        steps.length === 1 ? steps[0].label : arrangements.join(". "),
     }),
     created,
     report: issue || reports.join(" "),

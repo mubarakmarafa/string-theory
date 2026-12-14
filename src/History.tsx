@@ -371,6 +371,7 @@ const statuses = {
 type TurnProps = {
   entry: HistoryEntry;
   fresh?: boolean;
+  settling?: Direction["work"];
   pick?: HistoryPick;
   disabled: boolean;
   scope?: string;
@@ -612,15 +613,27 @@ const Turn = memo(function Turn(turn: TurnProps) {
         }
         action={
           <>
-            {linesByCard(true)}
-            {!entry.reply && (
-              <div className="history-by without-words">
-                <TurnSignal vertical stage={stage} />
-                Agent <small>{statusLabel || "Reply"}</small>
+            {turn.settling ? (
+              <div className="history-line">
+                <span className="history-by">
+                  <TurnSignal vertical stage="working" />
+                  Agent <small>Arranging…</small>
+                </span>
+                <Checklist work={turn.settling} />
               </div>
+            ) : (
+              <>
+                {linesByCard(true)}
+                {!entry.reply && (
+                  <div className="history-by without-words">
+                    <TurnSignal vertical stage={stage} />
+                    Agent <small>{statusLabel || "Reply"}</small>
+                  </div>
+                )}
+                {!!after.length && <Targets {...props} indices={after} />}
+                <Actions {...turn} />
+              </>
             )}
-            {!!after.length && <Targets {...props} indices={after} />}
-            <Actions {...turn} />
           </>
         }
         decision={decision && <Decision {...turn} />}
@@ -633,6 +646,7 @@ type Props = {
   log: Log;
   pending?: Direction;
   checking?: string;
+  settling?: Direction["work"];
   keep?: () => void;
   cancel?: () => void;
   close: () => void;
@@ -648,6 +662,7 @@ export function History({
   log,
   pending,
   checking,
+  settling,
   keep,
   cancel,
   close,
@@ -818,6 +833,7 @@ export function History({
               <Turn
                 key={entry.id}
                 entry={entry}
+                settling={checking === entry.id ? settling : undefined}
                 keep={checking === entry.id ? keep : undefined}
                 fresh={entry.id === last && entry.id !== initial.current}
                 pick={reference?.entry === entry.id ? reference : undefined}

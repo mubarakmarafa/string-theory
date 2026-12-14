@@ -100,6 +100,10 @@ test("one strict call organizes a mixed selection including folded, open and lin
         ids.slice().sort(),
       );
       assert.equal(result.steps.length, 5);
+      assert.match(
+        result.interpretation,
+        /voices, footage and notes in rows.*compositions on the right/i,
+      );
       assert.deepEqual(
         result.steps.flatMap((s) => Object.keys(s.offsets)),
         result.changed,

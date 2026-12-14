@@ -305,6 +305,7 @@ export function CallSettings({
 export function Receipt({
   phase,
   summary,
+  settling,
   added,
   reply,
   typed,
@@ -322,6 +323,7 @@ export function Receipt({
 }: {
   phase: "review" | "done";
   summary?: Direction;
+  settling?: Direction["work"];
   added: boolean;
   reply: string;
   typed: boolean;
@@ -365,8 +367,8 @@ export function Receipt({
       aria-live="polite"
     >
       <DirectionCards
-        item={item}
-        title={title}
+        item={settling ? { ...item, outcome: undefined, work: settling } : item}
+        title={settling ? "Arranging" : title}
         onLog={openLog}
         repair={repair}
         edit={

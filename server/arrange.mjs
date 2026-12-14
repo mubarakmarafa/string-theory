@@ -205,6 +205,33 @@ function place(cells, loose, fixed, groups) {
   return best;
 }
 
+// Say which groups went where. A total alone makes a wrong grouping
+// look just as plausible as the requested arrangement.
+function describeArrangement(groups) {
+  const list = new Intl.ListFormat("en-GB");
+  const nouns = {
+    voice: "voices",
+    clips: "footage",
+    audio: "audio",
+    other: "extras",
+  };
+  const parts = new Map();
+  for (const { kind, side, layout } of groups) {
+    const key = side === "main" ? layout : side;
+    const labels = parts.get(key) ?? new Set();
+    labels.add(nouns[kind] ?? names[kind] + "s");
+    parts.set(key, labels);
+  }
+  return [...parts]
+    .map(([key, set]) => {
+      const labels = list.format([...set]);
+      if (key === "left" || key === "right")
+        return "Group " + labels + " on the " + key;
+      return "Arrange " + labels + " in " + key + "s";
+    })
+    .join(". ");
+}
+
 function describe({ kind, side, layout, cells }, offsets) {
   const count = cells.length;
   const subject = count + " " + names[kind] + (count === 1 ? "" : "s");
@@ -331,5 +358,11 @@ export function arrangeCards(
     : steps.length === 1
       ? steps[0].summary
       : "Organized " + cells.length + " cards in " + steps.length + " groups.";
-  return { offsets: next, changed, report, steps };
+  return {
+    offsets: next,
+    changed,
+    report,
+    steps,
+    interpretation: describeArrangement(groups),
+  };
 }

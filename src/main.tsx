@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TurnSummary, useTurnFeedback } from "./TurnFeedback";
+import { useArrangement } from "./useArrangement";
 import { DirectionCards } from "./TurnCards";
 import {
   addedWork,
@@ -559,6 +560,10 @@ function Studio({
   const edit = saved.current;
   const catchingUp =
     done && progress.head && receipt && progress.head.id < receipt.id;
+  const settling = useArrangement(
+    done && !catchingUp ? receipt : undefined,
+    () => measureTargets(pointer.current),
+  );
   // Commit the edit immediately. Show its check, camera move and ripple
   // together when its turn reaches the front of the toolbar.
   const presented = progress.head
@@ -2948,6 +2953,7 @@ function Studio({
             pending={progress.pending}
             cancel={working && !drain ? reset : undefined}
             checking={done ? receipt?.outcome?.entry : undefined}
+            settling={settling?.work}
             keep={accept}
             close={() => showHistory(false)}
             planning={planning}
@@ -2988,10 +2994,10 @@ function Studio({
       />
       <Strand
         arrival={log.arrival}
-        executing={!!progress.pending}
+        executing={!!progress.pending || !!settling}
         taskTargets={
           done && saved.current?.transaction
-            ? changed
+            ? (settling?.targets ?? changed)
             : working
               ? progress.pending?.targets
               : undefined
@@ -3004,7 +3010,7 @@ function Studio({
         pointerPaused={canvas.busy || inModal || review}
         sidebar={library || historyOpen}
         history={historyOpen}
-        phase={demo ? "plan" : phase}
+        phase={demo ? "plan" : settling ? "working" : phase}
         tune={tune}
         cursor={cursor}
         shift={shift}
@@ -3569,6 +3575,7 @@ function Studio({
           <Receipt
             phase={review ? "review" : "done"}
             summary={receipt}
+            settling={settling?.work}
             added={addedWork(
               log.entries.findLast((e) => e.id === receipt?.outcome?.entry),
             )}
