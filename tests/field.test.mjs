@@ -2,6 +2,7 @@ import { connection, gather, pulse } from "../src/fieldLinks.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { grid, nudge, crest } from "../src/fieldGrid.ts";
+import { arrivalDuration } from "../src/turnProgress.ts";
 
 test("panning preserves the world position of alternating rows and columns", () => {
   for (const zoom of [0.125, 0.31, 0.75, 1, 1.3, 1.5, 2, 4]) {
@@ -133,6 +134,16 @@ test("the light moves out from the saved edge once and stops within 96 screen pi
   assert.equal(crest(10, 0), 0);
   assert.ok(crest(23, 0.16) > crest(60, 0.16));
   assert.ok(crest(60, 0.5) > crest(23, 0.5));
+  // At least one row stays legible as the 380 ms glide finishes, even
+  // with the widest 24 px pitch and an edge between two rows.
+  for (let offset = 0; offset < 24; offset++) {
+    for (const ms of [380, 720, 1000]) {
+      const rows = [0, 24, 48, 72].map((d) =>
+        crest(d + offset, ms / arrivalDuration),
+      );
+      assert.ok(Math.max(...rows) > 0.45);
+    }
+  }
   for (let t = 0; t <= 1; t += 0.02) {
     assert.equal(crest(98, t), 0);
     assert.ok(crest(40, t) >= 0 && crest(40, t) <= 1);

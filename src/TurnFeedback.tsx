@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Undo, X } from "./icons";
 import {
+  confirmationTime,
   shortRequest,
   stageFor,
   updateLine,
@@ -20,13 +21,12 @@ export function useTurnFeedback() {
   const visible = useRef<{ id: number; at: number } | null>(null);
   useEffect(() => {
     if (!head?.outcome) return;
-    const stage = stageFor(head.outcome);
-    if (!next && (stage === "failed" || stage === "clarifying")) return;
+    const hold = confirmationTime(stageFor(head.outcome), next);
+    if (hold === undefined) return;
     const now = performance.now();
     if (visible.current?.id !== head.id)
       visible.current = { id: head.id, at: now };
     const elapsed = now - visible.current.at;
-    const hold = next ? 1300 : stage === "applied" ? 3400 : 5200;
     let end: number;
     const timer = window.setTimeout(
       () => {

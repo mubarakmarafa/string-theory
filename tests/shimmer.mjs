@@ -21,6 +21,7 @@ try {
   await page.goto(new URL("/light-test", solaURL).href);
   const result = await page.evaluate(async () => {
     const { createShimmer } = await import("/src/shimmer.ts");
+    const { arrivalDuration } = await import("/src/turnProgress.ts");
     const { knots } = await import("/src/budget.mjs");
     const canvas = document.querySelector("canvas");
     const path = Array.from({ length: knots }, (_, i) => ({
@@ -73,10 +74,12 @@ try {
       const rgb = [0, 0, 0];
       for (let i = 0; i < data.length; i += 4)
         for (let c = 0; c < 3; c++) rgb[c] += data[i + c] * data[i + 3];
-      layer.signal(badge, 1200);
+      layer.signal(badge, arrivalDuration - 1);
+      const held = !badge.hidden;
+      layer.signal(badge, arrivalDuration);
       const hidden = badge.hidden;
-      layer.signal(null, 1250);
-      return { rgb, hidden, released: !badge.dataset.engine };
+      layer.signal(null, arrivalDuration + 1);
+      return { rgb, held, hidden, released: !badge.dataset.engine };
     }
     const blue = sampleSignal("working");
     const mint = sampleSignal("applied");
@@ -112,6 +115,7 @@ try {
       result.blue.rgb[2] > result.blue.rgb[1] &&
         result.mint.rgb[1] > result.mint.rgb[2],
     );
+    assert.ok(result.blue.held && result.mint.held);
     assert.ok(!result.blue.hidden && result.mint.hidden);
     assert.ok(result.blue.released && result.mint.released);
   } else console.log("No WebGPU adapter, checking fallback only");

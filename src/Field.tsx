@@ -56,7 +56,7 @@ export function Field({
   );
   const reduced = useSyncExternalStore(subscribe, () => motion.matches);
   const { pitch, minor, x, y } = grid(camera);
-  const active = !reduced && !!working.length;
+  const active = !reduced && !!working.length && !arrival?.targets.length;
   const [mounted, setMounted] = useState(active);
   const field = useRef<ReturnType<typeof drawGrid>>(undefined);
   useLayoutEffect(() => {
@@ -90,16 +90,21 @@ export function Field({
           [
             { outline: "2px solid transparent", outlineOffset: "-2px" },
             {
-              outline: "2px solid #52bf95",
+              outline: "2.5px solid #37ac83",
               outlineOffset: inside ? "-3px" : "2px",
-              offset: 0.23,
+              offset: 0.22,
+            },
+            {
+              outline: "2px solid #37ac83bf",
+              outlineOffset: inside ? "-2px" : "4px",
+              offset: 0.55,
             },
             {
               outline: "1px solid transparent",
               outlineOffset: inside ? "-1px" : "14px",
             },
           ],
-          { duration: arrivalDuration, easing: "ease-out", id: "saved-edit" },
+          { duration: arrivalDuration, id: "saved-edit" },
         );
         wave.currentTime = Math.max(0, performance.now() - arrival.at);
         return wave;

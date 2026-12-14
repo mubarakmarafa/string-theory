@@ -72,6 +72,18 @@ function layerAction(name: string, film: string, edit?: LayerEdit) {
   return [verb + name + " on " + film, ...details].join(" · ");
 }
 
+// A title like “Jo’s smile” could belong to a note, a shot or a cut.
+// Keep the type ahead of the title so it survives a narrow toolbar.
+function cardType(card: ReturnType<typeof visibleCards>[number]) {
+  if ("ref" in card) return card.frame ? "version" : "composition";
+  if ("first" in card) return "cut";
+  if ("image" in card) return "shot";
+  if ("voice" in card) return "voice line";
+  if ("track" in card) return isEffect(card.track) ? "sound effect" : "music";
+  if ("style" in card) return "graphic";
+  return card.kind;
+}
+
 // Describe only the effects that survived a turn. A proposed tool call can
 // be rejected, or a later step can reverse it before anything is committed.
 export function changes({
@@ -174,10 +186,7 @@ export function changes({
     const from = before.get(id);
     const name = to.name;
     if (!from) {
-      if (!placed.has(id)) {
-        const kind = "ref" in to ? "composition " : "first" in to ? "cut " : "";
-        actions.push("Created " + kind + name);
-      }
+      if (!placed.has(id)) actions.push("Added " + cardType(to) + " · " + name);
       continue;
     }
     if (changed && !changed.includes(id)) continue;

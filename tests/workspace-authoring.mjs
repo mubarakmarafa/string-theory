@@ -96,6 +96,7 @@ try {
   await button("Cancel", dialog).click();
   resume();
   assert.equal(await card("asset2").count(), 0);
+  assert.equal(await page.locator(".brief-reply").count(), 0);
   await setup();
   await dialog.getByText("Try the draft again.").waitFor();
   assert.equal(await dialog.locator("textarea").inputValue(), brief);
@@ -110,6 +111,28 @@ try {
   assert.equal(await card("asset2").getAttribute("aria-label"), "Weekend cut");
   assert.equal(await button("Play Weekend cut").innerText(), "0:15");
   assert.equal(await card("asset2").getAttribute("aria-expanded"), "false");
+  const confirmation = page.locator(".brief-reply");
+  assert.equal(
+    await confirmation.locator(".turn-update").textContent(),
+    "Added composition · Weekend cut",
+  );
+  await page.waitForFunction(() => {
+    const rect = (name) => document.querySelector(name).getBoundingClientRect();
+    const card = rect('.reel:has(.reel-face[data-id="asset2"])');
+    const board = rect(".surface");
+    const summary = rect(".brief-reply");
+    return (
+      Math.abs(card.x + card.width / 2 - board.x - board.width / 2) < 4 &&
+      Math.abs(card.y + card.height / 2 - (board.top + summary.top) / 2) < 4
+    );
+  });
+  assert.equal(
+    await confirmation.evaluate(
+      (el) => getComputedStyle(el.closest(".dock")).overflow,
+    ),
+    "visible",
+    "The toolbar must not clip the check",
+  );
   // Only the accepted draft should leave an edit in the Convo log.
   await button("Convo log").click();
   const entry = page.locator(".history-entry");
@@ -118,11 +141,12 @@ try {
   assert.ok((await entry.innerText()).includes(brief));
   assert.equal(
     await entry.locator(".history-action").innerText(),
-    "Created composition Weekend cut",
+    "Added composition · Weekend cut",
   );
   await button("Undo this edit", entry).click();
   await page.locator('.history-entry[data-status="undone"]').waitFor();
   assert.equal(await card("asset2").count(), 0);
+  assert.equal(await confirmation.count(), 0);
   await button("Redo").click();
   await page.locator('.history-entry[data-status="applied"]').waitFor();
   await button("Close Convo log").click();

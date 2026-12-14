@@ -99,6 +99,10 @@ try {
   live.resolve();
   await receipt.waitFor();
   assert.equal(await count("applied"), 2);
+  assert.equal(
+    await receipt.locator(".receipt-top strong").innerText(),
+    "Added",
+  );
   assert.deepEqual(
     await animating(),
     ["asset2"],

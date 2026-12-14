@@ -19,6 +19,26 @@
 .turn-signal[data-step="applied"] {
   --accent: var(--turn-saved);
 }
+.dock [data-step="applied"] .turn-node {
+  background: var(--turn-saved);
+  color: #113829;
+}
+.dock [data-stage="applied"] .turn-update {
+  color: var(--turn-saved);
+}
+.brief-reply {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 10px);
+  width: min(340px, var(--shelf-room));
+  padding: 10px 14px;
+  border-radius: 18px;
+  color: #fcfcfd;
+  background: #1d1d20;
+  box-shadow: var(--raised);
+  pointer-events: none;
+}
 .turn-signal:is([data-step="clarifying"], [data-step="user"]) {
   --accent: var(--turn-you);
 }
@@ -241,6 +261,12 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .brief-reply {
+    transition: opacity 185ms ease-in;
+  }
+  .brief-reply:has([data-leaving]) {
+    opacity: 0;
+  }
   .turn-summary,
   .turn-update,
   .history-pending {

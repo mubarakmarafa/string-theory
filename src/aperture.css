@@ -65,7 +65,7 @@ main {
 }
 /* Keep the tools centred on their final hit positions. Anchoring to the
    shrinking left edge would slide the mic away during a second pickup. */
-.dock.idle:not(:has(.popover)) {
+.dock.idle:not(:has(.popover, .brief-reply)) {
   overflow: clip;
 }
 .shelf-body {

@@ -25,9 +25,9 @@ export function nudge(dx: number, dy: number, energy: number) {
 // pixels so distance and timing stay the same at any board zoom.
 export function crest(distance: number, t: number) {
   if (t <= 0 || t >= 1 || distance >= 96) return 0;
-  const radius = 80 * t * (2 - t);
-  const q = Math.max(0, 1 - ((distance - radius) / 22) ** 2);
-  return q * q * Math.min(1, t * 7) * (1 - t * t);
+  const radius = 84 * t * (2 - t);
+  const q = Math.max(0, 1 - ((distance - radius) / 26) ** 2);
+  return q * q * Math.min(1, t * 5) * (1 - t ** 3);
 }
 
 type Dot = ReturnType<typeof nudge> & {
@@ -226,13 +226,15 @@ export function drawGrid(
       if (Math.abs(d.lift - d.target) < 0.01) d.lift = d.target;
       if (d.weight || d.crest || d.lift !== d.target) moving = true;
       else if (!d.lift) touched.delete(key);
-      ctx.globalAlpha =
-        d.alpha * (1 + 1.8 * d.weight + 1.2 * d.lift + 3 * d.crest);
+      ctx.globalAlpha = Math.min(
+        1,
+        d.alpha * (1 + 1.8 * d.weight + 1.2 * d.lift + 3.8 * d.crest),
+      );
       ctx.beginPath();
       ctx.arc(
         d.x + d.dx,
         d.y + d.dy,
-        0.8 + 0.4 * d.weight + 0.32 * d.lift + 0.84 * d.crest,
+        0.8 + 0.4 * d.weight + 0.32 * d.lift + 1.04 * d.crest,
         0,
         2 * Math.PI,
       );

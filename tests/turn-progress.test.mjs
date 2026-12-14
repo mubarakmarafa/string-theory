@@ -1,11 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  addedWork,
+  arrivalDuration,
+  confirmationTime,
   editArrival,
   shortRequest,
   stageFor,
   updateLine,
 } from "../src/turnProgress.ts";
+import { createHistoryLog } from "../src/historyLog.ts";
+
+test("a saved check stays readable through the camera move and the full wave", () => {
+  const single = confirmationTime("applied", false);
+  const queued = confirmationTime("applied", true);
+  assert.ok(queued > arrivalDuration + 500);
+  assert.ok(single >= 5500 && single > queued);
+  assert.equal(confirmationTime("clarifying", false), undefined);
+  assert.equal(confirmationTime("failed", false), undefined);
+  assert.ok(confirmationTime("answered", true) < queued);
+});
 
 test("a check needs a saved transaction, even if a reply claims success", () => {
   assert.equal(
@@ -77,6 +91,7 @@ test("only surviving outputs shine, even when other cards supplied the context",
     transaction: "saved-1",
     at: 830,
     targets: ["timeline", "new"],
+    added: ["new"],
   });
   for (const status of ["clarifying", "answered", "failed", "undone", "draft"])
     assert.equal(editArrival({ ...entry, status }, 830), undefined);
@@ -84,4 +99,40 @@ test("only surviving outputs shine, even when other cards supplied the context",
     editArrival({ ...entry, transaction: undefined }, 830),
     undefined,
   );
+});
+
+test("a new layer or clip brings its host into view, a subsequent adjustment leaves the camera alone", () => {
+  const board = {
+    title: "Dinner",
+    shots: [],
+    lines: [],
+    cuts: [],
+    assets: [
+      { id: "asset1", ref: "a", name: "The long table", cover: 0, count: 1 },
+    ],
+  };
+  const log = createHistoryLog({ singleSurface: true });
+  for (const [extra, add] of [
+    [{}, true],
+    [{ layers: ["graphic1"], edits: [{ source: "shot2" }] }, true],
+    [
+      {
+        layers: ["graphic1"],
+        edits: [{ target: "graphic1", settings: { size: 60 } }],
+      },
+      false,
+    ],
+  ]) {
+    log.record("home", board, {
+      text: "Use this over the film",
+      reply: "Done",
+      after: board,
+      changed: ["asset1"],
+      transaction: "saved",
+      assembly: { destination: "asset1", names: ["Close up"], ...extra },
+    });
+    const entry = log.entries.at(-1);
+    assert.equal(addedWork(entry), add);
+    assert.deepEqual(editArrival(entry, 12).added, add ? ["asset1"] : []);
+  }
 });

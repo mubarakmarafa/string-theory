@@ -105,6 +105,16 @@ The last four run in Chromium and with `BROWSER=webkit`. Run `node tests/turn-fe
 
 The [recording tests](../tests/microphone.test.mjs) cover slow captions, a lost device, silence and cancellation. [Layer placement](../tests/layer-placement.test.mjs) uses a film whose internal layer and loose original share the same ID. The next turn must resolve both the owner and the layer.
 
+## Find the new card
+
+Run [the addition check](../tests/follow-additions.mjs) with `node tests/follow-additions.mjs`. Chromium uses a synthetic microphone, scripted transcripts and the board’s writing tool. The first note lands beyond the left edge during a stroke. Hold past the length of the ripple. On release, the view should find the note above the listening controls and the ripple should start there. Pan away. The check should still be readable four seconds after the edit, and closing the mic should leave the view alone.
+
+The next two notes arrive close together. Both should be saved while the first check is up. Each note gets its own turn in view. Undo and redo should stay quiet.
+
+For a different way in, run [the draft check](../tests/workspace-authoring.mjs) with `node tests/workspace-authoring.mjs` and `BROWSER=webkit node tests/workspace-authoring.mjs`. **Add → Composition → Draft with agent** should leave the film above its confirmation with the board tools still available. Cancel, retry and undo from **Convo log**. Only the saved draft earns a check.
+
+For a group, zoom in and pan away from the film. Ask for 9:16, 1:1 and 4:5 versions together. All three should fit above the controls and clear of the writing pad. The original should stay quiet. One undo should remove all three.
+
 ## Follow the loose end
 
 Turn **Tune → String Demo** on. Try changing **Lag** between two passes of the pointer, then close Tune and select a card. The string should still follow. Press **Esc** to put it away. Run [the demo check](../tests/string-demo.mjs) with `node tests/string-demo.mjs` and again with `BROWSER=webkit`. It checks the painted line, a late microphone permission grant, a locked board and which settings survive a refresh.
