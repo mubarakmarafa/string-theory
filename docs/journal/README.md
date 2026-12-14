@@ -990,6 +990,8 @@ The agent knew I’d changed the portrait film. It didn’t know which part of i
 
 I gave the next instruction one extra detail. The previous edit can point to a particular layer **inside a particular film**. I can still change my mind by pointing at something else. I repeated the three lines without selecting the logo again.
 
+I ran into a quieter failure with a square version. I’d already moved the window to fit the square. I asked to move it again. The wide cut changed and the square sat still. Now I can move and resize the window in the square and leave the wide shot alone. The two still share timing and opacity.
+
 <img src="media/size-and-place.webp" width="320" alt="The new log shows a move and a resize to fifty percent. Both entries have their own undo.">
 
 The part I care about is when each decision takes effect. **Enter** keeps the words and gestures I’ve made so far. The next recording starts immediately on the same mic. The next edit waits for the first one to land. That way I can refer to something that didn’t exist when I started speaking.

@@ -301,3 +301,51 @@ test("move it and half size address the copy inside the folded film on successiv
     undefined,
   );
 });
+
+test("a follow-up in a linked square moves its inset without moving the wide cut", () => {
+  const pages = start();
+  const { next } = apply(
+    pages,
+    ask(plan(pages, ["asset1", "shot6"]), "asset1", [
+      { source: "shot6", fit: "inset", x: 90, y: 10 },
+    ]),
+  );
+  const [original] = composition(next.film.board).layers;
+  const add = author(
+    next,
+    "home",
+    {
+      type: "versions",
+      source: "asset1",
+      formats: ["1:1"],
+      frames: [
+        {
+          format: "1:1",
+          crops: {},
+          placements: { [original.key]: { x: 20, size: 60 } },
+        },
+      ],
+    },
+    contents(next, "home"),
+  );
+  const versions = saveSurface(next, add.page);
+  for (const active of ["asset1", "asset2", add.created, undefined]) {
+    const focused = showComposition(versions, active);
+    const before = structuredClone(focused);
+    const input = plan(focused, [add.created]);
+    const [layer] = input.outputs[add.created].graphics;
+    assert.equal(layer.x, 20);
+    const update = ask(input, add.created, [
+      { target: layer.key, x: 72, y: 83, opacity: 65 },
+    ]);
+    const { next: updated } = apply(focused, update);
+    assert.deepEqual(focused, before);
+    const applied = plan(updated, []).outputs;
+    const [square] = applied[add.created].graphics;
+    assert.deepEqual([square.x, square.y, square.size], [72, 83, 60]);
+    const [wide] = applied.asset1.graphics;
+    assert.deepEqual([wide.x, wide.y, wide.size], [90, 10, 100]);
+    assert.equal(applied.asset1.layers[0].opacity, 65);
+    assert.equal(applied[add.created].layers[0].opacity, 65);
+  }
+});

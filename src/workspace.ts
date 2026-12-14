@@ -863,6 +863,13 @@ function assemble(
   if (action.type === "overlay") {
     if (!action.layers.length || action.layers.length > 8)
       throw Error("Choose up to eight layers.");
+    const linked = assets.some(
+      (a) => a.id !== target.id && a.ref === target.ref,
+    );
+    const frame = target.frame && {
+      ...target.frame,
+      placements: { ...target.frame.placements },
+    };
     const layers = action.layers.map((edit) => {
       let from: LayerSource | undefined;
       if (edit.source) {
@@ -877,7 +884,13 @@ function assemble(
           original: origin && view.layout[origin] ? origin : undefined,
         };
       }
-      const layer = applyLayer(draft.board, edit, from);
+      const local = linked || (edit.target && frame?.placements[edit.target]);
+      const layer = applyLayer(
+        draft.board,
+        edit,
+        from,
+        local ? frame : undefined,
+      );
       names.push(layer.name);
       return layer.id;
     });
@@ -888,7 +901,18 @@ function assemble(
       if (loose + (draft.board.graphics?.length ?? 0) > 16)
         throw Error("Remove a graphic to make room for this layer.");
     }
-    return applied(draft, layers);
+    const change = applied(draft, layers);
+    if (
+      frame &&
+      layers.some((id) => frame.placements[id] !== target.frame?.placements[id])
+    ) {
+      const page = open ? draft : copyPage(view);
+      page.board.assets = page.board.assets?.map((a) =>
+        a.id === target.id ? { ...a, frame } : a,
+      );
+      change.page = page;
+    }
+    return change;
   }
   if (!action.ids.length) throw Error("Which cards should I add?");
   const added = action.ids.map((id) => {

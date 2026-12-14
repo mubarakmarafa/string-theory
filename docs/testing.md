@@ -64,6 +64,8 @@ For the [spoken edit](journal/README.md#three-directions-one-breath), select **A
 
 I repeated this with **After dark** and the open film. I asked for an inset in the top right for three seconds, then full frame at half opacity, then only two seconds. The original mix and running time stayed put. I also imported a transparent image and placed it at the lower left on the folded portrait. The playback control should leave that corner free.
 
+For a [linked version](../tests/layer-placement.test.mjs), start with a window at 60% size in the square cut and 100% in the wide one. Move the square’s window and lower its opacity to 65%. Only the square should move. Both should pick up the opacity change and keep their own size. Repeat with either cut open, a different film open and everything folded.
+
 For a repeatable check without paid calls, run these separately.
 
 | Exercise | What would count as a miss |

@@ -1,7 +1,8 @@
-import type { Board, Graphic } from "./model.ts";
+import type { Board, Framing, Graphic } from "./model.ts";
 import type { Layer } from "./composition.ts";
 import {
   graphicName,
+  fullBleed,
   hasWords,
   mediaPieces,
   newGraphic,
@@ -79,7 +80,12 @@ function fresh(board: Board, from?: LayerSource): Graphic {
 
 // The caller provides an isolated composition draft for the entire turn.
 // A failed placement discards that draft, including any earlier layers.
-export function applyLayer(board: Board, edit: LayerEdit, from?: LayerSource) {
+export function applyLayer(
+  board: Board,
+  edit: LayerEdit,
+  from?: LayerSource,
+  frame?: Framing,
+) {
   const { target, over, settings = {}, stack } = edit;
   if (
     ["id", "media", "name", "over"].some((key) =>
@@ -121,6 +127,21 @@ export function applyLayer(board: Board, edit: LayerEdit, from?: LayerSource) {
     throw Error(
       "That timing falls outside the pictures. When should the layer start?",
     );
+  // A linked size can already override this position. Apply its adjustment
+  // there, leaving the shared layer's coordinates for the other formats.
+  if (existing && frame && !fullBleed(layer)) {
+    const placement: Framing["placements"][string] = {};
+    for (const field of ["x", "y", "size"] as const) {
+      if (settings[field] === undefined) continue;
+      placement[field] = layer[field];
+      layer[field] = existing[field];
+    }
+    if (Object.keys(placement).length)
+      frame.placements[layer.id] = {
+        ...frame.placements[layer.id],
+        ...placement,
+      };
+  }
   const graphics = (board.graphics ??= []);
   if (existing) graphics[graphics.indexOf(existing)] = layer;
   else {
