@@ -1,6 +1,6 @@
 import { composition, type Resolve } from "./composition.ts";
 import { centre } from "./frames.mjs";
-import type { Board, Crop, Framing } from "./model";
+import type { Board, Crop, Framing, MediaPiece } from "./model";
 import { speechIntervals } from "./music.ts";
 import { SpeechPace } from "./speechPace.ts";
 import { prepareScore } from "./scoreAudio.ts";
@@ -34,6 +34,37 @@ export function reviewPlan(board: Board, resolve?: Resolve, frame?: Framing) {
     beds: plan.beds.filter((bed) => bed.volume > 0),
     voices: plan.voices.filter((cue) => cue.line.sound?.volume !== 0),
   };
+}
+
+export type ReviewSource = MediaPiece & { name: string };
+
+// Repeated spans of the same layer can rewind one decoder. Two uses of
+// a take at the same time share the download but need independent clocks.
+export function reviewSources(plan: ReturnType<typeof reviewPlan>) {
+  const pictures: ReviewSource[] = plan.pictures.map(
+    ({ shot, trim, start, end }) => ({
+      image: shot.image,
+      name: shot.name,
+      look: shot.look,
+      trim,
+      duration: end - start,
+    }),
+  );
+  const layers = new Map<string, ReviewSource[]>();
+  for (const { key, graphic, start, end } of plan.layers) {
+    if (graphic.style !== "media" || !graphic.opacity) continue;
+    if (!graphic.media?.length)
+      throw Error("The source for “" + graphic.name + "” is missing.");
+    const sources = layers.get(key) ?? [];
+    let elapsed = 0;
+    for (const [i, piece] of graphic.media.entries()) {
+      if (elapsed >= end - start) break;
+      sources[i] ??= { ...piece, name: graphic.name };
+      elapsed += piece.duration;
+    }
+    layers.set(key, sources);
+  }
+  return { pictures, layers, all: pictures.concat(...layers.values()) };
 }
 
 // Cover the frame, then zoom about the same anchor as the preview.
