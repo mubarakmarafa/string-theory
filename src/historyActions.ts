@@ -11,7 +11,7 @@ import { shotDuration } from "./timing.mjs";
 import { isEffect } from "./tracks.mjs";
 
 export type EditEvidence = {
-  assembly?: { destination: string; names: string[] };
+  assembly?: { destination: string; names: string[]; layers?: string[] };
   board?: Board;
   after?: Board;
   changed?: string[];
@@ -43,6 +43,10 @@ export function changes({
     before.get(id)?.name || result.get(id)?.name || "the card";
   if (assembly && after && result.has(assembly.destination)) {
     const { names, destination } = assembly;
+    if (assembly.layers)
+      return names.map(
+        (name) => "Layered " + name + " over " + describe(destination),
+      );
     const items =
       names.length < 4 ? names.join(" → ") : names.length + " cards";
     return ["Added " + items + " to " + describe(destination)];

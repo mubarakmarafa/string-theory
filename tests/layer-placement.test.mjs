@@ -1,0 +1,215 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { workingDay } from "../src/campaign.ts";
+import { composition } from "../src/composition.ts";
+import { layerFrame } from "../src/layerEdit.ts";
+import { author, catalog, contents } from "../src/workspace.ts";
+import {
+  expanded,
+  initialSurface,
+  saveSurface,
+  showComposition,
+} from "../src/surface.ts";
+import { changes } from "../src/historyActions.ts";
+import { outputContext } from "../src/outputContext.ts";
+import { editLedger } from "../src/editLedger.ts";
+import { validScene } from "../server/scene.mjs";
+import {
+  author as propose,
+  authoringTools,
+  readCatalog,
+} from "../server/authoring.mjs";
+import { editGraphic } from "../server/graphics.mjs";
+import { tool } from "../server/choices.mjs";
+
+const start = () => initialSurface(workingDay());
+function plan(pages, ids, library) {
+  const board = pages.home.board;
+  return {
+    board,
+    expanded: expanded(pages.home)?.id,
+    speech: [{ text: "Put this on top of my film." }],
+    marks: ids.length ? [{ kind: "group", through: ids }] : [],
+    catalog: catalog(contents(pages, "home"), [], library),
+    library,
+    outputs: outputContext(board, (ref) => pages[ref].board, ids),
+  };
+}
+function ask(input, destination, layers) {
+  assert.ok(validScene(input));
+  return propose(
+    input,
+    [{ name: "overlay", args: { destination, layers } }],
+    readCatalog(input),
+  );
+}
+function apply(pages, reply) {
+  assert.equal(reply.review, false, reply.report);
+  const change = author(
+    pages,
+    "home",
+    reply.authoring,
+    contents(pages, "home"),
+  );
+  const next = saveSurface(pages, change.page, change.child);
+  assert.ok(validScene({ board: next.home.board, marks: [], speech: [] }));
+  return { change, next };
+}
+
+test("pointing to the same logo and film has the same effect open, folded or alongside another edit", () => {
+  const seed = start();
+  for (const id of ["asset1", "asset2", undefined]) {
+    const pages = showComposition(seed, id);
+    const before = structuredClone(pages);
+    const input = plan(pages, ["graphic1", "asset2"]);
+    const { next, change } = apply(
+      pages,
+      ask(input, "asset2", [
+        { source: "graphic1", edge: "end", duration: 2, x: 8, y: 8 },
+      ]),
+    );
+    assert.deepEqual(pages, before);
+    assert.equal(expanded(next.home)?.id, id);
+    assert.deepEqual(next.home.layout, pages.home.layout);
+    assert.deepEqual(
+      next.home.board.graphics.find((g) => g.id === "graphic1"),
+      pages.home.board.graphics.find((g) => g.id === "graphic1"),
+    );
+    assert.deepEqual(next.film.board, pages.film.board);
+    const { duration, layers } = composition(next.vertical.board);
+    assert.equal(duration, 6);
+    assert.deepEqual(
+      layers.map((l) => [l.start, l.end, l.graphic.style, l.graphic.x]),
+      [[4, 6, "wordmark", 8]],
+    );
+    assert.equal(layerFrame(layers, change.assembly.layers), 5);
+    assert.deepEqual(
+      changes({
+        board: input.board,
+        after: next.home.board,
+        assembly: change.assembly,
+      }),
+      ["Layered Alder wordmark over The second laugh · 9:16"],
+    );
+    const ledger = editLedger(pages);
+    const key = ledger.record(next);
+    assert.equal(ledger.revert(key).undone, true);
+    assert.deepEqual(ledger.pages, pages);
+    ledger.redo();
+    const opened = showComposition(ledger.pages, "asset2");
+    assert.ok(validScene({ board: opened.home.board, marks: [], speech: [] }));
+    assert.equal(opened.home.board.graphics.length, 3);
+  }
+});
+
+test("a picture and a badge can share a moment without disturbing the original audio or taking either source", () => {
+  const pages = start();
+  const input = plan(pages, ["shot6", "shot2", "asset1"]);
+  const original = composition(pages.film.board);
+  const { next, change } = apply(
+    pages,
+    ask(input, "asset1", [
+      { source: "shot6", over: null, fit: "inset", duration: 2 },
+      { style: "badge", text: "Sunday", over: ["shot2"], duration: 1 },
+    ]),
+  );
+  const { layers, ...mix } = composition(next.film.board);
+  assert.deepEqual({ ...mix, layers: [] }, original);
+  assert.deepEqual(next.home.layout, pages.home.layout);
+  assert.equal(next.home.board.instances[layers[0].key], "shot6");
+  assert.deepEqual(
+    layers.map((l) => l.graphic.over),
+    [["shot2"], ["shot2"]],
+  );
+  assert.equal(
+    layerFrame(layers, change.assembly.layers),
+    original.pictures[1].start + 0.5,
+  );
+  assert.equal(layerFrame(layers, ["graphic12"]), undefined);
+  const { board } = editGraphic(
+    { ...plan(next, [layers[0].key]), inspector: layers[0].key },
+    { target: layers[0].key, stack: "front", fit: "fill" },
+  );
+  assert.equal(composition(board).layers.at(-1).graphic.fit, "fill");
+});
+
+test("a library still can cover the entire cut and a later instruction can adjust the folded full-frame layer", () => {
+  const pages = start();
+  const input = plan(pages, ["asset2"], "feed_shot3");
+  const { next } = apply(
+    pages,
+    ask(input, "asset2", [{ source: "feed_shot3", fit: "fill", opacity: 50 }]),
+  );
+  const [layer] = composition(next.vertical.board).layers;
+  assert.deepEqual(
+    [layer.start, layer.end, layer.graphic.media[0].image],
+    [0, 6, 14],
+  );
+  const later = plan(next, ["asset2"]);
+  assert.equal(later.outputs.asset2.graphics.length, 0);
+  assert.equal(later.outputs.asset2.layers[0].key, layer.key);
+  const adjusted = apply(
+    next,
+    ask(later, "asset2", [
+      { target: layer.key, fit: "inset", y: 50, opacity: 72 },
+    ]),
+  ).next;
+  const updated = composition(adjusted.vertical.board).layers;
+  assert.deepEqual(
+    updated.map((l) => [l.key, l.graphic.fit, l.graphic.opacity]),
+    [[layer.key, "inset", 72]],
+  );
+  assert.deepEqual(adjusted.feed, pages.feed);
+});
+
+test("an arrow can address a collapsed destination without collecting cards it crosses", () => {
+  const input = plan(start(), ["graphic1", "asset2"]);
+  input.marks = [
+    {
+      kind: "link",
+      from: "graphic1",
+      to: "asset2",
+      through: ["graphic1", "shot6", "asset2"],
+    },
+  ];
+  const tools = authoringTools(input, readCatalog(input), tool);
+  const params = tools.find((t) => t.function.name === "overlay").function
+    .parameters.properties;
+  assert.deepEqual(params.destination.enum, ["asset2"]);
+  assert.deepEqual(params.layers.items.properties.source.enum, [
+    "graphic1",
+    null,
+  ]);
+  assert.ok(ask(input, "asset2", [{ source: "graphic1" }]).authoring);
+  assert.equal(ask(input, "asset2", [{ source: "shot6" }]).review, true);
+});
+
+test("phantom keys, foreign material and a bad second layer cannot partially change a film", () => {
+  const pages = start(),
+    before = structuredClone(pages),
+    input = plan(pages, ["shot6", "asset2"]);
+  for (const item of [
+    { source: "shot7" },
+    { source: "shot6", over: ["shot1.bad"] },
+    { source: "shot6", over: false },
+    { source: "shot6", fit: "stretched" },
+    { source: "shot6", url: "film" },
+    { style: "media" },
+    { style: "title", text: "" },
+    { target: "graphic2" },
+    { source: "shot6", opacity: -1 },
+  ]) {
+    assert.equal(
+      ask(input, "asset2", [{ source: "shot6" }, item]).review,
+      true,
+      JSON.stringify(item),
+    );
+  }
+  assert.equal(ask(input, "asset1", [{ source: "shot6" }]).review, true);
+  const later = ask(input, "asset2", [
+    { source: "shot6" },
+    { style: "title", text: "Too late", offset: 30 },
+  ]);
+  assert.throws(() => apply(pages, later), /outside/);
+  assert.deepEqual(pages, before);
+});

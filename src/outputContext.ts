@@ -7,7 +7,31 @@ import { describePicture } from "./sources.mjs";
 // Never send the linked source document, notes, dials or unused takes.
 function parts(board: Board, resolve?: Resolve, frame?: Framing) {
   const { pictures, layers } = composition(board, resolve, frame);
+  // A full-frame layer has no per-format position handles. It still has a
+  // local address for the next instruction, even when the film is folded.
+  const placements = Array.from(
+    new Map(
+      layers
+        .filter((l) => !l.key.includes("."))
+        .map(({ key, graphic: g }) => [
+          key,
+          {
+            key,
+            name: g.name,
+            style: g.style,
+            fit: g.fit,
+            over: g.over,
+            edge: g.edge,
+            offset: g.offset,
+            duration: g.duration,
+            opacity: g.opacity,
+            fade: g.fade,
+          },
+        ]),
+    ).values(),
+  );
   return {
+    ...(placements.length && { layers: placements }),
     pictures: pictures.slice(0, 48).map(({ key, start, end, shot, crop }) => ({
       key,
       name: shot.name,

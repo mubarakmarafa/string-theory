@@ -15,6 +15,7 @@ import {
 import type { LibraryEntry } from "./Library";
 import { formats, formatName } from "./frames.mjs";
 import { newGraphic } from "./graphics.mjs";
+import { applyLayer, type LayerEdit, type LayerSource } from "./layerEdit.ts";
 import { assignLine, placeRead } from "./narration.mjs";
 import { isStill, pictures } from "./sources.mjs";
 import {
@@ -91,6 +92,7 @@ export type Writing = {
 export type Direction =
   | Draft
   | { type: "assemble"; destination: string; ids: string[] }
+  | { type: "overlay"; destination: string; layers: LayerEdit[] }
   | { type: "versions"; source: string; formats: Format[]; frames?: Framing[] }
   | Writing
   | {
@@ -111,7 +113,7 @@ export type Change = {
   changed: string[];
   hint?: string;
   child?: { ref: string; page: Page };
-  assembly?: { destination: string; names: string[] };
+  assembly?: { destination: string; names: string[]; layers?: string[] };
 };
 export const home = "home";
 export { musicNames };
@@ -831,18 +833,55 @@ export function versions(
 function assemble(
   pages: Workspace,
   current: string,
-  action: Extract<Direction, { type: "assemble" }>,
+  action: Extract<Direction, { type: "assemble" | "overlay" }>,
   library: Ingredient[],
 ): Change {
   const view = pages[current];
   const assets = view.board.assets ?? [];
   const target = assets.find((a) => a.id === action.destination);
-  if (!target || !pages[target.ref] || !action.ids.length)
+  if (!target || !pages[target.ref] || sectionOf(view.board, target.id))
     throw Error("Choose a composition and the cards to add.");
   const active = assets.find((a) => a.id === view.surface?.open);
   const open = active?.ref === target.ref;
   const draft = copyPage(open ? view : pages[target.ref]);
   const names: string[] = [];
+  const applied = (page: Page, layers?: string[]): Change => ({
+    page: open ? page : view,
+    ...(!open && { child: { ref: target.ref, page } }),
+    changed: [target.id],
+    assembly: { destination: target.id, names, ...(layers && { layers }) },
+  });
+  if (action.type === "overlay") {
+    if (!action.layers.length || action.layers.length > 8)
+      throw Error("Choose up to eight layers.");
+    const layers = action.layers.map((edit) => {
+      let from: LayerSource | undefined;
+      if (edit.source) {
+        const item = library.find((e) => e.key === edit.source);
+        if (item && (!item.source || item.disabled))
+          throw Error("Choose an image, clip or graphic in Assets.");
+        const id = item?.source ?? edit.source;
+        const origin = item ? item.local : id;
+        from = {
+          board: item ? ingredient(pages, item) : view.board,
+          id,
+          original: origin && view.layout[origin] ? origin : undefined,
+        };
+      }
+      const layer = applyLayer(draft.board, edit, from);
+      names.push(layer.name);
+      return layer.id;
+    });
+    if (!open) {
+      const loose =
+        view.board.graphics?.filter((g) => !sectionOf(view.board, g.id))
+          .length ?? 0;
+      if (loose + (draft.board.graphics?.length ?? 0) > 16)
+        throw Error("Remove a graphic to make room for this layer.");
+    }
+    return applied(draft, layers);
+  }
+  if (!action.ids.length) throw Error("Which cards should I add?");
   const added = action.ids.map((id) => {
     const card = assets.find((a) => a.id === id);
     const entry: Ingredient | undefined = card
@@ -881,12 +920,7 @@ function assemble(
     throw Error("Which voiceover should this take replace?");
   const issue = placementProblem(next.board, added);
   if (issue) throw Error(issue);
-  return {
-    page: open ? next : view,
-    ...(!open && { child: { ref: target.ref, page: next } }),
-    changed: [target.id],
-    assembly: { destination: target.id, names },
-  };
+  return applied(next);
 }
 
 export function author(
@@ -897,7 +931,7 @@ export function author(
   at?: Point,
   drop?: Drop,
 ): Change {
-  if (action.type === "assemble")
+  if (action.type === "assemble" || action.type === "overlay")
     return assemble(pages, current, action, library);
   if (action.type === "versions")
     return versions(

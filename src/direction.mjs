@@ -3,6 +3,7 @@ export const studio = [
   "One canvas holds loose cards and compositions (assets). At most one composition shows its tracks. Level workspace means all are collapsed. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
   "Adding a canvas card creates an instance with local controls. Its canvasSource is the original, which stays in place. Remove takes an instance out of the composition. Move to canvas keeps an item with no other copy.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
+  "Graphics layers play over the picture without changing its duration or sound. Stack titles, graphics, photos or silent clips, even on a folded composition. Stills can hold. Video overlays play once up to the clip length.",
   "Versions share the edit and sound with local crops and graphic placement. A recut is independent. Use existing footage, photos, music and sounds. Users can import images. New spoken takes are possible. No live picture, footage or music generation.",
 ].join(" ");
 
@@ -17,7 +18,7 @@ export const help = [
   "To share a cut, the user chooses Download review video in the expanded composition header and keeps the tab visible. Preview new reads first. It saves a file locally. No hosted link or agent download tool.",
   "For a longer read, free the next shot via Voiceover → No voiceover. On the line, Timing has Start on, Delay and Finish by. Start trim cuts the recording.",
   "Add music from Assets. Duck under voice reveals Reduction and the line menu. Choose one line or All voiceover, then Play mix. Effects play once at their start time.",
-  "Add (+) offers Composition, Image and Graphic. Wordmarks and vignettes go in Graphics. For a social size ask for a linked version, then adjust its framing in composition settings.",
+  "Add (+) offers Composition, Image and Graphic. Select a loose photo or clip and choose Overlay for the open film. Space on a layer in Graphics opens timing, opacity and stacking. For a social size ask for a linked version, then adjust its framing in composition settings.",
 ].join(" ");
 
 const inspectors = {
@@ -27,7 +28,7 @@ const inspectors = {
   music:
     "Music level, fades, ducking depth, lead, recovery, minimum gain and which reads trigger the dip. A sound effect has a level and start time instead.",
   graphic:
-    "Text, badge, bar, circle, wordmark or vignette. Adjust opacity, timing, fade and target pictures. Move and resize all except the full-frame vignette. The wordmark is fixed white.",
+    "Text, badge, bar, circle, wordmark, vignette or media overlay. Adjust opacity, timing, fade, stacking and target pictures. Media can be inset or fill. Move and resize except on full-frame layers. The wordmark is fixed white.",
   version:
     "Local picture crop or zoom and graphic placement or scale. Expand the original for shared changes.",
 };
@@ -93,7 +94,7 @@ export function inspectorView(scene, id) {
 }
 
 const skills =
-  "Create compositions from briefs, write notes and scripts, reuse and arrange cards, pair reads with shots, dub or recast them, change voice speed, volume or start, trim and grade shots, mute camera sound, join clips with J or L cuts and fades, time sound effects, place graphics and make linked sizes (9:16, 1:1, 4:5, 16:9). Inspector sliders can blend settings.";
+  "Create compositions from briefs, write notes and scripts, reuse and arrange cards, pair reads with shots, dub or recast them, change voice speed, volume or start, trim and grade shots, mute camera sound, join clips with J or L cuts and fades, time sound effects, layer graphics, images and footage, and make linked sizes (9:16, 1:1, 4:5, 16:9). Inspector sliders can blend settings.";
 
 // A small name list avoids making the listener infer the active card
 // from the first item in a section. A link contributes only its ends.

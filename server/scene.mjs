@@ -41,8 +41,10 @@ export function validScene(input) {
           parts.pictures.length > 48 ||
           !Array.isArray(parts.graphics) ||
           parts.graphics.length > 32 ||
+          (parts.layers !== undefined &&
+            (!Array.isArray(parts.layers) || parts.layers.length > 16)) ||
           (parts.existing !== undefined && !Array.isArray(parts.existing)) ||
-          [...parts.pictures, ...parts.graphics].some(
+          [...parts.pictures, ...parts.graphics, ...(parts.layers ?? [])].some(
             (p) => typeof p?.key !== "string" || typeof p?.name !== "string",
           ),
       ))
