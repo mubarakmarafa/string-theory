@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-get-closer)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#four-seconds-later)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later)
 
 ### On top of this
 
@@ -1156,5 +1156,27 @@ There’s another version of this problem that I can’t see. I can press **Ente
 I’m trying one limit. While I’m holding the pointer down to draw, the view stays still. The moment I lift, I can pinch or pan again.
 
 *Recording notes.* I scripted the pointer and trackpad gestures on the running board with live tools locked. The capture adds a pointer over controls where the system cursor disappears.
+
+### Four seconds later
+
+> when the agent adds something to the board, we should make the confirmation last longer, as well as move the canvas to what was just added
+
+I asked for a note while I was looking at Jo’s face. Four seconds later I was still looking at Jo’s face. The note was there, one of three yellow cards. I’d missed the check.
+
+| The first try, four seconds after saving | The same request, four seconds after saving |
+| --- | --- |
+| ![The cursor rests on The hug. The new note is near the top and the toolbar is back to listening.](media/check-before.webp) | ![A little longer sits in the middle of the space above the tools. A check and the title are still visible.](media/check-after.webp) |
+
+The board was waiting for me to finish speaking before it moved. **Enter** lets me keep talking, so I could get several edits ahead of it. Now when the check appears, the view goes to the new card. I gave the dots a little more weight and let the ripple build as the camera settles.
+
+![A ring of green dots around Jo’s smile. The toolbar reads “Added note · Jo’s smile” below the instruction.](media/string-arrival.webp)
+
+The first recording said “Created Jo’s smile”. That sounded like I’d generated a picture. I tried “Added note · Jo’s smile” on the next take. Even if a long title gets cut off, the first two words tell me what happened.
+
+[Watch the note arrive · 14 seconds](media/string-arrival.mp4) · [Repeat the checks](../testing.md#find-the-new-card)
+
+I’m trying six seconds for a single check, 2.4 seconds each when another direction is waiting, and 1.7 seconds for the ripple. The edits keep running. If I’ve started drawing, the board holds still until I lift the pen. If I pan away, I get to stay there.
+
+*Recording notes.* The comparison uses the same scripted instruction and answer in both builds. In the film I scripted the pointer and fed captions to a browser with a synthetic mic. The live agent chose the tool and named the note. The film is silent and runs at the speed I saw.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

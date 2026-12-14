@@ -40,7 +40,7 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 
 Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch all three edits](docs/journal/media/see-it-land.mp4).
 
-Watch the bottom of the board as you start the next sentence. Your last instruction stays there until the agent answers. A check means the board saved a change. The dots beside the edited card ripple once. A question mark means the agent needs more information. Open **Convo log** to see the same sequence beside the words, pictures and settings you used. [Why I kept missing the first reply](docs/journal/README.md#did-that-one-land)
+A check means the board saved a change. [Watch the board find a new note](docs/journal/media/string-arrival.mp4) while the mic stays open. The view moves to the note, the dots around it ripple once and the toolbar keeps its name in view. If I’m drawing, the board waits for me to lift the pen. A question mark means the agent needs more information. **Convo log** keeps the words, pictures and settings I used. [Why I kept missing the check](docs/journal/README.md#four-seconds-later)
 
 For a written correction, press **/**, circle the first shot and type “Set the warmth here to 15.” Press **Enter**. Open **Convo log** from the answer, press **/** again and point at the earlier thumbnail. “Same shot. Try minus 5 instead.”
 
