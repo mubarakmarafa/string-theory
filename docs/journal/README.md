@@ -1023,6 +1023,12 @@ My first pass kept the orbit centred on the tip. On a tight turn the loose end c
 
 The dot had been hiding something. I drew a long underline and found eight pixels of air between the pen and the line. Rounding the bends in the string had also shortened both ends. I pinned the first and last points of the stroke. Now I can put the arrow exactly where I want the underline to finish.
 
+One more thing showed up on the public build. I held the mouse still and froze the instant I pressed **/**. For one frame the arrow borrowed the white ink of the resting microphone. On white paper it almost disappeared.
+
+<img src="media/first-frame.png" width="468" alt="Three frames across each row, before pickup, during pickup and one frame later. The top middle arrow vanishes against the page. Below it stays dark throughout.">
+
+The microphone gets its white ink only while it’s at rest now. I [stop the clock at pickup](../../tests/pointer.mjs) to check this. Waiting for the string to move would hide the mistake.
+
 ### Did that one land?
 
 > it seems to happen so fast and i have no clue...
