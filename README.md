@@ -2,9 +2,9 @@
 
 I want to point at a picture, move to a sentence and say “use this one.” By the time I’ve described both things in a text box, I’ve already done most of the work of selecting them.
 
-[Try the desktop board](https://string-theory-psi.vercel.app) · [Watch a minute of editing](docs/journal/media/one-surface.mp4) · [Read the design journal](docs/journal/README.md) · [Follow thirteen editing sessions](docs/creative-workflows.md)
+[Try the desktop board](https://string-theory-psi.vercel.app) · [Watch a correction in 26 seconds](docs/journal/media/which-corner.mp4) · [Read the design journal](docs/journal/README.md) · [Follow thirteen editing sessions](docs/creative-workflows.md)
 
-![Ten more minutes in the middle of a work in progress. Four shots and their sound sit under the preview, surrounded by loose footage, a script, alternate reads and notes.](docs/journal/media/one-surface.webp)
+![Ten more minutes in the middle of a work in progress. Four shots and their sound sit under the preview, surrounded by loose footage, a script, alternate reads and notes.](docs/journal/media/quiet-edit.webp)
 
 The string is an experiment in how much of a direction I can leave on the work itself. Where I pause, which card I touch first, what I draw around and the words I say along the way can all change the meaning of “this.”
 
@@ -17,6 +17,8 @@ The board opens a few days into **Ten more minutes**, a launch film for a fictio
 3. Select **The hug** and tap **Space**. The cards around it slide aside. Try the warmth slider or ask the agent for another control. Hold **Space** and drag to pan with the controls open. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft.
 4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move, receive new shots or go into another composition. Expand it to see the tracks.
 
+Hover over a picture, voice or film and choose **Full-screen preview** in its top corner. You can also Tab to it. **Space** plays or pauses in the viewer. **Esc** returns to the same spot on the board. [Watch the preview and inspector](docs/journal/media/find-the-controls.mp4).
+
 [Watch two shots go into a folded composition](docs/journal/media/in-here.mp4) · [Read the prompts that changed this interaction](docs/journal/README.md#put-them-in-here)
 
 The public board supports arranging, manual controls, playback and review downloads. Live editing, voice and new readings require a private demo code. To enter it, press **/** and choose **Unlock live tools**.
@@ -28,7 +30,7 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | While holding the string | What happens |
 | --- | --- |
 | Point and speak | The words travel with the things I visited. A pause leaves the plan open. |
-| Point into **Assets** or **Convo log** | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
+| Point into **Assets**, **Convo log** or the last result | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
 | Zoom or pan between marks | Pinch to zoom around the pointer. With a mouse, use **⌘ + scroll** or **Ctrl + scroll**. Scroll to pan. Click the percentage to fit the board. [Watch the arrow stay put](docs/journal/media/string-zoom.mp4). |
 | Type | The mic pauses and a pad opens beside the cursor. Click to add or drop cards, draw an arrow and keep typing. The agent writes back on the same paper. |
@@ -39,6 +41,10 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | Choose the phone | Talk through a decision with the agent. Adjust its voice and pace. Hanging up stops the mic and keeps the draft unsent. |
 
 Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch all three edits](docs/journal/media/see-it-land.mp4).
+
+The toolbar shows the direction, the work and a choice. A plan fills in as the steps finish. **Cancel** stops the unfinished plan. A green strand marks what changed. **Keep** clears the mark, and **Undo edit** reverses the change. Open **Convo log** for the same sequence with the full transcript, the things I pointed to and each action.
+
+Try “Make a film called Evening Edit from After dark and Play it back. Put the wordmark on the second shot, then make a linked square version.” I can pan, zoom or move another card while it works. If I move away, **Show** brings me back. [Watch all three steps](docs/journal/media/making-an-edit.mp4) · [Try a whole-board tidy](docs/journal/README.md#all-of-them)
 
 A check means the board saved a change. [Watch the board find a new note](docs/journal/media/string-arrival.mp4) while the mic stays open. The view moves to the note, the dots around it ripple once and the toolbar keeps its name in view. If I’m drawing, the board waits for me to lift the pen. A question mark means the agent needs more information. **Convo log** keeps the words, pictures and settings I used. [Why I kept missing the check](docs/journal/README.md#four-seconds-later)
 
@@ -52,7 +58,7 @@ The log keeps what I said, what I pointed at, the answer and [what actually chan
 
 Use **+** for a composition, image, graphic, note, text, document or voice line. A new composition can start empty or with a brief. **Assets** holds the other cuts and individual ingredients. I can drag in a copy of a shot, reuse a whole film as a link or point into the drawer with the string.
 
-Adding a loose shot to a composition gives that use its own timing and controls. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
+Adding a loose shot to a composition gives that use its own timing and controls. Press **Space** on a timeline shot for **Swap with**. The [original on the board](docs/journal/media/where-its-used.webp) lists its uses under **Referenced in**. A linked version carries the **Version** icon and its ratio in the header. Its timing follows the original. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
 
 Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the last shot of the wide cut to the start of the portrait cut. Look for **Copy** and the insertion line. Scrub the first second to see the dinner table. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
 
@@ -73,6 +79,14 @@ Press **?** for shortcuts, **F** to fit and **Space + drag** to pan. **Tune → 
 
 ## Try a miss
 
+Fold **Ten more minutes**. Select it and the **Alder wordmark**. Press **/** and say “Put this logo in the corner for the last two seconds.” Press **/** to finish.
+
+![The agent chose top right. The string is pointing at the action that placed the logo.](docs/journal/media/the-edit-is-a-target.webp)
+
+I meant bottom right. The check says the placement succeeded. I can still change it. Press **/** again and rest the string on the middle card. Ask for the opposite corner, a little bigger. It moves the same layer in the same cut. [Watch the two directions](docs/journal/media/which-corner.mp4) · [Why the edit itself became a target](docs/journal/README.md#which-corner)
+
+### When the gesture is ambiguous
+
 On the [summer spot](https://string-theory-psi.vercel.app/?workspace=sola), press **/** and draw from **The grove** to just beyond the right edge of **Line 2**. Imagine you meant Line 3. Press **/** to finish.
 
 ![The tentative match with Line 2 stays in place. The response panel has moved above the row.](docs/journal/media/tentative.webp)
@@ -86,6 +100,8 @@ Cards have stable IDs, names, bounds and a place in the edit. The [scene](src/gr
 The [listener and editor](src/direction.mjs) share the same vocabulary. A call can answer a question while I point. Only a send gives the [editor](server/agent.mjs) a turn. A decisive silent link can pair a read or swap two shots directly. For a freeform direction a language model chooses [tools](server/choices.mjs) based on the selection and the controls in reach.
 
 When I send several directions, each keeps its own [words, visits and marks](src/spokenDirection.ts). The editor reads the latest board when that direction reaches the front of the queue. A follow-up can use the previous placement’s composition and local layer ID. “Move it” can change the logo on the film while the original stays put.
+
+One instruction can take several steps. A [layout tool](server/arrange.mjs) moves groups without disturbing the tracks. When an edit needs the result of an earlier step, the [planner](server/outline.mjs) can propose two to six steps. Each reads the [draft left by the last one](src/workPlan.ts). A failed or cancelled plan leaves the board untouched. An unrelated drag survives. If we change the same value, my edit wins and I can ask again.
 
 The [tool runner](server/runtime.mjs) validates the changes on a copy. The browser records an accepted plan as one [reversible step](src/editLedger.ts). In an expanded card the agent can combine existing controls or write a small function for a custom slider. A [separate runtime](server/control.mjs) samples it inside WebAssembly. Dragging the slider uses the resulting values locally.
 
