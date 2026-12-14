@@ -253,6 +253,17 @@ body:has(> .media-preview[open]) .dialkit-root {
   text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Carry the already visible poster while the first frame decodes.
+     Play, seek and resume all leave zero and reveal the film immediately. */
+  .preview-screen .cut-frames[data-seconds="0"] video {
+    transition: opacity 90ms ease-out 400ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .preview-screen .cut-frames:not([data-seconds="0"]) video {
+    transition-property: none;
+  }
   /* Let the picture leave first and the controls settle just behind it. */
   .media-preview[open] {
     transition: background-color 260ms ease-out;
