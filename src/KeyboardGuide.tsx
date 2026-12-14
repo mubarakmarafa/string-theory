@@ -9,7 +9,8 @@ const sections = [
     rows: [
       ["Expand or collapse", "Space"],
       ["Open selected card", "Enter", mod + " I"],
-      ["Pan", "Space + drag"],
+      ["Pan", "Scroll", "Space + drag"],
+      ["Zoom", "Pinch", mod + " + scroll"],
       ["Fit to view", "F"],
       ["Move focus", "Tab"],
       ["Extend selection", "Shift + click", "Shift + Enter"],
@@ -34,7 +35,7 @@ const sections = [
       ["Redo an edit", mod + " Shift Z"],
       ["Cancel unsent direction", "Esc"],
     ],
-    note: "Pauses never send. Edits run in order. Typing pauses the mic and Enter sends the note. Point into Assets or the Convo log for context. Start a call for spoken replies.",
+    note: "Pinch or scroll between marks. Pauses never send. Edits run in order. Typing pauses the mic and Enter sends the note. Point into Assets or the Convo log for context. Start a call for spoken replies.",
   },
 ];
 

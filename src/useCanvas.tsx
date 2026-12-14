@@ -24,6 +24,8 @@ type Options = {
   page?: string;
   sidebar: boolean;
   enabled: boolean;
+  marking: () => boolean;
+  cursor: { readonly current: Point | null };
   select: (id: string) => void;
   onSpaceTap?: () => void;
 };
@@ -162,6 +164,8 @@ export function useCanvas({
   result,
   commit,
   enabled,
+  marking,
+  cursor,
   select,
   onSpaceTap,
   moveSection,
@@ -169,6 +173,7 @@ export function useCanvas({
   sidebar,
 }: Options) {
   const surface = useRef<HTMLElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   const [center, setCenter] = useState({ x: 0, y: 0 });
   const [view, setView] = useState(home);
   const [picked, setPicked] = useState<string[]>([]);
@@ -194,6 +199,15 @@ export function useCanvas({
     y: center.y + view.y,
     zoom: view.zoom,
   };
+  // The zero-sized board sits at the world origin. Read it alongside its
+  // cards. A drawer may have moved it before ResizeObserver runs, or the
+  // hand may have zoomed while a previous turn was transcribing.
+  function projection(): Camera {
+    const board =
+      surface.current!.querySelector<HTMLElement>(".workspace-board")!;
+    const { x, y } = board.getBoundingClientRect();
+    return { x, y, zoom: Number(board.style.getPropertyValue("--board-zoom")) };
+  }
   function stopGlide() {
     cancelAnimationFrame(glideFrame.current);
   }
@@ -218,9 +232,9 @@ export function useCanvas({
     manual.current = true;
     beforeDrawer.current = null;
   }
-  function zoomBy(factor: number) {
+  function zoomBy(factor: number, anchor: Point = { x: 0, y: 0 }) {
     steer();
-    setView((v) => zoomAround(v, { x: 0, y: 0 }, factor));
+    setView((v) => zoomAround(v, anchor, factor));
   }
   function fit() {
     fitBoard(setView);
@@ -426,6 +440,102 @@ export function useCanvas({
     return stopGlide;
   }, [page, center.x, center.y, result?.key]);
 
+  // The paper owns drawing while the surface is inert. Whichever layer
+  // is on top, the hand should steer exactly the same camera.
+  const busy = useEffectEvent(() => !!gesture.current || marking());
+  useLayoutEffect(() => {
+    const pane = surface.current!;
+    const input = paper.current ?? pane;
+    const anchor = (p: { clientX: number; clientY: number }) => {
+      const { left, top } = pane.getBoundingClientRect();
+      return { x: p.clientX - left - center.x, y: p.clientY - top - center.y };
+    };
+    let pinch: { at: Point; scale: number } | undefined;
+    function wheel(e: WheelEvent) {
+      const target = e.target as Element;
+      if (target.closest(".popover")) return;
+      if (target.closest(".inline-card") && !e.ctrlKey && !e.metaKey) {
+        // Scroll a long set of controls locally. Elsewhere on the card the
+        // same two fingers pan the board, and pinch always zooms the board.
+        for (
+          let el: Element | null = target;
+          el && el !== pane;
+          el = el.parentElement
+        ) {
+          if (
+            (e.deltaY &&
+              el.scrollHeight > el.clientHeight + 1 &&
+              /auto|scroll/.test(getComputedStyle(el).overflowY)) ||
+            (e.deltaX &&
+              el.scrollWidth > el.clientWidth + 1 &&
+              /auto|scroll/.test(getComputedStyle(el).overflowX))
+          )
+            return;
+        }
+      }
+      e.preventDefault();
+      if (pinch || busy()) return;
+      if (e.ctrlKey || e.metaKey) {
+        const notched = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50;
+        const gain = e.deltaMode === 1 ? 0.12 : notched ? 0.0015 : 0.015;
+        const factor = Math.exp(
+          Math.min(0.35, Math.max(-0.35, -e.deltaY * gain)),
+        );
+        zoomBy(factor, anchor(e));
+      } else {
+        steer();
+        const sideways = e.shiftKey && !e.deltaX;
+        const unit =
+          e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? pane.clientHeight : 1;
+        const x = (sideways ? e.deltaY : e.deltaX) * unit,
+          y = sideways ? 0 : e.deltaY * unit;
+        setView((v) => ({ ...v, x: v.x - x, y: v.y - y }));
+      }
+    }
+    // Safari can report a cumulative pinch scale instead of Ctrl-wheel.
+    // Use one anchor for that gesture and ignore any companion wheel events.
+    function gestureZoom(e: Event) {
+      const target = e.target as Element;
+      if (target.closest(".popover")) return;
+      e.preventDefault();
+      if (busy()) {
+        pinch = undefined;
+        return;
+      }
+      const event = e as MouseEvent & { scale: number };
+      if (e.type === "gesturestart") {
+        const p = cursor.current;
+        const at =
+          event.clientX || event.clientY
+            ? anchor(event)
+            : p
+              ? anchor({ clientX: p.x, clientY: p.y })
+              : { x: 0, y: 0 };
+        pinch = { at, scale: 1 };
+      }
+      if (!pinch || !Number.isFinite(event.scale) || event.scale <= 0) return;
+      if (event.scale !== pinch.scale)
+        zoomBy(event.scale / pinch.scale, pinch.at);
+      pinch.scale = event.scale;
+    }
+    const events = new AbortController();
+    const options = { passive: false, signal: events.signal };
+    input.addEventListener("wheel", wheel, options);
+    for (const name of ["gesturestart", "gesturechange"])
+      input.addEventListener(name, gestureZoom, options);
+    // A gesture can end over a drawer or outside the window.
+    function release(e: Event) {
+      if (pinch && e.cancelable) e.preventDefault();
+      pinch = undefined;
+    }
+    window.addEventListener("gestureend", release, {
+      ...options,
+      capture: true,
+    });
+    window.addEventListener("blur", release, options);
+    return () => events.abort();
+  }, [enabled, center, cursor]);
+
   useEffect(() => {
     if (!enabled) {
       cancel();
@@ -473,52 +583,6 @@ export function useCanvas({
       if (dx || dy) {
         steer();
         setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-      }
-    }
-    function wheel(e: WheelEvent) {
-      const target = e.target as Element;
-      if (target.closest(".popover")) return;
-      if (target.closest(".inline-card") && !e.ctrlKey && !e.metaKey) {
-        // Scroll a long set of controls locally. Elsewhere on the card the
-        // same two fingers pan the board, and pinch always zooms the board.
-        for (
-          let el: Element | null = target;
-          el && el !== pane;
-          el = el.parentElement
-        ) {
-          if (
-            (e.deltaY &&
-              el.scrollHeight > el.clientHeight + 1 &&
-              /auto|scroll/.test(getComputedStyle(el).overflowY)) ||
-            (e.deltaX &&
-              el.scrollWidth > el.clientWidth + 1 &&
-              /auto|scroll/.test(getComputedStyle(el).overflowX))
-          )
-            return;
-        }
-      }
-      e.preventDefault();
-      if (gesture.current) return;
-      steer();
-      if (e.ctrlKey || e.metaKey) {
-        const { left, top } = pane.getBoundingClientRect();
-        const anchor = {
-          x: e.clientX - left - center.x,
-          y: e.clientY - top - center.y,
-        };
-        const notched = e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50;
-        const gain = e.deltaMode === 1 ? 0.12 : notched ? 0.0015 : 0.015;
-        const factor = Math.exp(
-          Math.min(0.35, Math.max(-0.35, -e.deltaY * gain)),
-        );
-        setView((v) => zoomAround(v, anchor, factor));
-      } else {
-        const sideways = e.shiftKey && !e.deltaX;
-        const unit =
-          e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? pane.clientHeight : 1;
-        const x = (sideways ? e.deltaY : e.deltaX) * unit,
-          y = sideways ? 0 : e.deltaY * unit;
-        setView((v) => ({ ...v, x: v.x - x, y: v.y - y }));
       }
     }
     function down(e: KeyboardEvent) {
@@ -576,13 +640,11 @@ export function useCanvas({
       space.current = null;
       setHand(false);
     }
-    pane.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("focusin", focus);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", cancel);
     return () => {
-      pane.removeEventListener("wheel", wheel);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
@@ -826,7 +888,9 @@ export function useCanvas({
   };
   return {
     surfaceProps,
+    paper,
     camera,
+    projection,
     zoomBy,
     fit,
     viewport,
@@ -836,17 +900,17 @@ export function useCanvas({
     section: preview?.kind === "section" ? preview : undefined,
     world: () => {
       const pane = surface.current!;
-      const r = pane.getBoundingClientRect();
+      const { x, y, zoom } = projection();
       return Object.fromEntries(
         Array.from(pane.querySelectorAll<HTMLElement>("[data-id]"), (el) => {
           const b = el.getBoundingClientRect();
           return [
             el.dataset.id!,
             [
-              (b.x - r.x - camera.x) / view.zoom,
-              (b.y - r.y - camera.y) / view.zoom,
-              b.width / view.zoom,
-              b.height / view.zoom,
+              (b.x - x) / zoom,
+              (b.y - y) / zoom,
+              b.width / zoom,
+              b.height / zoom,
             ],
           ];
         }),

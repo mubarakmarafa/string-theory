@@ -24,7 +24,7 @@ import {
 } from "./icons";
 import "@fontsource-variable/inter";
 import type { Rect } from "./align";
-import { useCanvas, type Layout } from "./useCanvas";
+import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
 import { surfaceLayout } from "./surfaceLayout";
 import { trackDrop, trackSeconds } from "./CompositionTracks";
@@ -89,7 +89,15 @@ import {
   type FirstLetter,
 } from "./spokenDirection";
 import { Handwriting, type HandwritingHandle } from "./Handwriting";
-import { annotation, trace, writtenSelection, type Tool } from "./annotation";
+import {
+  annotation,
+  projectMarks,
+  projectPoint,
+  sameView,
+  trace,
+  writtenSelection,
+  type Tool,
+} from "./annotation";
 import { CallOrb } from "./CallOrb";
 import {
   ToolShelf,
@@ -148,6 +156,7 @@ const point = (e: { clientX: number; clientY: number }) => ({
 });
 
 type Playhead = { id: string; seconds: number; speaking?: boolean };
+type DirectionDraft = DirectionInput & { view: Camera; caption?: string };
 // A grade changes what a paused frame looks like. Replacing a recording or
 // trimming a cut changes which source frame that position would refer to.
 function sameFootage(before: Scene, after: Scene, id: string) {
@@ -339,9 +348,7 @@ function Studio({
   const [pace, setPace] = useState(1);
   const policy = { conversation: call, voice, pace };
   const wantsMic = useRef(false);
-  const [directions, queue] = useState<
-    (DirectionInput & { caption?: string })[]
-  >([]);
+  const [directions, queue] = useState<DirectionDraft[]>([]);
   const [continuing, continueVoice] = useState(false);
   const [drain, finishQueue] = useState<"discard" | "show">();
   const currentDirection = directions[0];
@@ -426,7 +433,7 @@ function Studio({
       frame = 0;
     const locate = (el: Element | null) => {
       boundary.current =
-        el?.closest(".dock,.dialkit-panel,.handwriting-pad,.popover") ??
+        el?.closest(".dock,.dialkit-panel,.handwriting-pad,.zoom,.popover") ??
         (el?.closest(".surface,.paper,.library,.history") ? null : true);
       cursor.current =
         el?.closest(".surface,.paper") && !el.closest(".popover") ? last : null;
@@ -558,6 +565,8 @@ function Studio({
   const canvas = useCanvas({
     layout: shown,
     result,
+    cursor,
+    marking: () => !!live.current || !!retarget.current,
     page: current,
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
@@ -1146,6 +1155,7 @@ function Studio({
   const extending = useRef(false);
   const markList = useRef(marks);
   markList.current = marks;
+  const measured = useRef<Camera | null>(null);
   // Live suggestions and Enter share one frame. A later hover must not
   // resurrect the frame of a mark the user removed or replaced.
   useLayoutEffect(() => {
@@ -1168,17 +1178,43 @@ function Studio({
       throw e;
     }
   }
+  function measureTargets(p?: Point | null) {
+    measured.current = canvas.projection();
+    areas.current = boxes(p);
+    return measured.current;
+  }
   function remeasure() {
     if (
       !saved.current &&
       !markList.current.length &&
       !live.current &&
+      !working &&
       !tracking
     )
       return;
     const before = areas.current;
-    const after = boxes(pointer.current);
-    areas.current = after;
+    const from = measured.current;
+    const to = measureTargets(pointer.current);
+    const after = areas.current;
+    if (from && !sameView(from, to)) {
+      if (markList.current.length)
+        setMarks((old) => projectMarks(old, from, to));
+      const last = saved.current;
+      if (last) last.marks = projectMarks(last.marks, from, to);
+      const first = writingStart.current;
+      if (first?.pointed)
+        writingStart.current = {
+          ...first,
+          at: projectPoint(first.at, from, to),
+        };
+      // A trackpad can bring a different card under a stationary pointer.
+      const p = cursor.current;
+      if (planning && p && !boundary.current && !live.current) {
+        pointer.current = p;
+        setFocus(hit(p, after) ?? "");
+      }
+      return;
+    }
     const first = [...before.keys()].find((id) => after.has(id));
     const anchor = first && before.get(first),
       base = first && after.get(first);
@@ -1208,6 +1244,7 @@ function Studio({
     canvas.camera.y,
     zoom,
     tracking,
+    working,
     displayed,
   ]);
   // The landing face expands inside its final tile. Follow that short
@@ -1238,9 +1275,9 @@ function Studio({
   useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, [tracking, hasSelection]);
-  // The camera is fixed while a plan is open. Reuse one measured scene
-  // across microphone packets, including when the pointer changes cards.
+  }, [tracking, working, hasSelection]);
+  // The live conversation uses board coordinates. Moving the camera does
+  // not change which cards are neighbours or require a fresh scene.
   const proposal = useRef<ReturnType<typeof readBoard> | undefined>(undefined);
   useLayoutEffect(() => {
     proposal.current = planning
@@ -1538,7 +1575,7 @@ function Studio({
       player.stop();
     }
     setPhase("plan");
-    areas.current = boxes(p);
+    measureTargets(p);
     const selection = ids.length ? group(ids, areas.current) : undefined;
     voiceSelection.current = selection?.at;
     markList.current = selection ? [selection] : [];
@@ -1634,7 +1671,7 @@ function Studio({
   function begin(p: Point, shift = false) {
     if (finishing) return;
     extending.current = shift;
-    areas.current = boxes(p);
+    measureTargets(p);
     pointer.current = p;
     const at = Date.now();
     live.current = {
@@ -1791,8 +1828,9 @@ function Studio({
     writing.current?.begin(at, first);
   }
 
-  function snapshot(): DirectionInput {
+  function snapshot(): DirectionDraft {
     return {
+      view: canvas.projection(),
       marks: markList.current,
       said: speech.current,
       selection: voiceSelection.current,
@@ -1885,7 +1923,7 @@ function Studio({
     setPhase(last.review ? "review" : "done");
   }, [currentDirection, drain]);
 
-  async function deliver(draft: DirectionInput, signal: AbortSignal) {
+  async function deliver(draft: DirectionDraft, signal: AbortSignal) {
     const {
       text,
       first,
@@ -1903,12 +1941,16 @@ function Studio({
       return notice("Couldn’t hear that direction. Try saying it again.");
     }
     const {
-      marks: submitted,
+      marks: original,
       speech: segments,
       spoken,
       empty,
     } = resolveDirection(draft, take);
     if (empty) return;
+    // The user may already be framing the next instruction. Send points
+    // and card bounds in the same reference frame, even for a queued take.
+    const sentView = canvas.projection();
+    const submitted = projectMarks(original, draft.view, sentView);
     // Only the latest submitted direction can offer a proposal to Keep
     // when the mic closes. Silence leaves the previous receipt intact.
     setTentative(undefined);
@@ -2126,10 +2168,17 @@ function Studio({
         if (source && layers.length)
           revealLayers({ destination: source.id, layers });
       }
+      const currentMarks = projectMarks(
+        submitted,
+        sentView,
+        canvas.projection(),
+      );
       const accepted =
-        !result.review && submitted.length === 1 && submitted[0].kind === "link"
-          ? [resolvedLink(submitted[0], board, result.board, areas.current)]
-          : submitted;
+        !result.review &&
+        currentMarks.length === 1 &&
+        currentMarks[0].kind === "link"
+          ? [resolvedLink(currentMarks[0], board, result.board, areas.current)]
+          : currentMarks;
       if (!more) {
         if (accepted !== submitted) setMarks(accepted);
         setChanged(result.changed);
@@ -2894,6 +2943,7 @@ function Studio({
       {!idle && (
         <div
           role="region"
+          ref={canvas.paper}
           aria-label="String plan"
           tabIndex={-1}
           className={"paper " + phase + (planning ? " annotating" : "")}
@@ -2944,20 +2994,30 @@ function Studio({
         />
       )}
       {!inline && controls}
-      <div className="zoom floating">
+      <div
+        className="zoom floating"
+        onPointerDown={(event) => {
+          // A click on the camera controls should leave typing and Enter
+          // with the current instruction. Tab still reaches the buttons.
+          if (!idle) event.preventDefault();
+        }}
+      >
         <button
           aria-label="Zoom out"
-          disabled={!idle || zoom <= 0.15}
+          disabled={zoom <= 0.15}
           onClick={() => canvas.zoomBy(1 / 1.15)}
         >
           <Minus />
         </button>
-        <button disabled={!idle} title="Fit board (F)" onClick={canvas.fit}>
+        <button
+          title={idle ? "Fit board (F)" : "Fit board"}
+          onClick={canvas.fit}
+        >
           {Math.round(zoom * 100)}%
         </button>
         <button
           aria-label="Zoom in"
-          disabled={!idle || zoom >= 4}
+          disabled={zoom >= 4}
           onClick={() => canvas.zoomBy(1.15)}
         >
           <Plus />
