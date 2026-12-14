@@ -136,7 +136,7 @@ try {
       .filter({ hasText: turn.text })
       .waitFor();
   }
-  await page.locator('.receipt [data-step="applied"]').waitFor();
+  await page.locator('.receipt .turn-signal[data-step="applied"]').waitFor();
   assert.equal(
     await page.locator(".request-line").textContent(),
     turns[2].text,
