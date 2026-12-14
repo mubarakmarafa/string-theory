@@ -5,7 +5,7 @@ import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
 import { strandInk } from "./strandInk";
-import { CanvasPointer } from "./CanvasPointer";
+import { arrowCenterOffset, CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
 import { drawerRim } from "./drawerRim";
@@ -290,22 +290,20 @@ export function Strand(props: Props) {
               continue;
             }
             frozen[used] = fixed ? mark : undefined;
-            const ps = mark.points;
-            const points = sample(ps, knots).map((p, j) => {
+            // A rounded Rive vertex shortens a long stroke at either end.
+            // Repeat the endpoints after the wave to pin both to the pen.
+            const points = sample(mark.points, knots - 2).map((p, j) => {
               if (reduced) return p;
-              const k = j / (knots - 1);
+              const k = j / (knots - 3);
               const wave = busy ? Math.sin(t * 0.012 - 13 * k) * 3 : 0;
               const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
-            paint(
-              used++,
+            const line =
               mark === stroke
                 ? voiceWave(points, t, energy * string.wave)
-                : points,
-              1 - fade,
-              2.35,
-            );
+                : points;
+            paint(used++, [line[0], ...line, line.at(-1)!], 1 - fade, 2.35);
           }
 
           // Keep the same path slot for the disc, pickup, cursor and card rims.
@@ -356,7 +354,13 @@ export function Strand(props: Props) {
                   : blocked.getBoundingClientRect();
             const margin =
               Math.max(string.orbitRadius, string.follow.swirlSize * 1.25) + 8;
-            p = reach.step(p, dt, reachArea, margin, avoid, reduced);
+            // Follow the body of the arrow so a turn clears its back edge.
+            // Pointer hits, pen strokes and the native cursor keep their tip.
+            const center =
+              state.tune.surface.systemCursor || state.pointerPaused || waiting
+                ? p
+                : { x: p.x + arrowCenterOffset, y: p.y + arrowCenterOffset };
+            p = reach.step(center, dt, reachArea, margin, avoid, reduced);
           } else reach.reset();
           const { hover, magnet: pull } = state.tune;
           if (!free || waiting) {

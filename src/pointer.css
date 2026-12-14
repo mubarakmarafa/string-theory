@@ -1,8 +1,8 @@
-main :is(.canvas-pointer, .pointer-inverse) {
+main .canvas-pointer {
   position: fixed;
-  inset: -12px auto auto -12px;
-  width: 34px;
-  height: 34px;
+  inset: 0 auto auto 0;
+  width: 24px;
+  height: 24px;
   z-index: 40;
   pointer-events: none;
 }
@@ -11,11 +11,10 @@ main :is(.canvas-pointer, .pointer-inverse) {
    a real mouse position. Native controls and dragging keep their cursors. */
 @supports selector(:has(*)) {
   @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-    main:has(> .canvas-pointer[data-present]:not([data-paused]))
-      :is(.canvas-pointer, .pointer-inverse) {
+    main .canvas-pointer[data-present]:not([data-paused]) {
       visibility: visible;
     }
-    main:has(> .canvas-pointer[data-present]:not([data-paused]))
+    main:has(.canvas-pointer[data-present]:not([data-paused]))
       :is(
         .surface,
         .paper.plan,
