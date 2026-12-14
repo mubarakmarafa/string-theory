@@ -1,13 +1,17 @@
-/* Match the canvas play chip, including the minimum tap target when zoomed out. */
+/* Keep the hover target usable at Fit without consuming a whole card
+   when the canvas is zoomed out much further. */
+.workspace-board {
+  --preview-size: clamp(28px, 27px / var(--board-zoom), 60px);
+}
 .workspace-board .preview-open {
   position: absolute;
   z-index: 3;
   top: 10px;
   right: 10px;
   padding: 0;
-  width: var(--hit-size);
-  height: var(--hit-size);
-  border-radius: 9px;
+  width: var(--preview-size);
+  height: var(--preview-size);
+  border-radius: 30%;
   color: white;
   background: var(--ws-media);
   backdrop-filter: blur(10px);
@@ -15,8 +19,8 @@
   pointer-events: none;
 }
 .workspace-board .preview-open svg {
-  width: calc(15px * var(--label-scale));
-  height: calc(15px * var(--label-scale));
+  width: 66.67%;
+  height: 66.67%;
 }
 .workspace-board .preview-open:not(:disabled):hover {
   background: #141415d9;
@@ -32,14 +36,14 @@
   box-shadow: 0 0 0 6px #17171a99;
 }
 .workspace-board .script-card + .preview-open {
-  top: 14px;
+  top: calc(14px + (var(--hit-size) - var(--preview-size)) / 2);
   right: 14px;
   color: var(--ws-ink);
   background: var(--ws-active);
   border-radius: 50%;
 }
 .workspace-board[data-compact] .script-card + .preview-open {
-  top: 10px;
+  top: max(4px, 10px + (var(--hit-size) - var(--preview-size)) / 2);
   right: 10px;
 }
 .workspace-board .script-card + .preview-open:not(:disabled):hover {
@@ -51,10 +55,19 @@
   box-shadow: none;
 }
 .workspace-board .script-card .meta {
-  padding-right: var(--hit-size);
+  padding-right: var(--preview-size);
+}
+.workspace-board[data-compact] .script-card:not(.music-card) .meta {
+  /* Keep the first line clear of the button at the smallest fit sizes. */
+  min-height: calc(var(--preview-size) - 12px);
+}
+.workspace-board[data-compact] .script-card:not(.music-card) p {
+  /* The 184px voice card has 130px left for the header and four lines
+     after padding, gaps and waveform. Keep the last line intact. */
+  line-height: min(1.33em, (142px - var(--preview-size)) / 4);
 }
 .workspace-board .music-duration {
-  margin-right: calc(-1 * var(--hit-size));
+  margin-right: calc(-1 * var(--preview-size));
   font-variant-numeric: tabular-nums;
 }
 .surface:not([inert]) .tile:is(:hover, :has(:focus-visible)) .music-duration {
@@ -228,13 +241,20 @@ body:has(> .media-preview[open]) .dialkit-root {
   text-align: center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .media-preview[open],
-  .media-preview[open]::backdrop {
-    animation: preview-in 170ms ease-out;
-  }
-  @keyframes preview-in {
-    from {
+  /* Dim immediately so the first blurred frame never flashes white. */
+  .media-preview[open] {
+    transition: opacity 170ms ease-out;
+    @starting-style {
       opacity: 0;
     }
+  }
+  .media-preview[data-closing],
+  .media-preview[data-closing]::backdrop {
+    opacity: 0;
+    transition: opacity 120ms ease-out;
+  }
+  body:has(> .media-preview[data-closing]) > #root {
+    filter: blur(0);
+    transition: filter 120ms ease-out;
   }
 }

@@ -47,6 +47,7 @@ type Source = {
 const Preview = createContext<
   ((media: Media, trigger: HTMLButtonElement, position?: number) => void) | null
 >(null);
+const Closing = createContext(false);
 
 export function PreviewButton({
   media,
@@ -120,9 +121,11 @@ function PreviewDialog({
   media,
   trigger,
   position,
-  close,
+  close: unmount,
 }: Source & { close(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [closing, setClosing] = useState(false);
+  const close = () => setClosing(true);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
@@ -134,10 +137,20 @@ function PreviewDialog({
       if (trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [trigger]);
+  useLayoutEffect(() => {
+    if (!closing) return;
+    // Wait only for the dialog's own fade, never a child spinner. A
+    // reduced-motion preference leaves no transition to wait for.
+    const fade = ref.current!.getAnimations();
+    if (!fade.length) return unmount();
+    void Promise.allSettled(fade.map((a) => a.finished)).then(unmount);
+  }, [closing]);
   return (
     <dialog
       className="media-preview"
       ref={ref}
+      data-closing={closing || undefined}
+      inert={closing}
       aria-label={"Preview " + media.name}
       aria-describedby={
         "text" in media && "voice" in media ? "preview-script" : undefined
@@ -176,20 +189,22 @@ function PreviewDialog({
       >
         <X />
       </button>
-      {"image" in media && isStill(media.image) ? (
-        <Still shot={media} />
-      ) : "image" in media || "first" in media ? (
-        <Film board={board} clip={media} position={position} />
-      ) : "style" in media ? (
-        <Design graphic={media} />
-      ) : (
-        <Recording
-          board={board}
-          media={media}
-          resolve={resolve}
-          position={position}
-        />
-      )}
+      <Closing value={closing}>
+        {"image" in media && isStill(media.image) ? (
+          <Still shot={media} />
+        ) : "image" in media || "first" in media ? (
+          <Film board={board} clip={media} position={position} />
+        ) : "style" in media ? (
+          <Design graphic={media} />
+        ) : (
+          <Recording
+            board={board}
+            media={media}
+            resolve={resolve}
+            position={position}
+          />
+        )}
+      </Closing>
     </dialog>
   );
 }
@@ -417,6 +432,12 @@ function Stage({
   transport?: Transport;
 }) {
   const resume = useRef(false);
+  const closing = useContext(Closing);
+  useLayoutEffect(() => {
+    if (!closing) return;
+    resume.current = false;
+    if (p?.playing) p.pause();
+  }, [closing]);
   const style =
     kind === "preview-audio"
       ? undefined

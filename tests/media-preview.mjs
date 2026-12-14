@@ -90,6 +90,20 @@ async function audition(id, how) {
 }
 
 try {
+  // At Fit the preview target still needs room above the first spoken line.
+  await page.setViewportSize({ width: 960, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open();
+  const voice = await trigger("line3").boundingBox();
+  const words = await tile("line3").locator("p").boundingBox();
+  assert.ok(voice.width >= 26 && voice.height >= 26);
+  assert.ok(voice.y + voice.height <= words.y);
+  await preview("line3");
+  assert.equal(await viewer.evaluate((el) => el.getAnimations().length), 0);
+  await dismiss("line3");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open();
   assert.equal(await page.locator(".caption .icon, .music-info").count(), 0);
   assert.doesNotMatch(await tile("music4").innerText(), /Cue at/);
