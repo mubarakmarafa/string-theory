@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-the-controls-belong)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#what-can-i-still-do-from-here)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here)
 
 ### On top of this
 
@@ -1262,5 +1262,27 @@ I replaced the opening with *After dark* and made a square version. When I went 
 I took the three dots off the clip captions and the cue times off the loose sounds. Timing belongs with the track. I kept the linked version symbol visible even when the film is folded. It tells me something I need to know before I touch the edit.
 
 [Watch the preview, replacement and linked cut · 23 seconds, silent](media/find-the-controls.mp4) · [How I reviewed both interactions](../testing.md#two-questions-for-the-same-screen)
+
+### What can I still do from here?
+
+> i think if they're zoomed out, maybe it means they don't necessarily need to use some of the fine-tuned controls.
+
+I noticed it when I went to fold the film. The grey square behind the arrow was sticking out of the card. At 38% zoom I’d given a 24 pixel button a 19 pixel header.
+
+<img src="media/zoom-overflow.webp" width="340" alt="On the earlier board the hover background around the fold arrow pokes through the top edge of the film.">
+
+I could keep every button inside the card by shrinking it. But what was I zooming out to do? Usually I wanted to see two cuts together, play one or move it. I couldn’t read four little shot lengths from there anyway.
+
+| Level of Detail on · 38% | Level of Detail off · 38% |
+| --- | --- |
+| ![The title, fold arrow and play button remain. The four pictures and sound waves are easy to compare.](media/zoom-overview.webp) | ![All the controls fit inside the same header. The ruler and individual shot lengths are visible.](media/zoom-scale.webp) |
+
+I kept the first version as the default. The pictures stay in their slots as the numbers fade. Play closes up into a circle. I can still recognise a linked version, scrub the film or fold it away. There’s one exception worth keeping. If I’m already saving a video, I can always see **Cancel**.
+
+I’m trying **50%** for the start of the fade and **12 percentage points** for the distance to the quietest view. Both are adjustable in **Tune → Surface**. I left the second version there to try on a big board where I might still want all the controls.
+
+[Watch the same cut at both settings · 17 seconds, silent](media/less-at-a-distance.mp4) · [Check the controls](../testing.md#zoom-out-during-an-edit)
+
+*Recording notes.* These are close-ups of the running board at the same zoom. The film uses scripted pinches and a pointer marker over the native controls.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
