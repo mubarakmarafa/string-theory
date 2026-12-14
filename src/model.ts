@@ -66,10 +66,20 @@ export type Cut = CutMix & {
   voiceDelay?: number;
   dials?: Control<Partial<CutMix>>[];
 };
+// A placement carries only the picture edit. It shares its source pixels
+// with the original card and never imports that card's voice or soundtrack.
+export type MediaPiece = {
+  image: number;
+  trim: number;
+  duration: number;
+  look?: Look;
+};
 export type Graphic = Point & {
   id: string;
   name: string;
-  style: "title" | "badge" | "bar" | "dot" | "wordmark" | "vignette";
+  style: "title" | "badge" | "bar" | "dot" | "wordmark" | "vignette" | "media";
+  media?: MediaPiece[];
+  fit?: "inset" | "fill";
   text: string;
   color: string;
   size: number;

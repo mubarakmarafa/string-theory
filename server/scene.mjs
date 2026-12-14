@@ -152,7 +152,11 @@ export function validScene(input) {
           !placed.has(id) ||
           !visible.has(source) ||
           placed.has(source) ||
-          id.replace(/\d+$/, "") !== source.replace(/\d+$/, ""),
+          (id.replace(/\d+$/, "") !== source.replace(/\d+$/, "") &&
+            !(
+              graphics.some((g) => g.id === id && g.style === "media") &&
+              /^(shot|cut)\d+$/.test(source)
+            )),
       )
     )
       return false;
