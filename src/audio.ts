@@ -466,7 +466,7 @@ export function useSpeech(
       return live.current?.audio.speaking ?? false;
     },
   }));
-  const [recording, setRecording] = useState(false),
+  const [started, setStarted] = useState<number>(),
     [busy, setBusy] = useState(false);
   const [level] = useState(() => new VoiceMeter());
 
@@ -476,7 +476,7 @@ export function useSpeech(
 
   function focus(id: string, at: number) {
     const s = segment.current;
-    if (!s || s.focus.at(-1)?.id === id) return;
+    if (!s || at < s.start || s.focus.at(-1)?.id === id) return;
     s.focus.push({ id, at });
     return s.start;
   }
@@ -520,7 +520,7 @@ export function useSpeech(
           latest.current.policy,
         );
         pending.current = owner.done;
-        setRecording(true);
+        setStarted(part.start);
         setBusy(false);
         return live.current;
       },
@@ -529,7 +529,7 @@ export function useSpeech(
         level.stop();
         live.current = null;
         segment.current = null;
-        setRecording(false);
+        setStarted(undefined);
         setAnswer("");
       },
       transcribe,
@@ -559,6 +559,18 @@ export function useSpeech(
     setBusy(true);
     return input.current.finish();
   }
+  function seal(keepListening: boolean) {
+    const sent = input.current?.seal(keepListening);
+    if (sent && !keepListening) {
+      // An immediate new pickup owns its own captions and indicators,
+      // even if the final words from this session are still in flight.
+      input.current = null;
+      pending.current = null;
+      clear();
+      setBusy(false);
+    }
+    return sent;
+  }
   function toggle() {
     return input.current ? finish() : start();
   }
@@ -584,10 +596,12 @@ export function useSpeech(
     };
   }, []);
   return {
-    recording,
+    recording: started !== undefined,
+    started,
     busy,
     start,
     finish,
+    seal,
     toggle,
     hold,
     focus,
