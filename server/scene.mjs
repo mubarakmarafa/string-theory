@@ -30,6 +30,31 @@ function group(cards, prefix, limit) {
 const finite = (value, min, max) =>
   Number.isFinite(value) && value >= min && value <= max;
 
+const validRead = (line) =>
+  typeof line.text === "string" &&
+  line.text.length <= 120 &&
+  Number.isInteger(line.voice) &&
+  !!cast[line.voice];
+
+// An alternate script or a different speaker can leave a saved take
+// dormant. Only the reference and playback metadata belong in this scene.
+function validPerformance(take) {
+  return (
+    take &&
+    typeof take.id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      take.id,
+    ) &&
+    validRead(take) &&
+    finite(take.seconds, 0, 31) &&
+    take.seconds > 0 &&
+    (take.off === undefined || typeof take.off === "boolean") &&
+    Object.keys(take).every((key) =>
+      ["id", "seconds", "text", "voice", "off"].includes(key),
+    )
+  );
+}
+
 export function validScene(input) {
   const { board, speech, marks, catalog = [], outputs } = input;
   if (
@@ -115,10 +140,8 @@ export function validScene(input) {
     ) ||
     !lines.every(
       (l) =>
-        typeof l.text === "string" &&
-        l.text.length <= 120 &&
-        Number.isInteger(l.voice) &&
-        !!cast[l.voice],
+        validRead(l) &&
+        (l.performance === undefined || validPerformance(l.performance)),
     ) ||
     !notes.every(
       (n) =>

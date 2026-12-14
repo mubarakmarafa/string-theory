@@ -39,7 +39,7 @@ import { TurnCards, Checklist } from "./TurnCards";
 import { Photo } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
-import peaks from "./peaks.json";
+import { takePeaks } from "./performanceAudio";
 import musicPeaks from "./music-peaks.json";
 import { vectorAssets } from "./Artwork";
 import {
@@ -191,7 +191,6 @@ export function HistoryButton({
   );
 }
 
-const recordings: Record<string, number[]> = peaks;
 const icons = {
   line: AudioLines,
   music: MusicNote,
@@ -208,7 +207,7 @@ const icons = {
 function Thumbnail({ target }: { target: HistoryTarget }) {
   const { kind, pictures, take, track, art } = target;
   const samples = take
-    ? recordings[take]
+    ? takePeaks(take)
     : track !== undefined
       ? musicPeaks[track]
       : undefined;

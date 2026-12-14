@@ -33,6 +33,16 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Perform the same words twice
+
+Run `node tests/retake.mjs` and `BROWSER=webkit node tests/retake.mjs`. The [browser exercise](../tests/retake.mjs) uses a tone for the mic, intercepts every studio request and feeds prepared audio back to the real player. Deny permission, send silence, cancel during conversion and end dictation before a delayed agent decision. A late result must leave the mic off. Retry a failed conversion with the same bytes. Keep one take, undo it from the log, redo it and resume the edit after a reload. Switch back to the original in the inspector, then play the saved performance in the film.
+
+The [recorder](../tests/take-recorder.test.mjs), [conversion](../tests/take-conversion.test.mjs), [agent](../tests/perform-take.test.mjs), [comparison](../tests/retake.test.mjs) and [media](../tests/performance-media.test.mjs) tests run with `npm test`. They check the 30-second limit, the selected voice, exact targeting when a source and instance share a name, duration after trims and the source used for export.
+
+For the [live recording](journal/media/perform-the-line.mp4) I sent “Let me do this one. I want to perform it myself.” while pointing at **Mina · Three hours**. An alternate reading of “Jo, you said that three hours ago” went through the new recorder. A local transcription check recovered the same words on all three playbacks, spelling Jo as Joe. The conversion took about 2.3 seconds from **Send take** to the comparison.
+
+In a separate live run I saved the 13-second review, decoded its audio and aligned it against each candidate. The converted line matched at 3.80 seconds, alongside the original first line at 0.55 seconds. I also tested a loose read of **Mina · Sunday**. These checks use synthetic inputs. A listening pass with a real microphone is still useful for judging the delivery.
+
 ## Open a preview and turn back
 
 Open *The hug* from the corner of its card and tap **Esc** before the picture fills the window. It should turn around where it is. Open it again and press **Space** straight away. The first moving frame should appear as soon as the clock advances.

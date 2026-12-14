@@ -29,12 +29,12 @@ import { type Look, type Board, preciseTime } from "./model";
 import { type Player } from "./AssetFace";
 import { type Resolve } from "./composition";
 import { LibraryPreview, sourceBoard, type Entry } from "./LibraryPreview";
-import { takeLength } from "./timing.mjs";
+import { preparedSeconds } from "./timing.mjs";
 import { isEffect, trackLength } from "./tracks.mjs";
-import { recordedTake, takeFile, isStill } from "./sources.mjs";
+import { isStill } from "./sources.mjs";
 import { Waveform } from "./Waveform";
 import { vectorAssets } from "./Artwork";
-import peaks from "./peaks.json";
+import { linePeaks } from "./performanceAudio";
 import musicPeaks from "./music-peaks.json";
 import "./library.css";
 
@@ -155,28 +155,6 @@ function matchText(value: string, term: string) {
   );
 }
 
-const envelopes: Record<string, number[]> = peaks;
-
-// Only probe an existing recording. Browsing or filtering the library
-// should never synthesize a new read.
-function useTakeDuration(line?: Board["lines"][number]) {
-  const url = line && takeFile(line.text, line.voice);
-  const [length, setLength] = useState<number>();
-  useEffect(() => {
-    setLength(undefined);
-    if (!url) return;
-    const audio = new Audio();
-    audio.preload = "metadata";
-    audio.onloadedmetadata = () => setLength(audio.duration);
-    audio.src = url;
-    return () => {
-      audio.onloadedmetadata = null;
-      audio.removeAttribute("src");
-    };
-  }, [url]);
-  return length && line ? takeLength(length, line.sound) : undefined;
-}
-
 type Media = { player: Player; resolve: Resolve };
 
 const itemSelector = "button[data-library-key]";
@@ -227,7 +205,7 @@ function Item({
     kind === "line"
       ? board?.lines.find((l) => l.id === entry.source)
       : undefined;
-  const recording = useTakeDuration(line);
+  const recording = preparedSeconds(line);
   const duration =
     kind === "music" ? trackLength(entry.track) : (entry.duration ?? recording);
   const preview = "library:" + key;
@@ -235,7 +213,7 @@ function Item({
   const canPlay =
     !!board && (!!duration || !!line) && !(kind === "shot" && isStill(image));
   const samples = line
-    ? envelopes[recordedTake(line.text, line.voice) ?? ""]
+    ? linePeaks(line)
     : entry.track !== undefined
       ? musicPeaks[entry.track]
       : undefined;

@@ -19,7 +19,7 @@ const sections = [
       ["Reorder or retime", "Alt + ← / →"],
       ["Remove from composition", "Alt + Backspace"],
     ],
-    note: "Drag on empty canvas to select several cards. Space opens a card’s controls or a composition’s tracks. Keep two cuts open and drag a clip between them to copy it.",
+    note: "Drag on empty canvas to select several cards. Space opens a card’s controls or a composition’s tracks. Drag a clip between open cuts to copy it. To perform a voice line, choose Retake. Enter sends the take. Esc discards it.",
   },
   {
     title: "With the string",
@@ -35,7 +35,7 @@ const sections = [
       ["Redo an edit", mod + " Shift Z"],
       ["Cancel unsent direction", "Esc"],
     ],
-    note: "Pinch or scroll between marks. Pauses never send. Edits run in order. Typing pauses the mic and Enter sends the note. Point into Assets or the Convo log for context. Start a call for spoken replies.",
+    note: "Pauses never send. Edits run in order. Typing pauses the mic. Point into Assets or the Convo log for context. Start a call for spoken replies. To record, point at a voice line and say “Let me do this one.” Read when Recording appears.",
   },
 ];
 

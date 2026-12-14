@@ -6,7 +6,12 @@ import { referencedIn, swapOptions, swapPictures } from "./clipReferences.mjs";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
-import { delivery, isStill, pictureLimit } from "./sources.mjs";
+import {
+  activePerformance,
+  delivery,
+  isStill,
+  pictureLimit,
+} from "./sources.mjs";
 import {
   includeGraphic,
   validGraphic,
@@ -187,6 +192,7 @@ export function Inspector({
   const shot = draft.shots[i],
     line = draft.lines.find((l) => l.id === id);
   const assigned = line ?? draft.lines.find((l) => l.id === shot?.line);
+  const performanceTake = line?.performance;
   const original =
     line?.original ??
     (board.workspace === undefined
@@ -399,6 +405,7 @@ export function Inspector({
         player.playing === id &&
         take.text === assigned.text &&
         take.voice === assigned.voice &&
+        activePerformance(take)?.id === activePerformance(assigned)?.id &&
         (take.sound?.start ?? 0) === (assigned.sound?.start ?? 0)
       )
         player.updateSound(take.sound);
@@ -1202,6 +1209,28 @@ export function Inspector({
                   </select>
                 </div>
                 {wordingSwitch}
+                {line.performance &&
+                  performanceTake?.text === line.text &&
+                  performanceTake.voice === line.voice && (
+                    <button
+                      type="button"
+                      className="wording-switch"
+                      role="switch"
+                      aria-checked={!performanceTake.off}
+                      onClick={() => {
+                        replay.current = isPlaying;
+                        editLine({
+                          performance: {
+                            ...performanceTake,
+                            off: !performanceTake.off,
+                          },
+                        });
+                      }}
+                    >
+                      Use my retake
+                      <span aria-hidden="true" />
+                    </button>
+                  )}
                 {mix && <p className="quote">{mix}</p>}
                 {line.dials?.map((d) => (
                   <Dial

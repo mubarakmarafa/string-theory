@@ -11,6 +11,7 @@ export const navigation = [
   "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
   "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. While speaking, Enter sends and keeps listening immediately. Edits run in order. Pauses never send. / sends and stops. Hold / to send on release. Escape drops only the open draft. Typing pauses the mic. Click or draw to add targets while writing, then Enter sends the note. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
+  "Point and ask to perform a line or choose Retake on the line. Its cast voice follows the user's delivery. If the mic was off, choose Record. When Recording appears, read the line. Enter or / sends the performance. Escape cancels. Compare Current and Retake, then Keep or Try again.",
 ].join(" ");
 
 export const help = [

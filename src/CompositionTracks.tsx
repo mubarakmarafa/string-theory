@@ -22,12 +22,11 @@ import { type Resolve } from "./composition";
 import { type ReadInterval } from "./music";
 import { type Drop } from "./sections";
 import { canvasSource, removalLabel } from "./sectionLayout.mjs";
-import { recordedTake } from "./sources.mjs";
+import { linePeaks } from "./performanceAudio";
 import { trackLength } from "./tracks.mjs";
 import { preparedSeconds } from "./timing.mjs";
 import { Photo } from "./Photo";
 import { Waveform } from "./Waveform";
-import voiceSamples from "./peaks.json";
 import musicSamples from "./music-peaks.json";
 import {
   type Axis,
@@ -222,8 +221,6 @@ function Ruler({
   );
 }
 
-const voices: Record<string, number[]> = voiceSamples;
-
 const StripFace = memo(function StripFace({
   board,
   row,
@@ -263,9 +260,7 @@ const StripFace = memo(function StripFace({
   if (row.kind === "graphics") return <span className="ct-text">{name}</span>;
   const line = board.lines.find((l) => l.id === id);
   const song = board.music?.find((m) => m.id === id);
-  const samples = song
-    ? musicSamples[song.track]
-    : line && voices[recordedTake(line.text, line.voice) ?? ""];
+  const samples = song ? musicSamples[song.track] : line && linePeaks(line);
   if (!samples) return <span className="ct-text">{name}</span>;
   // Sample only the audible part, taking account of trim, playback rate
   // and the unequal time scale of adjacent storyboard thumbnails.

@@ -9,6 +9,7 @@ import {
 import { names, track } from "./sectionLayout.mjs";
 import { shotDuration } from "./timing.mjs";
 import { isEffect } from "./tracks.mjs";
+import { activePerformance } from "./sources.mjs";
 import type { LayerEdit } from "./layerEdit";
 import type { Change } from "./workspace";
 
@@ -274,6 +275,14 @@ export function changes({
       "text" in from
     ) {
       if (from.voice !== to.voice) actions.push("Changed the voice on " + name);
+      if (!same(from.performance, to.performance)) {
+        const take = activePerformance(to);
+        actions.push(
+          take
+            ? "Used your retake of " + name + " · " + seconds(take.seconds)
+            : "Restored the original read of " + name,
+        );
+      }
       if (!same(from.sound, to.sound))
         actions.push("Adjusted the read on " + name);
     } else if ("track" in to && "track" in from) {

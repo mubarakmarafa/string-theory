@@ -1,5 +1,5 @@
 import { cueStart, isEffect, trackLength } from "./tracks.mjs";
-import { pictures, recordedTake } from "./sources.mjs";
+import { activePerformance, pictures, recordedTake } from "./sources.mjs";
 import durations from "./take-seconds.json" with { type: "json" };
 
 // Original unsectioned boards used a fixed four-slot clock. Copies carry a
@@ -161,11 +161,16 @@ export function takeLength(duration, sound) {
 
 // Only a recorded take has a known running time. Changing the words
 // removes that estimate until a new take is decoded in the player.
-export function preparedSeconds(line) {
+export function recordingSeconds(line) {
   if (!line || typeof line.text !== "string") return;
+  const take = activePerformance(line);
+  if (take) return take.seconds;
   const key = recordedTake(line.text, line.voice);
-  if (!key) return;
-  const duration = durations[key];
+  if (key) return durations[key];
+}
+
+export function preparedSeconds(line) {
+  const duration = recordingSeconds(line);
   if (duration === undefined) return;
   return Math.max(0, takeLength(duration, line.sound));
 }

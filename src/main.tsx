@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { TurnSummary, useTurnFeedback } from "./TurnFeedback";
 import { useArrangement } from "./useArrangement";
@@ -51,6 +58,9 @@ import { Board } from "./Board";
 import { Field } from "./Field";
 import { Strand } from "./Strand";
 import { usePlayer, useSpeech, request } from "./audio";
+import { RetakeShelf } from "./RetakeShelf";
+import { loadPerformances } from "./performanceAudio";
+import type { VoiceLine } from "./retake";
 import { microphoneUnavailable } from "./microphone";
 import {
   type Board as Scene,
@@ -363,6 +373,14 @@ function Studio({
   const progress = useTurnFeedback();
   const [finishing, setFinishing] = useState(false);
   const [receipt, setReceipt] = useState<Feedback>();
+  const [retake, setRetake] = useState<{
+    line: VoiceLine;
+    immediate: boolean;
+    request: string;
+    entry?: string;
+  }>();
+  const [takeLevel, setTakeLevel] = useState<{ readonly current: number }>();
+  const [audition, setAudition] = useState<Scene>();
   // If a new instruction starts directly from a result, those two cards
   // stay addressable until the next send, even with both drawers shut.
   const [echo, setEcho] = useState<Feedback>();
@@ -525,7 +543,7 @@ function Studio({
   const [parked, park] = useState<string>();
   // Run the same renderer without giving it the board's input layer.
   const demo = idle && tune.stringDemo;
-  const tracking = planning || demo;
+  const tracking = planning || demo || !!retake;
   useLayoutEffect(() => {
     // A keyboard-only pickup may precede the first pointer sample.
     if (demo && !hand.current)
@@ -1424,7 +1442,7 @@ function Studio({
         log.payload,
         liveIngredient,
       ),
-    { policy, muted: tune.stringDemo },
+    { policy, muted: tune.stringDemo || !!retake },
   );
   const stringKey = useStringKey(
     () => {
@@ -1445,6 +1463,7 @@ function Studio({
     if (tune.stringDemo) {
       wantsMic.current = false;
       stringKey.cancel();
+      if (retake) reset();
       if (planning) {
         setCall(false);
         player.stopReply();
@@ -1453,7 +1472,7 @@ function Studio({
       wantsMic.current = false;
       void mic.start();
     }
-  }, [planning, access, tune.stringDemo]);
+  }, [planning, access, tune.stringDemo, retake]);
   const recordFocus = mic.focus;
   const drafting = planning && !!typed.trim();
   const firstTarget =
@@ -1559,12 +1578,18 @@ function Studio({
     lastTurn.current = undefined;
   }
   function reset() {
-    stringKey.cancel();
     // Escape owns the open draft. Enter already committed the earlier
     // directions. Let them finish in order with recording switched off.
     const committed = directions.some((d) => d.take);
     queue((old) => old.filter((d) => d.take));
     finishQueue(committed ? "discard" : undefined);
+    clearPlan(committed);
+  }
+  function clearPlan(committed = false) {
+    stringKey.cancel();
+    setRetake(undefined);
+    setTakeLevel(undefined);
+    setAudition(undefined);
     continueVoice(false);
     setFinishing(false);
     setReceipt(undefined);
@@ -1597,6 +1622,108 @@ function Studio({
     pointer.current = null;
     setTentative(undefined);
     select("");
+  }
+  function openRetake(
+    line: VoiceLine,
+    immediate: boolean,
+    turn?: HistoryCapture,
+  ) {
+    clearPlan();
+    player.stop();
+    setError("");
+    saved.current = null;
+    setPhase("retake");
+    measureTargets();
+    const entry =
+      turn &&
+      log.record({
+        ...turn,
+        status: "draft",
+        selected: [line.id],
+        reply: "Ready for your take of " + line.name + ".",
+      });
+    setRetake({
+      line,
+      immediate,
+      entry,
+      request:
+        turn?.speech?.map((s) => s.text).join(" ") || "Retake " + line.name,
+    });
+  }
+  function recordLine(id: string) {
+    if (!idle || tune.stringDemo || !finishEditing()) return;
+    if (access !== "open") return select("access");
+    const line = workspace.latest().home.board.lines.find((l) => l.id === id);
+    if (line) openRetake(line, true);
+  }
+  // A decision can arrive after another Enter, typing or Escape. Only a
+  // still-live request may hand the microphone from directions to acting.
+  const offerRetake = useEffectEvent(
+    (line: VoiceLine, turn: HistoryCapture, more: boolean) => {
+      if (
+        directions.length !== 1 ||
+        drain ||
+        finishing ||
+        selected ||
+        inModal ||
+        tune.stringDemo ||
+        document.hidden ||
+        canvas.busy ||
+        (more &&
+          (!planning ||
+            live.current ||
+            typed ||
+            mic.partial.trim() ||
+            speech.current.length ||
+            markList.current.some((m) => m.kind !== "hover"))) ||
+        (!more && !working)
+      )
+        return false;
+      const target = board.lines.find((l) => l.id === line.id);
+      if (!target || JSON.stringify(target) !== JSON.stringify(line))
+        return false;
+      openRetake(target, more && mic.recording, turn);
+      return true;
+    },
+  );
+  function keepRetake(next: Scene) {
+    if (!retake) return false;
+    const { line, entry, request } = retake;
+    const after = next.lines.find((l) => l.id === line.id);
+    if (!after?.performance || !replace(next)) return false;
+    const reply = "Kept your performance of " + line.name + ".";
+    const ids = [line.id];
+    const transaction = workspace.lastTransaction.current;
+    const capture: HistoryCapture = {
+      board,
+      after: next,
+      changed: ids,
+      selected: ids,
+      status: "applied",
+      scope: board.title,
+      transaction,
+      reply,
+    };
+    let key = entry;
+    if (entry && log.entries.some((item) => item.id === entry))
+      log.promote(entry, capture);
+    else key = log.record({ ...capture, text: request });
+    reset();
+    const feedback = progress.begin(request, ids);
+    progress.finish(
+      feedback,
+      {
+        status: "applied",
+        entry: key,
+        transaction,
+        reply,
+        actions: historyActions(capture),
+      },
+      ids,
+    );
+    lastTurn.current = exchange(request, reply, ids, "applied");
+    canvas.restoreSelection(ids);
+    return true;
   }
   function start(p?: Point, carry = true, usePlayback = true, talking = false) {
     if (!finishEditing()) return;
@@ -2117,6 +2244,15 @@ function Studio({
         await new Promise(requestAnimationFrame);
       if (signal.aborted) return;
       const livePages = workspace.latest();
+      if (result.performance) {
+        const line = board.lines.find(
+          (l) => l.id === result.performance?.target,
+        );
+        if (line && offerRetake(line, turn, more)) return;
+        result.report = line
+          ? "Select “" + line.name + "” and choose Retake when you’re ready."
+          : "Point to the voice line you want to perform.";
+      }
       if (result.undo && livePages !== pages)
         throw Error(
           "A newer edit arrived. Choose the edit to undo in the Convo log.",
@@ -2345,7 +2481,7 @@ function Studio({
       writeAt(text);
     }
     function key(e: KeyboardEvent) {
-      if (inModal || e.defaultPrevented || e.repeat) return;
+      if (inModal || retake || e.defaultPrevented || e.repeat) return;
       const target = e.target as HTMLElement;
       if (
         e.key === "Dead" ||
@@ -2890,7 +3026,8 @@ function Studio({
               )}
             <Board
               key={current}
-              board={board}
+              board={audition ?? board}
+              retake={idle && !demo ? recordLine : undefined}
               compositionDetail={tune.compositionDetail(zoom)}
               expanded={source?.id}
               opened={workspace.opened}
@@ -3016,11 +3153,13 @@ function Studio({
         executing={!!progress.pending || !!settling}
         retained={retained}
         taskTargets={
-          done && saved.current?.transaction
-            ? (settling?.targets ?? changed)
-            : working
-              ? progress.pending?.targets
-              : undefined
+          retake
+            ? [retake.line.id]
+            : done && saved.current?.transaction
+              ? (settling?.targets ?? changed)
+              : working
+                ? progress.pending?.targets
+                : undefined
         }
         boundary={boundary}
         pen={pen}
@@ -3040,7 +3179,7 @@ function Studio({
         pointer={demo ? hand : pointer}
         strandTip={strandTip}
         areas={areas}
-        level={mic.level}
+        level={takeLevel ?? mic.level}
         reply={recording ? mic.replyLevel : player.replyLevel}
         speaking={recording ? mic.speaking : player.speaking}
       />
@@ -3140,12 +3279,26 @@ function Studio({
       <ToolShelf
         onPick={pickHistory}
         reference={log.reference}
-        avoid={review && match?.kind === "link" ? match.to : undefined}
+        avoid={
+          retake?.line.id ??
+          (review && match?.kind === "link" ? match.to : undefined)
+        }
         phase={phase}
         state={dockState()}
         written={writtenReply}
       >
-        {idle ? (
+        {retake ? (
+          <RetakeShelf
+            line={retake.line}
+            immediate={retake.immediate}
+            board={board}
+            player={player}
+            meter={setTakeLevel}
+            preview={setAudition}
+            close={reset}
+            keep={keepRetake}
+          />
+        ) : idle ? (
           <div className="tool-row home-tools">
             {progress.head?.outcome?.transaction &&
               progress.head.outcome.transaction ===
@@ -3274,6 +3427,15 @@ function Studio({
                   <kbd>Space</kbd>
                 </button>
               </>
+            )}
+            {!demo && one && one.startsWith("line") && (
+              <button
+                className="retake-action"
+                title="Perform this line in its current voice"
+                onClick={() => recordLine(one)}
+              >
+                <Mic /> <span>Retake</span>
+              </button>
             )}
             {idle &&
               chosen &&
@@ -3690,17 +3852,24 @@ async function switchTo(action: WorkspaceAction): Promise<string | undefined> {
       : action === "blank"
         ? { home: emptyPage("Workspace", "", true) }
         : workingDay());
-  const ok = !saved || (await loadPhotos(pages).catch(() => false));
+  const [photosOK, takesOK] = saved
+    ? await Promise.all([
+        loadPhotos(pages).catch(() => false),
+        loadPerformances(pages).catch(() => false),
+      ])
+    : [true, true];
   if (stamp !== revision) return;
   const url = new URL(location.href);
   if (citrus) url.searchParams.set("workspace", "sola");
   else url.searchParams.delete("workspace");
   if (url.href !== location.href) history.replaceState(history.state, "", url);
-  const warning = !ok
-    ? "Some imported photos are missing from this browser."
-    : action === "blank"
-      ? "Blank workspace. Refresh to return to Alder."
-      : undefined;
+  const warning = !takesOK
+    ? "Some retakes are missing from this browser. Open the line to switch back to its original read."
+    : !photosOK
+      ? "Some imported photos are missing from this browser."
+      : action === "blank"
+        ? "Blank workspace. Refresh to return to Alder."
+        : undefined;
   root.render(
     <>
       <Studio

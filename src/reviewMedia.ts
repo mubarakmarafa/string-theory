@@ -4,8 +4,9 @@ import type { Board, Crop, Framing, MediaPiece } from "./model";
 import { speechIntervals } from "./music.ts";
 import { SpeechPace } from "./speechPace.ts";
 import { prepareScore } from "./scoreAudio.ts";
-import { takeFile } from "./sources.mjs";
-import { measuredRead, preparedSeconds } from "./timing.mjs";
+import { activePerformance, takeFile } from "./sources.mjs";
+import { performanceAudio } from "./performanceAudio.ts";
+import { measuredRead, recordingSeconds } from "./timing.mjs";
 
 export function reviewPlan(board: Board, resolve?: Resolve, frame?: Framing) {
   const plan = composition(
@@ -140,9 +141,11 @@ export async function prepareReviewMix(
       voices.map(async (cue) => {
         const { line, start, scope } = cue;
         const { text, voice, name, sound } = line;
-        const source =
-          takeFile(text, voice) ??
-          (await lookup(text, voice).catch(() => undefined));
+        const performance = activePerformance(line);
+        const source = performance
+          ? (await performanceAudio(performance)).source
+          : (takeFile(text, voice) ??
+            (await lookup(text, voice).catch(() => undefined)));
         signal.throwIfAborted();
         if (!source)
           throw Error(
@@ -162,7 +165,7 @@ export async function prepareReviewMix(
         }
         const { end } = measuredRead(
           cue,
-          preparedSeconds({ text, voice }) ?? buffer.duration,
+          recordingSeconds(line) ?? buffer.duration,
         );
         const trim = sound?.start ?? 0,
           rate = sound?.rate ?? 1;

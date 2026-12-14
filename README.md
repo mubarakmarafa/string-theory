@@ -39,6 +39,7 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | Press **Enter** while typing or muted | Send the note or marks and show the result. |
 | Press **Esc** while listening | Discard the unsent take and stop listening. Earlier directions still finish in order. Each applied edit has its own undo in the log. |
 | Choose the phone | Talk through a decision with the agent. Adjust its voice and pace. Hanging up stops the mic and keeps the draft unsent. |
+| Ask to perform a voice line | Point at the line and say “Let me do this one.” Press **Enter**, wait for **Recording**, then read it. **Enter** sends the performance for a comparison. |
 
 Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch all three edits](docs/journal/media/see-it-land.mp4).
 
@@ -53,6 +54,16 @@ For a written correction, press **/**, circle the first shot and type “Set the
 ![A handwritten correction, the change on the first shot and both exchanges in the Convo log.](docs/journal/media/pad-correction.webp)
 
 The log keeps what I said, what I pointed at, the answer and [what actually changed](src/historyActions.ts). The pad fades when I leave the tool. **Undo edit** restores 15. I can also undo an older change from the log if it’s still independent of later work. [See the whole exchange](docs/journal/README.md#same-shot-try-minus-five) or [watch the string visit both drawers](docs/journal/media/on-the-board.mp4).
+
+### Perform a line
+
+Try the second voice clip in **Ten more minutes**. Mina says “Jo, you said that three hours ago.” Try putting the emphasis on *three*. You can ask the agent as above, select the clip and choose **Retake**, or use the mic on a loose voice card.
+
+The instruction and performance use separate recordings. If you typed the request or finished it with **/**, choose **Record** when you’re ready. Read the script on the shelf. **Enter** or **/** sends up to 30 seconds of your delivery for conversion into the line’s cast voice. The words on the card stay as written.
+
+Compare **Current** and **Retake**. **In context** brings in the pictures and mix. Switch it off for just the voice. Choose **Keep retake** to change the cut, **Try again** for another pass or **Esc** to walk away. Undo works in the **Convo log**. Open the line to switch **Use my retake** off and hear the original again.
+
+[Watch and listen · 28 seconds](docs/journal/media/perform-the-line.mp4) · [Why there are two recordings](docs/journal/README.md#let-me-do-this-one)
 
 ## The edge of a composition
 
@@ -121,6 +132,7 @@ For live calls, supply environment variables to the **server process** before st
 | `SPEECH_URL` | Speech service base URL, including its version path and no trailing slash |
 | `SPEECH_KEY` | Server key with access to synthesis, transcription, realtime transcription tokens and realtime voice sessions |
 | `SPEECH_MODEL` | Optional synthesis model ID |
+| `SPEECH_CONVERSION_MODEL` | Set the speech service’s Voice Changer v2 model ID to enable retakes. The speech key needs permission to convert speech. |
 | `LIVE_VOICE_MODEL` | Optional override for the service’s default realtime model |
 | `DEMO_CODE` | Shared live access code for the hosted function |
 | `LOCAL_STUDIO=1` | Skip the code on a trusted local development server only |
@@ -133,7 +145,7 @@ Run `npm test` for the offline suite. For browser checks, install Chromium with 
 
 I made the footage from reference stills, cast both sides of a five-line script in two voices and gave the quieter replay of Jo’s laugh its own sound card. The piano has two lengths. [Why I changed what the ring remembers](docs/journal/README.md#which-sound-would-i-keep)
 
-The board assembles pictures, sound and graphics at playback. Live tools can revise words and synthesize new reads. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage and imported images in IndexedDB. The log and undo steps last for this session. There’s no account sync or shared editing.
+The board assembles pictures, sound and graphics at playback. Live tools can revise words, synthesize reads and convert a performance. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage. IndexedDB holds imported images and converted takes I keep. The app holds a raw performance in memory for sending or retrying. The log and undo steps last for this session. There’s no account sync or shared editing.
 
 One [Rive artboard](motion/author.mjs) carries the string. Turn on **Tune → String Demo** to [try it with the mic off](docs/journal/README.md#one-turn-of-the-wrist). Move the pointer and open **Follow** to adjust the lag, stretch, speed-dependent thinning and the pause before orbiting. **Esc** ends the preview. [Watch the strand wait at the toolbar](docs/journal/README.md#when-the-cursor-goes-somewhere-the-string-cant).
 

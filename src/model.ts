@@ -20,7 +20,7 @@ export type Speech = {
   replies?: { after: string; text: string }[];
   focus: { id: string; at: number; words?: string }[];
 };
-export type Phase = "idle" | "plan" | "working" | "done" | "review";
+export type Phase = "idle" | "plan" | "working" | "done" | "review" | "retake";
 export const keys = { pull: "/", voice: "/" };
 import { cast, pictures, summer } from "./sources.mjs";
 export { timings } from "./timing.mjs";
@@ -47,6 +47,15 @@ export const neutral: Look = {
   warmth: 0,
 };
 export type Sound = Partial<Record<"rate" | "volume" | "start", number>>;
+// Two performances can share every word and the same cast. Only a local
+// reference travels with the edit, so undo and copies can recall either.
+export type PerformanceTake = {
+  id: string;
+  seconds: number;
+  text: string;
+  voice: number;
+  off?: boolean;
+};
 export type Control<T> = { name: string; amount: number; samples: T[] };
 export type CutMix = {
   offset: number;
@@ -168,7 +177,10 @@ export type Board = {
     voiceEnd?: string;
     voiceDelay?: number;
   })[];
-  lines: ((typeof prepared.lines)[number] & { original?: string })[];
+  lines: ((typeof prepared.lines)[number] & {
+    original?: string;
+    performance?: PerformanceTake;
+  })[];
   cuts: (Cut & { line?: string })[];
   title?: string;
   workspace?: boolean;

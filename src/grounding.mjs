@@ -7,6 +7,7 @@ import {
 } from "./timing.mjs";
 
 import {
+  activePerformance,
   cast,
   describePicture,
   isStill,
@@ -238,6 +239,7 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
       },
       text: line.text,
       voice: cast[line.voice],
+      ...(activePerformance(line) && { performed: true }),
       readSeconds: readLength(line),
       usedBy: cues.filter((c) => c.line === line.id).map((c) => c.id),
       ...(board.sections && {

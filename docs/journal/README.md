@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#back-to-the-card)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#let-me-do-this-one)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card) · [Retakes](#let-me-do-this-one)
 
 ### On top of this
 
@@ -1306,5 +1306,31 @@ I’m trying **400 ms** to open and **270 ms** to return. If I change my mind ha
 [Watch the clip, voice and portrait cut · 14.5 seconds, silent](media/from-the-card.mp4) · [Try the interruption](../testing.md#open-a-preview-and-turn-back)
 
 *Recording notes.* The loop and both stills come from the same browser recording. I scripted the pointer and keys and added a pointer marker over native controls. The player is running the board’s own media.
+
+### Let me do this one
+
+> hover over an audio take and perform a line again and have the agent regenerate it for me in the voice meant for the video.
+
+“Jo, you said that **three hours** ago.”
+
+I can put those two words in bold here. Can I do the equivalent in the cut? I can hear the pause I want. I’d like to play it for Mina.
+
+[Watch with sound · 28 seconds](media/perform-the-line.mp4)
+
+I point at the second voice clip. The first time I press **Enter**, the agent works out which line I mean. The string stays around it and the script comes down to the mic. When the red light comes on, I can say the line. The second **Enter** sends just that performance.
+
+| My turn | Mina’s turn |
+| --- | --- |
+| ![The string holds the second voice clip while the mic records a new read of Mina’s line.](media/retake.webp) | ![The clip plays against the hand on the ring. Current lasts 3.2 seconds and Retake lasts 3.12.](media/hear-both.webp) |
+
+Two things surprised me. I’d been treating the same words in the same voice as the same recording. That’s exactly what I’m trying to vary here. Each delivery now has its own waveform and duration. And when I gave the comparison a little lead-in, I got the last syllable of Jo’s line every time. Now the picture and piano start a little early and Mina gets the first word.
+
+I’m trying a few defaults. A line in the cut plays in context. A loose one plays alone. I can listen as many times as I like before I keep a take. If I run into the next line, I can hear my whole read on its own and try again. The other clips stay where I put them.
+
+![The Convo log keeps the direction, the targeted voice clip and one reversible change beside the cut.](media/kept-read.webp)
+
+I’m still curious whether I could say “like this” and go straight into the performance. For now I like having a clean start. **Esc** throws away the attempt. After **Keep retake** I can undo the edit or switch back to the original in the line’s controls.
+
+*Recording notes.* I scripted the pointer and keys and fed a synthetic direction and an alternate cast reading into the browser mic. The captions, agent decision and voice conversion ran live. The clip combines those inputs with the board’s playback, cropped around the cut with a pointer marker over the comparison controls. Listen for the performance at 7 seconds, the retake at 13, the original at 18 and the retake again at 23. [How I checked the sound](../testing.md#perform-the-same-words-twice)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
