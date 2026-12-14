@@ -1,5 +1,6 @@
 import { assignLine } from "../src/narration.mjs";
 import { cast } from "../src/sources.mjs";
+import { swapPictures } from "../src/clipReferences.mjs";
 import { boardTools, runPlan, withoutOverlap } from "./runtime.mjs";
 import {
   readBoard,
@@ -87,7 +88,7 @@ function toolsFor({ board, marks, speech }) {
   const swap = (first, second) =>
     tool(
       "swap",
-      "Exchange the images in two shot positions. Keep script timing.",
+      "Exchange two pictures. With one timeline shot and one loose take, replace the shot and keep the loose take. Keep script timing.",
       { first, second },
     );
   // A single silent link supplies both operands. Leave a clarification
@@ -383,14 +384,18 @@ export function perform(input, calls) {
         return review("Which two pictures should trade places?");
       const a = get(args.first),
         b = get(args.second);
-      changes.add(a.id).add(b.id);
-      reports.push("Swapped " + a.name + " and " + b.name);
-      [a.name, b.name] = [b.name, a.name];
-      [a.image, b.image] = [b.image, a.image];
-      [a.look, b.look] = [b.look, a.look];
-      [a.dials, b.dials] = [b.dials, a.dials];
-      if (frame === a.id) frame = b.id;
-      else if (frame === b.id) frame = a.id;
+      Object.assign(next, swapPictures(next, a, b));
+      const changed = [a, b].filter((s) => get(s.id) !== s);
+      for (const s of changed) changes.add(s.id);
+      if (changed.length === 1) {
+        const slot = changed[0];
+        reports.push("Replaced " + slot.name + " with " + get(slot.id).name);
+        if (frame === slot.id) frame = undefined;
+      } else {
+        reports.push("Swapped " + a.name + " and " + b.name);
+        if (frame === a.id) frame = b.id;
+        else if (frame === b.id) frame = a.id;
+      }
     }
     if (name === "grade") {
       let id = args.shot;

@@ -1,5 +1,6 @@
 import {
   Clapperboard,
+  Crop,
   ChevronDown,
   ChevronUp,
   AudioLines,
@@ -300,6 +301,11 @@ export function CompositionSection({
   }
   const mode = open ? "Collapse" : "Expand";
   const format = asset.frame?.format ?? "16:9";
+  const suffix = " · " + format;
+  const separateRatio = asset.frame && name.endsWith(suffix);
+  const link = asset.frame
+    ? "Linked version of " + content.title + ". Edits share the same timeline."
+    : undefined;
   const inset = open ? frameMargin : 10;
   const header = open ? barHeight : 44;
   // Keep both endpoints explicit. Removing the tracks must not release
@@ -351,6 +357,7 @@ export function CompositionSection({
         aria-expanded={open}
         aria-keyshortcuts="Space"
         aria-label={name}
+        aria-description={link}
         onClick={(e) => {
           if (!e.detail && !(e.target as Element).closest("button"))
             tracks.select(id, e.shiftKey);
@@ -361,8 +368,10 @@ export function CompositionSection({
         }}
       >
         <div className="reel-header">
-          <Clapperboard />
-          <strong title={name}>{asset.frame ? content.title : name}</strong>
+          {asset.frame ? <Crop /> : <Clapperboard />}
+          <strong title={link ?? name}>
+            {separateRatio ? name.slice(0, -suffix.length) : name}
+          </strong>
           {open && (
             <span>
               {asset.count === 1
@@ -373,7 +382,7 @@ export function CompositionSection({
             </span>
           )}
           <span className="spacer" />
-          {asset.frame && <span>{format}</span>}
+          {separateRatio && <span title={link}>{format}</span>}
           {open && asset.count > 0 && duration > 0 && (
             <SaveReview
               content={content}

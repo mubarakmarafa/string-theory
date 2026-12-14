@@ -8,8 +8,11 @@ export const formatSizes = {
 };
 export const centre = { x: 50, y: 50, zoom: 100 };
 
-export function formatName(title, format) {
-  return title + " · " + format;
+export function formatName(title = "Untitled composition", format) {
+  const suffix = formats.find((ratio) => title.endsWith(" · " + ratio));
+  const base = suffix ? title.slice(0, -(suffix.length + 3)) : title;
+  if (base.match(/\b\d+:\d+\b/g)?.includes(format)) return base;
+  return base + " · " + format;
 }
 const inRange = (n, min = 0, max = 100) =>
   Number.isFinite(n) && n >= min && n <= max;

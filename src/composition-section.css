@@ -224,17 +224,22 @@
 .reel:not([data-expanded]) .reel-header .spacer {
   display: none;
 }
+/* Preserve the version mark and ratio on narrow portrait and square cards.
+   Keep the fold button's full target even when its glyph gets smaller. */
 @container (width < 15em) {
-  .reel:not([data-expanded]) .reel-header > svg {
-    display: none;
-  }
-}
-@container (width < 12.5em) {
-  .reel:not([data-expanded]) .reel-header strong {
-    font-size: min(var(--reel-label), 9.4cqi);
+  .reel:not([data-expanded]) .reel-header svg {
+    width: min(calc(15px * var(--reel-scale)), 11cqi);
   }
   .reel:not([data-expanded]) .reel-header > span:not(.spacer) {
-    display: none;
+    font-size: min(1em, 7cqi);
+  }
+  .reel:not([data-expanded]) .reel-header strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    font-size: min(var(--reel-label), 7.65cqi, 17px);
+    line-height: 1.06;
   }
 }
 .reel:not([data-expanded]) .reel-screen {

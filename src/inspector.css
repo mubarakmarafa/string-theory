@@ -89,6 +89,26 @@ main:has(.inspector[open]:not(.inline-inspector)) .strand {
 .asset-foot {
   margin-top: 14px;
 }
+.clip-uses {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ws-type);
+  line-height: 1.4;
+}
+.cut-sources + .clip-uses {
+  margin-top: 12px;
+}
+.clip-uses dd {
+  grid-column: 2;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ws-ink);
+}
 .asset-foot .swap,
 .related {
   position: relative;
@@ -617,8 +637,11 @@ main:has(.inspector[open]:not(.inline-inspector)) .strand {
 }
 .inline-inspector .asset-foot .swap {
   /* Reserve whole alternatives at each inspector width. */
-  width: clamp(32px, (100% - 24px) / 4, 46px);
+  width: calc((100% - 32px) / 5);
   scroll-snap-align: start;
+}
+.inline-inspector .asset-foot:has(.compare) .swap {
+  width: calc((100% - 24px) / 4);
 }
 .inline-inspector .asset-foot .compare {
   gap: 6px;
