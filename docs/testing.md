@@ -107,6 +107,8 @@ The [recording tests](../tests/microphone.test.mjs) cover slow captions, a lost 
 
 ## Follow the loose end
 
+Turn **Tune → String Demo** on. Try changing **Lag** between two passes of the pointer, then close Tune and select a card. The string should still follow. Press **Esc** to put it away. Run [the demo check](../tests/string-demo.mjs) with `node tests/string-demo.mjs` and again with `BROWSER=webkit`. It checks the painted line, a late microphone permission grant, a locked board and which settings survive a refresh.
+
 Open **Tune → Follow**, flick the pointer, then move across the toolbar and back. The strand should wait in one place, clear of the text. **Reset Follow** should leave the other folders alone. The [browser check](../tests/waiting-strand.mjs) reads the rendered pixels at the toolbar and window edge and again with reduced motion. [Follow](../tests/follow.test.mjs) varies the distance, length, stretch and thinning independently. [Tuning](../tests/tuning.mjs) opens a previous set of local values and exercises reset.
 
 For the [recorded drawer gesture](journal/README.md#can-i-point-at-an-edit), run `node tests/drawer-strand.mjs`. Repeat with `BROWSER=webkit MOTION=reduce`. A scripted reply gives both browsers the same quote and thumbnail. The check reads the rendered pixels and captures the next request before it leaves the browser. In a separate pass, pull the string directly onto a library item and press **Esc**. No request should go out.

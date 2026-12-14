@@ -116,7 +116,9 @@ I made the footage from reference stills, cast both sides of a five-line script 
 
 The board assembles pictures, sound and graphics at playback. Live tools can revise words and synthesize new reads. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage and imported images in IndexedDB. The log and undo steps last for this session. There’s no account sync or shared editing.
 
-One [Rive artboard](motion/author.mjs) carries the string. **Tune → Follow** adjusts the lag, stretch, speed-dependent thinning and the pause before orbiting. [Watch the strand wait at the toolbar](docs/journal/README.md#when-the-cursor-goes-somewhere-the-string-cant). A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
+One [Rive artboard](motion/author.mjs) carries the string. Turn on **Tune → String Demo** to [try it with the mic off](docs/journal/README.md#one-turn-of-the-wrist). Move the pointer and open **Follow** to adjust the lag, stretch, speed-dependent thinning and the pause before orbiting. **Esc** ends the preview. [Watch the strand wait at the toolbar](docs/journal/README.md#when-the-cursor-goes-somewhere-the-string-cant).
+
+A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
 
 The [control icons](src/icons.tsx) are embedded for use in this app under the [Central Icons license](https://iconists.co/license). They use the round outlined style with radius 2 and a 1.5 stroke.
 
