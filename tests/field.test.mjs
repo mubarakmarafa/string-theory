@@ -1,7 +1,7 @@
 import { connection, gather, pulse } from "../src/fieldLinks.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { grid, nudge } from "../src/fieldGrid.ts";
+import { grid, nudge, crest } from "../src/fieldGrid.ts";
 
 test("panning preserves the world position of alternating rows and columns", () => {
   for (const zoom of [0.125, 0.31, 0.75, 1, 1.3, 1.5, 2, 4]) {
@@ -127,4 +127,16 @@ test("a short shared edge holds a readable row of dots", () => {
     (c) => c.along !== undefined,
   );
   assert.equal(dots.length, 4);
+});
+
+test("the light moves out from the saved edge once and stops within 96 screen pixels", () => {
+  assert.equal(crest(10, 0), 0);
+  assert.ok(crest(23, 0.16) > crest(60, 0.16));
+  assert.ok(crest(60, 0.5) > crest(23, 0.5));
+  for (let t = 0; t <= 1; t += 0.02) {
+    assert.equal(crest(98, t), 0);
+    assert.ok(crest(40, t) >= 0 && crest(40, t) <= 1);
+  }
+  assert.equal(crest(78, 1), 0);
+  assert.equal(crest(20, 1.2), 0);
 });

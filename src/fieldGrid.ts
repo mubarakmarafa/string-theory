@@ -1,3 +1,4 @@
+import { arrivalDuration } from "./turnProgress.ts";
 export type View = { x: number; y: number; zoom: number };
 export type StrandTip = {
   current: { x: number; y: number; energy: number } | null;
@@ -20,12 +21,22 @@ export function nudge(dx: number, dy: number, energy: number) {
   return { dx: dx * weight * 0.375, dy: dy * weight * 0.375, weight };
 }
 
+// A soft band expands out from the changed edges. Measure in screen
+// pixels so distance and timing stay the same at any board zoom.
+export function crest(distance: number, t: number) {
+  if (t <= 0 || t >= 1 || distance >= 96) return 0;
+  const radius = 80 * t * (2 - t);
+  const q = Math.max(0, 1 - ((distance - radius) / 22) ** 2);
+  return q * q * Math.min(1, t * 7) * (1 - t * t);
+}
+
 type Dot = ReturnType<typeof nudge> & {
   x: number;
   y: number;
   alpha: number;
   lift: number;
   target: number;
+  crest: number;
 };
 
 export function drawGrid(
@@ -58,48 +69,60 @@ export function drawGrid(
         weight: 0,
         lift: 0,
         target: 0,
+        crest: 0,
       };
       touched.set(key, dot);
     }
     return dot;
+  }
+  function around(
+    faces: Iterable<Element>,
+    reach: number,
+    visit: (d: Dot, distance: number) => void,
+  ) {
+    const bounds = canvas.getBoundingClientRect();
+    for (const face of faces) {
+      const box = face.getBoundingClientRect();
+      const left = box.left - bounds.x,
+        top = box.top - bounds.y;
+      const right = left + box.width,
+        bottom = top + box.height;
+      const endX = Math.min(bounds.width, right + reach);
+      const endY = Math.min(bounds.height, bottom + reach);
+      for (
+        let i = Math.max(0, Math.ceil((left - reach) / pitch));
+        i * pitch <= endX;
+        i++
+      ) {
+        for (
+          let j = Math.max(0, Math.ceil((top - reach) / pitch));
+          j * pitch <= endY;
+          j++
+        ) {
+          const dx = Math.max(left - i * pitch, i * pitch - right, 0);
+          const dy = Math.max(top - j * pitch, j * pitch - bottom, 0);
+          const distance = Math.hypot(dx, dy);
+          if (distance && distance < reach) visit(cell(i, j), distance);
+        }
+      }
+    }
   }
   // Strengthen the actual lattice in a few rows around each face.
   // Neighbouring cards share the strongest value, so it never stacks.
   function select() {
     for (const d of touched.values()) d.target = 0;
     const faces = pane.querySelectorAll(".picked:not(.dragged) > [data-id]");
-    if (faces.length) {
-      const bounds = canvas.getBoundingClientRect();
-      const reach = 56;
-      for (const face of faces) {
-        const box = face.getBoundingClientRect();
-        const left = box.left - bounds.x,
-          top = box.top - bounds.y;
-        const right = left + box.width,
-          bottom = top + box.height;
-        const endX = Math.min(bounds.width, right + reach);
-        const endY = Math.min(bounds.height, bottom + reach);
-        for (
-          let i = Math.max(0, Math.ceil((left - reach) / pitch));
-          i * pitch <= endX;
-          i++
-        ) {
-          for (
-            let j = Math.max(0, Math.ceil((top - reach) / pitch));
-            j * pitch <= endY;
-            j++
-          ) {
-            const dx = Math.max(left - i * pitch, i * pitch - right, 0);
-            const dy = Math.max(top - j * pitch, j * pitch - bottom, 0);
-            const u = Math.hypot(dx, dy) / reach;
-            if (!u || u >= 1) continue;
-            const d = cell(i, j);
-            d.target = Math.max(d.target, (1 - u) ** 2);
-          }
-        }
-      }
-    }
+    if (faces.length)
+      around(faces, 56, (d, distance) => {
+        d.target = Math.max(d.target, (1 - distance / 56) ** 2);
+      });
     if (touched.size) wake();
+  }
+
+  let wave: { faces: Set<Element>; at: number } | undefined;
+  function ripple(faces: Set<Element>, at: number) {
+    wave = faces.size && !reduced ? { faces, at } : undefined;
+    if (wave) wake();
   }
   const resize = () => {
     // Two extra cells on every edge keep the overscan hidden through a pan.
@@ -181,6 +204,14 @@ export function drawGrid(
     energy *= Math.exp(-dt / 160);
     const tip = !reduced && strand?.current;
     if (tip) disturb(tip.x, tip.y, tip.energy);
+    if (wave) {
+      const t = Math.max(0, (now - wave.at) / arrivalDuration);
+      if (t >= 1) wave = undefined;
+      else
+        around(wave.faces, 96, (dot, distance) => {
+          dot.crest = Math.max(dot.crest, crest(distance, t));
+        });
+    }
     const decay = Math.exp(-dt / 280);
     // Only repaint disturbed cells. A still canvas schedules no frames.
     for (const d of touched.values()) ctx.clearRect(d.x - 6, d.y - 6, 12, 12);
@@ -193,20 +224,28 @@ export function drawGrid(
       if (Math.abs(d.dx) + Math.abs(d.dy) + d.weight < 0.035)
         d.dx = d.dy = d.weight = 0;
       if (Math.abs(d.lift - d.target) < 0.01) d.lift = d.target;
-      if (d.weight || d.lift !== d.target) moving = true;
+      if (d.weight || d.crest || d.lift !== d.target) moving = true;
       else if (!d.lift) touched.delete(key);
-      ctx.globalAlpha = d.alpha * (1 + 1.8 * d.weight + 1.2 * d.lift);
+      ctx.globalAlpha =
+        d.alpha * (1 + 1.8 * d.weight + 1.2 * d.lift + 3 * d.crest);
       ctx.beginPath();
       ctx.arc(
         d.x + d.dx,
         d.y + d.dy,
-        0.8 + 0.4 * d.weight + 0.32 * d.lift,
+        0.8 + 0.4 * d.weight + 0.32 * d.lift + 0.84 * d.crest,
         0,
         2 * Math.PI,
       );
-      ctx.fill();
+      if (d.crest) {
+        ctx.save();
+        ctx.fillStyle = "#28896b";
+        ctx.fill();
+        ctx.restore();
+        d.crest = 0;
+      } else ctx.fill();
     }
     if (
+      wave ||
       moving ||
       tip ||
       (!reduced && thread?.matches(":not(.idle),[data-returning]"))
@@ -245,6 +284,7 @@ export function drawGrid(
   }
   return {
     select,
+    ripple,
     dispose() {
       cancelAnimationFrame(frame);
       phase.disconnect();

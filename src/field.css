@@ -35,3 +35,6 @@
 .field-link {
   position: absolute;
 }
+.field[data-arriving]:not(.lit) :is(.field-dots, .field-live) {
+  transition-duration: 100ms;
+}

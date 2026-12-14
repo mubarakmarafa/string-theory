@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -26,7 +27,13 @@ import {
 import { preciseTime, type Board } from "./model";
 import { useDrawerDwell } from "./useDrawerDwell";
 import { TurnSignal } from "./TurnFeedback";
-import { stageFor, type Direction } from "./turnProgress";
+import {
+  arrivalDuration,
+  editArrival,
+  stageFor,
+  type Arrival,
+  type Direction,
+} from "./turnProgress";
 import { Photo } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
@@ -55,6 +62,24 @@ export function useHistory(page: string, board: Board) {
   const [store] = useState(() => createHistoryLog({ singleSurface: true }));
   const [entries, show] = useState(store.entries);
   const [pick, attach] = useState<HistoryPick>();
+  const [arrival, signal] = useState<Arrival>();
+  // Only the act of recording or accepting an edit can light up a card.
+  // Reopening the log, resolving a reference or redoing an edit cannot.
+  const announce = useCallback(
+    (id?: string) => {
+      const event = editArrival(
+        store.entries.findLast((e) => e.id === id),
+        performance.now(),
+      );
+      if (event) signal(event);
+    },
+    [store],
+  );
+  useEffect(() => {
+    if (!arrival) return;
+    const timer = setTimeout(() => signal(undefined), arrivalDuration);
+    return () => clearTimeout(timer);
+  }, [arrival]);
   useLayoutEffect(() => {
     store.observe(page, board);
     show(store.entries);
@@ -66,27 +91,35 @@ export function useHistory(page: string, board: Board) {
   const record = useCallback(
     (input: HistoryCapture) => {
       const key = store.record(page, board, input);
+      announce(key);
       show(store.entries);
       return key;
     },
-    [page, board, store],
+    [page, board, store, announce],
   );
   function promote(id: string | undefined, input: HistoryCapture) {
     store.promote(id, input);
+    announce(id);
     show(store.entries);
   }
   function setUndone(transaction: string, undone: boolean) {
     store.setUndone(transaction, undone);
+    if (undone)
+      signal((current) =>
+        current?.transaction === transaction ? undefined : current,
+      );
     show(store.entries);
   }
   function clear() {
     store.clear();
+    signal(undefined);
     show(store.entries);
     attach(undefined);
   }
   return {
     page,
     entries,
+    arrival,
     record,
     promote,
     setUndone,

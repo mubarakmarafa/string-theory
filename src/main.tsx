@@ -2598,7 +2598,7 @@ function Studio({
             theme={tune.surface.radius + tune.surface.paper}
             camera={canvas.camera}
             working={working ? activeIds : []}
-            changed={changed}
+            arrival={log.arrival}
             strand={strandTip}
             links={tune.surface.dotLinks ? dotLinks() : undefined}
           />
@@ -2682,7 +2682,7 @@ function Studio({
             planning={planning}
             recording={recording}
             disabled={!idle && !planning && !done}
-            canUndo={directions.length ? () => false : workspace.canRevert}
+            canUndo={workspace.canRevert}
             onUndo={(key) => {
               const previous = workspace.revert(key);
               if (previous && done) reset();

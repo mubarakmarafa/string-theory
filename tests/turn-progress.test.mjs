@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shortRequest, stageFor, updateLine } from "../src/turnProgress.ts";
+import {
+  editArrival,
+  shortRequest,
+  stageFor,
+  updateLine,
+} from "../src/turnProgress.ts";
 
 test("a check needs a saved transaction, even if a reply claims success", () => {
   assert.equal(
@@ -55,4 +60,28 @@ test("show a concrete change when there is one and the actual answer otherwise",
   );
   assert.match(line({ status: "failed" }), /Couldn’t apply/);
   assert.match(line({ status: "undone" }), /undone/);
+});
+
+test("only surviving outputs shine, even when other cards supplied the context", () => {
+  const entry = {
+    transaction: "saved-1",
+    status: "applied",
+    targets: [
+      { id: "reference", roles: ["pointed", "selected"] },
+      { id: "timeline", roles: ["pointed", "changed"] },
+      { id: "new", roles: ["created"] },
+      { id: "deleted", roles: ["changed"], missing: true },
+    ],
+  };
+  assert.deepEqual(editArrival(entry, 830), {
+    transaction: "saved-1",
+    at: 830,
+    targets: ["timeline", "new"],
+  });
+  for (const status of ["clarifying", "answered", "failed", "undone", "draft"])
+    assert.equal(editArrival({ ...entry, status }, 830), undefined);
+  assert.equal(
+    editArrival({ ...entry, transaction: undefined }, 830),
+    undefined,
+  );
 });

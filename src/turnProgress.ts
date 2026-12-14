@@ -1,4 +1,22 @@
-import type { HistoryStatus } from "./historyLog";
+import type { HistoryEntry, HistoryStatus } from "./historyLog";
+
+export const arrivalDuration = 1050;
+export type Arrival = { transaction: string; at: number; targets: string[] };
+
+export function editArrival(
+  entry: HistoryEntry | undefined,
+  at: number,
+): Arrival | undefined {
+  if (!entry?.transaction || entry.status !== "applied") return;
+  const targets = entry.targets
+    .filter(
+      (t) =>
+        !t.missing &&
+        (t.roles.includes("changed") || t.roles.includes("created")),
+    )
+    .map((t) => t.id);
+  return { transaction: entry.transaction, at, targets };
+}
 
 export type Outcome = {
   status: HistoryStatus;
