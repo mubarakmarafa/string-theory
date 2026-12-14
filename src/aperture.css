@@ -171,6 +171,19 @@ main {
 .dock .add-item {
   border-radius: 18px;
 }
+.dock.idle .end-demo {
+  margin: 0 6px;
+  padding: 0 12px;
+  color: white;
+  background: #1b1b1e;
+}
+.dock.idle .end-demo:hover {
+  background: #09090a;
+}
+.dock .end-demo svg:last-child {
+  width: 14px;
+  color: var(--shelf-muted);
+}
 .dock .add-menu {
   margin: 0;
   display: flex;

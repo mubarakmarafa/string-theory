@@ -136,6 +136,7 @@ export function Inspector({
   resolve,
   creating = false,
   inline = false,
+  muted = false,
   record,
   openShared,
   id,
@@ -146,6 +147,7 @@ export function Inspector({
   ref?: Ref<CardEditor>;
   creating?: boolean;
   inline?: boolean;
+  muted?: boolean;
   record?: (turn: HistoryCapture) => string | undefined;
   openShared: (ref: string) => void;
   locked: boolean;
@@ -262,6 +264,7 @@ export function Inspector({
     },
     setError,
     () => discuss(adjusting(), pausedAt()),
+    { muted },
   );
   const listening = mic.recording || mic.busy;
   useLayoutEffect(() => {
@@ -269,7 +272,7 @@ export function Inspector({
     if (el && listening) el.scrollTop = el.scrollHeight;
   }, [listening, mic.partial]);
   function voice(send = false) {
-    if (locked || asking || closing.current) return;
+    if (muted || locked || asking || closing.current) return;
     if (mic.busy) {
       if (send && mic.pending.current) sendAfterVoice.current = true;
       return;
@@ -658,7 +661,7 @@ export function Inspector({
         if (e.key === "Enter" && listening && !target.closest("button")) {
           e.preventDefault();
           if (!e.repeat) voice(true);
-        } else if (e.key.toLowerCase() === keys.voice && !editing) {
+        } else if (e.key.toLowerCase() === keys.voice && !editing && !muted) {
           e.preventDefault();
           if (!e.repeat) voice(listening);
         } else if (
@@ -1265,7 +1268,7 @@ export function Inspector({
                   aria-label={mic.recording ? "Stop voice" : "Start voice"}
                   title={`Toggle voice (${keys.voice.toUpperCase()})`}
                   aria-pressed={mic.recording}
-                  disabled={mic.busy}
+                  disabled={mic.busy || muted}
                   onClick={() => voice()}
                 >
                   {mic.recording ? <Stop /> : <Mic />}

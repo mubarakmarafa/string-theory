@@ -444,7 +444,7 @@ export function useSpeech(
   onDiscard: (start: number) => void,
   notice: (s: string) => void,
   context: () => string,
-  policy?: VoicePolicy,
+  { policy, muted }: { policy?: VoicePolicy; muted?: boolean } = {},
 ) {
   const latest = useRef({ onSegment, onDiscard, notice, context, policy });
   latest.current = { onSegment, onDiscard, notice, context, policy };
@@ -491,7 +491,7 @@ export function useSpeech(
     setDelayed(false);
   }
   async function start() {
-    if (input.current) return;
+    if (muted || input.current) return;
     clear();
     setBusy(true);
     const owner = microphone({
@@ -559,6 +559,16 @@ export function useSpeech(
     setBusy(true);
     return input.current.finish();
   }
+  // A silent interaction can take over during permission, recording or
+  // transcription. Keep captioned words and leave already sent takes alone.
+  function silence() {
+    if (!input.current) return;
+    if (segment.current && partial.trim()) void finish();
+    else if (!pending.current || segment.current) cancel();
+  }
+  useLayoutEffect(() => {
+    if (muted) silence();
+  }, [muted]);
   function seal(keepListening: boolean) {
     const sent = input.current?.seal(keepListening);
     if (sent && !keepListening) {
@@ -600,6 +610,7 @@ export function useSpeech(
     started,
     busy,
     start,
+    silence,
     finish,
     seal,
     toggle,

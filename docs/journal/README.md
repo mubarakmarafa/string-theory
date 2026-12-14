@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#leave-both-open)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-turn-of-the-wrist)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist)
 
 ### On top of this
 
@@ -1120,5 +1120,21 @@ I tried the reverse problem with the string and the live agent. I left the wide 
 The string gave the agent both names. The portrait cut grew from 6 to 9.25 seconds. The wide cut kept all four of its shots. Undo took the night shot out of the portrait cut and left both timelines open.
 
 *Still trying.* The gap is 16 board units and the change of sides takes 155 ms. Fit gives the displaced cards room after I let go. Once I pan or zoom by hand, I want the view to stay where I left it. I’m still deciding how much of a neighbouring cut I want to keep in view when I zoom right in.
+
+### One turn of the wrist
+
+> i should be able to make tweaks and changes while testing the strings movement.
+
+I kept picking up the microphone to answer a question I could feel in my hand. When I double back, how far should the string travel before it turns too?
+
+![The strand trails the pointer below the cut. String Demo is on, the mic is crossed out and the Follow sliders are open.](media/string-demo.webp)
+
+I put **String Demo** at the top of **Tune**. The same strand comes out immediately. I can move a card, pan, or slip back into **Follow** to adjust a slider. While I do that, the string waits beside the panel. Nothing I point at becomes an instruction.
+
+[Watch the same turn at 56 and 128 ms of lag · 13 seconds](media/string-demo.mp4) · [Repeat the checks](../testing.md#follow-the-loose-end)
+
+I scripted the two passes and added a pointer over the dials where the recording loses the system cursor. Watch the tip as the arrow changes direction. The second pass exaggerates the delay so I can see it. I’ve kept 56 ms as the starting point.
+
+**Esc** puts the strand away, even with a slider focused. The dials remember my settings. For now, a fresh visit always starts with the demo off.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
