@@ -1,7 +1,8 @@
 .reel {
-  /* Keep the main controls usable at fit, without scaling the plate. */
-  --reel-scale: clamp(1, 1 / var(--board-zoom), 2.25);
-  --reel-target: clamp(28px, 24px / var(--board-zoom), 64px);
+  /* Compensate for zoom while there is room. Folded cards have a shorter
+     header, so the header itself sets the limit on the hit area. */
+  --reel-scale: clamp(1, 1 / var(--board-zoom), 2);
+  --reel-target: clamp(28px, 24px / var(--board-zoom), var(--reel-bar) - 4px);
   --reel-label: calc(12px * var(--reel-scale));
   height: 100%;
   width: 100%;
@@ -119,9 +120,8 @@
   padding: 0;
 }
 .reel-header button {
-  /* Keep the hit target even when a drawer reduces the sheet's fit.
-     The face ends at the preview edge and the spare height grows up. */
-  margin-top: min(0px, var(--reel-bar) - var(--reel-target));
+  /* The bar can still be growing into its expanded height. */
+  max-height: calc(100% - 4px);
 }
 .reel-header .save-review[data-saving] {
   width: auto;
@@ -252,7 +252,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  height: clamp(30px, 30px / var(--board-zoom), 64px);
+  height: clamp(30px, 30px / var(--board-zoom), 56px);
   padding: 0 max(12px, 0.65em);
   z-index: 3;
   color: var(--inverse-ink);
