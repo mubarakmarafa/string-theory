@@ -11,6 +11,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
 const slider = (name) => page.getByRole("slider", { name, exact: true });
 const dotLinks = page.getByRole("radiogroup", { name: "Dot Links" });
+const detail = page.getByRole("radiogroup", { name: "Level Of Detail" });
 const enabled = () => dotLinks.getByRole("radio", { name: "On" }).isChecked();
 const folded = async (name) => {
   await button(name).waitFor();
@@ -90,6 +91,9 @@ try {
   await save("orb");
   await button("Orb").click();
   await button("Surface").click();
+  assert.ok(await detail.getByRole("radio", { name: "On" }).isChecked());
+  await detail.getByRole("radio", { name: "Off" }).click();
+  await slider("Fade Below (%)").press("ArrowRight");
   const timeline = page.getByRole("radiogroup", { name: "Timeline" });
   await timeline.getByRole("radio", { name: "On" }).click();
   await page.locator(".composition-tracks[data-mode=timeline]").waitFor();
@@ -117,6 +121,11 @@ try {
   await button("Follow").click();
   await button("Surface").click();
   assert.equal(await enabled(), true);
+  assert.ok(await detail.getByRole("radio", { name: "Off" }).isChecked());
+  assert.equal(
+    await slider("Fade Below (%)").getAttribute("aria-valuenow"),
+    "51",
+  );
   await button("Surface").click();
   await button("Orb").click();
   await button("Shape Orbit").waitFor();
@@ -127,6 +136,11 @@ try {
   await button("Orb").click();
   await button("Surface").click();
   assert.equal(await enabled(), false);
+  assert.ok(await detail.getByRole("radio", { name: "On" }).isChecked());
+  assert.equal(
+    await slider("Fade Below (%)").getAttribute("aria-valuenow"),
+    "50",
+  );
   await button("Surface").click();
   await button("Tune").click();
   await page.keyboard.press("/");

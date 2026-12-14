@@ -28,7 +28,20 @@ try {
     .locator(".reel[data-current]")
     .getByRole("button", { name: "Download review video", exact: true });
   await save.click();
-  await button("Cancel video export").click();
+  // Going to overview must not take away the only way to cancel a save.
+  for (let i = 0; i < 5; i++) await button("Zoom out").click();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".reel-settings")).opacity ===
+      "0",
+  );
+  const cancel = button("Cancel video export");
+  assert.equal(
+    await cancel.evaluate((el) => getComputedStyle(el).opacity),
+    "1",
+  );
+  await cancel.click();
+  await page.getByTitle("Fit board (F)").click();
   await save.waitFor();
   assert.equal(files.length, 0);
   async function download(width, height, duration) {

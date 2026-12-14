@@ -72,6 +72,9 @@ try {
   await wait(700);
   const clock = await folded.locator(".reel-transport").boundingBox();
   const logo = await folded.locator('[data-style="wordmark"]').boundingBox();
+  const viewer = await folded.locator(".preview-open").boundingBox();
+  assert.ok(clock.x + clock.width < viewer.x, "Leave room for Preview");
+  assert.equal(await folded.locator(".reel-clock").innerText(), "0:05");
   assert.ok(
     clock.y + clock.height < logo.y,
     "Play must leave the placed logo visible",
