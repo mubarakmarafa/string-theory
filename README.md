@@ -17,7 +17,7 @@ The board opens a few days into **Ten more minutes**, a launch film for a fictio
 3. Select **The hug** and tap **Space**. The cards around it slide aside. Try the warmth slider or ask the agent for another control. Hold **Space** and drag to pan with the controls open. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft.
 4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move, receive new shots or go into another composition. Expand it to see the tracks.
 
-Hover over a picture, voice or film and choose **Full-screen preview** in its top corner. You can also Tab to it. **Space** plays or pauses in the viewer. **Esc** returns to the same spot on the board. [Watch the preview and inspector](docs/journal/media/find-the-controls.mp4).
+Hover over a picture, voice or film and choose **Full-screen preview** in its top corner. You can also Tab to it. **Space** plays or pauses in the viewer. **Esc** brings the picture or waveform back to its card. [Watch three previews](docs/journal/media/from-the-card.mp4) · [Compare preview and inspection](docs/journal/media/find-the-controls.mp4)
 
 [Watch two shots go into a folded composition](docs/journal/media/in-here.mp4) · [Read the prompts that changed this interaction](docs/journal/README.md#put-them-in-here)
 

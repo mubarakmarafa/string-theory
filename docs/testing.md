@@ -33,6 +33,12 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Open a preview and turn back
+
+Open *The hug* from the corner of its card and tap **Esc** before the picture fills the window. It should turn around where it is. Open it again and press **Space** straight away. The first moving frame should appear as soon as the clock advances.
+
+[Preview motion](../tests/preview-motion.mjs) checks the origin, proportions and return of a clip, a linked portrait cut, a graphic, a voice, a sound and an imported portrait photo. It resizes the window mid-session, interrupts an opening and repeats a preview with reduced motion. [Media playback](../tests/media-preview.mjs) checks immediate play, scrubbing, resuming from a frame and keyboard focus after closing.
+
 ## Zoom out during an edit
 
 [Zoom the composition](../tests/composition-detail.mjs) checks the button bounds on a wide cut and a folded portrait version, down to 15%. At 44% the default fade is halfway through. At 36% a drag where Download used to be should reach the card. Tab to the same control and it should become visible. Start playback, zoom in and pause. Switch **Level Of Detail** off and on without moving the playhead or the first shot.

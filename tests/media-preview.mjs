@@ -122,6 +122,16 @@ try {
   await viewer.waitFor();
   await key("/");
   assert.equal(await page.locator(".paper").count(), 0);
+  // Space can start the film during the lift. Once the clock advances,
+  // a transition on the poster must not keep the moving frame hidden.
+  await key("Space");
+  await advanced(0.02);
+  assert.equal(
+    await screen
+      .locator("video")
+      .evaluate((el) => getComputedStyle(el).opacity),
+    "1",
+  );
   await dismiss("shot5");
 
   await point("shot6");
