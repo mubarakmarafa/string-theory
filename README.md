@@ -30,6 +30,7 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | Point and speak | The words travel with the things I visited. A pause leaves the plan open. |
 | Point into **Assets** or **Convo log** | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
+| Zoom or pan between marks | Pinch to zoom around the pointer. With a mouse, use **⌘ + scroll** or **Ctrl + scroll**. Scroll to pan. Click the percentage to fit the board. [Watch the arrow stay put](docs/journal/media/string-zoom.mp4). |
 | Type | The mic pauses and a pad opens beside the cursor. Click to add or drop cards, draw an arrow and keep typing. The agent writes back on the same paper. |
 | Press **Enter** while speaking | Send this direction and keep listening immediately. I can start the next sentence while the first edit runs. The arrow does the same thing. |
 | Press **/** again | Send the last direction and stop listening. If the next take is empty, just finish. For a single direction, hold **/** from rest and release to send. |

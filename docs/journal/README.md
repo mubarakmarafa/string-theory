@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-turn-of-the-wrist)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#can-i-get-closer)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer)
 
 ### On top of this
 
@@ -1136,5 +1136,25 @@ I put **String Demo** at the top of **Tune**. The same strand comes out immediat
 I scripted the two passes and added a pointer over the dials where the recording loses the system cursor. Watch the tip as the arrow changes direction. The second pass exaggerates the delay so I can see it. I’ve kept 56 ms as the starting point.
 
 **Esc** puts the strand away, even with a slider focused. The dials remember my settings. For now, a fresh visit always starts with the demo off.
+
+### Can I get closer?
+
+> i noticed i cant zoom in and out...?
+>
+> when the string is active?
+
+That second line explained why I’d missed it. I could pinch in the demo. As soon as I picked up the microphone, I’d locked the view along with the cards. Right when I wanted to say “this bit here”, I had to put the string away to get a better look.
+
+![At 95%, the arrow still runs from the lit window in After dark to Mina’s hand in Play it back. The drawing tools are open below the timeline.](media/string-zoom.webp)
+
+Watch the tip of the arrow on Mina’s hand. I drew it at 69%, moved in to 95%, slid the shots sideways and clicked the percentage to see the whole board again. The arrow travels with the pictures. The tools stay within reach.
+
+[Watch the move · 12 seconds](media/string-zoom.mp4) · [Try the same gesture](../testing.md#follow-the-loose-end)
+
+There’s another version of this problem that I can’t see. I can press **Enter** and zoom in on the next shot while the first sentence is still being transcribed. Each direction now remembers the view I had when I sent it. The agent gets the marks and the named cards at the same scale.
+
+I’m trying one limit. While I’m holding the pointer down to draw, the view stays still. The moment I lift, I can pinch or pan again.
+
+*Recording notes.* I scripted the pointer and trackpad gestures on the running board with live tools locked. The capture adds a pointer over controls where the system cursor disappears.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
