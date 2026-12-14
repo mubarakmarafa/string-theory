@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#what-can-i-still-do-from-here)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#back-to-the-card)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card)
 
 ### On top of this
 
@@ -1284,5 +1284,27 @@ I’m trying **50%** for the start of the fade and **12 percentage points** for 
 [Watch the same cut at both settings · 17 seconds, silent](media/less-at-a-distance.mp4) · [Check the controls](../testing.md#zoom-out-during-an-edit)
 
 *Recording notes.* These are close-ups of the running board at the same zoom. The film uses scripted pinches and a pointer marker over the native controls.
+
+### Back to the card
+
+> i like the expand to preview, but bruh bruh, throw in some nice animations in there why dontcha hahah
+
+In the [first preview](media/find-the-controls.mp4), I pressed a corner of *The hug* and a big picture faded in. I liked the size. I was more interested in the trip back. Jo smiles in the loose clip and again in the cut beside it. When I press **Esc**, can my eye follow the one I just watched?
+
+![The hug opens from the upper left, plays and returns to its own card.](media/preview-lift.webp)
+
+I let the picture leave the card first. The board softens behind it, then the name and playback controls settle in. As the crop opens up, I can see more of the room around Jo. Her face keeps its proportions.
+
+| Mina’s voice | The portrait cut |
+| --- | --- |
+| ![The waveform on its way from the voice card at the upper right.](media/voice-in-flight.webp) | ![The vertical picture leaves the folded composition on the left.](media/portrait-in-flight.webp) |
+
+The first time I tried this with a voice, the waveform disappeared for half the trip. Its player was clipping everything outside the middle of the window. Now the bars can cross the board. The words wait for them.
+
+I’m trying **400 ms** to open and **270 ms** to return. If I change my mind halfway through, the picture turns around there. With reduced motion on, I go straight to the preview.
+
+[Watch the clip, voice and portrait cut · 14.5 seconds, silent](media/from-the-card.mp4) · [Try the interruption](../testing.md#open-a-preview-and-turn-back)
+
+*Recording notes.* The loop and both stills come from the same browser recording. I scripted the pointer and keys and added a pointer marker over native controls. The player is running the board’s own media.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
