@@ -396,12 +396,16 @@ function Studio({
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
   const cursor = useRef<Point | null>(null);
+  const boundary = useRef<Element | true | null>(null);
   const drawer = useRef<HTMLButtonElement | null>(null);
   const shift = useRef(false);
   useEffect(() => {
     let last: Point | null = null,
       frame = 0;
     const locate = (el: Element | null) => {
+      boundary.current =
+        el?.closest(".dock,.dialkit-panel,.handwriting-pad,.popover") ??
+        (el?.closest(".surface,.paper,.library,.history") ? null : true);
       cursor.current =
         el?.closest(".surface,.paper") && !el.closest(".popover") ? last : null;
     };
@@ -425,6 +429,7 @@ function Studio({
     };
     const leave = () => {
       last = null;
+      boundary.current = true;
       cursor.current = null;
       drawer.current = null;
       shift.current = false;
@@ -2596,6 +2601,7 @@ function Studio({
         onChange={setTyped}
       />
       <Strand
+        boundary={boundary}
         pen={pen}
         drawer={drawer}
         writtenPick={held}
