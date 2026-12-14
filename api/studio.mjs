@@ -1,6 +1,7 @@
 import { timingSafeEqual, createHash } from "node:crypto";
 import { direct } from "../server/agent.mjs";
 import { validScene } from "../server/scene.mjs";
+import { takeBounds, takeRate, takeSamples } from "../src/takePcm.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest();
 const ids = [
@@ -9,6 +10,38 @@ const ids = [
   "pFZP5JQG7iQjIQuC4Bku",
 ];
 const speaker = (voice) => (Number.isInteger(voice) && ids[voice]) || ids[0];
+
+// The wire format is fixed by the recorder. Build the header here so an
+// uploaded file can't claim a different format or duration.
+function performanceFile(data) {
+  if (
+    typeof data !== "string" ||
+    data.length > 4 * Math.ceil((takeSamples * 2) / 3)
+  )
+    return;
+  const pcm = Buffer.from(data, "base64");
+  if (
+    pcm.length % 2 ||
+    pcm.toString("base64") !== data ||
+    !takeBounds(new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length / 2))
+  )
+    return;
+  const header = Buffer.alloc(44);
+  header.write("RIFF");
+  header.writeUInt32LE(pcm.length + 36, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(takeRate, 24);
+  header.writeUInt32LE(takeRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return new Blob([header, pcm], { type: "audio/wav" });
+}
+
 const json = (res, status, body) => {
   res.writeHead(status, {
     "Content-Type": "application/json",
@@ -68,6 +101,63 @@ export default async function studio(req, res) {
       return json(res, 200, await direct(body, env.AGENT_KEY));
     }
     const headers = { "xi-api-key": env.SPEECH_KEY };
+    if (action === "perform") {
+      if (!Number.isInteger(body.voice) || !ids[body.voice])
+        return json(res, 400, { error: "Choose the voice for this line." });
+      const audio = performanceFile(body.data);
+      if (!audio)
+        return json(res, 400, {
+          error: "Record a clear take of up to 30 seconds.",
+        });
+      if (!env.SPEECH_URL || !env.SPEECH_KEY || !env.SPEECH_CONVERSION_MODEL)
+        return json(res, 503, {
+          error: "Voice conversion is unavailable in this studio.",
+        });
+      const form = new FormData();
+      form.set("audio", audio, "take.wav");
+      form.set("model_id", env.SPEECH_CONVERSION_MODEL);
+      form.set("voice_changer_mode", "speech");
+      // Follow the performed intonation, tempo and pauses.
+      form.set("cadence_strength", "0");
+      form.set("melody_strength", "0");
+      const result = await fetch(
+        env.SPEECH_URL +
+          "/voice-changer/" +
+          ids[body.voice] +
+          "?output_format=mp3_44100_128",
+        {
+          method: "POST",
+          headers,
+          body: form,
+          signal: AbortSignal.timeout(35000),
+          redirect: "error",
+        },
+      );
+      if (result.status === 429 || result.status === 402)
+        return json(res, 429, {
+          error: "The studio has reached its voice limit. Try again later.",
+        });
+      if (result.status === 401 || result.status === 403)
+        return json(res, 503, {
+          error: "This studio doesn’t have access to voice conversion.",
+        });
+      if ([400, 422].includes(result.status))
+        return json(res, 422, {
+          error: "I couldn’t use that recording. Try another take.",
+        });
+      if (
+        !result.ok ||
+        !result.headers.get("content-type")?.startsWith("audio/")
+      )
+        throw Error("Conversion unavailable");
+      const converted = Buffer.from(await result.arrayBuffer());
+      if (!converted.length) throw Error("No recording returned");
+      res.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+      });
+      return res.end(converted);
+    }
     if (action === "captionSession" || action === "voiceSession") {
       const caption = action === "captionSession";
       const result = await fetch(
@@ -200,6 +290,7 @@ export default async function studio(req, res) {
           captionSession: "Live captions unavailable.",
           voiceSession: "Live replies unavailable.",
           speak: "Audio unavailable.",
+          perform: "I couldn’t convert this take.",
         }[action] + " Try again.",
     });
   }
