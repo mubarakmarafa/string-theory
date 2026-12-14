@@ -42,7 +42,9 @@ main {
 .dock .plan-tools,
 .dock .working-tools,
 .dock .receipt,
-.dock .home-tools > :is(.inspect, .make-version, .membership, .divider) {
+.dock
+  .home-tools
+  > :is(.inspect, .make-version, .membership, .overlay-action, .divider) {
   animation: show-shelf-tools 90ms 65ms ease-out backwards;
 }
 .dock[hidden] {
@@ -562,7 +564,10 @@ main .access {
   }
 }
 @media (max-width: 1000px) {
-  .dock .home-tools :is(.inspect, .membership, .make-version) span {
+  .dock
+    .home-tools
+    :is(.inspect, .membership, .overlay-action, .make-version)
+    span {
     display: none;
   }
 }

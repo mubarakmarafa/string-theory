@@ -17,6 +17,7 @@ import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
 import { ArtworkStack } from "./Artwork";
 import { composition, type Resolve } from "./composition";
+import { layerFrame } from "./layerEdit";
 import { coverShot } from "./workspace";
 import {
   barHeight,
@@ -46,7 +47,7 @@ export type TrackControls = Omit<
   | "inspect"
   | "focus"
   | "change"
->;
+> & { reveal?: { destination: string; layers: string[] } };
 type Props = TrackControls & {
   asset: AssetCard;
   board: Board;
@@ -175,9 +176,14 @@ export function CompositionSection({
   inspect,
   details,
   change,
+  reveal,
   ...tracks
 }: Props) {
-  const [cue, park] = useState<{ seconds: number; selecting: boolean }>();
+  const [cue, park] = useState<{
+    seconds: number;
+    selecting: boolean;
+    preview?: boolean;
+  }>();
   // Keep the outgoing rows painted inside the shrinking frame. They lose
   // their hit targets immediately, including when another film opens.
   const section = useRef<HTMLDivElement>(null);
@@ -206,7 +212,19 @@ export function CompositionSection({
     playing && !player.preparing
       ? player.elapsed
       : Math.min(duration, cue?.seconds ?? 0);
-  useEffect(() => park(undefined), [duration, asset.ref]);
+  useLayoutEffect(() => park(undefined), [duration, asset.ref]);
+  const show = reveal?.destination === id ? reveal : undefined;
+  useLayoutEffect(() => {
+    if (!show) {
+      park((current) => (current?.preview ? undefined : current));
+      return;
+    }
+    const at = layerFrame(
+      composition(content, resolve, asset.frame).layers,
+      show.layers,
+    );
+    if (at !== undefined) park({ seconds: at, selecting: true, preview: true });
+  }, [show]);
   function seek(seconds: number, selecting = false) {
     if (playing) player.stop();
     park({ seconds: Math.max(0, Math.min(duration, seconds)), selecting });
@@ -240,7 +258,10 @@ export function CompositionSection({
       seek(t);
       return;
     }
-    player.play(open ? "board" : id, t >= duration - 0.03 ? 0 : t);
+    player.play(
+      open ? "board" : id,
+      cue?.preview || t >= duration - 0.03 ? 0 : t,
+    );
     park(undefined);
   }
   const mode = open ? "Collapse" : "Expand";

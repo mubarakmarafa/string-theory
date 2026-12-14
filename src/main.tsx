@@ -7,6 +7,7 @@ import {
   CircleMinus,
   CircleHelp,
   LockKeyhole,
+  Layers,
   Spinner,
   Mic,
   MicOff,
@@ -286,6 +287,10 @@ function Studio({
     workspace;
   const { board } = page;
   const source = workspace.active;
+  const [reveal, revealLayers] = useState<{
+    destination: string;
+    layers: string[];
+  }>();
   const siblings = source
     ? board.assets?.filter((a) => a.ref === source.ref)
     : undefined;
@@ -1238,7 +1243,16 @@ function Studio({
   }
   function save(next: Page, child?: Change["child"]) {
     if (!workspace.change(next, child)) return false;
-    showBoard(workspace.latest().home.board);
+    const after = workspace.latest().home.board;
+    showBoard(after);
+    const placed = track(after, "graphics")?.items.filter(
+      (id) => !sectionOf(board, id),
+    );
+    revealLayers(
+      source && placed?.length
+        ? { destination: source.id, layers: placed }
+        : undefined,
+    );
     saved.current = null;
     lastTurn.current = undefined;
     setChanged([]);
@@ -1255,6 +1269,7 @@ function Studio({
   }
   function restore(next?: Page) {
     if (!next) return;
+    revealLayers(undefined);
     select("");
     showBoard(next.board);
     setChanged([]);
@@ -1837,7 +1852,11 @@ function Studio({
         result.created = change.created;
         result.changed = change.changed;
         result.board = workspace.latest().home.board;
-        if (change.assembly) turn.assembly = change.assembly;
+        if (change.assembly) {
+          turn.assembly = change.assembly;
+          const { destination, layers } = change.assembly;
+          if (layers) revealLayers({ destination, layers });
+        }
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
@@ -1860,6 +1879,11 @@ function Studio({
       ) {
         result.board = workspace.latest().home.board;
         result.changed = placedTargets(board, result.board, result.changed);
+        const layers = result.changed.filter((id: string) =>
+          track(result.board, "graphics")?.items.includes(id),
+        );
+        if (source && layers.length)
+          revealLayers({ destination: source.id, layers });
       }
       const accepted =
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
@@ -2483,6 +2507,7 @@ function Studio({
               folding={inline?.closing}
               rects={rects}
               tracks={{
+                reveal,
                 timeline: tune.surface.timeline,
                 select: (id, shift) =>
                   shift
@@ -2817,6 +2842,47 @@ function Studio({
                 <span>{membership.action}</span>
               </button>
             )}
+            {idle &&
+              one &&
+              !member &&
+              !!source?.count &&
+              /^(shot|cut)\d+$/.test(one) && (
+                <button
+                  className="overlay-action"
+                  aria-label="Overlay"
+                  title={
+                    "Overlay on " + source.name + ". Keep the timing and sound."
+                  }
+                  onClick={() => {
+                    try {
+                      const change = author(
+                        pages,
+                        current,
+                        {
+                          type: "overlay",
+                          destination: source.id,
+                          layers: [{ source: one }],
+                        },
+                        entries,
+                      );
+                      if (
+                        save(change.page, change.child) &&
+                        change.assembly?.layers
+                      )
+                        canvas.restoreSelection(change.assembly.layers);
+                    } catch (e) {
+                      notice(
+                        e instanceof Error
+                          ? e.message
+                          : "Couldn’t add this layer.",
+                      );
+                    }
+                  }}
+                >
+                  <Layers />
+                  <span>Overlay</span>
+                </button>
+              )}
           </div>
         ) : planning ? (
           <div
