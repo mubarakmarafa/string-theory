@@ -62,6 +62,8 @@ For the [spoken edit](journal/README.md#three-directions-one-breath), select **A
 | “Actually, move it to the bottom right.” **Enter** | I can begin before the first answer. The same layer moves. Its time range survives. |
 | “Make it smaller, about half size.” **/** | The mic stops immediately. The last edit runs after the move. One layer remains, at 50% size. Undo the resize to get the larger mark in the bottom right. |
 
+In the [recorded run](journal/media/see-it-land.mp4), the folded film picked up three checks. Each time, the dots moved around the film while the loose wordmark stayed still. I checked the saved composition after the last direction. The one layer was anchored to the end for two seconds at 50% size. In [another take](journal/media/a-question.webp), I was pointing at the score note on the last line. The agent asked which object to resize. A question should leave both objects alone and produce no check or ripple.
+
 I repeated this with **After dark** and the open film. I asked for an inset in the top right for three seconds, then full frame at half opacity, then only two seconds. The original mix and running time stayed put. I also imported a transparent image and placed it at the lower left on the folded portrait. The playback control should leave that corner free.
 
 For a [linked version](../tests/layer-placement.test.mjs), start with a window at 60% size in the square cut and 100% in the wide one. Move the square’s window and lower its opacity to 65%. Only the square should move. Both should pick up the opacity change and keep their own size. Repeat with either cut open, a different film open and everything folded.
@@ -71,11 +73,14 @@ For a repeatable check without paid calls, run these separately.
 | Exercise | What would count as a miss |
 | --- | --- |
 | [Continuous dictation](../tests/continuous-dictation.mjs) | The second direction waits to record, reaches the editor before the first response, inherits a previous hover or undoes a committed edit on Escape. The test holds two responses and checks all four log entries. |
+| [Follow a direction](../tests/turn-feedback.mjs) | The toolbar loses the words, a cancelled direction stays in the log, the wrong card lights up or an undo looks like a fresh edit. Switch to reduced motion mid-session. |
 | [Keyboard and toolbar](../tests/string-key.mjs) | The send arrow stops the mic, a quiet Finish submits twice, or a late permission grant starts recording after cancellation. |
 | [Place, play and remove](../tests/overlay.mjs) | The film opens itself, Play hides the logo, the inset fails to pause with the underlying shot or a source disappears. |
 | [Decode the download](../tests/review-layers.mjs) | The moving picture freezes, misses its internal cut, covers the layer above it or disagrees with the preview. |
 
-The last three run in Chromium and with `BROWSER=webkit`. The [recording tests](../tests/microphone.test.mjs) cover slow captions, a lost device, silence and cancellation. [Layer placement](../tests/layer-placement.test.mjs) uses a film whose internal layer and loose original share the same ID. The next turn must resolve both the owner and the layer.
+The last four run in Chromium and with `BROWSER=webkit`. Run `node tests/turn-feedback.mjs` and `BROWSER=webkit node tests/turn-feedback.mjs` to compare both engines. Use `node tests/shimmer.mjs` to check the light on a browser with WebGPU. The [written exchange](../tests/written-history.mjs) checks that a question and a failed request each have their own symbol and neither gets a check.
+
+The [recording tests](../tests/microphone.test.mjs) cover slow captions, a lost device, silence and cancellation. [Layer placement](../tests/layer-placement.test.mjs) uses a film whose internal layer and loose original share the same ID. The next turn must resolve both the owner and the layer.
 
 ## Follow the loose end
 

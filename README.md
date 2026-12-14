@@ -37,7 +37,9 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | Press **Esc** while listening | Discard the unsent take and stop listening. Earlier directions still finish in order. Each applied edit has its own undo in the log. |
 | Choose the phone | Talk through a decision with the agent. Adjust its voice and pace. Hanging up stops the mic and keeps the draft unsent. |
 
-Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch three spoken directions on one mic](docs/journal/media/still-listening.mp4) or [see where I lost the agent](docs/journal/README.md#three-directions-one-breath).
+Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch all three edits](docs/journal/media/see-it-land.mp4).
+
+Watch the bottom of the board as you start the next sentence. Your last instruction stays there until the agent answers. A check means the board saved a change. The dots beside the edited card ripple once. A question mark means the agent needs more information. Open **Convo log** to see the same sequence beside the words, pictures and settings you used. [Why I kept missing the first reply](docs/journal/README.md#did-that-one-land)
 
 For a written correction, press **/**, circle the first shot and type “Set the warmth here to 15.” Press **Enter**. Open **Convo log** from the answer, press **/** again and point at the earlier thumbnail. “Same shot. Try minus 5 instead.”
 
