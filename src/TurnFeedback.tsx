@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Work } from "./workPlan";
 import { Check, Undo, X } from "./icons";
 import {
   confirmationTime,
@@ -43,10 +44,15 @@ export function useTurnFeedback() {
     };
   }, [head, next]);
 
-  function begin(request: string) {
+  function begin(request: string, targets?: string[]) {
     const id = ++counter.current;
-    set((list) => [...list, { id, request }]);
+    set((list) => [...list, { id, request, targets }]);
     return id;
+  }
+  function advance(id: number, work: Work) {
+    set((list) =>
+      list.map((item) => (item.id === id ? { ...item, work } : item)),
+    );
   }
   function finish(id: number, outcome: Outcome) {
     set((list) =>
@@ -55,6 +61,7 @@ export function useTurnFeedback() {
   }
   return {
     begin,
+    advance,
     finish,
     clear: () => set([]),
     pending: turns.find((turn) => !turn.outcome),

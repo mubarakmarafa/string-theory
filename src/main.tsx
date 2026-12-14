@@ -80,7 +80,8 @@ import {
   type HistoryCapture,
 } from "./History";
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
-import { outputContext } from "./outputContext";
+import { runTurn, type Work } from "./workPlan";
+import { mergeTurn } from "./editLedger";
 import { useStringKey } from "./useStringKey";
 import {
   resolveDirection,
@@ -145,7 +146,7 @@ import {
 } from "./sections";
 import { program } from "./timing.mjs";
 import { canvasSource, removalLabel } from "./sectionLayout.mjs";
-import { focusFilm as editingFilm, placedTargets } from "./surface";
+import { focusFilm as editingFilm } from "./surface";
 import "./workspace.css";
 import "./surface.css";
 import "./aperture.css";
@@ -359,6 +360,7 @@ function Studio({
     entry?: string;
     request: string;
     actions: string[];
+    work?: Work;
     stage: ReturnType<typeof stageFor>;
   }>();
   const [released, setReleased] = useState(false);
@@ -2033,62 +2035,61 @@ function Studio({
             "Mark",
         )
         .join(" · ");
-    const direction = progress.begin(requestLabel);
+    const direction = progress.begin(
+      requestLabel,
+      submitted.flatMap((m) => m.through),
+    );
+    const task = (work: Work) => {
+      turn.work = work;
+      progress.advance(direction, work);
+    };
     try {
-      const res = await request(
-        "direct",
-        {
-          board,
-          expanded: source?.id,
+      const result = await runTurn({
+        start: pages,
+        timeline: tune.surface.timeline,
+        view: sentView,
+        signal,
+        brief: {
           previous: segments.length && !history ? lastTurn.current : undefined,
           history,
           library: libraryId,
           written: written || undefined,
-          outputs: segments.length
-            ? outputContext(
-                board,
-                resolve,
-                submitted.flatMap((m) => m.through),
-                siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
-                history ? undefined : lastTurn.current?.placement?.destination,
-              )
-            : undefined,
-          catalog:
-            segments.length || libraryId
-              ? catalog(
-                  entries,
-                  board.assets
-                    ?.filter((asset) =>
-                      submitted.some(
-                        (m) =>
-                          m.through.includes(asset.id) ||
-                          m.from === asset.id ||
-                          m.to === asset.id,
-                      ),
-                    )
-                    .map((a) => a.ref),
-                  libraryId,
-                )
-              : undefined,
           playhead: position,
-          world: worldBounds(rects),
-          offsets: layout,
-          layout: Object.fromEntries(
-            [...areas.current].map(([id, r]) => [
-              id,
-              [r.x, r.y, r.width, r.height].map(Math.round),
-            ]),
-          ),
           marks: plan,
           speech: segments,
           canUndo,
         },
-        signal,
-      );
-      const result = await res.json();
+        screen: Object.fromEntries(
+          [...areas.current].map(([id, r]) => [
+            id,
+            [r.x, r.y, r.width, r.height].map(Math.round),
+          ]),
+        ),
+        ask: async (context) =>
+          (await request("direct", context, signal)).json(),
+        progress: task,
+      });
       if (signal.aborted) return;
-      if (workspace.latest() !== pages)
-        throw Error("The board changed during that edit. Try it again.");
+      if (result.work) task(result.work);
+      const livePages = workspace.latest();
+      if (result.undo && livePages !== pages)
+        throw Error(
+          "A newer edit arrived. Choose the edit to undo in the Convo log.",
+        );
+      const ready = result.pages && mergeTurn(pages, result.pages, livePages);
+      if (
+        (result.pages && !ready) ||
+        (result.review &&
+          result.changed.length &&
+          !ready &&
+          livePages !== pages)
+      ) {
+        result.changed = [];
+        result.created = undefined;
+        result.review = true;
+        result.report =
+          "We both changed the same card. I kept your edit. Try again on this version.";
+      }
       let reply = result.report as string;
       const priorTransaction = workspace.lastTransaction.current;
       let entry: string | undefined;
@@ -2134,6 +2135,7 @@ function Studio({
           entry,
           request: requestLabel,
           actions,
+          work: result.work,
           stage: stageFor(outcome),
         });
         if (!more) setLibraryKey(undefined);
@@ -2155,59 +2157,28 @@ function Studio({
           canvas.restoreSelection(submitted[0].through);
         result.changed = [];
         result.board = board;
-      } else if (
-        result.authoring?.type === "versions" &&
-        result.authoring.source === "current"
-      ) {
-        if (!source) throw Error("Expand a composition first.");
-        const change = versions(
-          pages,
-          current,
-          source.id,
-          result.authoring.formats,
-          result.authoring.frames,
-        );
-        if (!save(change.page)) throw Error("Try another format.");
-        result.created = change.created;
-        result.changed = change.changed;
-        result.board = change.page.board;
-      } else if (result.authoring) {
-        const change = author(pages, current, result.authoring, entries);
-        if (!save(change.page, change.child)) throw Error("Try another asset.");
-        if (change.hint) {
-          reply = change.hint;
-          result.review = true;
-        }
-        result.created = change.created;
-        result.changed = change.changed;
-        result.board = workspace.latest().home.board;
-        if (change.assembly) {
-          turn.assembly = change.assembly;
-          const { destination, layers } = change.assembly;
+      } else if (ready) {
+        if (!workspace.publish(ready))
+          throw Error("I couldn’t save that edit. Try again.");
+        result.board = ready.home.board;
+        showBoard(result.board);
+        if (result.assembly) {
+          turn.assembly = result.assembly;
+          const { destination, layers } = result.assembly;
           if (layers) revealLayers({ destination, layers });
         }
-      } else if (result.changed.length) {
-        // A tentative pairing must not move the cards underneath the hand
-        // correcting it. Reserve section layout and history for Keep.
-        if (result.review && !result.created) {
-          setTentative({
-            board: result.board,
-            offsets: result.offsets,
-            shown: layout,
-          });
-        } else {
-          if (!replace(result.board, result.offsets))
-            throw Error(
-              "The edit could not be applied. Your instruction is still here.",
-            );
-        }
+      } else if (result.review && result.changed.length) {
+        setTentative({
+          board: result.board,
+          offsets: result.offsets,
+          shown: layout,
+        });
       }
       if (
         workspace.lastTransaction.current &&
         workspace.lastTransaction.current !== priorTransaction
       ) {
         result.board = workspace.latest().home.board;
-        result.changed = placedTargets(board, result.board, result.changed);
         const layers = result.changed.filter((id: string) =>
           track(result.board, "graphics")?.items.includes(id),
         );

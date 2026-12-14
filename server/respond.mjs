@@ -40,7 +40,12 @@ export async function respond({
 
   const result = await response.json();
   if (result.status !== "completed" || !Array.isArray(result.output))
-    throw Error("Agent response incomplete");
+    throw Object.assign(Error("Agent response incomplete"), {
+      code:
+        result.incomplete_details?.reason === "max_output_tokens"
+          ? "too_many_tokens"
+          : "incomplete",
+    });
   const calls = [];
   for (const item of result.output) {
     if (item.type === "reasoning") continue;

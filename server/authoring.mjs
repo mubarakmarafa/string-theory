@@ -344,6 +344,18 @@ export function authoringTools(input, catalog, tool) {
         },
       ),
     );
+  const selected = addressedIds(input.marks);
+  const originals = (input.board.assets ?? [])
+    .filter((a) => !a.frame && (!selected || selected.includes(a.id)))
+    .map((a) => a.id);
+  if (originals.length)
+    actions.push(
+      tool(
+        "rename_composition",
+        "Name an existing original composition. Linked versions keep the new title and their own ratio. Use alone.",
+        { target: { type: "string", enum: originals }, name },
+      ),
+    );
   const version = versionTool(input, tool);
   if (version) actions.push(version);
   actions.push(
@@ -471,6 +483,7 @@ export function author(input, calls, catalog) {
         "assemble",
         "overlay",
         "versions",
+        "rename_composition",
         "write_card",
         "reuse",
         "place",
@@ -505,11 +518,31 @@ export function author(input, calls, catalog) {
     !input.speech.some((s) => s.text?.trim()) ||
     (input.brief && type !== "compose")
   )
-    return reply("Can we make one new thing at a time?");
+    return reply(
+      "I couldn’t verify the destinations for these changes. Nothing changed.",
+    );
   const selected = addressedIds(input.marks);
   const inScope = (id) => !selected || selected.includes(id);
   const library = new Map(catalog.map((entry) => [entry.id, entry]));
 
+  if (type === "rename_composition") {
+    const source = board.assets?.find((a) => a.id === args.target && !a.frame);
+    if (!source || !inScope(source.id))
+      return reply("Which original composition should I rename?");
+    if (!cleanTitle(args.name))
+      return reply("What should I call it? Titles can be up to 42 characters.");
+    const title = args.name.trim();
+    if (title === source.name)
+      return {
+        ...reply("It’s already called " + title + "."),
+        unchanged: true,
+      };
+    return reply("Renamed " + source.name + " to " + title + ".", {
+      type,
+      target: source.id,
+      name: title,
+    });
+  }
   if (type === "versions") {
     const proposal = proposeVersions(input, args);
     return reply(proposal.report, proposal.authoring);

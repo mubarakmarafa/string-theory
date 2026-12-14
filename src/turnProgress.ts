@@ -1,3 +1,4 @@
+import type { Work } from "./workPlan";
 import type { HistoryEntry, HistoryStatus } from "./historyLog";
 
 // Keep the crest visible after the camera comes to rest. A second
@@ -52,6 +53,8 @@ export type Outcome = {
 export type Direction = {
   id: number;
   request: string;
+  work?: Work;
+  targets?: string[];
   outcome?: Outcome;
 };
 

@@ -4,6 +4,7 @@ import { validDelay } from "../src/narration.mjs";
 import { validFrame } from "../src/frames.mjs";
 import { validGraphic } from "../src/graphics.mjs";
 import { validMix } from "../src/mixSpec.mjs";
+import { validCheckpoint } from "../src/planValidation.mjs";
 import { validHistory } from "./history.mjs";
 import { libraryItem } from "./authoring.mjs";
 import { visibleCards } from "../src/grounding.mjs";
@@ -51,6 +52,8 @@ export function validScene(input) {
   )
     return false;
   if (
+    (input.step !== undefined &&
+      (input.inspector || input.brief || !validCheckpoint(input.step))) ||
     !board ||
     !Array.isArray(marks) ||
     marks.length > 9 ||

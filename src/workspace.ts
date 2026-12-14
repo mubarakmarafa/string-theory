@@ -188,6 +188,30 @@ export function assetInfo(
   };
 }
 
+// Change the shared title at its source. Every view (including the
+// projected timeline) then gets the same name and its own aspect ratio.
+export function nameComposition(
+  pages: Workspace,
+  ref: string,
+  name: string,
+  description = pages[ref]?.description,
+) {
+  if (!pages[ref] || !name.trim())
+    throw Error("Choose a composition and a name.");
+  const rename = (p: Page) => ({
+    ...p,
+    description,
+    board: { ...p.board, title: name.trim() },
+  });
+  const open = pages.home.surface?.open;
+  const active = pages.home.board.assets?.find((a) => a.id === open);
+  return refresh({
+    ...pages,
+    [ref]: rename(pages[ref]),
+    home: ref === active?.ref ? rename(pages.home) : pages.home,
+  });
+}
+
 // Local IDs can be used again after deletion. Drop just the overrides whose
 // cards disappeared. Parked cards still exist, so they keep their framing.
 export type RemovedFraming = Record<string, Framing>;
@@ -548,6 +572,18 @@ export function contents(pages: Workspace, current: string): Ingredient[] {
       item.canInclude = false;
   }
   return items;
+}
+
+// An expanded composition projects its tracks onto the sheet. Keep one
+// library address per item, including in the middle of a staged edit.
+export function libraryEntries(pages: Workspace) {
+  const all = contents(pages, home);
+  const page = pages.home;
+  if (!page.surface?.open) return all;
+  const source = new Set(page.board.sections?.flatMap((s) => s.items));
+  return all.filter(
+    (e) => !(e.groupId === home && e.source && source.has(e.source)),
+  );
 }
 
 export function catalog(

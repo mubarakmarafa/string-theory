@@ -26,6 +26,8 @@ import { nextCutId } from "./join.mjs";
 import { referencedPlan } from "./history.mjs";
 import { guide, reference } from "./guide.mjs";
 import { choicesFor, tool, pick, sides } from "./choices.mjs";
+import { planEdits, needsOutline } from "./outline.mjs";
+import { validOutline } from "../src/planValidation.mjs";
 import { respond } from "./respond.mjs";
 
 export { readBoard };
@@ -575,6 +577,7 @@ export async function direct(request, key) {
       input.expanded && { expanded: input.expanded }),
     library,
     ...(creating && authoringContext(catalog)),
+    step: input.step,
     string: readString(gestures),
   };
   if (creating) choices.push(...authoringTools(input, catalog, tool));
@@ -583,7 +586,11 @@ export async function direct(request, key) {
     lines,
     spoken,
   });
-  let scopedTools = tools;
+  const canPlan = spoken && !input.brief && !input.inspector && !input.step;
+  if (canPlan) tools.push(planEdits);
+  let scopedTools = input.step
+    ? tools.filter((t) => t.function.name !== "undo")
+    : tools;
   const tier = process.env.AGENT_TIER || "ultrafast";
   const model =
     process.env.AGENT_MODEL ||
@@ -591,7 +598,16 @@ export async function direct(request, key) {
   const signal = AbortSignal.timeout(32000);
   let feedback;
   for (let round = 0; round < 2; round++) {
-    const { calls, tier: serviceTier } = await respond({
+    const retryOutline = () => {
+      feedback = {
+        reason:
+          "This would run only part of the request. Use one arrange for alignment or layout. Otherwise return a single plan_edits covering the complete request in order.",
+      };
+      scopedTools = tools.filter((t) =>
+        ["plan_edits", "report", "arrange"].includes(t.function.name),
+      );
+    };
+    const response = await respond({
       key,
       model,
       tier,
@@ -600,7 +616,31 @@ export async function direct(request, key) {
       parallel: !input.brief && batch,
       input: JSON.stringify({ ...context, feedback }),
       signal,
+    }).catch((e) => {
+      if (!round && canPlan && e.code === "too_many_tokens") return null;
+      throw e;
     });
+    if (!response || (!round && canPlan && needsOutline(response.calls))) {
+      retryOutline();
+      continue;
+    }
+    const { calls, tier: serviceTier } = response;
+    if (calls.some((c) => c.name === "plan_edits")) {
+      if (canPlan && calls.length === 1 && validOutline(calls[0].args)) {
+        const { interpretation, steps } = calls[0].args;
+        return { plan: { interpretation, steps }, serviceTier };
+      }
+      if (!round) {
+        retryOutline();
+        continue;
+      }
+      return {
+        board: input.board,
+        changed: [],
+        review: true,
+        report: "I couldn’t verify the order of those edits. Nothing changed.",
+      };
+    }
     // The inspector already supplies the joined clip. Ask only for timing.
     if (input.inspector)
       for (const { name, args } of calls) {
