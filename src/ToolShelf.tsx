@@ -269,6 +269,7 @@ export function CallSettings({
 export function Receipt({
   phase,
   summary,
+  added,
   reply,
   typed,
   canRevert,
@@ -285,6 +286,7 @@ export function Receipt({
 }: {
   phase: "review" | "done";
   summary?: { request: string; actions: string[]; stage: SignalStage };
+  added: boolean;
   reply: string;
   typed: boolean;
   canRevert: boolean;
@@ -301,15 +303,18 @@ export function Receipt({
 }) {
   const review = phase === "review";
   const actions = summary?.actions.filter((row) => row !== reply) ?? [];
-  const title = review
-    ? hasProposal
-      ? "Check the edit"
-      : "One question"
-    : summary?.stage === "undone"
-      ? "Undone"
-      : canRevert
-        ? "Edited"
-        : "Reply";
+  const title =
+    canRevert && added
+      ? "Added"
+      : review
+        ? hasProposal
+          ? "Check the edit"
+          : "One question"
+        : summary?.stage === "undone"
+          ? "Undone"
+          : canRevert
+            ? "Edited"
+            : "Reply";
   return (
     <section
       className="receipt"

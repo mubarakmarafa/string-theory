@@ -188,6 +188,10 @@ export function useCanvas({
   const prior = useRef(page);
   const manual = useRef(false);
   const glideFrame = useRef(0);
+  const following = useRef(false);
+  const lastResult = useRef<{ key: string; center: Point; moved?: boolean }>(
+    undefined,
+  );
   const drawer = useRef(sidebar);
   const beforeDrawer = useRef<Camera | null>(null);
   const tap = useEffectEvent(() => onSpaceTap?.());
@@ -210,6 +214,7 @@ export function useCanvas({
   }
   function stopGlide() {
     cancelAnimationFrame(glideFrame.current);
+    following.current = false;
   }
   // A new mark holds one set of screen coordinates. If it follows an
   // undo or a fold immediately, finish just the moving hit areas first.
@@ -227,8 +232,9 @@ export function useCanvas({
         motion.finish();
     }
   }
-  function steer() {
+  function steer(byHand = true) {
     stopGlide();
+    if (byHand && lastResult.current) lastResult.current.moved = true;
     manual.current = true;
     beforeDrawer.current = null;
   }
@@ -237,6 +243,7 @@ export function useCanvas({
     setView((v) => zoomAround(v, anchor, factor));
   }
   function fit() {
+    if (lastResult.current) lastResult.current.moved = true;
     fitBoard(setView);
   }
   function fitBoard(apply: (goal: Camera) => void) {
@@ -311,16 +318,24 @@ export function useCanvas({
       return;
     revealSelection(null, (goal) => glideTo(goal, 240));
   }
-  function glideTo(goal: Camera, duration: number) {
+  function glideTo(goal: Camera, duration: number, follow = false) {
     stopGlide();
     if (view.x === goal.x && view.y === goal.y && view.zoom === goal.zoom)
       return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return setView(goal);
+    following.current = follow;
+    function arrive() {
+      setView(goal);
+      // A card passing under a still hand isn't a spoken reference.
+      if (follow)
+        glideFrame.current = requestAnimationFrame(() => {
+          following.current = false;
+        });
+    }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return arrive();
     const start = performance.now();
     function glide(now: number) {
       const t = Math.max(0, (now - start) / duration);
-      if (t >= 1) return setView(goal);
+      if (t >= 1) return arrive();
       const ease = t * t * (3 - 2 * t);
       setView({
         x: view.x + (goal.x - view.x) * ease,
@@ -410,39 +425,49 @@ export function useCanvas({
       } else revealSelection();
       return;
     }
-    fit();
+    fitBoard(setView);
   }, [page, center.x, center.y]);
 
-  // Follow the transaction, not the lifetime of its receipt. A quick
-  // dismissal should still bring a new card on screen. A gesture, Undo
-  // or a new plan takes the camera back immediately.
-  useLayoutEffect(() => {
+  const busy = useEffectEvent(() => !!gesture.current || marking());
+  const revealResult = useEffectEvent(() => {
     const pane = surface.current;
-    if (!pane || !result?.targets.length || !center.x) return;
-    const subject = bounds(result.targets);
+    if (!pane || !result?.targets.length || busy()) return;
     const main = pane.closest("main")!;
-    const summary = main.querySelector(".dock.done .shelf-body");
+    const summary =
+      main.querySelector(".brief-reply") ??
+      main.querySelector(".dock .shelf-body");
     if (!summary) return;
-    const receipt = summary.getBoundingClientRect();
-    glideFrame.current = requestAnimationFrame(() => {
-      const goal = resultView(
-        view,
-        center,
-        subject,
-        pane.getBoundingClientRect(),
-        receipt,
-        main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
-      );
-      if (goal === view) return;
-      steer();
-      glideTo(goal, 380);
-    });
-    return stopGlide;
+    const goal = resultView(
+      view,
+      center,
+      bounds(result.targets),
+      pane.getBoundingClientRect(),
+      summary.getBoundingClientRect(),
+      main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
+    );
+    if (goal === view) return;
+    steer(false);
+    glideTo(goal, 380, true);
+  });
+  // A drawer can push the writing pad over the result. Recheck the room
+  // then, unless the user has taken over the camera since the edit.
+  useLayoutEffect(() => {
+    if (!result?.targets.length || !center.x) return;
+    const last = lastResult.current;
+    if (last?.key === result.key && (last.moved || last.center === center))
+      return;
+    lastResult.current = { key: result.key, center };
+    stopGlide();
+    const frame = requestAnimationFrame(revealResult);
+    glideFrame.current = frame;
+    return () => {
+      cancelAnimationFrame(frame);
+      if (following.current) stopGlide();
+    };
   }, [page, center.x, center.y, result?.key]);
 
   // The paper owns drawing while the surface is inert. Whichever layer
   // is on top, the hand should steer exactly the same camera.
-  const busy = useEffectEvent(() => !!gesture.current || marking());
   useLayoutEffect(() => {
     const pane = surface.current!;
     const input = paper.current ?? pane;
@@ -891,6 +916,8 @@ export function useCanvas({
     paper,
     camera,
     projection,
+    following,
+    stopGlide,
     zoomBy,
     fit,
     viewport,

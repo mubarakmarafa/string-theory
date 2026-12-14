@@ -236,7 +236,7 @@ test("summaries protect private source names, code, media links and documents", 
   const actions = historyActions({ board, after, changed: ["cut1", "note1"] });
   assert.deepEqual(actions, [
     "Added Echo control to Outro",
-    "Created See [link]",
+    "Added document · See [link]",
     "Adjusted color on Outro",
   ]);
 });

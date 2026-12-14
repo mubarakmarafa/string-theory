@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TurnSummary, useTurnFeedback } from "./TurnFeedback";
-import { stageFor, type Outcome } from "./turnProgress";
+import { addedWork, stageFor, type Outcome } from "./turnProgress";
 import {
   ArrowUp,
   Crop,
@@ -356,6 +356,7 @@ function Studio({
   const [finishing, setFinishing] = useState(false);
   const [receipt, setReceipt] = useState<{
     id: number;
+    entry?: string;
     request: string;
     actions: string[];
     stage: ReturnType<typeof stageFor>;
@@ -539,34 +540,55 @@ function Studio({
   useLayoutEffect(() => {
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
-  // A cut belongs to the composition it changes. A new card gets the
-  // camera to itself, even if the tool also touched its source material.
   const edit = saved.current;
   const catchingUp =
     done && progress.head && receipt && progress.head.id < receipt.id;
-  const result =
-    (done || idle) && !catchingUp && edit?.transaction
-      ? {
-          key: edit.transaction,
-          targets: (done
-            ? edit.created
-              ? [edit.created]
-              : changed
-            : []
-          ).flatMap((id) => {
-            const target =
-              source && (sectionOf(board, id) || sectionOf(edit.before, id))
-                ? source.id
-                : id;
-            return rects[target] ? [rects[target]] : [];
-          }),
-        }
+  // Commit the edit immediately. Show its check, camera move and ripple
+  // together when its turn reaches the front of the toolbar.
+  const presented = progress.head
+    ? progress.head.outcome?.entry
+    : done || review
+      ? receipt?.entry
       : undefined;
+  const marking = () => !!live.current || !!retarget.current;
+  useLayoutEffect(() => {
+    if (!presented) return;
+    if (!marking()) return log.announce(presented);
+    // The next instruction can be mid-stroke. Save the entire ripple
+    // for the moment the pen lifts and the camera can move with it.
+    const release = new AbortController();
+    const reveal = () => {
+      release.abort();
+      log.announce(presented);
+    };
+    const options = { signal: release.signal, capture: true };
+    window.addEventListener("pointerup", reveal, options);
+    window.addEventListener("pointercancel", reveal, options);
+    return () => release.abort();
+  }, [log.announce, presented]);
+  // New work gets the camera even when Enter kept the mic open. A grade
+  // on an existing shot can wait until the current direction is finished.
+  const addition = log.arrival?.added.length ? log.arrival : undefined;
+  const subject = addition
+    ? { key: addition.transaction, ids: addition.added }
+    : done && !catchingUp && edit?.transaction
+      ? { key: edit.transaction, ids: edit.created ? [edit.created] : changed }
+      : undefined;
+  const result = subject && {
+    key: subject.key,
+    targets: subject.ids.flatMap((id) => {
+      const member =
+        sectionOf(board, id) ||
+        (!addition && edit && sectionOf(edit.before, id));
+      const target = source && member ? source.id : id;
+      return rects[target] ? [rects[target]] : [];
+    }),
+  };
   const canvas = useCanvas({
     layout: shown,
     result,
     cursor,
-    marking: () => !!live.current || !!retarget.current,
+    marking,
     page: current,
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
@@ -896,23 +918,28 @@ function Studio({
   }
   // Frame new material before the next key event. Return can open a new
   // asset immediately, and entering saves the view we will return to.
-  const staged = useRef<{ board: string; focus?: string } | null>(null);
+  const staged = useRef<{
+    board: string;
+    focus?: string;
+    follow?: boolean;
+  } | null>(null);
   useLayoutEffect(() => {
     const pending = staged.current;
     if (pending?.board !== current) return;
     staged.current = null;
-    canvas.frameAdded();
+    if (!pending.follow) canvas.frameAdded();
     if (pending.focus)
       document
         .querySelector<HTMLElement>(`[data-id="${pending.focus}"]`)
         ?.focus({ preventScroll: true });
   }, [page]);
-  function stage(change: Change, base = pages) {
+  function stage(change: Change, base = pages, follow = false) {
     if (!save(change.page, change.child, base)) return false;
     if (change.hint) notice(change.hint);
     if (change.created) canvas.boardProps.canvas.pick(change.created);
     staged.current = {
       board: current,
+      follow,
       focus: creator?.kind === "asset" ? change.created : undefined,
     };
     return true;
@@ -963,7 +990,7 @@ function Studio({
       workspace.rename(name.trim() || workspace.title);
     } else {
       let action: Direction;
-      let brief: HistoryCapture | undefined;
+      let brief: (HistoryCapture & { text: string; reply: string }) | undefined;
       if (creator.kind === "asset") {
         if (draft) {
           const now = Date.now();
@@ -1023,18 +1050,29 @@ function Studio({
         };
       }
       const result = author(pages, current, action, entries);
-      if (!stage(result)) return;
-      if (brief)
-        log.record({
+      if (!stage(result, pages, !!brief)) return;
+      if (brief) {
+        const capture: HistoryCapture = {
           ...brief,
           board,
           scope: board.title,
           transaction: workspace.lastTransaction.current,
-          after: result.page.board,
+          after: workspace.latest().home.board,
           changed: result.changed,
           created: result.created,
           status: "applied",
+        };
+        const entry = log.record(capture, { defer: true });
+        progress.clear();
+        const direction = progress.begin(brief.text);
+        progress.finish(direction, {
+          entry,
+          status: "applied",
+          transaction: capture.transaction,
+          reply: brief.reply,
+          actions: historyActions(capture),
         });
+      }
     }
     setCreator(undefined);
   }
@@ -1209,7 +1247,13 @@ function Studio({
         };
       // A trackpad can bring a different card under a stationary pointer.
       const p = cursor.current;
-      if (planning && p && !boundary.current && !live.current) {
+      if (
+        planning &&
+        p &&
+        !boundary.current &&
+        !live.current &&
+        !canvas.following.current
+      ) {
         pointer.current = p;
         setFocus(hit(p, after) ?? "");
       }
@@ -1670,6 +1714,7 @@ function Studio({
 
   function begin(p: Point, shift = false) {
     if (finishing) return;
+    canvas.stopGlide();
     extending.current = shift;
     measureTargets(p);
     pointer.current = p;
@@ -2081,11 +2126,12 @@ function Studio({
           beforeOffsets: layout,
           afterOffsets: result.offsets,
         };
-        entry = log.record(captured);
+        entry = log.record(captured, { defer: true });
         const actions = historyActions(captured);
-        progress.finish(direction, { ...outcome, reply, actions });
+        progress.finish(direction, { ...outcome, entry, reply, actions });
         setReceipt({
           id: direction,
+          entry,
           request: requestLabel,
           actions,
           stage: stageFor(outcome),
@@ -3041,6 +3087,19 @@ function Studio({
       >
         {idle ? (
           <div className="tool-row home-tools">
+            {progress.head?.outcome?.transaction &&
+              progress.head.outcome.transaction ===
+                workspace.lastTransaction.current &&
+              !selected &&
+              !inline &&
+              !inModal && (
+                <div className="brief-reply" role="status">
+                  <TurnSummary
+                    item={progress.head}
+                    leaving={progress.leaving}
+                  />
+                </div>
+              )}
             <button
               title="Undo"
               aria-label="Undo"
@@ -3457,6 +3516,9 @@ function Studio({
           <Receipt
             phase={review ? "review" : "done"}
             summary={receipt}
+            added={addedWork(
+              log.entries.findLast((e) => e.id === receipt?.entry),
+            )}
             reply={label}
             typed={writtenReply}
             canRevert={!!saved.current?.transaction}

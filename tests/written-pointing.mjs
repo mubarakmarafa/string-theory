@@ -123,6 +123,23 @@ try {
     await wait(780);
     await checkReadingRoom();
   }
+  // Once the hand takes over, opening the log to read the confirmation
+  // should leave the chosen view intact when the drawer closes again.
+  const view = () =>
+    page.locator(".workspace-board").evaluate((el) => el.style.transform);
+  const framed = await view();
+  await page.mouse.move(690, 210);
+  await page.mouse.wheel(215, 70);
+  await page.waitForFunction(
+    (old) => document.querySelector(".workspace-board").style.transform !== old,
+    framed,
+  );
+  const manual = await view();
+  for (const name of ["Convo log", "Close Convo log"]) {
+    await button(name).click();
+    await wait(780);
+  }
+  assert.equal(await view(), manual);
   await button("Back to tools").click();
   await page.locator(".handwriting-pad").waitFor({ state: "hidden" });
   await page.locator(".surface").focus();
