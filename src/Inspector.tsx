@@ -6,7 +6,12 @@ import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
 import { delivery, isStill, pictureLimit } from "./sources.mjs";
-import { includeGraphic, validGraphic, spansFor } from "./graphics.mjs";
+import {
+  includeGraphic,
+  validGraphic,
+  spansFor,
+  stackGraphic,
+} from "./graphics.mjs";
 import { MusicEdit } from "./MusicEdit";
 import {
   type Ref,
@@ -694,7 +699,9 @@ export function Inspector({
                   ? "New version"
                   : "Version"
                 : graphic
-                  ? "Graphic"
+                  ? graphic.style === "media"
+                    ? "Overlay"
+                    : "Graphic"
                   : song
                     ? "Music"
                     : shot
@@ -760,6 +767,9 @@ export function Inspector({
               board={draft}
               graphic={graphic}
               include={() => change(includeGraphic(draft, graphic.id))}
+              reorder={(where) =>
+                change(stackGraphic(draft, graphic.id, where))
+              }
               resolve={resolve}
               preview={preview}
               player={player}
@@ -1288,7 +1298,9 @@ export function Inspector({
                       : version
                         ? "Ask to reframe a picture or move a title…"
                         : graphic
-                          ? "Ask to move, style or time this graphic…"
+                          ? graphic.style === "media"
+                            ? "Ask to move or time this overlay…"
+                            : "Ask to move, style or time this graphic…"
                           : song
                             ? "Ask for a mix, like duck under speech…"
                             : cut

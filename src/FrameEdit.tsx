@@ -10,6 +10,7 @@ import {
   preciseTime,
 } from "./model";
 import { formats, formatSizes, moveCrop, centre } from "./frames.mjs";
+import { fullBleed } from "./graphics.mjs";
 import { composition, type Resolve } from "./composition";
 import { CompositionPicture } from "./CompositionPicture";
 import { Dial } from "./Dial";
@@ -50,7 +51,8 @@ export function FrameEdit({
   const playing = player.playing === asset.id;
   const time = playing && !player.preparing ? player.elapsed : at;
   const picture = pictures.find((p) => time >= p.start && time < p.end);
-  const layer = layers.find(
+  const adjustable = layers.filter((l) => !fullBleed(l.graphic));
+  const layer = adjustable.find(
     (l) => target === l.key && time >= l.start && time < l.end,
   );
   const graphic = layer?.graphic;
@@ -91,13 +93,7 @@ export function FrameEdit({
     else delete next.crops[key];
     edit(next);
   };
-  const items = Array.from(
-    new Map(
-      layers
-        .filter((l) => l.graphic.style !== "vignette")
-        .map((l) => [l.key, l]),
-    ).values(),
-  );
+  const items = Array.from(new Map(adjustable.map((l) => [l.key, l])).values());
   return (
     <div className="inspect-body frame-body">
       <div className="visual">
@@ -126,16 +122,20 @@ export function FrameEdit({
                 return;
               const { p, crop } = grip.current,
                 box = e.currentTarget.getBoundingClientRect();
-              const video = e.currentTarget.querySelector("video");
-              const aspect = video?.videoHeight
-                ? video.videoWidth / video.videoHeight
-                : 1.5;
+              // A moving overlay may be the only video over a still.
+              const base = e.currentTarget.querySelector<
+                HTMLVideoElement | HTMLImageElement
+              >(".composition-picture > :is(video, img)");
+              const aspect =
+                base instanceof HTMLVideoElement
+                  ? base.videoWidth / base.videoHeight
+                  : base && base.naturalWidth / base.naturalHeight;
               pan(
                 moveCrop(
                   crop,
                   { x: e.clientX - p.x, y: e.clientY - p.y },
                   box,
-                  aspect,
+                  aspect || 1.5,
                 ),
               );
             }}
@@ -245,10 +245,10 @@ export function FrameEdit({
             aria-label="Adjust layer"
             value={layer?.key ?? ""}
             onChange={(e) => {
-              const item = layers.find((l) => l.key === e.target.value);
+              const item = adjustable.find((l) => l.key === e.target.value);
               if (item)
                 go(
-                  layers.some(
+                  adjustable.some(
                     (l) =>
                       l.key === item.key && time >= l.start && time < l.end,
                   )
@@ -302,7 +302,7 @@ export function FrameEdit({
         <div className="frame-reset">
           <span>
             {graphic
-              ? "Drag the graphic"
+              ? "Drag the layer"
               : picture
                 ? "Drag to reframe"
                 : "No picture"}

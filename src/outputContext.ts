@@ -1,4 +1,5 @@
 import { composition, type Resolve } from "./composition.ts";
+import { fullBleed } from "./graphics.mjs";
 import type { Board, Framing, Format } from "./model";
 import { describePicture } from "./sources.mjs";
 
@@ -18,7 +19,7 @@ function parts(board: Board, resolve?: Resolve, frame?: Framing) {
     graphics: Array.from(
       new Map(
         layers
-          .filter(({ graphic }) => graphic.style !== "vignette")
+          .filter(({ graphic }) => !fullBleed(graphic))
           .map(({ key, graphic: g }) => [
             key,
             { key, name: g.name, x: g.x, y: g.y, size: g.size, style: g.style },

@@ -1,0 +1,21 @@
+.art-fit .art-sample {
+  background: #e0e0e3;
+  object-fit: cover;
+}
+.art-fit .art-sample[data-sample="inset"] {
+  object-fit: contain;
+  padding: 7px 11px;
+}
+.art-order {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 12px;
+}
+.art-order button {
+  flex: 1;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--control-ink);
+  background: #f5f5f6;
+  border-radius: 8px;
+}
