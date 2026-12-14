@@ -33,6 +33,16 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Move a take beside an open film
+
+Run `node tests/loose-voice.mjs` and `BROWSER=webkit node tests/loose-voice.mjs`. The [browser exercise](../tests/loose-voice.mjs) creates a loose line with the writing tool and uses prepared audio for playback.
+
+Play the line. Nudge the card, skim the title of **Ten more minutes**, pan, then pull the card up and left. Compare the last drag frame, the settled card and the saved coordinates in board units. Playback should continue across the nudge. Both voice clips in the film should survive every move. Try undo, redo and a fold cycle.
+
+I could reproduce a drop on the title adding a voice to the film. I also reproduced a long jump back by injecting a release at the original pickup point. The screen recording alone couldn’t tell me what coordinates the browser sent. The test runs ordinary drags first, then injects that case separately.
+
+For a deliberate edit, drag onto the picture and press **Esc**. Then drop on the voice row. Only the second gesture should add a strip. Undo should leave the loose take where it was. [See the two drops](journal/README.md#how-far-do-i-have-to-pull)
+
 ## Perform the same words twice
 
 Run `node tests/retake.mjs` and `BROWSER=webkit node tests/retake.mjs`. The [browser exercise](../tests/retake.mjs) uses a tone for the mic, intercepts every studio request and feeds prepared audio back to the real player. Deny permission, send silence, cancel during conversion and end dictation before a delayed agent decision. A late result must leave the mic off. Retry a failed conversion with the same bytes. Keep one take, undo it from the log, redo it and resume the edit after a reload. Switch back to the original in the inspector, then play the saved performance in the film.
