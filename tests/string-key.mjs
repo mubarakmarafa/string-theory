@@ -63,7 +63,7 @@ await page.addInitScript(() => {
         level.gain.value = window.silent ? 0 : 0.2;
         osc.connect(level).connect(out);
         osc.start();
-        osc.stop(audio.currentTime + 2);
+        osc.stop(audio.currentTime + (window.shortTake ? 0.35 : 2));
         window.tracks.push(...out.stream.getTracks());
         return out.stream;
       },
@@ -277,6 +277,28 @@ try {
   await k.press("Escape");
   await closed();
 
+  // The send arrow leaves the same mic hot. Closing it in the ensuing
+  // silence must surface the last reply without submitting a second edit.
+  await page.evaluate(() => {
+    window.deny = false;
+    window.shortTake = true;
+  });
+  const opens = await requests();
+  await k.press("/");
+  await recording.waitFor();
+  await wait(580);
+  await tool("Send").click();
+  await tool("See last reply in Convo log").waitFor();
+  await listeningIndicator(true);
+  assert.equal(await requests(), opens + 1);
+  await wait(440);
+  await tool("Send and finish").click();
+  await state("done");
+  await ended();
+  assert.equal(plans.length, 3);
+  assert.equal(count("listen"), 3);
+  assert.equal(await page.locator(".receipt").getByText("Ready.").count(), 1);
+
   // Slash belongs to the field when entering a code. Unlocking a plan
   // that has already switched to typing must leave the microphone off.
   locked = true;
@@ -299,8 +321,8 @@ try {
   await code.waitFor({ state: "hidden" });
   await tool("Turn on microphone").waitFor();
   assert.equal(await requests(), 0);
-  assert.equal(plans.length, 2);
-  assert.equal(count("listen"), 2);
+  assert.equal(plans.length, 3);
+  assert.equal(count("listen"), 3);
   assert.equal(count("speak"), 0);
   assert.deepEqual(errors, []);
   console.log(
