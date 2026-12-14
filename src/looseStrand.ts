@@ -1,10 +1,22 @@
 import type { Point } from "./model.ts";
 
-export const followDefaults = { lag: 56, damping: 0.88 };
+export const followDefaults = {
+  lag: 56,
+  damping: 0.88,
+  distance: 26,
+  length: 65,
+  stretch: 50,
+  thinning: 28,
+  fullSpeed: 1400,
+  orbitDelay: 210,
+  orbitSpeed: 1,
+  swirlSize: 18,
+  swirlSpeed: 1,
+};
+export type FollowSettings = typeof followDefaults;
 export const arcLength = (radius: number) => 2 * Math.PI * radius * 0.56;
 
-// A slow trackpad can leave several frames between successive pixels.
-const settle = 120;
+const gather = 120;
 const count = 40;
 // Wind the near tip a little farther so the free end stays on course.
 const wind = Math.PI / 4;
@@ -24,6 +36,8 @@ export class LooseStrand {
   private travel = 0;
   private pull = 0;
   private length = Infinity;
+  private waiting = 0;
+  private drift = 0;
 
   constructor(pointer: Point, from: Point, radius: number, tail: number) {
     this.previous = pointer;
@@ -39,15 +53,14 @@ export class LooseStrand {
     dt: number,
     p: Point,
     voice: number,
-    settings: {
+    settings: FollowSettings & {
       radius: number;
       tail: number;
-      pace: number;
-      lag: number;
-      damping: number;
     },
+    waiting = false,
   ) {
-    const { radius, tail, pace, lag, damping } = settings;
+    const { radius, tail, orbitSpeed, lag, damping, stretch, orbitDelay } =
+      settings;
     // Follow between samples in small, stable spring steps.
     const n = Math.max(1, Math.ceil(dt / 4)),
       h = dt / n;
@@ -73,21 +86,31 @@ export class LooseStrand {
       m.x += this.vx * h;
       m.y += this.vy * h;
       const reach = Math.hypot(m.x - x, m.y - y);
-      drag = 34 * Math.tanh(reach / 76);
+      drag = Math.tanh(reach / 76);
+      this.waiting +=
+        (+waiting - this.waiting) * (1 - Math.exp(-h / (waiting ? 160 : 65)));
+      if (waiting) this.drift += h * 0.001 * settings.swirlSpeed;
 
       // A single pixel stops the orbit. Only motion away from the
       // existing strand pays it out. Slow, steady travel still counts.
       this.still = step ? 0 : this.still + h;
+      // A pause can be longer than the spring's settling time. Leave the
+      // direction intact until it's time to gather the last bit of slack.
+      const settle = waiting ? gather : orbitDelay;
+      const loose = Math.min(
+        1,
+        Math.max(0, (settle - this.still) / Math.min(210, settle)),
+      );
       const away = -stepX * Math.cos(a[0]) - stepY * Math.sin(a[0]);
       this.travel = Math.min(
-        Math.max(0, 1 - this.still / 210),
+        loose,
         this.travel * Math.exp(-h / 4000) + Math.max(0, away) / rest,
       );
       this.pull += (this.travel - this.pull) * ease;
 
       // Average a few pixels of direction. Tiny corrections to a slack
       // strand should barely turn it. Keep the angles continuous across ±π.
-      const gap = radius + drag * 0.75;
+      const gap = radius + drag * settings.distance;
       if (step) {
         this.aimX = this.aimX * memory - stepX;
         this.aimY = this.aimY * memory - stepY;
@@ -100,12 +123,17 @@ export class LooseStrand {
           Math.tanh((turn * turnRadius) / (gap / 2 - 4));
       } else if (this.still >= settle) {
         this.aimX = this.aimY = 0;
-        a[0] += (1 - this.pull) * h * pace * (0.0015 + voice * 0.0009);
+        const spin = waiting
+          ? settings.swirlSpeed * (0.79 + 0.18 * Math.sin(this.drift * 1.7))
+          : orbitSpeed;
+        a[0] += (1 - this.pull) * h * spin * (0.0015 + voice * 0.0009);
       }
 
       // Carry tangents down the string by distance. Each section receives
       // the bend from its neighbour as the hand covers that length.
-      const spacing = Math.min(tail, rest + drag) / count;
+      const extended = settings.length + stretch * drag;
+      const spacing =
+        Math.min(Math.max(tail, extended), rest + drag * 34) / count;
       const relax = ease * (1 - this.pull) ** 2;
       for (let i = 1; i <= count; i++) {
         const span = i === 1 ? gap / 2 : spacing;
@@ -126,16 +154,22 @@ export class LooseStrand {
       heading = a[0] + (1 - this.pull) * wind - (moving * skew * bend) / 2;
       const payout =
         Math.max(0, step * Math.cos(turn)) +
-        ((1 - this.pull) * h * rest) / settle;
+        ((1 - this.pull) * h * rest) / gather;
       this.length = Math.min(
-        tail,
         this.length + payout,
-        rest * (1 - 0.16 * moving - 0.4 * bend * bend) + drag * 1.55 * moving,
+        Math.max(
+          12,
+          (1 - moving) *
+            (Math.min(tail, rest) * (1 - this.waiting) +
+              rest * 1.18 * this.waiting) +
+            moving * extended -
+            0.4 * rest * bend * bend,
+        ),
       );
     }
     this.previous = p;
     const length = this.length;
-    const r = radius + 3.5 * voice + Math.sin(t * 0.0032);
+    const r = radius + 3.5 * voice + (1 - this.waiting) * Math.sin(t * 0.0032);
     this.age += dt;
     const drawn = Math.min(1, this.age / 220);
     const arc = length / r;
@@ -149,7 +183,7 @@ export class LooseStrand {
     const cos = Math.cos(base),
       sin = Math.sin(base);
     const along = Math.max(0, (dx * cos + dy * sin) / d);
-    const offset = drag * 0.75;
+    const offset = drag * settings.distance;
     const follow =
       (along * (Math.min(3, offset) + moving * Math.max(0, offset - 3))) / d;
     let x = p.x + dx * follow + r * cos,
@@ -166,6 +200,29 @@ export class LooseStrand {
       x += ds * Math.cos(angle);
       y += ds * Math.sin(angle);
       path[count - i] = { x, y };
+    }
+    // Keep the same stroke and endpoints at the boundary. The loop leans,
+    // narrows and rolls in on itself, centred on the last reachable spot.
+    // Ramp the distortion out as soon as the hand comes back.
+    if (this.waiting > 0.001) {
+      const amount = this.waiting * (1 - moving);
+      const phase = this.drift;
+      const size = settings.swirlSize * (1 + 0.085 * Math.sin(phase * 2.1));
+      const tilt = 0.31 * Math.sin(phase * 0.93);
+      const crossing = 0.17 * Math.cos(phase * 1.3);
+      for (const point of path) {
+        const dx = point.x - p.x,
+          dy = point.y - p.y;
+        const d = Math.max(r, Math.hypot(dx, dy));
+        const u = dx / d,
+          v = dy / d;
+        // Fold one side of the curve through the other. Its crossing
+        // drifts a little from pass to pass, like an unfinished figure eight.
+        const a = u + 0.07 * Math.sin(phase);
+        const b = v * (1.04 * u + crossing) + 0.1 * Math.cos(phase * 1.6);
+        point.x += (size * (a - b * tilt) - (point.x - p.x)) * amount;
+        point.y += (size * (b + a * tilt) - (point.y - p.y)) * amount;
+      }
     }
     return { path, length, drawn };
   }

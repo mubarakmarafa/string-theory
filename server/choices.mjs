@@ -88,7 +88,20 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
   };
   const available = all.filter(({ function: { name } }) => {
     if (name === "report") return true;
-    if (shelfOnly) return ["compose", "reuse", "write_card"].includes(name);
+    if (shelfOnly)
+      return ["compose", "reuse", "write_card", "overlay"].includes(name);
+    if (
+      name === "graphic" &&
+      !inspector &&
+      all.some((t) => t.function.name === "overlay") &&
+      (addressedIds(marks)?.some((id) => id.startsWith("asset")) ||
+        marks.some(
+          (m) =>
+            m.kind === "link" &&
+            [m.from, m.to].some((id) => id?.startsWith("asset")),
+        ))
+    )
+      return false;
     if (input.brief) return name === "compose";
     if (inspector) {
       return (

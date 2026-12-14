@@ -2,14 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { workingDay } from "../src/campaign.ts";
 import { starter } from "../src/workspace.ts";
-import { includeGraphic, graphicAlpha } from "../src/graphics.mjs";
+import { mediaBox } from "../src/mediaBox.ts";
+import { includeGraphic, graphicAlpha, newGraphic } from "../src/graphics.mjs";
 import {
   pictureBox,
   prepareReviewMix,
   reviewPlan,
+  reviewSources,
 } from "../src/reviewMedia.ts";
 
 const round = (n) => +n.toFixed(4);
+
+test("an inset fits the safe area in either direction and fill ignores inset controls", () => {
+  const g = { x: 0, y: 0, size: 100, fit: "inset" };
+  const box = (ratio) =>
+    Object.values(mediaBox(g, 1280, 720, ratio)).map(round);
+  assert.deepEqual(box(16 / 9), [76.8, 43.2, 450.56, 253.44]);
+  g.x = g.y = 100;
+  assert.deepEqual(box(0.5), [1076.48, 423.36, 126.72, 253.44]);
+  g.fit = "fill";
+  assert.deepEqual(box(0.5), [0, 0, 1280, 720]);
+});
 
 // Keep the real composition and score scheduler. Substitute a clock that logs
 // where each decoded recording goes, its in-point and its gain automation.
@@ -174,6 +187,54 @@ test("frames retain their crop, layer placement, order and fades", () => {
   assert.equal(graphicAlpha(layers[1], 12), 1);
   assert.deepEqual(pictureBox(720, 900, 2, crop), [-382.5, -225, 2250, 1125]);
   assert.deepEqual(pictureBox(720, 720, 2), [-360, 0, 1440, 720]);
+});
+
+test("a take can run under itself at two different trims without doubling the mix", async (t) => {
+  let { board } = workingDay().film;
+  const plain = reviewPlan(board);
+  const media = [
+    { image: 15, trim: 1.25, duration: 1.5 },
+    { image: 14, trim: 0, duration: 2 },
+  ];
+  for (const [over, duration] of [
+    [["shot1", "shot3"], 0],
+    [["shot1"], 1],
+  ]) {
+    const g = {
+      ...newGraphic(board, over),
+      style: "media",
+      fit: "inset",
+      media,
+      duration,
+    };
+    board.graphics.push(g);
+    board = includeGraphic(board, g.id);
+  }
+  const { ready, plan, files } = recording(t, board);
+  await ready;
+  assert.deepEqual(plan.beds, plain.beds);
+  assert.deepEqual(plan.voices, plain.voices);
+  assert.equal(plan.duration, plain.duration);
+  assert.ok(files.every((p) => !p.endsWith(".webm")));
+  assert.deepEqual(
+    plan.layers.map((l) => [l.key, l.start, l.end]),
+    [
+      ["graphic3", 0, 3.5],
+      ["graphic3", 7.25, 10.5],
+      ["graphic4", 0, 1],
+    ],
+  );
+  const { all, layers } = reviewSources(plan);
+  // Two isolated intervals reuse the same layer. A second simultaneous
+  // instance needs a decoder of its own but never reaches its second piece.
+  assert.equal(layers.get("graphic3").length, 2);
+  assert.equal(layers.get("graphic4").length, 1);
+  const takes = all.filter((s) => s.image === 15);
+  assert.deepEqual(
+    takes.map((s) => s.trim),
+    [0, 1.25, 1.25],
+  );
+  assert.equal(new Set(takes).size, 3);
 });
 
 test("an auditioned read keeps its trim, rate and level, and ducks the song", async (t) => {

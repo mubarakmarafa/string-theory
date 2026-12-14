@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { composition, handle, type Resolve } from "./composition";
-import { isStill } from "./sources.mjs";
-import { poster } from "./photos";
+import { useMemo } from "react";
+import { composition, type Resolve } from "./composition";
+import { SourceFrame } from "./SourceFrame";
 import { lookStyle } from "./Photo";
 import { cropStyle } from "./frames.mjs";
 import type { Board, Graphic, Framing } from "./model";
@@ -42,26 +41,6 @@ export function CompositionPicture({
   );
   const visible = pictures[index];
   const next = pictures[index + 1];
-  const video = useRef<HTMLVideoElement>(null);
-  const sourceTime = visible
-    ? handle + visible.trim + seconds - visible.start
-    : 0;
-  useLayoutEffect(() => {
-    // A preloaded element can already be ready when autoplay is enabled.
-    // Browsers do not all start it when that attribute changes.
-    const el = video.current;
-    if (paused) el?.pause();
-    else if (el?.paused) void el.play().catch(() => {});
-  }, [prime, paused, visible?.start]);
-  useEffect(() => {
-    const el = video.current;
-    if (
-      el?.readyState &&
-      (paused || !el.seeking) &&
-      Math.abs(el.currentTime - sourceTime) > (paused ? 0.012 : 0.09)
-    )
-      el.currentTime = sourceTime;
-  }, [sourceTime, paused]);
   if (!visible) return null;
   const { shot } = visible;
   const warmth = shot.look?.warmth ?? 0;
@@ -74,43 +53,20 @@ export function CompositionPicture({
         style={lookStyle(shot.look)}
         aria-hidden="true"
       >
-        {frames.map((p, i) => {
-          const style = {
-            ...cropStyle(p.crop),
-            visibility: i ? ("hidden" as const) : ("visible" as const),
-          };
-          if (isStill(p.shot.image))
-            return (
-              <img
-                key={p.start}
-                alt=""
-                src={poster(p.shot.image)}
-                style={style}
-              />
-            );
-          const path = `/clip-${p.shot.image}.webm`;
-          return (
-            <video
-              key={p.start}
-              ref={i === 0 ? video : undefined}
-              data-clip={path}
-              src={`${clips?.get(path) ?? path}#t=${handle + p.trim}`}
-              poster={poster(p.shot.image)}
-              muted
-              playsInline
-              preload="auto"
-              style={style}
-              autoPlay={!paused && i === 0}
-              onLoadedMetadata={
-                i === 0
-                  ? (e) => {
-                      e.currentTarget.currentTime = sourceTime;
-                    }
-                  : undefined
-              }
-            />
-          );
-        })}
+        {frames.map((p, i) => (
+          <SourceFrame
+            key={p.start}
+            image={p.shot.image}
+            trim={p.trim}
+            time={p.trim + Math.max(0, seconds - p.start)}
+            clips={clips}
+            paused={paused || i !== 0}
+            style={{
+              ...cropStyle(p.crop),
+              visibility: i ? "hidden" : "visible",
+            }}
+          />
+        ))}
         {!!warmth && (
           <span
             style={{
@@ -122,6 +78,8 @@ export function CompositionPicture({
       <ArtworkStack
         layers={layers}
         seconds={seconds}
+        paused={paused}
+        clips={clips}
         editing={editing}
         editKey={editKey}
         move={move}

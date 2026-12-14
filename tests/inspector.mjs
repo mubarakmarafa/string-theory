@@ -198,7 +198,8 @@ try {
   await page.waitForTimeout(620);
   await snap("circle");
   assert.equal(calls, 1);
-  await press("Enter");
+  // Finish listening before opening the new cut's controls.
+  await press("/");
   await card("cut1").or(page.locator(".paper.review")).first().waitFor();
   assert.equal(
     await card("cut1").count(),

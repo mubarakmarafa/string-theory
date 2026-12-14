@@ -19,20 +19,29 @@ type Handlers = {
 export const microphoneUnavailable =
   "Microphone unavailable. Check browser permissions or type instead.";
 export type SpeechResult = "speech" | "empty" | "error";
+export type SealedSpeech = { result: SpeechResult; segments: Speech[] };
+
+// A long direction can span several caption sessions. Enter hands off
+// every pending part together, including an older, slower transcription.
+function direction() {
+  return {
+    controller: new AbortController(),
+    open: new Map<Session, Speech>(),
+    delivered: Promise.resolve(),
+    result: "empty" as SpeechResult,
+    sealed: undefined as Speech[] | undefined,
+  };
+}
 
 // One permission request owns its tracks, even if the browser grants it
 // after the user has already typed, cancelled or released the shortcut.
 export function microphone(handlers: Handlers) {
-  const controller = new AbortController();
-  const { signal } = controller;
+  let draft = direction();
   let stream: MediaStream | undefined;
   let current: ReturnType<typeof record> | undefined;
-  const open = new Map<Session, Speech>();
   let timer: ReturnType<typeof setTimeout>;
   let stopping = false,
     released = false;
-  let result: SpeechResult = "empty";
-  let delivered = Promise.resolve();
   let settle: (value: SpeechResult) => void;
   const done = new Promise<SpeechResult>((resolve) => (settle = resolve));
 
@@ -46,7 +55,8 @@ export function microphone(handlers: Handlers) {
   }
 
   function cancel(error?: string) {
-    if (signal.aborted) return;
+    const { controller, open, sealed } = draft;
+    if (controller.signal.aborted || sealed) return;
     controller.abort();
     stopping = true;
     if (current?.recorder.state === "recording") current.recorder.stop();
@@ -61,12 +71,11 @@ export function microphone(handlers: Handlers) {
     settle(error ? "error" : "empty");
   }
 
-  function record(input: MediaStream) {
+  function record(input: MediaStream, start = Date.now()) {
+    const { signal } = draft.controller;
     const recorder = new MediaRecorder(input);
     const chunks: Blob[] = [];
-    const part: Speech = { start: Date.now(), end: 0, text: "", focus: [] };
-    const session = handlers.listen(input, part);
-    open.set(session, part);
+    const part: Speech = { start, end: 0, text: "", focus: [] };
     recorder.ondataavailable = (e) => chunks.push(e.data);
     const recorded = new Promise<void>((resolve) => {
       recorder.onstop = () => {
@@ -75,21 +84,28 @@ export function microphone(handlers: Handlers) {
         if (current?.recorder === recorder) finish();
       };
     });
+    // Capture immediately, even while the next caption connection opens.
     recorder.start();
+    let session: Session;
+    try {
+      session = handlers.listen(input, part);
+      draft.open.set(session, part);
+    } catch (error) {
+      recorder.stop();
+      throw error;
+    }
     // Renew bounded caption and call sessions without releasing the mic.
     // Prefer a quiet gap so a speaker isn't cut off mid-sentence.
     function renew() {
+      if (current?.recorder !== recorder) return;
       if (!handlers.pause || !stream) return void finish();
       if (Date.now() - part.start < 52_000 && !handlers.pause()) {
         timer = setTimeout(renew, 250);
         return;
       }
-      try {
-        endPart();
-        current = record(stream);
-      } catch {
-        cancel("Microphone interrupted. You can still type.");
-      }
+      const at = Date.now();
+      endPart(at);
+      resume(stream, at);
     }
     timer = setTimeout(renew, 45_000);
     return {
@@ -114,35 +130,67 @@ export function microphone(handlers: Handlers) {
     };
   }
 
-  function endPart() {
+  function resume(input: MediaStream, at: number) {
+    try {
+      current = record(input, at);
+    } catch {
+      cancel("Microphone interrupted. You can still type.");
+    }
+  }
+
+  function endPart(at = Date.now()) {
     const take = current;
     if (!take) return;
+    clearTimeout(timer);
     current = undefined;
+    const turn = draft;
     const { recorder, part, session } = take;
-    part.end = Date.now();
+    part.end = at;
     if (recorder.state === "recording") recorder.stop();
     // Drain audio now, but deliver the words in the order they were heard.
     const read = take.read().catch(() => undefined);
-    delivered = delivered.then(async () => {
+    turn.delivered = turn.delivered.then(async () => {
       const transcript = await read;
-      if (signal.aborted) return;
-      open.delete(session);
+      if (turn.controller.signal.aborted) return;
+      turn.open.delete(session);
       const text = transcript?.text.trim();
       if (!text || /^\s*(?:\[[^\]]*\]\s*)+$/.test(text)) {
-        handlers.discard(part.start);
+        if (!turn.sealed) handlers.discard(part.start);
         if (!transcript) {
-          result = "error";
-          handlers.notice(
-            "Couldn't transcribe that part. Try again or type it.",
-          );
+          turn.result = "error";
+          if (!turn.sealed)
+            handlers.notice(
+              "Couldn't transcribe that part. Try again or type it.",
+            );
         }
         return;
       }
       part.text = text;
       if (session.replies.length) part.replies = session.replies.slice(-6);
       alignSpeech(part, transcript?.words ?? []);
-      if (result !== "error") result = "speech";
-      handlers.segment(part);
+      if (turn.result !== "error") turn.result = "speech";
+      if (turn.sealed) turn.sealed.push(part);
+      else handlers.segment(part);
+    });
+  }
+
+  function seal(keepListening: boolean): Promise<SealedSpeech> | undefined {
+    if (stopping || !stream || current?.recorder.state !== "recording") return;
+    const turn = draft;
+    const segments: Speech[] = [];
+    turn.sealed = segments;
+    const at = Date.now();
+    endPart(at);
+    if (keepListening) {
+      draft = direction();
+      resume(stream, at);
+    } else {
+      stopping = true;
+      release();
+    }
+    return turn.delivered.then(() => {
+      if (!keepListening) settle(turn.result);
+      return { result: turn.result, segments };
     });
   }
 
@@ -153,7 +201,7 @@ export function microphone(handlers: Handlers) {
         stopping = true;
         endPart();
         release();
-        void delivered.then(() => settle(result));
+        void draft.delivered.then(() => settle(draft.result));
       }
     }
     return done;
@@ -164,7 +212,7 @@ export function microphone(handlers: Handlers) {
       const input = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
-      if (signal.aborted) {
+      if (draft.controller.signal.aborted) {
         input.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -174,5 +222,5 @@ export function microphone(handlers: Handlers) {
       cancel(microphoneUnavailable);
     }
   }
-  return { start, finish, cancel: () => cancel(), done };
+  return { start, finish, seal, cancel: () => cancel(), done };
 }

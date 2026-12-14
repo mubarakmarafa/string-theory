@@ -247,6 +247,14 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.reel-transport[data-place="top"] {
+  top: 12px;
+  bottom: auto;
+}
+.reel-transport[data-place="right"] {
+  left: auto;
+  right: 12px;
+}
 .reel .reel-transport:not(:disabled):is(:hover, :focus-visible) {
   background: #111114e0;
 }

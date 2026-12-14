@@ -78,6 +78,23 @@
   object-fit: fill;
   pointer-events: none;
 }
+.artwork[data-style="media"] {
+  isolation: isolate;
+}
+.artwork[data-fit="fill"],
+.artwork[data-style="media"] > :is(img, video, .art-tint) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.art-tint {
+  mask-size: cover;
+  mask-position: center;
+  mix-blend-mode: soft-light;
+}
 .artwork.placeable {
   pointer-events: auto;
   touch-action: none;

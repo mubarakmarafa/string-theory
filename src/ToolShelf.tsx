@@ -5,6 +5,7 @@ import {
   Pencil,
   Square,
   Messages,
+  Spinner,
   Undo,
   X,
   Check,
@@ -108,6 +109,52 @@ export function ToolShelf({
         <span className="dock-center" aria-hidden />
         {children}
       </div>
+    </div>
+  );
+}
+
+export function VoiceProgress({
+  pending,
+  reply,
+  finish,
+  openLog,
+}: {
+  pending: number;
+  reply?: string;
+  finish: () => void;
+  openLog: () => void;
+}) {
+  return (
+    <div className="voice-progress">
+      {pending ? (
+        <span role="status">
+          <Spinner className="spinner" />
+          {pending > 1 ? "Working · " + (pending - 1) + " queued" : "Working…"}
+        </span>
+      ) : reply ? (
+        <button
+          className="voice-result"
+          title={reply}
+          aria-label="See last reply in Convo log"
+          onClick={openLog}
+        >
+          <Messages />
+          <span>{reply}</span>
+        </button>
+      ) : (
+        <span>
+          <kbd>Enter</kbd> Send and keep listening
+        </span>
+      )}
+      <button
+        className="voice-finish"
+        aria-label="Send and finish"
+        aria-keyshortcuts="/"
+        title="Send and stop listening (/)"
+        onClick={finish}
+      >
+        <kbd>/</kbd> Finish
+      </button>
     </div>
   );
 }

@@ -37,6 +37,7 @@ export function useStringKey(send: () => void, suspend: () => void) {
     };
   }, []);
   return {
+    held: () => since.current !== undefined,
     down: (time: number) => {
       since.current = time;
     },

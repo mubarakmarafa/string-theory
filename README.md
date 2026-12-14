@@ -31,11 +31,15 @@ Click a card, Shift-click another or drag on blank canvas to select a group. **/
 | Point into **Assets** or **Convo log** | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
 | Type | The mic pauses and a pad opens beside the cursor. Click to add or drop cards, draw an arrow and keep typing. The agent writes back on the same paper. |
-| Press **/** again or **Enter** | Send the whole plan. For a short direction, hold **/** from rest and release to send. |
-| Press **Esc** | Cancel a draft or interrupt a pending request. An applied change has its own **Undo edit**. |
+| Press **Enter** while speaking | Send this direction and keep listening immediately. I can start the next sentence while the first edit runs. The arrow does the same thing. |
+| Press **/** again | Send the last direction and stop listening. If the next take is empty, just finish. For a single direction, hold **/** from rest and release to send. |
+| Press **Enter** while typing or muted | Send the note or marks and show the result. |
+| Press **Esc** while listening | Discard the unsent take and stop listening. Earlier directions still finish in order. Each applied edit has its own undo in the log. |
 | Choose the phone | Talk through a decision with the agent. Adjust its voice and pace. Hanging up stops the mic and keeps the draft unsent. |
 
-Try this with the live tools. Press **/**, circle the first shot and type “Set the warmth here to 15.” Press **Enter**. Open **Convo log** from the answer, press **/** again and point at the earlier thumbnail. “Same shot. Try minus 5 instead.”
+Try selecting **Alder wordmark** and **The second laugh** together. Press **/**. “Put this on the film for the last two seconds.” **Enter**. “Move it to the bottom right.” **Enter**. “Half size.” **/**. [Watch three spoken directions on one mic](docs/journal/media/still-listening.mp4) or [see where I lost the agent](docs/journal/README.md#three-directions-one-breath).
+
+For a written correction, press **/**, circle the first shot and type “Set the warmth here to 15.” Press **Enter**. Open **Convo log** from the answer, press **/** again and point at the earlier thumbnail. “Same shot. Try minus 5 instead.”
 
 ![A handwritten correction, the change on the first shot and both exchanges in the Convo log.](docs/journal/media/pad-correction.webp)
 
@@ -54,24 +58,27 @@ Try selecting **After dark**, pressing **/** and typing “Use this”. Click **
 ![A single playhead at 8.84 seconds on the proportional timeline.](docs/journal/media/timeline.webp)
 
 - **Sound.** A read travels with its first picture and can run across cuts. Expand the line to change its start, delay or end. Expand a music bed to try **Duck under voice**. [How timing works](docs/mix.md)
-- **Picture.** Expand the loose wordmark or vignette to audition it. Add it to **Graphics** to include it in playback. A linked size shares the cut and sound with its source but keeps its own crops and title positions. [The first framing tests](docs/formats.md)
+- **Picture.** Select a loose image or clip. **Add to Shots** extends the open film. **Overlay** puts it on top, keeping the cut and sound intact. Press **Space** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
+- **Graphics.** Point to a graphic and a composition, even a folded one. Expand a loose wordmark or vignette to audition it. A linked size shares the cut and sound with its source but keeps its own crops and graphic positions. [The first framing tests](docs/formats.md)
 - **Review.** Choose **Download review video** on an expanded composition with pictures. Preview new voice takes first. Keep the tab visible while it records. The browser saves an MP4 or WebM file you can send on. There’s no hosted share link.
 
 Press **?** for shortcuts, **F** to fit and **Space + drag** to pan. **Tune → Workspace** lets me start blank, restore the launch example, resume my last edit or open the earlier soda spot. Refreshing the launch example brings back the rough cut. Resume reads one local copy. Further edits can replace it.
 
 ## Try a miss
 
-On the [summer spot](https://string-theory-psi.vercel.app/?workspace=sola), press **/** and draw from **The grove** to just beyond the right edge of **Line 2**. Imagine you meant Line 3. Press **Enter**.
+On the [summer spot](https://string-theory-psi.vercel.app/?workspace=sola), press **/** and draw from **The grove** to just beyond the right edge of **Line 2**. Imagine you meant Line 3. Press **/** to finish.
 
 ![The tentative match with Line 2 stays in place. The response panel has moved above the row.](docs/journal/media/tentative.webp)
 
-Drag from **Line 2** onto **Line 3** and press **Enter**. The first guess stays provisional. I can redraw, correct it out loud or keep it. The [corrected pairing](docs/journal/media/repair.webp) is one undoable edit.
+Drag from **Line 2** onto **Line 3** and press **/** to finish. The first guess stays provisional. I can redraw, correct it out loud or keep it. The [corrected pairing](docs/journal/media/repair.webp) is one undoable edit.
 
 ## What the agent sees
 
 Cards have stable IDs, names, bounds and a place in the edit. The [scene](src/grounding.mjs) distinguishes the shot above a line from the shot that plays with it. A direction carries ordered marks, link ends, speech timing and any paused frame. The picture and sound at a cut can have different sources. A chosen reference in Assets or the Convo log travels with the request. The browser sends this structure without a screenshot.
 
 The [listener and editor](src/direction.mjs) share the same vocabulary. A call can answer a question while I point. Only a send gives the [editor](server/agent.mjs) a turn. A decisive silent link can pair a read or swap two shots directly. For a freeform direction a language model chooses [tools](server/choices.mjs) based on the selection and the controls in reach.
+
+When I send several directions, each keeps its own [words, visits and marks](src/spokenDirection.ts). The editor reads the latest board when that direction reaches the front of the queue. A follow-up can use the previous placement’s composition and local layer ID. “Move it” can change the logo on the film while the original stays put.
 
 The [tool runner](server/runtime.mjs) validates the changes on a copy. The browser records an accepted plan as one [reversible step](src/editLedger.ts). In an expanded card the agent can combine existing controls or write a small function for a custom slider. A [separate runtime](server/control.mjs) samples it inside WebAssembly. Dragging the slider uses the resulting values locally.
 
@@ -103,7 +110,7 @@ I made the footage from reference stills, cast both sides of a five-line script 
 
 The board assembles pictures, sound and graphics at playback. Live tools can revise words and synthesize new reads. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage and imported images in IndexedDB. The log and undo steps last for this session. There’s no account sync or shared editing.
 
-One [Rive artboard](motion/author.mjs) carries the string. [Watch the loose end take a turn](docs/journal/README.md#the-first-pixel). A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
+One [Rive artboard](motion/author.mjs) carries the string. **Tune → Follow** adjusts the lag, stretch, speed-dependent thinning and the pause before orbiting. [Watch the strand wait at the toolbar](docs/journal/README.md#when-the-cursor-goes-somewhere-the-string-cant). A small vgpu shader adds light where WebGPU is available. The call has its own [voice-responsive orb](src/CallOrb.tsx). [Handwritten answers](docs/handwriting.md) use prepared pen movements to write the words from the live exchange.
 
 The [control icons](src/icons.tsx) are embedded for use in this app under the [Central Icons license](https://iconists.co/license). They use the round outlined style with radius 2 and a 1.5 stroke.
 

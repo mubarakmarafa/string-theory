@@ -1,4 +1,6 @@
 import { addTrack, track } from "./sectionLayout.mjs";
+import { isStill, pictureLimit, validPicture } from "./sources.mjs";
+import { cutTiming, shotDuration } from "./timing.mjs";
 
 export const graphicLabels = {
   title: "Title",
@@ -7,9 +9,57 @@ export const graphicLabels = {
   dot: "Circle",
   wordmark: "Wordmark",
   vignette: "Vignette",
+  media: "Overlay",
 };
-export const styles = Object.keys(graphicLabels);
+// Media is made from a resolved source card, never from a style string.
+export const styles = Object.keys(graphicLabels).filter((s) => s !== "media");
 export const hasWords = (style) => style === "title" || style === "badge";
+export const fullBleed = (g) =>
+  g.style === "vignette" || (g.style === "media" && g.fit === "fill");
+
+/** @param {import("./model").Graphic} g */
+export function mediaDuration(g) {
+  const pieces = g.media;
+  if (!pieces?.length || (pieces.length === 1 && isStill(pieces[0].image)))
+    return Infinity;
+  return pieces.reduce((t, p) => t + p.duration, 0);
+}
+
+/** @param {import("./model").Graphic} g @param {number} elapsed */
+export function mediaAt(g, elapsed) {
+  if (!g.media || elapsed < 0 || !Number.isFinite(elapsed)) return;
+  for (const [index, piece] of g.media.entries()) {
+    if (
+      elapsed < piece.duration ||
+      (g.media.length === 1 && isStill(piece.image))
+    )
+      return { piece, index, time: piece.trim + elapsed };
+    elapsed -= piece.duration;
+  }
+}
+
+/** @param {import("./model").Board} board @param {string} id
+ * @returns {import("./model").MediaPiece[]}
+ */
+export function mediaPieces(board, id) {
+  const piece = (source, duration, trim = 0) => {
+    const shot = board.shots.find((s) => s.id === source);
+    if (!shot) throw Error("That clip is no longer on the board.");
+    return {
+      image: shot.image,
+      duration,
+      trim,
+      ...(shot.look && { look: shot.look }),
+    };
+  };
+  const cut = board.cuts?.find((c) => c.id === id);
+  if (!cut) return [piece(id, shotDuration(board, id))];
+  const timing = cutTiming(board, cut);
+  return [
+    piece(cut.first, timing.split, timing.start),
+    piece(cut.second, timing.end - timing.split),
+  ];
+}
 
 // The anchor uses available travel, so 100% puts the far edge of the
 // lettering at the safe margin even after a change of shape or copy.
@@ -22,8 +72,7 @@ export const graphicRanges = {
   duration: [0, 600, "Seconds visible. 0 fills the available time."],
   fade: [0, 3, "Seconds to fade on and off."],
 };
-// Art is identified solely by style. A saved layer cannot carry a file,
-// URL or markup to be interpreted by the renderer.
+// Only known artwork and numeric sources can reach the renderer.
 const graphicFields = new Set([
   "id",
   "name",
@@ -34,6 +83,34 @@ const graphicFields = new Set([
   "edge",
   ...Object.keys(graphicRanges),
 ]);
+const mediaFields = new Set([...graphicFields, "media", "fit"]);
+const grade = ["brightness", "contrast", "saturation", "warmth"];
+function validPiece(p) {
+  const look = p?.look;
+  return (
+    !!p &&
+    Object.keys(p).every((k) =>
+      ["image", "trim", "duration", "look"].includes(k),
+    ) &&
+    validPicture(p.image) &&
+    Number.isFinite(p.trim) &&
+    p.trim >= 0 &&
+    Number.isFinite(p.duration) &&
+    p.duration > 0 &&
+    p.duration + p.trim <= pictureLimit(p.image) + 1e-6 &&
+    (look === undefined ||
+      (look &&
+        Object.keys(look).every(
+          (k) => grade.includes(k) || k === "name" || k === "controls",
+        ) &&
+        typeof look.name === "string" &&
+        Array.isArray(look.controls) &&
+        look.controls.every((k) => grade.includes(k)) &&
+        grade.every(
+          (k) => Number.isFinite(look[k]) && Math.abs(look[k]) <= 100,
+        )))
+  );
+}
 
 /** @param {string[]} [over] @returns {import("./model").Graphic} */
 export function newGraphic(board, over = []) {
@@ -83,11 +160,34 @@ export function includeGraphic(board, id) {
   return next;
 }
 
+/** @param {import("./model").Board} board @param {string} id
+ * @param {"front" | "back"} where */
+export function stackGraphic(board, id, where) {
+  const row = track(board, "graphics");
+  if (!row?.items.includes(id)) return board;
+  const items = row.items.filter((key) => key !== id);
+  if (where === "front") items.push(id);
+  else items.unshift(id);
+  return {
+    ...board,
+    sections: board.sections?.map((s) => (s === row ? { ...s, items } : s)),
+  };
+}
+
 export function validGraphic(g, board) {
+  const media = g?.style === "media";
   if (
     !g ||
-    !styles.includes(g.style) ||
-    Object.keys(g).some((key) => !graphicFields.has(key)) ||
+    (media
+      ? !Array.isArray(g.media) ||
+        !g.media.length ||
+        g.media.length > 2 ||
+        !g.media.every(validPiece) ||
+        !["inset", "fill"].includes(g.fit)
+      : !styles.includes(g.style)) ||
+    Object.keys(g).some(
+      (key) => !(media ? mediaFields : graphicFields).has(key),
+    ) ||
     typeof g.text !== "string" ||
     (hasWords(g.style) && !g.text.trim()) ||
     g.text.length > 64 ||
@@ -116,6 +216,7 @@ export function validGraphic(g, board) {
 }
 
 export function graphicName(g) {
+  if (g.style === "media") return g.name;
   const label = graphicLabels[g.style];
   return hasWords(g.style)
     ? g.text.trim().replace(/\s+/g, " ").slice(0, 40) || label
@@ -125,7 +226,7 @@ export function graphicName(g) {
 // Consecutive pictures share one interval. If someone moves an unrelated
 // picture between them, the graphic will not leak across that picture.
 /** @returns {{start:number, end:number}[]} */
-export function spansFor(g, cues) {
+export function spansFor(g, cues, ignoreSourceLimit = false) {
   const spans = [];
   for (const cue of cues) {
     if (
@@ -142,7 +243,11 @@ export function spansFor(g, cues) {
     const a = before ? start + g.offset : start,
       b = before ? end : end - g.offset;
     if (b <= a) return [];
-    const duration = g.duration ? Math.min(g.duration, b - a) : b - a;
+    const duration = Math.min(
+      g.duration || Infinity,
+      b - a,
+      ignoreSourceLimit ? Infinity : mediaDuration(g),
+    );
     return [
       { start: before ? a : b - duration, end: before ? a + duration : b },
     ];

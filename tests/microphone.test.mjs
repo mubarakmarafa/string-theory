@@ -279,3 +279,150 @@ test("cancelling after renewal discards both open takes and the older words arri
   assert.ok(f.sessions.every((s) => s.close.mock.callCount() === 1));
   assert.deepEqual(f.said, []);
 });
+
+test("Enter starts on the granted stream and slash releases it before either answer", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const first = Promise.withResolvers();
+  const last = Promise.withResolvers();
+  const f = fixture(t, { results: [first.promise, last.promise] });
+  const permission = t.mock.method(navigator.mediaDevices, "getUserMedia");
+  const starting = f.mic.start();
+  assert.equal(f.mic.seal(true), undefined);
+  await starting;
+  f.parts[0].focus.push({ id: "a", at: 10 }, { id: "b", at: 150 });
+  f.sessions[0].replies.push({ after: "which?", text: "The window." });
+  t.mock.timers.tick(350);
+  const sent = f.mic.seal(true);
+  assert.equal(f.recorders[0].state, "inactive");
+  assert.equal(f.recorders[1].state, "recording");
+  assert.equal(f.parts[0].end, f.parts[1].start);
+  assert.equal(f.parts[1].start, 350);
+  assert.equal(f.track.stop.mock.callCount(), 0);
+  assert.equal(f.stopped.mock.callCount(), 0);
+  assert.equal(permission.mock.callCount(), 1);
+  t.mock.timers.tick(600);
+  const end = f.mic.seal(false);
+  assert.equal(f.mic.seal(false), undefined);
+  assert.equal(f.track.stop.mock.callCount(), 1);
+  assert.equal(f.stopped.mock.callCount(), 1);
+  assert.equal(f.recorders[1].state, "inactive");
+  last.resolve(words("second"));
+  assert.deepEqual(await end, { result: "speech", segments: [f.parts[1]] });
+  assert.equal(f.parts[1].text, "second");
+  assert.equal(f.parts[1].replies, undefined);
+  assert.equal(await f.mic.done, "speech");
+  first.resolve({
+    text: "use this",
+    words: [
+      { start: 0, text: "use " },
+      { start: 0.2, text: "this" },
+    ],
+  });
+  assert.deepEqual(await sent, { result: "speech", segments: [f.parts[0]] });
+  assert.deepEqual(
+    f.parts[0].focus.map((p) => p.words),
+    ["use", "this"],
+  );
+  assert.deepEqual(f.parts[0].replies, f.sessions[0].replies);
+  assert.deepEqual(f.said, []);
+  assert.deepEqual(f.discarded, []);
+});
+
+test("only undelivered renewals follow the sealed direction, in recording order", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const slow = Promise.withResolvers();
+  const f = fixture(t, {
+    results: [words("one"), slow.promise, words("three"), words("new")],
+    pause: () => true,
+  });
+  await f.mic.start();
+  t.mock.timers.tick(45_000);
+  await flush();
+  assert.equal(f.said[0].text, "one");
+  t.mock.timers.tick(46_000);
+  const sent = f.mic.seal(true);
+  t.mock.timers.tick(44_500);
+  assert.equal(
+    f.sessions.length,
+    4,
+    "the old renewal cannot split the new draft",
+  );
+  assert.equal(await f.mic.finish(), "speech");
+  slow.resolve(words("two"));
+  const { segments } = await sent;
+  assert.deepEqual(
+    segments.map((s) => s.text),
+    ["two", "three"],
+  );
+  assert.deepEqual(
+    f.said.map((s) => s.text),
+    ["one", "new"],
+  );
+});
+
+test("Escape during two fallback transcriptions cancels only the unsent take", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const first = Promise.withResolvers();
+  const next = Promise.withResolvers();
+  const queue = [first, next];
+  const f = fixture(t, { transcribe: () => queue.shift().promise });
+  await f.mic.start();
+  t.mock.timers.tick(1300);
+  const sent = f.mic.seal(true);
+  await flush();
+  const finishing = f.mic.finish();
+  await flush();
+  f.mic.cancel();
+  const signals = f.transcribe.mock.calls.map((c) => c.arguments[1]);
+  assert.deepEqual(
+    signals.map((s) => s.aborted),
+    [false, true],
+  );
+  next.resolve(words("cancelled"));
+  first.resolve(words("submitted"));
+  assert.equal(await finishing, "empty");
+  assert.deepEqual(
+    (await sent).segments.map((s) => s.text),
+    ["submitted"],
+  );
+  assert.deepEqual(f.discarded, [1300]);
+  assert.deepEqual(f.said, []);
+});
+
+test("sealed failures and silence cannot remove visits or report an error in the next take", async (t) => {
+  const f = fixture(t, {
+    results: [undefined, words("[silence]"), words("this one")],
+    transcribe: async () => {
+      throw Error("Offline");
+    },
+  });
+  await f.mic.start();
+  const failed = f.mic.seal(true);
+  const silent = f.mic.seal(true);
+  assert.equal(await f.mic.finish(), "speech");
+  assert.deepEqual(await failed, { result: "error", segments: [] });
+  assert.deepEqual(await silent, { result: "empty", segments: [] });
+  assert.deepEqual(f.discarded, []);
+  assert.deepEqual(f.notices, []);
+  assert.deepEqual(
+    f.said.map((s) => s.text),
+    ["this one"],
+  );
+});
+
+test("a device lost on restart leaves the submitted audio intact", async (t) => {
+  const f = fixture(t, { results: [words("save this")] });
+  await f.mic.start();
+  t.mock.method(MediaRecorder.prototype, "start", () => {
+    throw Error("Gone");
+  });
+  const sent = f.mic.seal(true);
+  assert.equal(f.track.stop.mock.callCount(), 1);
+  assert.equal(await f.mic.done, "error");
+  assert.match(f.notices[0], /interrupted/);
+  assert.deepEqual(
+    (await sent).segments.map((s) => s.text),
+    ["save this"],
+  );
+  assert.deepEqual(f.said, []);
+});

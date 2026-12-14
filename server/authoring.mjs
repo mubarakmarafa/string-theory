@@ -8,6 +8,7 @@ import {
 import { isEffect, trackNames } from "../src/tracks.mjs";
 import { formats } from "../src/frames.mjs";
 import { maxVoiceDelay, validDelay } from "../src/narration.mjs";
+import { layerScope, overlayPlan, overlayTool } from "./overlay.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
@@ -189,6 +190,11 @@ function assemblyScope(input, catalog) {
   const { board, marks } = input;
   const picked = catalog.find((c) => c.id === input.library);
   const focus = new Set(addressedIds(marks));
+  for (const m of marks) {
+    if (m.kind !== "link") continue;
+    if (m.from) focus.add(m.from);
+    if (m.to) focus.add(m.to);
+  }
   const pointed = marks
     .filter((m) => m.kind === "hover")
     .flatMap((m) => m.through);
@@ -318,11 +324,13 @@ export function authoringTools(input, catalog, tool) {
   ];
   if (input.brief) return actions;
   const assembly = assemblyScope(input, catalog);
+  const overlay = overlayTool(layerScope(input, assembly), tool);
+  if (overlay) actions.push(overlay);
   if (assembly.destinations.length && assembly.sources.length)
     actions.push(
       tool(
         "assemble",
-        "Append existing media in order inside a specific composition, even when collapsed. Keeps the originals and existing edit. Use alone.",
+        "Append shots in sequence, add sound or include other track material in a composition, even when collapsed. For a layer on top of the picture use overlay. Keeps originals. Use alone.",
         {
           destination: {
             ...text,
@@ -461,6 +469,7 @@ export function author(input, calls, catalog) {
       [
         "compose",
         "assemble",
+        "overlay",
         "versions",
         "write_card",
         "reuse",
@@ -478,6 +487,18 @@ export function author(input, calls, catalog) {
     ...(authoring && { authoring }),
   });
   const [{ name: type, args }] = calls;
+  if (
+    calls.some((c) => c.name === "overlay") &&
+    !input.inspector &&
+    !input.brief &&
+    input.speech.some((s) => s.text?.trim())
+  )
+    return overlayPlan(
+      input,
+      layerScope(input, assemblyScope(input, catalog)),
+      calls,
+      reply,
+    );
   if (
     calls.length !== 1 ||
     input.inspector ||

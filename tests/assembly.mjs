@@ -76,7 +76,7 @@ try {
     transcript.words[i].start = (Date.now() - began) / 1000;
     await wait(360);
   }
-  await key("Enter");
+  await key("/");
   await page.locator(".paper.done").waitFor();
   assert.equal(plans.length, 1);
   assert.ok(validScene(plans[0]));

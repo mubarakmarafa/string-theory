@@ -316,6 +316,11 @@ export class Traveller {
   path: Point[] = [];
   private lead?: Point;
   private loose?: LooseStrand;
+  private hand?: Point;
+  private thinning = 0;
+  get looseWidth() {
+    return 1 - this.thinning;
+  }
   private approach: Point[] = [];
   private lifted = 0;
   private restLength = 0;
@@ -373,6 +378,8 @@ export class Traveller {
     return this.path;
   }
   rest(points: Point[]) {
+    this.hand = undefined;
+    this.thinning = 0;
     this.redraw = undefined;
     this.trip = undefined;
     this.path = points;
@@ -381,6 +388,8 @@ export class Traveller {
     this.route = undefined;
   }
   follow(point: Point) {
+    this.hand = undefined;
+    this.thinning = 0;
     this.redraw = undefined;
     this.box = undefined;
     this.settling = undefined;
@@ -401,11 +410,31 @@ export class Traveller {
       pace = 1,
       tail: tailLength = 92,
       orbitRadius = defaultOrbitRadius,
-      followLag = followDefaults.lag,
-      followDamping = followDefaults.damping,
+      follow = followDefaults,
+      followLag = follow.lag,
+      followDamping = follow.damping,
+    }: {
+      pace?: number;
+      tail?: number;
+      orbitRadius?: number;
+      follow?: typeof followDefaults;
+      followLag?: number;
+      followDamping?: number;
     } = {},
     coverage = 1,
+    waiting = false,
   ) {
+    // Measure the hand, never the orbit, voice wave or magnetic rim.
+    const speed =
+      !waiting && !route && this.hand && dt > 0
+        ? (distance(this.hand, p) * 1000) / dt
+        : 0;
+    this.hand = waiting || route ? undefined : p;
+    const amount =
+      (Math.min(1, speed / follow.fullSpeed) * follow.thinning) / 100;
+    this.thinning +=
+      (amount - this.thinning) *
+      (1 - Math.exp(-dt / (amount > this.thinning ? 52 : 98)));
     this.wrapped = false;
     if (route || this.trip) this.loose = undefined;
     // A new pickup can intercept a return anywhere along its route.
@@ -538,13 +567,20 @@ export class Traveller {
         this.approach = this.path;
       }
       this.lead = p;
-      const { path, length, drawn } = this.loose.step(t, dt, p, energy, {
-        radius: orbitRadius,
-        tail: tailLength,
-        pace,
-        lag: followLag,
-        damping: followDamping,
-      });
+      const { path, length, drawn } = this.loose.step(
+        t,
+        dt,
+        p,
+        energy,
+        {
+          ...follow,
+          radius: orbitRadius,
+          tail: tailLength,
+          lag: followLag,
+          damping: followDamping,
+        },
+        waiting,
+      );
       this.path = drawn < 1 ? tail([...this.approach, ...path], length) : path;
       return this.path;
     }

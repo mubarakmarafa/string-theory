@@ -3,16 +3,24 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Artwork } from "./Artwork";
 import { cachedRead } from "./audio";
-import { handle, type Resolve } from "./composition";
-import { graphicAlpha } from "./graphics.mjs";
-import type { Board, Framing } from "./model";
+import { handle, type Layer, type Resolve } from "./composition";
+import { graphicAlpha, mediaAt } from "./graphics.mjs";
+import { mediaBox } from "./mediaBox";
+import type { Board, Crop, Framing, Graphic } from "./model";
 import { lookStyle } from "./Photo";
 import { poster } from "./photos";
-import { pictureBox, prepareReviewMix, reviewPlan } from "./reviewMedia.ts";
+import {
+  pictureBox,
+  prepareReviewMix,
+  reviewPlan,
+  reviewSources,
+  type ReviewSource,
+} from "./reviewMedia.ts";
 import { isStill } from "./sources.mjs";
 
 type Plan = ReturnType<typeof reviewPlan>;
-type Picture = Plan["pictures"][number];
+type Source = HTMLImageElement | HTMLVideoElement;
+type Paint = (ctx: CanvasRenderingContext2D, seconds: number) => void;
 type Options = {
   signal: AbortSignal;
   resolve?: Resolve;
@@ -24,8 +32,10 @@ type Options = {
 // Let the preview lay out the actual artwork once at output size. This keeps
 // its safe margins, type, line breaks, vector assets and version overrides.
 async function artwork(plan: Plan, signal: AbortSignal) {
-  const { width, height, layers } = plan;
-  if (!layers.length) return () => {};
+  const { width, height } = plan;
+  const layers = plan.layers.filter((l) => l.graphic.style !== "media");
+  const draw = new Map<Layer, Paint>();
+  if (!layers.length) return draw;
   const host = document.createElement("div");
   host.className = "artwork-stack";
   host.style.cssText = `position:fixed;left:-10000px;width:${width}px;height:${height}px;visibility:hidden`;
@@ -51,7 +61,7 @@ async function artwork(plan: Plan, signal: AbortSignal) {
       ...Array.from(host.querySelectorAll("img"), (img) => img.decode()),
     ]);
     signal.throwIfAborted();
-    const draw = elements.map((el, i) => {
+    elements.forEach((el, i) => {
       const { x, y, width: w, height: h } = el.getBoundingClientRect();
       const left = x - box.x,
         top = y - box.y;
@@ -81,7 +91,7 @@ async function artwork(plan: Plan, signal: AbortSignal) {
           lines.at(-1)!.text += text.data[j];
         }
       }
-      return (ctx: CanvasRenderingContext2D, t: number) => {
+      draw.set(layers[i], (ctx, t) => {
         const alpha = graphicAlpha(layers[i], t);
         if (!alpha) return;
         ctx.save();
@@ -101,10 +111,9 @@ async function artwork(plan: Plan, signal: AbortSignal) {
             ctx.fillText(line.text.trim().replace(/\s+/g, " "), line.x, line.y);
         }
         ctx.restore();
-      };
+      });
     });
-    return (ctx: CanvasRenderingContext2D, t: number) =>
-      draw.forEach((paint) => paint(ctx, t));
+    return draw;
   } catch {
     signal.throwIfAborted();
     throw Error("Couldn’t prepare the graphics for this video.");
@@ -114,17 +123,17 @@ async function artwork(plan: Plan, signal: AbortSignal) {
   }
 }
 
-const clip = (p: Picture) => "/clip-" + p.shot.image + ".webm";
+const clip = (p: ReviewSource) => "/clip-" + p.image + ".webm";
 
 async function picture(
-  p: Picture,
+  p: ReviewSource,
   clips: Map<string, string>,
   videos: HTMLVideoElement[],
 ) {
-  const { shot, trim } = p;
-  const error = Error("Couldn’t load “" + shot.name + "” for the video.");
-  if (isStill(shot.image)) {
-    const path = poster(shot.image);
+  const { trim } = p;
+  const error = Error("Couldn’t load “" + p.name + "” for the video.");
+  if (isStill(p.image)) {
+    const path = poster(p.image);
     if (!path) throw error;
     const image = new Image();
     image.src = path;
@@ -141,7 +150,7 @@ async function picture(
   return new Promise<HTMLVideoElement>((resolve, reject) => {
     video.onerror = () => reject(error);
     video.onloadedmetadata = () => {
-      if (video.duration < handle + trim + p.end - p.start - 0.05)
+      if (video.duration < handle + trim + p.duration - 0.05)
         return reject(error);
       video.currentTime = handle + trim;
     };
@@ -150,52 +159,125 @@ async function picture(
   });
 }
 
+// Warmth belongs to the source. Apply it before opacity, tinting only the
+// silhouette of a transparent still. Reuse these buffers across the edit.
+function warmthPass(width: number, height: number) {
+  function buffer() {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas.getContext("2d")!;
+  }
+  let image: CanvasRenderingContext2D | undefined;
+  let mask: CanvasRenderingContext2D | undefined;
+  return (
+    source: Source,
+    box: ReturnType<typeof pictureBox>,
+    amount: number,
+  ) => {
+    const paint = (image ??= buffer());
+    const colour = amount > 0 ? "#ff9a33" : "#408dff";
+    paint.clearRect(0, 0, width, height);
+    paint.drawImage(source, ...box);
+    paint.save();
+    paint.globalCompositeOperation = "soft-light";
+    paint.globalAlpha = Math.abs(amount) / 100;
+    if (source instanceof HTMLImageElement) {
+      const tint = (mask ??= buffer());
+      tint.globalCompositeOperation = "copy";
+      tint.drawImage(paint.canvas, 0, 0);
+      tint.globalCompositeOperation = "source-in";
+      tint.fillStyle = colour;
+      tint.fillRect(0, 0, width, height);
+      paint.drawImage(tint.canvas, 0, 0);
+    } else {
+      paint.fillStyle = colour;
+      paint.fillRect(...box);
+    }
+    paint.restore();
+    return paint.canvas;
+  };
+}
+
 function pictureTrack(
   ctx: CanvasRenderingContext2D,
-  { pictures, width, height }: Plan,
-  sources: (HTMLVideoElement | HTMLImageElement)[],
-  paintArt: (ctx: CanvasRenderingContext2D, t: number) => void,
+  { pictures, layers, width, height }: Plan,
+  tracks: ReturnType<typeof reviewSources>,
+  sources: Map<ReviewSource, Source>,
+  artwork: Map<Layer, Paint>,
   fail: (message: string) => void,
 ) {
-  let current: HTMLVideoElement | undefined;
-  return (t: number) => {
-    const index = pictures.findIndex((p) => t >= p.start && t < p.end);
-    const p = pictures[index],
-      source = sources[index];
-    if (!source) return fail("Part of this composition has no picture.");
-    const video = source instanceof HTMLVideoElement ? source : undefined;
-    if (current !== video) {
-      current?.pause();
-      current = video;
-      if (video)
-        void video.play().catch(() => {
-          if (current === video) fail("Couldn’t play “" + p.shot.name + "”.");
+  const playing = new Map<HTMLVideoElement, { at: number; restart?: number }>();
+  const warm = warmthPass(width, height);
+  function draw(
+    take: ReviewSource,
+    t: number,
+    local: number,
+    crop?: Crop,
+    overlay?: Graphic,
+    alpha = 1,
+  ) {
+    const source = sources.get(take)!;
+    if (source instanceof HTMLVideoElement) {
+      const error = () => fail("Couldn’t play “" + take.name + "”.");
+      if (source.error || source.ended) return error();
+      if (!playing.has(source)) {
+        playing.set(source, {
+          at: t,
+          restart: overlay && handle + take.trim,
         });
-    }
-    if (video) {
-      const local = handle + p.trim + t - p.start;
-      if (video.error || video.ended)
-        return fail("Couldn’t play “" + p.shot.name + "”.");
-      if (!video.seeking && Math.abs(video.currentTime - local) > 0.1)
-        video.currentTime = local;
+        void source.play().catch(() => {
+          if (playing.has(source)) error();
+        });
+      }
+      playing.get(source)!.at = t;
+      const desired = handle + local;
+      if (!source.seeking && Math.abs(source.currentTime - desired) > 0.1)
+        source.currentTime = desired;
     }
     const ratio =
       source instanceof HTMLVideoElement
         ? source.videoWidth / source.videoHeight
         : source.naturalWidth / source.naturalHeight;
-    const look = p.shot.look;
+    const inset =
+      overlay &&
+      overlay.fit !== "fill" &&
+      mediaBox(overlay, width, height, ratio);
+    const box = inset
+      ? ([inset.x, inset.y, inset.width, inset.height] as const)
+      : pictureBox(width, height, ratio, crop);
+    const { look } = take;
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.filter = lookStyle(look).filter ?? "none";
-    ctx.drawImage(source, ...pictureBox(width, height, ratio, p.crop));
-    if (look?.warmth) {
-      ctx.filter = "none";
-      ctx.globalCompositeOperation = "soft-light";
-      ctx.globalAlpha = Math.abs(look.warmth) / 100;
-      ctx.fillStyle = look.warmth > 0 ? "#ff9a33" : "#408dff";
-      ctx.fillRect(0, 0, width, height);
-    }
+    if (look?.warmth) ctx.drawImage(warm(source, box, look.warmth), 0, 0);
+    else ctx.drawImage(source, ...box);
     ctx.restore();
-    paintArt(ctx, t);
+  }
+  return (t: number) => {
+    const index = pictures.findIndex((p) => t >= p.start && t < p.end);
+    const p = pictures[index];
+    if (!p) return fail("Part of this composition has no picture.");
+    draw(tracks.pictures[index], t, p.trim + t - p.start, p.crop);
+    // Paint in actual track order so titles can sit behind or over footage.
+    for (const layer of layers) {
+      if (layer.graphic.style !== "media") {
+        artwork.get(layer)!(ctx, t);
+        continue;
+      }
+      const alpha = graphicAlpha(layer, t);
+      if (!alpha) continue;
+      const sample = mediaAt(layer.graphic, t - layer.start);
+      const source = sample && tracks.layers.get(layer.key)?.[sample.index];
+      if (!source) return fail("A media layer has no picture.");
+      draw(source, t, sample.time, undefined, layer.graphic, alpha);
+    }
+    for (const [video, state] of playing) {
+      if (state.at === t) continue;
+      video.pause();
+      if (state.restart !== undefined) video.currentTime = state.restart;
+      playing.delete(video);
+    }
   };
 }
 
@@ -215,7 +297,8 @@ export async function downloadReviewVideo(
 ): Promise<void> {
   options.signal.throwIfAborted();
   const plan = reviewPlan(board, options.resolve, options.frame);
-  const { width, height, pictures, duration } = plan;
+  const { width, height, duration } = plan;
+  const tracks = reviewSources(plan);
   const audio = !!(plan.voices.length || plan.beds.length);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -235,7 +318,12 @@ export async function downloadReviewVideo(
       !AudioContext.prototype.createMediaStreamDestination)
   )
     throw Error("This browser can’t include the audio in a video.");
-  if (!("filter" in ctx) && pictures.some((p) => p.shot.look))
+  if (
+    !("filter" in ctx) &&
+    tracks.all.some(
+      ({ look }) => look?.brightness || look?.contrast || look?.saturation,
+    )
+  )
     throw Error("This browser can’t include the picture adjustments.");
 
   const controller = new AbortController();
@@ -265,7 +353,7 @@ export async function downloadReviewVideo(
     const meter = clock?.createAnalyser();
     const output = clock && meter && { clock, destination: meter };
     const files = new Set(
-      pictures.filter((p) => !isStill(p.shot.image)).map(clip),
+      tracks.all.filter((p) => !isStill(p.image)).map(clip),
     );
     // prepareScore already fetches the clips with camera sound.
     for (const bed of plan.beds) files.delete(bed.file);
@@ -290,8 +378,13 @@ export async function downloadReviewVideo(
       cancelled,
     ]);
     signal.throwIfAborted();
-    const sources = await Promise.race([
-      Promise.all(pictures.map((p) => picture(p, clips, videos))),
+    const sources = new Map<ReviewSource, Source>();
+    await Promise.race([
+      Promise.all(
+        tracks.all.map(async (p) => {
+          sources.set(p, await picture(p, clips, videos));
+        }),
+      ),
       cancelled,
     ]);
     signal.throwIfAborted();
@@ -313,7 +406,7 @@ export async function downloadReviewVideo(
     const chunks: Blob[] = [];
     const samples = new Float32Array(meter?.fftSize ?? 0);
     let heard = !audio;
-    const draw = pictureTrack(ctx, plan, sources, paintArt, fail);
+    const draw = pictureTrack(ctx, plan, tracks, sources, paintArt, fail);
     let complete = false;
     const finished = new Promise<void>((resolve, reject) => {
       capture.ondataavailable = (e) => {

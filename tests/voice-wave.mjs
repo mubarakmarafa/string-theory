@@ -195,7 +195,7 @@ try {
   await page.keyboard.press("Escape");
   await button("End call").waitFor();
   await volume(0.34);
-  await button("Send").click();
+  await button("Send and finish").click();
   await page.locator(".dock.review").waitFor();
   await page.waitForFunction(() => window.reply?.active);
   assert.equal(await page.evaluate(() => window.replyRate), 1.1);

@@ -26,6 +26,7 @@ const open = async () => {
   for (const folder of [
     "Orb",
     "String",
+    "Follow",
     "Magnet",
     "Wrapping",
     "Hover",
@@ -50,6 +51,20 @@ try {
   page.setDefaultTimeout(6500);
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+    const id = "dialkit:string-theory";
+    if (!localStorage.getItem(id))
+      localStorage.setItem(
+        id,
+        JSON.stringify({
+          version: 1,
+          values: {
+            "string.followLag": 82,
+            "string.followDamping": 0.73,
+            "string.orbitRadius": 28,
+            "string.tail": 102,
+          },
+        }),
+      );
   });
   await page.goto(solaURL);
   await boardReady(page);
@@ -58,6 +73,15 @@ try {
   assert.equal(home.height, 45);
   await open();
   await save("tuning");
+  await button("Follow").click();
+  assert.equal(await slider("Lag (ms)").getAttribute("aria-valuenow"), "82");
+  assert.equal(await slider("Damping").getAttribute("aria-valuenow"), "0.73");
+  assert.equal(
+    await slider("Orbit Radius (px)").getAttribute("aria-valuenow"),
+    "28",
+  );
+  assert.equal(await slider("Length (px)").getAttribute("aria-valuenow"), "72");
+  await button("Follow").click();
   await button("Orb").click();
   await button("Shape Microphone").click();
   await page.getByRole("option", { name: "Orbit" }).click();
@@ -86,6 +110,11 @@ try {
   await page.reload();
   await boardReady(page);
   await open();
+  await button("Follow").click();
+  assert.equal(await slider("Lag (ms)").getAttribute("aria-valuenow"), "82");
+  await button("Reset Follow").click();
+  assert.equal(await slider("Lag (ms)").getAttribute("aria-valuenow"), "56");
+  await button("Follow").click();
   await button("Surface").click();
   assert.equal(await enabled(), true);
   await button("Surface").click();
@@ -132,18 +161,29 @@ try {
       value,
     );
   };
-  assert.equal(
-    await slider("Orbit Radius").getAttribute("aria-valuenow"),
-    "22",
-  );
-  await change("Orbit Radius", 26);
-  await change("Follow Lag", 80);
-  await change("Follow Damping", 0.7);
   await change("Tautness", 0);
   await change("Opening", 12);
   await change("Rounding", 28);
   await save("slack");
   await button("String").click();
+  await button("Follow").click();
+  for (const [name, value] of Object.entries({
+    "Orbit Radius (px)": 26,
+    "Distance (px)": 32,
+    "Length (px)": 54,
+    "Lag (ms)": 80,
+    Damping: 0.7,
+    "Stretch (px)": 82,
+    "Thinning (%)": 60,
+    "Full Speed (px/s)": 950,
+    "Orbit Delay (ms)": 600,
+    "Orbit Speed": 1.25,
+    "Swirl Size (px)": 22,
+    "Swirl Speed": 0.85,
+  }))
+    await change(name, value);
+  await page.locator(".strand[data-orbit=shot1]:not([data-waiting])").waitFor();
+  await button("Follow").click();
   await button("Magnet").click();
   for (const name of [
     "Strength",

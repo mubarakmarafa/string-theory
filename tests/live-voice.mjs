@@ -392,7 +392,7 @@ async function check(width, height) {
   unsent();
   assert.deepEqual(await tracks(), ["ended", "live"]);
 
-  await press("Enter");
+  await press("/");
   await page.locator(".paper.review").waitFor();
   assert.deepEqual(await tracks(), ["ended", "ended"]);
   assert.equal(commits, 2);

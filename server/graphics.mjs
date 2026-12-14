@@ -6,6 +6,7 @@ import {
   includeGraphic,
   newGraphic,
   spansFor,
+  stackGraphic,
   styles,
   validGraphic,
 } from "../src/graphics.mjs";
@@ -53,6 +54,19 @@ const properties = {
     ),
   ),
 };
+const edits = {
+  ...properties,
+  fit: {
+    type: ["string", "null"],
+    enum: ["inset", "fill", null],
+    description: "On an existing media layer, show an inset or fill the frame.",
+  },
+  stack: {
+    type: ["string", "null"],
+    enum: ["back", "front", null],
+    description: "Move behind or in front of the other layers.",
+  },
+};
 export const graphicTool = {
   type: "function",
   function: {
@@ -63,8 +77,8 @@ export const graphicTool = {
     parameters: {
       type: "object",
       additionalProperties: false,
-      properties,
-      required: Object.keys(properties),
+      properties: edits,
+      required: Object.keys(edits),
     },
   },
 };
@@ -72,7 +86,7 @@ const review = (report) => ({ review: true, report });
 
 export function editGraphic(input, args, created) {
   const { board, inspector } = input;
-  const { target, ...changes } = args;
+  const { target, stack, ...changes } = args;
   const existing = board.graphics?.find((g) => g.id === target);
   if (
     (target != null && (!existing || !editable(input, target, created))) ||
@@ -103,7 +117,7 @@ export function editGraphic(input, args, created) {
     );
   const graphic = existing ? { ...existing } : newGraphic(board);
   for (const [key, value] of Object.entries(changes)) {
-    if (!Object.hasOwn(properties, key))
+    if (!Object.hasOwn(edits, key))
       return review("Which graphic setting should I change?");
     if (value != null) graphic[key] = value;
   }
@@ -159,8 +173,13 @@ export function editGraphic(input, args, created) {
   const updated = { ...board, graphics: [...(board.graphics ?? [])] };
   if (existing) updated.graphics[updated.graphics.indexOf(existing)] = graphic;
   else updated.graphics.push(graphic);
-  const next = placing ? includeGraphic(updated, graphic.id) : updated;
+  let next = placing ? includeGraphic(updated, graphic.id) : updated;
   const placed = track(next, "graphics")?.items.includes(graphic.id);
+  if (stack != null) {
+    if (!placed || !["front", "back"].includes(stack))
+      return review("Which layer in the composition should I move?");
+    next = stackGraphic(next, graphic.id, stack);
+  }
   const over = graphic.over.map(
     (id) =>
       [...board.shots, ...(board.cuts ?? []), ...(board.assets ?? [])].find(

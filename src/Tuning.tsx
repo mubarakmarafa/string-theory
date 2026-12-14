@@ -38,10 +38,6 @@ const settings = {
     sampleSize: [18, 0, 40, 1],
     threshold: [46, 20, 80, 1],
     softness: [7, 0, 40, 1],
-    orbitRadius: [defaultOrbitRadius, 12, 36, 0.5],
-    tail: [92, 40, 200, 1],
-    followLag: [followDefaults.lag, 24, 140, 2],
-    followDamping: [followDefaults.damping, 0.45, 1.35, 0.01],
     pace: [1, 0.2, 2.5, 0.05],
     gap: [5, 0, 32, 0.5],
     rounding: [19, 1, 80, 1],
@@ -49,6 +45,22 @@ const settings = {
     opening: [36, 0, 120, 1],
     wave: [1, 0, 2, 0.05],
     light: [1, 0, 2, 0.05],
+  },
+  follow: {
+    _collapsed: true,
+    "distance (px)": [followDefaults.distance, 0, 84, 1],
+    "lag (ms)": [followDefaults.lag, 24, 180, 2],
+    damping: [followDefaults.damping, 0.45, 1.5, 0.01],
+    "length (px)": [followDefaults.length, 26, 160, 1],
+    "stretch (px)": [followDefaults.stretch, 0, 120, 1],
+    "thinning (%)": [followDefaults.thinning, 0, 75, 1],
+    "fullSpeed (px/s)": [followDefaults.fullSpeed, 200, 3200, 50],
+    "orbitDelay (ms)": [followDefaults.orbitDelay, 40, 1500, 10],
+    "orbitRadius (px)": [defaultOrbitRadius, 12, 36, 0.5],
+    orbitSpeed: [followDefaults.orbitSpeed, 0, 3, 0.05],
+    "swirlSize (px)": [followDefaults.swirlSize, 8, 32, 1],
+    swirlSpeed: [followDefaults.swirlSpeed, 0, 3, 0.05],
+    reset: { type: "action", label: "Reset Follow" },
   },
   magnet: {
     _collapsed: true,
@@ -92,10 +104,50 @@ const settings = {
   reset: { type: "action", label: "Reset tuning" },
 } satisfies DialConfig;
 
+// Keep a tuned strand and any saved variations when moving these sliders
+// out of String. The old Tail was the upper limit on a moving strand.
+function migrateFollow() {
+  try {
+    const key = "dialkit:" + panelId;
+    const state = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      state?.version !== 1 ||
+      state.values?.["string.followLag"] === undefined
+    )
+      return;
+    for (const saved of [
+      state.values,
+      state.defaults,
+      state.baseValues,
+      ...(state.presets?.map((p: { values: unknown }) => p.values) ?? []),
+    ]) {
+      if (!saved) continue;
+      for (const [old, field] of Object.entries({
+        followLag: "lag (ms)",
+        followDamping: "damping",
+        orbitRadius: "orbitRadius (px)",
+        tail: "length (px)",
+      })) {
+        const value = saved["string." + old];
+        if (Number.isFinite(value))
+          saved["follow." + field] ??=
+            old === "tail"
+              ? Math.round((value * followDefaults.length) / 92)
+              : value;
+        delete saved["string." + old];
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    // Private windows can disable storage. Live controls still work.
+  }
+}
+migrateFollow();
+
 export type WorkspaceAction = "blank" | "example" | "resume" | "citrus";
 
 export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
-  const { orb, string, magnet, wrapping, hover, surface } = useDialKit(
+  const { orb, string, follow, magnet, wrapping, hover, surface } = useDialKit(
     "Tune",
     settings,
     {
@@ -104,7 +156,16 @@ export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
       defaultCollapsed: true,
       onAction: (name) => {
         if (name === "reset") DialStore.resetValues(panelId);
-        else if (name.startsWith("workspace.")) {
+        else if (name === "follow.reset") {
+          DialStore.updateValues(
+            panelId,
+            Object.fromEntries(
+              Object.entries(settings.follow).flatMap(([key, value]) =>
+                Array.isArray(value) ? [["follow." + key, value[0]]] : [],
+              ),
+            ),
+          );
+        } else if (name.startsWith("workspace.")) {
           DialStore.setPanelOpen(panelId, false);
           switchWorkspace(name.slice("workspace.".length) as WorkspaceAction);
         }
@@ -113,7 +174,24 @@ export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
   );
   return {
     orb: { ...orb, shape: orb.shape as "mic" | "coil" | "loop" | "orbit" },
-    string,
+    string: {
+      ...string,
+      orbitRadius: follow["orbitRadius (px)"],
+      tail: Math.round((follow["length (px)"] * 92) / followDefaults.length),
+      follow: {
+        distance: follow["distance (px)"],
+        lag: follow["lag (ms)"],
+        damping: follow.damping,
+        length: follow["length (px)"],
+        stretch: follow["stretch (px)"],
+        thinning: follow["thinning (%)"],
+        fullSpeed: follow["fullSpeed (px/s)"],
+        orbitDelay: follow["orbitDelay (ms)"],
+        orbitSpeed: follow.orbitSpeed,
+        swirlSize: follow["swirlSize (px)"],
+        swirlSpeed: follow.swirlSpeed,
+      },
+    },
     magnet,
     wrapping,
     hover,

@@ -26,7 +26,12 @@ function database() {
 export async function loadPhotos(pages: Record<string, { board: Board }>) {
   const images = new Set(
     Object.values(pages)
-      .flatMap((p) => p.board.shots.map((s) => s.image))
+      .flatMap(({ board }) => [
+        ...board.shots.map((s) => s.image),
+        ...(board.graphics ?? []).flatMap(
+          (g) => g.media?.map((p) => p.image) ?? [],
+        ),
+      ])
       .filter(localImage),
   );
   if (!images.size) return true;

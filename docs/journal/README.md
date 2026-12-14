@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#put-them-in-here)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#three-directions-one-breath)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -917,5 +917,91 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 *Both recordings use the running board and a live editing agent. I drove the pointer and keyboard with a browser script. The first recording feeds in timed captions through a test microphone session. The second sends the typed words, the two selected cards and the arrow. The footage was prepared ahead of time. The recordings are silent.*
 
 [Repeat the edits](../testing.md#two-shots-and-a-destination) · [See the earlier version of the workspace](../workspace.md#the-edge-of-the-edit)
+
+## 14 December 2026
+
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath)
+
+### On top of this
+
+> i should be able to add layers of footage or static assets on top of my footage.
+
+I had a logo. I had a six-second film. I pointed at both and asked for the logo in the top left for the last two seconds. The board told me to put the picture in Shots first. I checked. There were already two shots in there.
+
+| First try | Same words, same two cards |
+| --- | --- |
+| ![The handwritten answer tells me to add the selected picture to Shots first.](media/told-to-add-a-shot.webp) | ![The folded portrait film shows the white mark on Jo at five seconds.](media/on-the-last-two.webp) |
+
+I’d taught the board a good answer to “put these two clips in here.” It could add time. I needed a way to use time I already had.
+
+I tried the same distinction with the window shot. **Add to Shots** makes it the next thing I see. **Overlay** lets me see it while Mina listens to Jo. Both choices leave the original window on the sheet.
+
+<a href="media/a-window.mp4"><img src="media/a-window.gif" width="652" alt="In the layer controls I make the window smaller, drag it down to the right, then try filling the frame at half opacity."></a>
+
+[Watch the whole edit and play both pictures together · 20 seconds](media/a-window.mp4)
+
+Full frame at half opacity gave me a reflection across Mina’s face. I went back to the little window, smaller this time. There’s a moment when I can see the table from outside and inside at once.
+
+![After dark plays in the bottom right over Mina. Its original card sits on the left. All four shots and the thirteen-second running time are intact.](media/inside-the-shot.webp)
+
+Two details I missed the first time. If I put a logo at the end, the cover still looks exactly the same. Now the board shows me a frame where the change is visible. **Play** still starts at the beginning. And if I put it in the lower left, the play button can cover the entire thing. I let the button take another corner and stay there through playback.
+
+*Defaults I’m trying.* A new clip comes in as a small, silent picture in the upper right. It plays once, for as much of the clip as fits. A photo can hold. **Space** on the layer opens its own controls for size, timing, opacity and order. I can place it over selected shots or the whole cut. The [review file](../../tests/review-layers.mjs) carries the same stack.
+
+### When the cursor goes somewhere the string can’t
+
+> just chilling and swirling around like it’s waiting for the cursor to come back.
+
+I like the moment my hand leaves the sheet to reach for a tool. I want the tool to feel entirely ordinary under the pointer. I also want to know where I left the string.
+
+<a href="media/at-the-edge.mp4"><img src="media/at-the-edge.gif" width="558" alt="The cursor goes over the toolbar. The strand waits just above it, curling over itself, then follows the hand away."></a>
+
+[Watch the hand cross the board at full speed · 8 seconds](media/at-the-edge.mp4)
+
+I tried a little orbit by the controls. It looked like the string was circling an invisible button. I prefer this unfinished figure eight. On the way back, the hand can get ahead of it for a moment. The pointer still lands exactly where I click.
+
+![Tune is open to Follow. The board stays live beside the sliders, with Reset Follow at the bottom.](media/follow-settings.webp)
+
+I split **Tune → Follow** into the things I can feel separately. **Distance** gives the tip room to fall behind. **Lag** changes how quickly it catches up. **Damping** changes how it settles. A quick flick can stretch a short strand and thin it out. I can change the speed where that thinning tops out.
+
+I’m starting with a 65 px strand, 56 ms of lag and 210 ms before the orbit returns. Those values are still open. **Reset Follow** puts this experiment back without changing the microphone or the way the line wraps a selection. With reduced motion, it waits still.
+
+### Three directions, one breath
+
+> Like maybe enter is send but the agent is still listening?
+
+I tried to give the last two seconds of the film a little more art direction.
+
+1. “Put this logo on this composition, top left, for the last two seconds.” **Enter**
+2. “Actually, move it to the bottom right.” **Enter**
+3. “Make it smaller, about half size.” **/**
+
+<a href="media/still-listening.mp4"><img src="media/still-listening.gif" width="474" alt="One red mic stays on while the first instruction gives way to the next two. A narrow row below the words reports the last edit."></a>
+
+[Watch the three directions and open the log · 23 seconds](media/still-listening.mp4)
+
+I could start the next sentence straight away. The second sentence broke the edit.
+
+<img src="media/which-graphic.webp" width="320" alt="The first run asks which graphic to move, then whether to resize the original or the copy in the film.">
+
+The agent knew I’d changed the portrait film. It didn’t know which part of it I’d just touched. The original logo and the first graphic in the portrait film even had the same short ID. To me, “it” was obviously the one I’d just put on Jo’s face.
+
+![The first change is visible on the portrait film while the red mic is already taking the correction.](media/two-directions.webp)
+
+I gave the next instruction one extra detail. The previous edit can point to a particular layer **inside a particular film**. I can still change my mind by pointing at something else. I repeated the three lines without selecting the logo again.
+
+I ran into a quieter failure with a square version. I’d already moved the window to fit the square. I asked to move it again. The wide cut changed and the square sat still. Now I can move and resize the window in the square and leave the wide shot alone. The two still share timing and opacity.
+
+<img src="media/size-and-place.webp" width="320" alt="The new log shows a move and a resize to fifty percent. Both entries have their own undo.">
+
+The part I care about is when each decision takes effect. **Enter** keeps the words and gestures I’ve made so far. The next recording starts immediately on the same mic. The next edit waits for the first one to land. That way I can refer to something that didn’t exist when I started speaking.
+
+**/** sends the last direction and switches the mic off. If I have nothing more to say, it simply finishes. **Escape** drops the unfinished thought. I can undo a direction I already sent from the log. Pausing to think does nothing.
+
+![The portrait still runs six seconds. One small white mark sits in the lower right. The Convo log shows how it got there.](media/one-mic-three-edits.webp)
+
+*How I recorded this.* I used the running board, a scripted pointer and synthetic speech fed through a browser microphone. The captions, editing calls and changes in the spoken run are live. I’ve left the provisional captions in. The clip of the window uses the manual controls. For the [slow-response check](../../tests/continuous-dictation.mjs) I held the first answer until I’d finished speaking all three directions.
+
+[Repeat the layer and listening checks](../testing.md#three-directions-on-one-mic) · [Try the earlier single direction](#put-them-in-here)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

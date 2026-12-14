@@ -52,7 +52,34 @@ node tests/written-reflow.mjs
 
 The [assembly checks](../tests/assembly.test.mjs) also cover an existing sequence, a linked size and a circular reference. The [instance checks](../tests/instances.test.mjs) remove a source while its edit is folded and reuse the old ID. The next removal must preserve the only remaining take. The [camera checks](../tests/result-view.test.mjs) vary sheet size, zoom, drawers and the position of the reply.
 
+## Three directions on one mic
+
+For the [spoken edit](journal/README.md#three-directions-one-breath), select **Alder wordmark** and **The second laugh** together. Leave **Ten more minutes** open beside them.
+
+| Speak, then press | What I check |
+| --- | --- |
+| “Put this logo on this composition, top left, for the last two seconds.” **Enter** | The mic stays red. The six-second film shows the logo at five seconds. The source stays on the sheet. |
+| “Actually, move it to the bottom right.” **Enter** | I can begin before the first answer. The same layer moves. Its time range survives. |
+| “Make it smaller, about half size.” **/** | The mic stops immediately. The last edit runs after the move. One layer remains, at 50% size. Undo the resize to get the larger mark in the bottom right. |
+
+I repeated this with **After dark** and the open film. I asked for an inset in the top right for three seconds, then full frame at half opacity, then only two seconds. The original mix and running time stayed put. I also imported a transparent image and placed it at the lower left on the folded portrait. The playback control should leave that corner free.
+
+For a [linked version](../tests/layer-placement.test.mjs), start with a window at 60% size in the square cut and 100% in the wide one. Move the square’s window and lower its opacity to 65%. Only the square should move. Both should pick up the opacity change and keep their own size. Repeat with either cut open, a different film open and everything folded.
+
+For a repeatable check without paid calls, run these separately.
+
+| Exercise | What would count as a miss |
+| --- | --- |
+| [Continuous dictation](../tests/continuous-dictation.mjs) | The second direction waits to record, reaches the editor before the first response, inherits a previous hover or undoes a committed edit on Escape. The test holds two responses and checks all four log entries. |
+| [Keyboard and toolbar](../tests/string-key.mjs) | The send arrow stops the mic, a quiet Finish submits twice, or a late permission grant starts recording after cancellation. |
+| [Place, play and remove](../tests/overlay.mjs) | The film opens itself, Play hides the logo, the inset fails to pause with the underlying shot or a source disappears. |
+| [Decode the download](../tests/review-layers.mjs) | The moving picture freezes, misses its internal cut, covers the layer above it or disagrees with the preview. |
+
+The last three run in Chromium and with `BROWSER=webkit`. The [recording tests](../tests/microphone.test.mjs) cover slow captions, a lost device, silence and cancellation. [Layer placement](../tests/layer-placement.test.mjs) uses a film whose internal layer and loose original share the same ID. The next turn must resolve both the owner and the layer.
+
 ## Follow the loose end
+
+Open **Tune → Follow**, flick the pointer, then move across the toolbar and back. The strand should wait in one place, clear of the text. **Reset Follow** should leave the other folders alone. The [browser check](../tests/waiting-strand.mjs) reads the rendered pixels at the toolbar and window edge and again with reduced motion. [Follow](../tests/follow.test.mjs) varies the distance, length, stretch and thinning independently. [Tuning](../tests/tuning.mjs) opens a previous set of local values and exercises reset.
 
 For the [recorded drawer gesture](journal/README.md#can-i-point-at-an-edit), run `node tests/drawer-strand.mjs`. Repeat with `BROWSER=webkit MOTION=reduce`. A scripted reply gives both browsers the same quote and thumbnail. The check reads the rendered pixels and captures the next request before it leaves the browser. In a separate pass, pull the string directly onto a library item and press **Esc**. No request should go out.
 

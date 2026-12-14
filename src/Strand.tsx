@@ -9,6 +9,7 @@ import { CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
 import { variant } from "./orb";
 import { drawerRim } from "./drawerRim";
+import { StrandReach } from "./strandReach";
 import type { Tuning } from "./Tuning";
 import { Magnet, rubberWidth } from "./magnet";
 import { coil, stillOrbit, track, Traveller, tail } from "./thread";
@@ -21,6 +22,7 @@ type Props = {
   history: boolean;
   pen: { readonly current: Point | null };
   drawer: { readonly current: HTMLButtonElement | null };
+  boundary: { readonly current: Element | true | null };
   tune: Tuning;
   pointing: boolean;
   writtenPick?: Mark;
@@ -127,6 +129,7 @@ export function Strand(props: Props) {
 
         const frozen: (Mark | undefined)[] = [];
         const strand = new Traveller();
+        const reach = new StrandReach();
         const magnet = new Magnet();
         let strain = 0;
         let outline: Point[] | undefined;
@@ -270,20 +273,6 @@ export function Strand(props: Props) {
               phase === "plan" &&
               !!pointerPoint &&
               (pointerPoint.x < pane.left || pointerPoint.x > pane.right));
-          const clearance = string.orbitRadius + 8;
-          // A loose end waits above the controls while the mouse is over
-          // them. Snaps and ink still use the original pointer coordinates.
-          const p =
-            pointerPoint &&
-            !inPanel &&
-            !stroke &&
-            phase === "plan" &&
-            pointerPoint.x > bounds.left - clearance &&
-            pointerPoint.x < bounds.right + clearance &&
-            pointerPoint.y > bounds.top - clearance &&
-            pointerPoint.y < bounds.bottom + 14
-              ? { x: pointerPoint.x, y: bounds.top - clearance }
-              : pointerPoint;
 
           // Only the annotation tool leaves freehand ink.
           const preview = drawing ? stroke : null;
@@ -336,8 +325,41 @@ export function Strand(props: Props) {
             : "";
           const free =
             phase === "plan" && !inPanel && !drawing && !chosen.length;
+          const loose =
+            phase === "plan" &&
+            !chosen.length &&
+            !rim &&
+            !stroke &&
+            !state.pen.current;
+          const blocked = loose && !pointingAtRow && state.boundary.current;
+          const waiting = !!blocked;
+          if (waiting !== el.hasAttribute("data-waiting"))
+            el.toggleAttribute("data-waiting", waiting);
+          // Snaps and ink always use the original hand position. Only the
+          // travelling line waits at the edge of controls or the window.
+          let p = pointerPoint;
+          if (p && loose) {
+            const reachArea = state.sidebar
+              ? {
+                  left: state.history ? pane.left : 0,
+                  top: pane.top,
+                  right: state.history ? innerWidth : pane.right,
+                  bottom: pane.bottom,
+                }
+              : pane;
+            const avoid = !blocked
+              ? undefined
+              : blocked === true
+                ? true
+                : blocked === dock
+                  ? bounds
+                  : blocked.getBoundingClientRect();
+            const margin =
+              Math.max(string.orbitRadius, string.follow.swirlSize * 1.25) + 8;
+            p = reach.step(p, dt, reachArea, margin, avoid, reduced);
+          } else reach.reset();
           const { hover, magnet: pull } = state.tune;
-          if (!free) {
+          if (!free || waiting) {
             entered = hovering = "";
           } else {
             if (entered !== over) {
@@ -496,6 +518,7 @@ export function Strand(props: Props) {
                 energy * string.wave,
                 string,
                 coverage,
+                waiting,
               );
             }
           }
@@ -566,7 +589,10 @@ export function Strand(props: Props) {
                 ? 3.3
                 : route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
-                  : 2.65;
+                  : 2.65 *
+                    (!reduced && phase === "plan" && !route
+                      ? strand.looseWidth
+                      : 1);
             if (orb.shape === "mic" && disc) {
               // The small microphone needs a finer line. Let it thicken
               // during pickup and slim down as it reaches the button again.

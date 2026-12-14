@@ -26,6 +26,13 @@ main .shimmer {
   right: 68px;
   bottom: 19px;
 }
+.dialkit-root
+  .dialkit-panel[data-position="bottom-right"]
+  .dialkit-panel-inner:not([data-collapsed="true"]) {
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 body .dialkit-root[data-theme="light"] {
   font-family: "Inter Variable", sans-serif;
   font-weight: 500;

@@ -1,4 +1,21 @@
 import { frameAt, voiceTargets } from "../src/grounding.mjs";
+import { exchange } from "../src/direction.mjs";
+
+export function previousEdit(input) {
+  const p = input.previous;
+  if (!p || !input.speech?.length || input.history) return;
+  const last = exchange(p.request, p.reply, p.focus, p.status, p.placement);
+  if (!last?.placement) return last;
+  const { destination, layers } = last.placement;
+  const visible = input.outputs?.[destination]?.layers;
+  if (
+    input.inspector ||
+    !input.board.assets?.some((a) => a.id === destination) ||
+    !layers.every((key) => visible?.some((g) => g.key === key))
+  )
+    delete last.placement;
+  return last;
+}
 
 // A link can accompany an earlier selection without clearing its limits.
 // Only its endpoints count. Pairing and playback need the selection alone.
