@@ -9,7 +9,7 @@ import {
 import { frameAt, visibleCards } from "./grounding.mjs";
 import { recordedTake, validPicture } from "./sources.mjs";
 import { isEffect } from "./tracks.mjs";
-import { changes, type EditEvidence } from "./historyActions.ts";
+import { changes, layerReceipt, type EditEvidence } from "./historyActions.ts";
 
 export type HistoryStatus =
   "applied" | "answered" | "clarifying" | "draft" | "undone" | "failed";
@@ -121,7 +121,10 @@ function text(value = "", limit = 240) {
 
 export function historyActions(input: HistoryCapture) {
   if (input.status && input.status !== "applied") return [];
-  return changes(input).map((row) => text(row));
+  // The reply already names the destination. Give the setting its own
+  // short, referable line in both the live confirmation and the log.
+  const detail = input.after && input.reply && layerReceipt(input.assembly);
+  return (detail ? [detail] : changes(input)).map((row) => text(row));
 }
 
 // A listener can reply several times before Enter. Its "after" is a short

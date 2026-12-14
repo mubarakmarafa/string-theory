@@ -41,7 +41,7 @@ try {
           args: {
             destination: "asset2",
             layers: [
-              { source: "graphic1", edge: "end", duration: 2, x: 0, y: 100 },
+              { source: "graphic1", edge: "end", duration: 2, x: 7, y: 8 },
             ],
           },
         },
@@ -105,6 +105,9 @@ try {
     "The film owns the ripple, the source logo stays put",
   );
   assert.equal(await pending.count(), 0);
+  const action = await log.locator(".history-action").textContent();
+  assert.equal(action, "Alder wordmark · Top left · Last 2s");
+  assert.equal(await receipt.locator("li").textContent(), action);
   assert.equal(
     await log.locator(".history-words").first().textContent(),
     request,

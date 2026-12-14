@@ -27,21 +27,46 @@ const seconds = (n: number) => +n.toFixed(2) + "s";
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-// A folded film's local layers are absent from the outer board diff. Read
-// the accepted edit so moving an existing layer never sounds like a copy.
-function layerAction(name: string, film: string, edit?: LayerEdit) {
-  if (!edit?.target) return "Layered " + name + " over " + film;
-  const { x, y, size, opacity, fit, duration, offset, fade } =
+function layerDetails(edit: LayerEdit) {
+  const { x, y, size, opacity, fit, duration, offset, fade, edge } =
     edit.settings ?? {};
   const details = [];
+  if (x != null && y != null && fit !== "fill") {
+    const row = y <= 20 ? "Top" : y >= 80 ? "Bottom" : "";
+    const column = x <= 20 ? "left" : x >= 80 ? "right" : "";
+    if (row && column) details.push(row + " " + column);
+    else if (x === 50 && y === 50) details.push("Centred");
+    else details.push("X " + x + "%, Y " + y + "%");
+  }
   if (fit) details.push(fit === "fill" ? "Full frame" : "Inset");
   if (opacity != null) details.push(opacity + "% opacity");
   if (size != null) details.push(size + "% size");
   if (duration != null)
-    details.push(duration ? seconds(duration) : "Full length");
+    details.push(
+      duration
+        ? (edge === "end" && !offset ? "Last " : "") + seconds(duration)
+        : "Full length",
+    );
   if (offset != null && offset > 0) details.push(seconds(offset) + " offset");
   if (fade != null) details.push(seconds(fade) + " fade");
   if (edit.stack) details.push(edit.stack === "front" ? "In front" : "At back");
+  return details;
+}
+
+// The small shelf already has the speaker's direction. Lead with the
+// setting that landed while the log keeps the full destination and verb.
+export function layerReceipt(assembly: EditEvidence["assembly"]) {
+  if (!assembly?.edits || assembly.edits.length !== 1) return;
+  const details = layerDetails(assembly.edits[0]);
+  if (details.length) return [assembly.names[0], ...details].join(" · ");
+}
+
+// A folded film's local layers are absent from the outer board diff. Read
+// the accepted edit so moving an existing layer never sounds like a copy.
+function layerAction(name: string, film: string, edit?: LayerEdit) {
+  if (!edit?.target) return "Layered " + name + " over " + film;
+  const { x, y, size } = edit.settings ?? {};
+  const details = layerDetails(edit);
   const verb =
     x != null || y != null ? "Moved " : size != null ? "Resized " : "Adjusted ";
   return [verb + name + " on " + film, ...details].join(" · ");

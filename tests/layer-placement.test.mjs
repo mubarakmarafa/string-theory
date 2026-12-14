@@ -12,7 +12,7 @@ import {
   saveSurface,
   showComposition,
 } from "../src/surface.ts";
-import { changes } from "../src/historyActions.ts";
+import { changes, layerReceipt } from "../src/historyActions.ts";
 import { outputContext } from "../src/outputContext.ts";
 import { editLedger } from "../src/editLedger.ts";
 import { validScene } from "../server/scene.mjs";
@@ -85,6 +85,10 @@ test("pointing to the same logo and film has the same effect open, folded or alo
       [[4, 6, "wordmark", 8]],
     );
     assert.equal(layerFrame(layers, change.assembly.layers), 5);
+    assert.equal(
+      layerReceipt(change.assembly),
+      "Alder wordmark · Top left · Last 2s",
+    );
     assert.deepEqual(
       changes({
         board: input.board,
@@ -348,4 +352,26 @@ test("a follow-up in a linked square moves its inset without moving the wide cut
     assert.equal(applied.asset1.layers[0].opacity, 65);
     assert.equal(applied[add.created].layers[0].opacity, 65);
   }
+});
+
+test("a compact confirmation reports the accepted settings without guessing the active layer", () => {
+  const edit = (settings) =>
+    layerReceipt({
+      names: ["Credit"],
+      edits: [{ target: "graphic3", settings }],
+    });
+  assert.equal(edit({ x: 95, y: 86 }), "Credit · Bottom right");
+  assert.equal(edit({ x: 40, y: 67 }), "Credit · X 40%, Y 67%");
+  assert.equal(edit({ x: 8, y: 8, fit: "fill" }), "Credit · Full frame");
+  assert.equal(edit({ size: 50 }), "Credit · 50% size");
+  assert.equal(edit({ opacity: 0 }), "Credit · 0% opacity");
+  assert.equal(
+    edit({ edge: "end", duration: 3, offset: 1 }),
+    "Credit · 3s · 1s offset",
+  );
+  assert.equal(edit({}), undefined);
+  assert.equal(
+    layerReceipt({ names: ["Title", "Logo"], edits: [{}, {}] }),
+    undefined,
+  );
 });
