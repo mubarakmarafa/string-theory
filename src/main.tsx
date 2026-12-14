@@ -79,10 +79,22 @@ import {
 import { AddMenu, Location, type Creator } from "./WorkspaceBar";
 import { outputContext } from "./outputContext";
 import { useStringKey } from "./useStringKey";
+import {
+  resolveDirection,
+  withSpeech,
+  type DirectionInput,
+  type FirstLetter,
+} from "./spokenDirection";
 import { Handwriting, type HandwritingHandle } from "./Handwriting";
 import { annotation, trace, writtenSelection, type Tool } from "./annotation";
 import { CallOrb } from "./CallOrb";
-import { ToolShelf, DrawingTools, CallSettings, Receipt } from "./ToolShelf";
+import {
+  ToolShelf,
+  DrawingTools,
+  CallSettings,
+  Receipt,
+  VoiceProgress,
+} from "./ToolShelf";
 import { importPhotos, loadPhotos, photoTypes } from "./photos";
 import { useWorkspace } from "./useWorkspace";
 import {
@@ -324,7 +336,10 @@ function Studio({
   const [pace, setPace] = useState(1);
   const policy = { conversation: call, voice, pace };
   const wantsMic = useRef(false);
-  const directing = useRef<AbortController | null>(null);
+  const [directions, queue] = useState<DirectionInput[]>([]);
+  const [continuing, continueVoice] = useState(false);
+  const [drain, finishQueue] = useState<"discard" | "show">();
+  const currentDirection = directions[0];
   const [finishing, setFinishing] = useState(false);
   const [receipt, setReceipt] = useState<{
     request: string;
@@ -376,11 +391,7 @@ function Studio({
   const [writtenReply, setWrittenReply] = useState(false);
   const writing = useRef<HandwritingHandle>(null);
   const pen = useRef<Point | null>(null);
-  const writingStart = useRef<{
-    at: Point;
-    time: number;
-    pointed?: string;
-  } | null>(null);
+  const writingStart = useRef<FirstLetter | null>(null);
   const [newCard, setNewCard] = useState<Change>();
   const [selected, select] = useState(""),
     [focus, setFocus] = useState("");
@@ -468,6 +479,8 @@ function Studio({
     created?: string;
     playhead?: Playhead;
     before: Scene;
+    changed: string[];
+    review: boolean;
     reference?: HistoryPick;
     library?: string;
     entry?: string;
@@ -1138,13 +1151,10 @@ function Studio({
       speech.current = [...speech.current, s];
       setSaid(speech.current);
       // Enter can finish a live take and send within the same event.
-      markList.current = markList.current.map((m) =>
-        m.at === voiceSelection.current &&
-        ["group", "point", "circle"].includes(m.kind)
-          ? { ...m, voice: s.start, end: Math.max(m.end, s.end) }
-          : m.at <= s.end && m.end >= s.start
-            ? { ...m, voice: s.start }
-            : m,
+      markList.current = withSpeech(
+        markList.current,
+        s,
+        voiceSelection.current,
       );
       setMarks(markList.current);
     },
@@ -1240,7 +1250,7 @@ function Studio({
       setMarks([...others, visit]);
     }, 300);
     return () => clearTimeout(timer);
-  }, [mic.recording, focus, planning, finishing]);
+  }, [mic.started, focus, planning, finishing]);
   function showBoard(next: Scene) {
     if (player.preview && sameFootage(board, next, player.preview))
       player.stopReply();
@@ -1283,8 +1293,12 @@ function Studio({
   }
   function reset() {
     stringKey.cancel();
-    directing.current?.abort();
-    directing.current = null;
+    // Escape owns the open draft. Enter already committed the earlier
+    // directions. Let them finish in order with recording switched off.
+    const committed = directions.some((d) => d.take);
+    queue((old) => old.filter((d) => d.take));
+    finishQueue(committed ? "discard" : undefined);
+    continueVoice(false);
     setFinishing(false);
     setReceipt(undefined);
     wantsMic.current = false;
@@ -1307,8 +1321,8 @@ function Studio({
     markList.current = [];
     speech.current = [];
     setFocus("");
-    setLabel("");
-    setPhase("idle");
+    setLabel(committed ? "Finishing sent edits…" : "");
+    setPhase(committed ? "working" : "idle");
     setChanged([]);
     live.current = null;
     pointer.current = null;
@@ -1625,77 +1639,136 @@ function Studio({
     writing.current?.begin(at, first);
   }
 
-  async function send() {
-    if (!planning || live.current || directing.current) return;
+  function snapshot(): DirectionInput {
+    return {
+      marks: markList.current,
+      said: speech.current,
+      selection: voiceSelection.current,
+      playhead: playhead.current,
+      library: ingredient?.key,
+      history: log.payload,
+      reference: log.reference,
+      text: writing.current?.value.trim() ?? "",
+      first: writingStart.current,
+      end: Date.now(),
+    };
+  }
+  async function send(more = false) {
+    if (!planning || live.current || finishing) return;
     stringKey.cancel();
     wantsMic.current = false;
-    // Escape invalidates this turn before late microphone permission, a
-    // final transcript or an already running request can change the board.
+    if (
+      more &&
+      access === "open" &&
+      mic.recording &&
+      !writing.current?.value.trim()
+    ) {
+      const draft = snapshot();
+      const take = mic.seal(true);
+      if (take) {
+        queue((old) => [...old, { ...draft, take }]);
+        continueVoice(true);
+        // Keep the live pointer and its tool. A still hand will get a new
+        // dwell timer on the new take. No selection leaks across Enter.
+        voiceSelection.current = undefined;
+        playhead.current = undefined;
+        markList.current = [];
+        speech.current = [];
+        setMarks([]);
+        setSaid([]);
+        setReleased(false);
+        setEditingWords(false);
+        setLibraryKey(undefined);
+        log.attach(undefined);
+        setError("");
+        return;
+      }
+    }
     const token = ++active.current;
-    const controller = new AbortController();
-    directing.current = controller;
     setFinishing(true);
     const voiceResult = await mic.finish();
     if (active.current !== token) return;
     setFinishing(false);
-    const text = writing.current?.value.trim() ?? "";
-    const written = !!text;
-    const first = writingStart.current;
-    if (voiceResult === "error" && !written) {
-      directing.current = null;
+    const draft = snapshot();
+    if (voiceResult === "error" && !draft.text) return;
+    if (resolveDirection(draft).empty) {
+      if (!continuing) return reset();
+      finishQueue("show");
+      setPhase("working");
+      setLabel("Finishing sent edits…");
       return;
     }
-    const intentional = markList.current.some(
-      (m) => m.kind !== "hover" && m.at !== voiceSelection.current,
-    );
-    if (!speech.current.length && !written && !intentional) return reset();
-    if (access !== "open") {
-      directing.current = null;
-      return select("access");
-    }
-    if ((log.payload || ingredient) && !written && !speech.current.length) {
-      directing.current = null;
+    if (access !== "open") return select("access");
+    if ((draft.history || draft.library) && !draft.text && !draft.said.length)
       return notice("Type or say what you’d like to do with this reference.");
+    queue((old) => [...old, draft]);
+    setPhase("working");
+    setFocus("");
+    setLabel(
+      directions.length ? "Finishing sent edits…" : "Reading your marks…",
+    );
+  }
+
+  // Start a request only after React has presented the previous commit.
+  // Words and IDs are snapshots. Models, timing and undo use that new board.
+  useEffect(() => {
+    if (!currentDirection) return;
+    const controller = new AbortController();
+    void deliver(currentDirection, controller.signal).finally(() => {
+      if (!controller.signal.aborted) queue((old) => old.slice(1));
+    });
+    return () => controller.abort();
+  }, [currentDirection]);
+  useLayoutEffect(() => {
+    if (currentDirection || !drain) return;
+    finishQueue(undefined);
+    continueVoice(false);
+    const last = saved.current;
+    if (drain === "discard" || !last) return reset();
+    setLabel(last.label);
+    setChanged(last.changed);
+    setMarks(last.marks);
+    setSaid(last.said);
+    setFocus("");
+    setPhase(last.review ? "review" : "done");
+  }, [currentDirection, drain]);
+
+  async function deliver(draft: DirectionInput, signal: AbortSignal) {
+    const {
+      text,
+      first,
+      history,
+      reference,
+      library: libraryId,
+      playhead: position,
+    } = draft;
+    const written = !!text,
+      more = !!draft.take;
+    const take = draft.take ? await draft.take : undefined;
+    if (signal.aborted) return;
+    if (take?.result === "error") {
+      saved.current = null;
+      return notice("Couldn’t hear that direction. Try saying it again.");
     }
-    const start = first?.time ?? Date.now();
-    const end = Date.now();
-    // With no explicit marks, keep the object under the first letter.
-    // Crossing another card on the way to Send never changes the target.
-    const target =
-      written && !markList.current.length && !log.reference && !ingredient
-        ? first?.pointed
-        : undefined;
-    const submitted: Mark[] =
-      target && first
-        ? [
-            {
-              kind: "hover",
-              at: start,
-              end,
-              points: [first.at],
-              from: target,
-              to: target,
-              through: [target],
-            },
-          ]
-        : markList.current;
-    const segments: Speech[] = written
-      ? [
-          ...speech.current,
-          {
-            text,
-            start,
-            end,
-            focus: target ? [{ at: start, id: target, words: text }] : [],
-          },
-        ]
-      : speech.current;
-    if (target) setMarks(submitted);
+    const {
+      marks: submitted,
+      speech: segments,
+      spoken,
+      empty,
+    } = resolveDirection(draft, take);
+    if (empty) return;
+    // Only the latest submitted direction can offer a proposal to Keep
+    // when the mic closes. Silence leaves the previous receipt intact.
+    setTentative(undefined);
+    if (more) saved.current = null;
+    if ((history || libraryId) && !segments.length)
+      return notice("Say what you’d like to do with this reference.");
+    if (!more && submitted !== draft.marks) setMarks(submitted);
     const turn: HistoryCapture = {
       board,
       marks: submitted,
       speech: segments,
-      playhead: playhead.current,
+      playhead: position,
       source: written ? "typed" : "board",
     };
     const plan = submitted.map((m) => ({
@@ -1721,20 +1794,16 @@ function Studio({
             "Mark",
         )
         .join(" · ");
-    setReceipt({ request: requestLabel, actions: [] });
-    setPhase("working");
-    setFocus("");
-    setLabel("Reading your marks…");
+    if (!more) setReceipt({ request: requestLabel, actions: [] });
     try {
       const res = await request(
         "direct",
         {
           board,
           expanded: source?.id,
-          previous:
-            segments.length && !log.payload ? lastTurn.current : undefined,
-          history: log.payload,
-          library: ingredient?.key,
+          previous: segments.length && !history ? lastTurn.current : undefined,
+          history,
+          library: libraryId,
           written: written || undefined,
           outputs: segments.length
             ? outputContext(
@@ -1745,7 +1814,7 @@ function Studio({
               )
             : undefined,
           catalog:
-            segments.length || ingredient
+            segments.length || libraryId
               ? catalog(
                   entries,
                   board.assets
@@ -1758,10 +1827,10 @@ function Studio({
                       ),
                     )
                     .map((a) => a.ref),
-                  ingredient?.key,
+                  libraryId,
                 )
               : undefined,
-          playhead: playhead.current,
+          playhead: position,
           world: canvas.world(),
           offsets: layout,
           layout: Object.fromEntries(
@@ -1774,10 +1843,12 @@ function Studio({
           speech: segments,
           canUndo,
         },
-        controller.signal,
+        signal,
       );
       const result = await res.json();
-      if (token !== active.current) return;
+      if (signal.aborted) return;
+      if (workspace.latest() !== pages)
+        throw Error("The board changed during that edit. Try it again.");
       let reply = result.report as string;
       const priorTransaction = workspace.lastTransaction.current;
       let entry: string | undefined;
@@ -1813,18 +1884,19 @@ function Studio({
           request: requestLabel,
           actions: historyActions(captured),
         });
-        setLibraryKey(undefined);
+        if (!more) setLibraryKey(undefined);
         if (written) {
           note = writing.current?.commit();
           writing.current?.reply(reply);
           writingStart.current = null;
           setWrittenReply(true);
         }
-        log.attach(undefined);
+        if (!more) log.attach(undefined);
       }
       if (result.answer || result.undo) {
         if (result.undo) undo();
         else if (
+          !more &&
           submitted.length === 1 &&
           ["point", "group"].includes(submitted[0].kind)
         )
@@ -1865,13 +1937,13 @@ function Studio({
       } else if (result.changed.length) {
         // A tentative pairing must not move the cards underneath the hand
         // correcting it. Reserve section layout and history for Keep.
-        if (result.review && !result.created)
+        if (result.review && !result.created) {
           setTentative({
             board: result.board,
             offsets: result.offsets,
             shown: layout,
           });
-        else {
+        } else {
           if (!replace(result.board, result.offsets))
             throw Error(
               "The edit could not be applied. Your instruction is still here.",
@@ -1894,9 +1966,11 @@ function Studio({
         !result.review && submitted.length === 1 && submitted[0].kind === "link"
           ? [resolvedLink(submitted[0], board, result.board, areas.current)]
           : submitted;
-      if (accepted !== submitted) setMarks(accepted);
-      setChanged(result.changed);
-      setLabel(reply);
+      if (!more) {
+        if (accepted !== submitted) setMarks(accepted);
+        setChanged(result.changed);
+        setLabel(reply);
+      }
       lastTurn.current = exchange(
         requestText,
         reply,
@@ -1918,30 +1992,34 @@ function Studio({
       saved.current = {
         entry,
         transaction,
-        library: ingredient?.key,
-        reference: log.reference,
+        library: libraryId,
+        reference: reference,
         marks: accepted,
-        said: speech.current,
+        said: spoken,
+        changed: result.changed,
+        review: !!result.review,
         written: written && first ? { text, at: first.at, note } : undefined,
         label: reply,
         created: result.created,
-        playhead: playhead.current,
+        playhead: position,
         before: board,
       };
+      if (more) return;
+      continueVoice(false);
       setPhase(result.review ? "review" : "done");
       if (call && !written)
         player.playText(reply.slice(0, 160)).catch((e) => {
           if (e.name !== "AbortError") notice(e.message);
         });
     } catch (e) {
-      if (token === active.current) {
+      if (!signal.aborted) {
         log.record({ ...turn, status: "failed" });
-        setPhase("plan");
-        setLabel("");
+        if (!more) {
+          setPhase("plan");
+          setLabel("");
+        }
         notice((e as Error).message);
       }
-    } finally {
-      if (directing.current === controller) directing.current = null;
     }
   }
   function revertResult() {
@@ -2101,7 +2179,7 @@ function Studio({
       }
       if (k === "enter" && planning) {
         e.preventDefault();
-        void send();
+        void send(!stringKey.held());
       } else if (k === "backspace" && planning) undoMark();
       else if (idle && hasSelection && (k === "backspace" || k === "delete")) {
         e.preventDefault();
@@ -2571,7 +2649,7 @@ function Studio({
             planning={planning}
             recording={recording}
             disabled={!idle && !planning && !done}
-            canUndo={workspace.canRevert}
+            canUndo={directions.length ? () => false : workspace.canRevert}
             onUndo={(key) => {
               const previous = workspace.revert(key);
               if (previous && done) reset();
@@ -2983,6 +3061,14 @@ function Studio({
               </div>
             )}
             {!historyOpen && <HistoryReference log={log} />}
+            {recording && !drafting && !finishing && (
+              <VoiceProgress
+                pending={directions.length}
+                reply={continuing ? saved.current?.label : undefined}
+                finish={() => void send()}
+                openLog={() => showHistory(true)}
+              />
+            )}
             <div className="tool-row">
               <DrawingTools
                 tool={tool}
@@ -3056,10 +3142,14 @@ function Studio({
               <button
                 className="send"
                 aria-label="Send"
-                title="Send (Enter or /)"
-                aria-keyshortcuts="Enter /"
+                title={
+                  recording
+                    ? "Send and keep listening (Enter)"
+                    : "Send (Enter or /)"
+                }
+                aria-keyshortcuts={recording ? "Enter" : "Enter /"}
                 disabled={finishing}
-                onClick={() => void send()}
+                onClick={() => void send(true)}
               >
                 <ArrowUp />
               </button>
@@ -3069,9 +3159,11 @@ function Studio({
           <div className="working-tools" role="status">
             <Spinner className="spinner" />
             <span>{label}</span>
-            <button onClick={reset} title="Cancel (Esc)" aria-label="Cancel">
-              <X />
-            </button>
+            {!drain && (
+              <button onClick={reset} title="Cancel (Esc)" aria-label="Cancel">
+                <X />
+              </button>
+            )}
           </div>
         ) : (
           <Receipt

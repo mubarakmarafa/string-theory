@@ -24,16 +24,17 @@ const sections = [
     title: "With the string",
     rows: [
       ["Listen and draw", keys.pull],
-      ["Send", keys.pull, "Enter"],
+      ["Send and keep listening", "Enter"],
+      ["Send and finish", keys.pull],
       ["Talk and send on release", "Hold " + keys.pull],
       ["Write at the cursor", "Type"],
       ["New line", "Shift + Enter"],
       ["Remove last mark", "Backspace"],
       ["Undo a mark or edit", mod + " Z"],
       ["Redo an edit", mod + " Shift Z"],
-      ["Cancel", "Esc"],
+      ["Cancel unsent direction", "Esc"],
     ],
-    note: "Typing pauses the mic. While writing, click cards to add or deselect them, or draw an arrow. Point into Assets or the Convo log for context. Start a call for spoken replies.",
+    note: "Pauses never send. Edits run in order. Typing pauses the mic and Enter sends the note. Point into Assets or the Convo log for context. Start a call for spoken replies.",
   },
 ];
 

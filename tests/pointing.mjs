@@ -176,7 +176,7 @@ try {
   await button("Correct").click();
   await recording();
   await wait(400);
-  const revised = await sent(() => key("Enter"), "done");
+  const revised = await sent(() => key("/"), "done");
   assert.deepEqual(revised.playhead, clip.playhead);
   const tint = frame.locator(".clip-tint");
   await tint.waitFor();
@@ -244,7 +244,7 @@ try {
   // Chromium emits a short test tone once per second. Capture a full
   // cycle so that silence cancellation cannot swallow this instruction.
   await wait(1250);
-  const full = await sent(() => key("Enter"));
+  const full = await sent(() => key("/"));
   assert.equal(full.playhead.id, "board");
   assert.deepEqual(full.marks[0].through, [
     frameAt(full.board, full.playhead).cue,

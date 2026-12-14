@@ -190,7 +190,7 @@ try {
     await page.locator('.dock.plan [data-targets~="' + id + '"]').waitFor();
   }
   await page.waitForTimeout(800);
-  await press("Enter");
+  await press("/");
   await page.locator(".dock.review").waitFor();
   assert.equal(await page.evaluate(() => window.micRequests), 1);
   const directed = plans.at(-1);
