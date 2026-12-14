@@ -95,6 +95,10 @@ export function guide(input, tools) {
       notes.push(
         "For putting graphics into a composition, superimposing footage or images, titles and picture-in-picture, use overlay. The composition is the destination. Source is the card on top. Prefer the pointed graphic over drawing a substitute. Use local picture keys of that destination in over, or [] for the whole edit. Apply the requested timing and position in the same call. A folded film works too. Use target only to revise an existing layer.",
       );
+    if (has("overlay") && input.history)
+      notes.push(
+        "To correct a layer from a quoted action, use the composition it changed unless redirected. Use its outputs.layers key as overlay target, source null. Keep other settings. A canvas card with the same key is separate.",
+      );
     if (has("overlay") && previousEdit(input)?.placement)
       notes.push(
         "For a follow-up like ‘move it’ or ‘make it smaller’, use overlay with previous.placement.destination and its layer key as target, source null. Keep unspecified settings. The same key on the outer board belongs to a different card.",

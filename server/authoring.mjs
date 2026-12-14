@@ -12,6 +12,7 @@ import { layerScope, overlayPlan, overlayTool } from "./overlay.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
+import { referencedFilms } from "../src/direction.mjs";
 import { addressedIds } from "./scope.mjs";
 import { canvasSource } from "../src/sectionLayout.mjs";
 
@@ -205,7 +206,7 @@ function assemblyScope(input, catalog) {
   const words = [input.step?.instruction, ...input.speech.map((s) => s.text)]
     .join(" ")
     .toLowerCase();
-  const candidates = destinations.length
+  const current = destinations.length
     ? destinations
     : assets.filter(
         (a) =>
@@ -216,6 +217,10 @@ function assemblyScope(input, catalog) {
               a.id === b.id || a.name.toLowerCase() !== b.name.toLowerCase(),
           ),
       );
+  const prior = referencedFilms(input.history);
+  const candidates = current.length
+    ? current
+    : assets.filter((a) => prior.includes(a.id));
   const sources = visibleCards(board).filter(media);
   // A selected composition may be the only explicit mark. Hovering over
   // footage then names the inputs. Otherwise keep the selection's scope.

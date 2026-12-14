@@ -1,3 +1,5 @@
+import { referencedFilms } from "./direction.mjs";
+import type { HistoryPayload } from "./historyLog.ts";
 import type { Board, Speech } from "./model.ts";
 import { objects } from "./model.ts";
 import { outputContext } from "./outputContext.ts";
@@ -49,7 +51,7 @@ type Brief = {
   speech: Speech[];
   library?: string;
   previous?: { placement?: { destination?: string } };
-  history?: unknown;
+  history?: HistoryPayload;
   written?: boolean;
   playhead?: unknown;
   canUndo: boolean;
@@ -94,7 +96,9 @@ export function snapshot(
           resolve,
           ids,
           siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
-          brief.history ? undefined : previous?.placement?.destination,
+          brief.history
+            ? referencedFilms(brief.history)[0]
+            : previous?.placement?.destination,
         )
       : undefined,
     catalog:

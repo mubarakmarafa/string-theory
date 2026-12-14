@@ -76,10 +76,12 @@ export function Checklist({
 function Reference({
   entry,
   part,
+  action,
   text,
 }: {
   entry?: string;
   part: "request" | "reply";
+  action?: number;
   text: string;
 }) {
   const pick = useContext(ShelfReference);
@@ -92,8 +94,9 @@ function Reference({
       type="button"
       data-history-entry={entry}
       data-history-part={part}
+      data-history-action={action}
       aria-pressed={
-        pick?.entry === entry && pick.part === part && pick.action === undefined
+        pick?.entry === entry && pick.part === part && pick.action === action
       }
       aria-label={hint}
       aria-description={text}
@@ -200,7 +203,8 @@ export function DirectionCards({
           <Reference
             entry={entry}
             part="reply"
-            text={[outcome?.reply, ...rows].filter(Boolean).join(" ")}
+            action={simple ? outcome?.actions.indexOf(first) : undefined}
+            text={summary}
           />
         </>
       }

@@ -508,6 +508,8 @@ const Turn = memo(function Turn(turn: TurnProps) {
     lines.map(({ part, text }, i) => {
       if ((part === "reply") !== replies) return null;
       const user = part === "request";
+      const condensed = i === first && outlined && !full;
+      const line = condensed ? undefined : i;
       const who = user ? "You" : "Agent";
       const label = user
         ? !entry.reply && statusLabel
@@ -527,14 +529,21 @@ const Turn = memo(function Turn(turn: TurnProps) {
             className="history-line"
             data-history-entry={id}
             data-history-part={part}
-            data-history-line={i}
+            data-history-line={line}
             aria-label={
-              "Refer to " + (user ? "your words" : "the reply") + " · " + text
+              "Refer to " +
+              (user ? "your words" : "the reply") +
+              " · " +
+              (condensed ? entry.work?.interpretation : text)
             }
             aria-description={[label, time.format(date)]
               .filter(Boolean)
               .join(" · ")}
-            aria-pressed={pick?.line === i}
+            aria-pressed={
+              pick?.part === part &&
+              pick.line === line &&
+              pick.action === undefined
+            }
             disabled={disabled}
             title="Refer to this in a new plan"
           >
@@ -550,7 +559,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
               {!i && !silent && stamp}
             </span>
             <span className="history-words" dir="auto">
-              {i === first && outlined && !full
+              {condensed
                 ? entry.work?.interpretation
                 : part === "reply" && detailed
                   ? entry.actions.length + " steps completed"
