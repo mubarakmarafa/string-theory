@@ -30,7 +30,11 @@
 .workspace-board .tile[data-opening="closing"] {
   --board-travel: 276ms cubic-bezier(0.26, 0.06, 0.2, 1);
 }
-.surface:not([data-gesture="move"]) .workspace-board .tile:not(.dragged) {
+.surface[data-gesture="move"] .workspace-board .tile:not(.dragged) {
+  /* Continuous pushes already move at the speed of the pointer. */
+  --board-travel: 0s;
+}
+.surface .workspace-board .tile:not(.dragged) {
   transition:
     translate var(--board-travel),
     transform var(--board-travel),
@@ -116,7 +120,7 @@
   align-self: flex-end;
 }
 @media (prefers-reduced-motion: reduce) {
-  .surface:not([data-gesture="move"]) .workspace-board .tile:not(.dragged) {
+  .surface .workspace-board .tile:not(.dragged) {
     transition: none;
   }
 }

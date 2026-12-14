@@ -67,7 +67,16 @@ type Props = {
   drop?: Drop;
   add?: (kind: SectionKind) => void;
   remove?: (id: string) => void;
-  idFor?: (id: string) => string;
+  addressable: boolean;
+  across?: {
+    hit: (
+      kind: SectionKind,
+      x: number,
+      y: number,
+    ) => Drop | "shared" | undefined;
+    highlight: (destination?: Drop) => void;
+    copy: (clip: string, destination: Drop, x: number, y: number) => void;
+  };
 };
 
 const headings = {
@@ -297,6 +306,8 @@ type Drag = {
 };
 type Intent =
   | { kind: "remove" }
+  | { kind: "shared" }
+  | { kind: "copy"; drop: Drop; x: number; y: number }
   | { kind: "time"; seconds: number }
   | { kind: "order"; index: number };
 type Preview = { target: Target; intent: Intent };
@@ -322,7 +333,8 @@ export function CompositionTracks({
   drop,
   add,
   remove,
-  idFor,
+  addressable,
+  across,
 }: Props) {
   const view = useMemo(
     () => tracksFor(board, timeline, resolve, reads),
@@ -331,10 +343,15 @@ export function CompositionTracks({
   const { axis, rows } = view;
   const ruler = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const offered = useRef<Drop | undefined>(undefined);
   const [preview, show] = useState<Preview>();
   const [active, setActive] = useState(false);
 
   function cancel() {
+    if (offered.current) {
+      offered.current = undefined;
+      across?.highlight(undefined);
+    }
     drag.current = null;
     show(undefined);
     setActive(false);
@@ -387,6 +404,9 @@ export function CompositionTracks({
   }
   function intent(e: PointerEvent, g: Drag, target: Target): Intent {
     const { row, clip } = target;
+    const drop = across?.hit(row.kind, e.clientX, e.clientY);
+    if (drop === "shared") return { kind: "shared" };
+    if (drop) return { kind: "copy", drop, x: e.clientX, y: e.clientY };
     if (remove) {
       const bounds = e.currentTarget.getBoundingClientRect();
       if (
@@ -413,10 +433,23 @@ export function CompositionTracks({
     if (!g.target) return scrub(e.clientX, g.box);
     if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 4) return;
     g.moved = true;
-    show({ target: g.target, intent: intent(e, g, g.target) });
+    const action = intent(e, g, g.target);
+    const drop = action.kind === "copy" ? action.drop : undefined;
+    const last = offered.current;
+    if (
+      last?.destination !== drop?.destination ||
+      last?.index !== drop?.index
+    ) {
+      offered.current = drop;
+      across?.highlight(drop);
+    }
+    show({ target: g.target, intent: action });
   }
   function apply(target: Target, action: Intent) {
     const { row, clip } = target;
+    if (action.kind === "shared") return;
+    if (action.kind === "copy")
+      return across?.copy(clip.id, action.drop, action.x, action.y);
     if (action.kind === "remove") return remove?.(clip.id);
     if (action.kind === "time") {
       const result = retime(board, clip, action.seconds);
@@ -474,6 +507,7 @@ export function CompositionTracks({
       !row.waiting && span,
       clip.issue,
       timed({ row, clip }) ? "Drag to retime" : "Drag to reorder",
+      across && "Drop on another composition to copy",
       remove &&
         (canvasSource(board, clip.id)
           ? "Drag out to remove from composition"
@@ -485,7 +519,8 @@ export function CompositionTracks({
       <button
         key={key}
         type="button"
-        data-id={closing ? undefined : (idFor?.(clip.id) ?? clip.id)}
+        data-id={!closing && addressable ? clip.id : undefined}
+        data-clip={closing ? undefined : clip.id}
         data-track-index={clip.index}
         data-muted={clip.silent || undefined}
         data-warning={!!clip.issue || undefined}
@@ -630,6 +665,10 @@ export function CompositionTracks({
           );
         })}
       </div>
+      {preview?.intent.kind === "copy" && <span className="ct-away">Copy</span>}
+      {preview?.intent.kind === "shared" && (
+        <span className="ct-away">Same timeline</span>
+      )}
       {drop &&
         !rows.some((r) => r.kind === drop.kind) &&
         !!rows[0].strips.length && (

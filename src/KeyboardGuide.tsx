@@ -18,7 +18,7 @@ const sections = [
       ["Reorder or retime", "Alt + ← / →"],
       ["Remove from composition", "Alt + Backspace"],
     ],
-    note: "Drag on empty canvas to select several cards. Space opens a composition’s tracks or a card’s controls in place. Use the play button to preview.",
+    note: "Drag on empty canvas to select several cards. Space opens a card’s controls or a composition’s tracks. Keep two cuts open and drag a clip between them to copy it.",
   },
   {
     title: "With the string",

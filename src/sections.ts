@@ -37,14 +37,27 @@ export type Page = {
   board: Board;
   layout: Layout;
   description: string;
-  // Only the project sheet has a surface. Its active rows belong to the
-  // composition shown in place. A bare composition still plays on its own.
-  surface?: { title: string; open?: string; placed?: string[] };
+  // The active film supplies the local row addresses. More than one film
+  // can be visible, in the order the user opened them. Older saves only
+  // have "open", which is enough to restore a single film.
+  surface?: {
+    title: string;
+    open?: string;
+    opened?: string[];
+    placed?: string[];
+  };
   // An exclusive read moved out with a picture can travel back with it.
   // Moving a read out by hand does not opt into that behavior.
   parked?: Record<string, string>;
 };
-export type Drop = { kind: SectionKind; index: number };
+export type Drop = { kind: SectionKind; index: number; destination?: string };
+export function openFilms(page: Page): string[] {
+  const { open, opened } = page.surface ?? {};
+  if (!open) return [];
+  return [...new Set([...(opened ?? []), open])].filter(
+    (id) => page.layout[id] && page.board.assets?.some((a) => a.id === id),
+  );
+}
 export const cardSize = { width: 416, height: 310 };
 export function sectionOf(board: Board, id: string) {
   return board.sections?.find((s) => s.items.includes(id));
@@ -81,21 +94,25 @@ export function positions(page: Page): Layout {
   return layout;
 }
 
-// A composition is stored by its folded corner. A drag or agent move
-// translates that corner by the same distance as the open preview.
+// Store the centre we dropped, even when another open preview had
+// temporarily displaced this one. Older callers know only the delta.
 export function onDropLayout(
   page: Page,
   shown: Layout,
   dragged: Layout,
   ids: string[],
+  insets?: Record<string, Point>,
 ) {
   const next = { ...page.layout };
+  const opened = openFilms(page);
   for (const id of ids) {
     const p = dragged[id],
       original = page.layout[id];
     if (!p) continue;
-    next[id] =
-      id === page.surface?.open && original && shown[id]
+    const inset = insets?.[id];
+    next[id] = inset
+      ? { ...p, x: p.x + inset.x, y: p.y + inset.y }
+      : opened.includes(id) && original && shown[id]
         ? {
             x: original.x + p.x - shown[id].x,
             y: original.y + p.y - shown[id].y,
@@ -138,8 +155,7 @@ function intersects(a: Rect, b: Rect, pad = 0) {
   );
 }
 
-// Check edges of the obstacles instead of searching a pixel grid. A loose
-// card may overlap another loose card, but it never conceals a section title.
+// Check edges of the obstacles instead of searching a pixel grid.
 export function clearSpace(box: Rect, avoid: Rect[], pad = gap): Point {
   const clear = (r: Rect) => !avoid.some((o) => intersects(r, o, pad));
   const { x, y, width: w, height: h } = box;
@@ -469,20 +485,16 @@ export function place(
     }
   }
   moveUnusedReads(next, page.board);
-  if (next.surface?.open) {
-    // Opening a composition moves neighbours temporarily. A deliberate
-    // drag after that should preserve the whole group exactly as dropped.
-    // Forget the exceptions on moving the composition or rejoining a row.
-    const pinned = new Set(next.surface.placed);
-    if (members.has(next.surface.open)) pinned.clear();
-    else
-      for (const id of members) {
-        if (dragged && !target) pinned.add(id);
-        else pinned.delete(id);
-      }
+  if (next.surface) {
+    // The most recent grip wins. Older placements keep their saved
+    // coordinates but can yield when another card needs the same space.
+    const pinned =
+      dragged && !target
+        ? [...members]
+        : next.surface.placed?.filter((id) => !members.has(id));
     next.surface = {
       ...next.surface,
-      placed: pinned.size ? [...pinned] : undefined,
+      placed: pinned?.length ? pinned : undefined,
     };
   }
   if (!target && !dragged) {

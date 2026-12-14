@@ -134,16 +134,18 @@ function measure(pane: HTMLElement, camera: Camera, framing = false) {
       const id = el.dataset.card!;
       // The very first frame of a fold can still show the old footprint.
       // Frame the destination, but let a drag grab the visible pixels.
-      if (framing && el.classList.contains("reel-tile")) {
-        const { left, top, width, height } = el.style;
-        if (left && top && width && height)
+      if (framing && el.classList.contains("tile")) {
+        const { left, top, width, height, transform } = el.style;
+        if (width && height && (transform || (left && top))) {
+          const offset = transform && new DOMMatrixReadOnly(transform);
           return {
             id,
-            x: parseFloat(left),
-            y: parseFloat(top),
+            x: offset ? offset.m41 : parseFloat(left),
+            y: offset ? offset.m42 : parseFloat(top),
             width: parseFloat(width),
             height: parseFloat(height),
           };
+        }
       }
       return { id, ...world(el) };
     },
@@ -195,6 +197,22 @@ export function useCanvas({
   function stopGlide() {
     cancelAnimationFrame(glideFrame.current);
   }
+  // A new mark holds one set of screen coordinates. If it follows an
+  // undo or a fold immediately, finish just the moving hit areas first.
+  function settleTargets() {
+    stopGlide();
+    const board = surface.current?.querySelector(".workspace-board");
+    for (const motion of board?.getAnimations({ subtree: true }) ?? []) {
+      if (
+        motion.id === "change-side" ||
+        (motion instanceof CSSTransition &&
+          /^(left|top|transform|translate|width|height|padding-.+|margin-.+)$/.test(
+            motion.transitionProperty,
+          ))
+      )
+        motion.finish();
+    }
+  }
   function steer() {
     stopGlide();
     manual.current = true;
@@ -205,6 +223,9 @@ export function useCanvas({
     setView((v) => zoomAround(v, { x: 0, y: 0 }, factor));
   }
   function fit() {
+    fitBoard(setView);
+  }
+  function fitBoard(apply: (goal: Camera) => void) {
     const pane = surface.current;
     if (!pane) return;
     stopGlide();
@@ -212,7 +233,7 @@ export function useCanvas({
     beforeDrawer.current = null;
     const { screen, cards, sections } = measure(pane, camera, true);
     if (!cards.length && !sections.length) {
-      setView(home);
+      apply(home);
       return;
     }
     const all = bounds([...sections, ...cards]);
@@ -223,23 +244,30 @@ export function useCanvas({
       height / all.height,
     );
     const z = scale(zoom);
-    setView({
+    apply({
       x: -(all.x + all.width / 2) * z,
       y: -(all.y + all.height / 2) * z,
       zoom: z,
     });
   }
-  // Opening Assets shouldn't undo a careful pan. Move the camera only as
-  // far as needed to keep the selected material inside the narrower sheet.
-  function revealSelection() {
+  // A drawer or a fold can reveal just the selection. After a hand move
+  // in Fit view, include the neighbours that gave way and leave room
+  // above the tools. Pan by the minimum distance and only zoom if needed.
+  function revealSelection(
+    ids: string[] | null = picked,
+    apply: (goal: Camera) => void = setView,
+  ) {
     const pane = surface.current;
-    if (!pane || !picked.length) return;
+    if (!pane || (ids && !ids.length)) return;
     const { cards } = measure(pane, camera, true);
-    const selected = cards.filter((card) => picked.includes(card.id));
+    const selected = ids
+      ? cards.filter((card) => ids.includes(card.id))
+      : cards;
     if (!selected.length) return;
     const box = bounds(selected);
     const x = center.x - 28;
-    const y = center.y - 28;
+    // The usable centre already excludes the height of the toolbar.
+    const y = center.y - (ids ? 28 : 12);
     const zoom = scale(
       Math.min(view.zoom, (2 * x) / box.width, (2 * y) / box.height),
     );
@@ -253,11 +281,46 @@ export function useCanvas({
         edge - (origin + length) * zoom,
         Math.max(-edge - origin * zoom, (offset * zoom) / view.zoom),
       );
-    setView({
+    apply({
       x: shift(view.x, x, box.x, box.width),
       y: shift(view.y, y, box.y, box.height),
       zoom,
     });
+  }
+  function keepInView() {
+    if (
+      manual.current ||
+      gesture.current ||
+      surface.current?.inert ||
+      surface.current?.querySelector(".inline-card")
+    )
+      return;
+    revealSelection(null, (goal) => glideTo(goal, 240));
+  }
+  function glideTo(goal: Camera, duration: number) {
+    stopGlide();
+    if (view.x === goal.x && view.y === goal.y && view.zoom === goal.zoom)
+      return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return setView(goal);
+    const start = performance.now();
+    function glide(now: number) {
+      const t = Math.max(0, (now - start) / duration);
+      if (t >= 1) return setView(goal);
+      const ease = t * t * (3 - 2 * t);
+      setView({
+        x: view.x + (goal.x - view.x) * ease,
+        y: view.y + (goal.y - view.y) * ease,
+        zoom: view.zoom + (goal.zoom - view.zoom) * ease,
+      });
+      glideFrame.current = requestAnimationFrame(glide);
+    }
+    glideFrame.current = requestAnimationFrame(glide);
+  }
+  function frameFilm(id: string) {
+    const follow = (goal: Camera) => glideTo(goal, 270);
+    if (manual.current) revealSelection([id], follow);
+    else fitBoard(follow);
   }
   const fitFromKeyboard = useEffectEvent(fit);
   const viewport = () => surface.current!.getBoundingClientRect();
@@ -358,21 +421,7 @@ export function useCanvas({
       );
       if (goal === view) return;
       steer();
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
-        return setView(goal);
-      const start = performance.now();
-      function glide(now: number) {
-        const t = Math.max(0, (now - start) / 380);
-        if (t >= 1) return setView(goal);
-        const ease = t * t * (3 - 2 * t);
-        setView({
-          x: view.x + (goal.x - view.x) * ease,
-          y: view.y + (goal.y - view.y) * ease,
-          zoom: view.zoom + (goal.zoom - view.zoom) * ease,
-        });
-        glideFrame.current = requestAnimationFrame(glide);
-      }
-      glideFrame.current = requestAnimationFrame(glide);
+      glideTo(goal, 380);
     });
     return stopGlide;
   }, [page, center.x, center.y, result?.key]);
@@ -811,6 +860,9 @@ export function useCanvas({
       };
     },
     frameSelection: () => (manual.current ? revealSelection() : fit()),
+    frameFilm,
+    keepInView,
+    settleTargets,
     boardProps,
     picked: boardProps.canvas.picked,
     overlay,

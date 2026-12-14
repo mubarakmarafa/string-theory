@@ -9,6 +9,7 @@ import {
 } from "./icons";
 import {
   type ReactNode,
+  type RefObject,
   type CSSProperties,
   useLayoutEffect,
   useRef,
@@ -124,12 +125,55 @@ function ClipFace({
   );
 }
 
+function useSideChanges(
+  board: RefObject<HTMLDivElement | null>,
+  { layout, lift }: BoardCanvas,
+) {
+  // A continuous push tracks the hand exactly. Ease only the jump when
+  // a neighbour changes sides. Starting a fresh transition on every
+  // pointer event lets the next card pass right through its neighbour.
+  const prior = useRef({ layout, lift });
+  useLayoutEffect(() => {
+    const { layout: before, lift: last } = prior.current;
+    prior.current = { layout, lift };
+    if (
+      !lift ||
+      !last ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const step = Math.hypot(
+      lift.grip.x - last.grip.x,
+      lift.grip.y - last.grip.y,
+    );
+    for (const [id, p] of Object.entries(layout)) {
+      if (!before[id] || lift.ids.includes(id)) continue;
+      const dx = before[id].x - p.x;
+      const dy = before[id].y - p.y;
+      if (Math.hypot(dx, dy) < Math.max(26, step * 1.45)) continue;
+      board.current
+        ?.querySelector(`.tile[data-card="${CSS.escape(id)}"]`)
+        ?.animate(
+          [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }],
+          {
+            id: "change-side",
+            duration: 155,
+            easing: "cubic-bezier(0.24, 0.65, 0.3, 1)",
+            composite: "add",
+          },
+        );
+    }
+  }, [layout, lift, board]);
+}
+
 export function Board({
   children,
   detail,
   folding,
   board,
   expanded,
+  opened,
+  focusFilm,
   rects,
   tracks,
   details,
@@ -148,6 +192,8 @@ export function Board({
   detail?: string;
   folding?: boolean;
   expanded?: string;
+  opened: readonly string[];
+  focusFilm: (id: string) => void;
   rects: Record<string, Rect>;
   tracks: TrackControls;
   details: (id: string) => void;
@@ -170,6 +216,7 @@ export function Board({
       ? cues.find((c) => player.elapsed >= c.start && player.elapsed < c.end)
       : undefined;
   const { view, layout, picked, dragging } = canvas;
+  useSideChanges(light, canvas);
   const sequence = track(shown, "shots")?.items ?? [];
   const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
@@ -180,7 +227,6 @@ export function Board({
     return { inspect, click, picked: picked.includes(id) };
   }
   function tile(id: string, kind = "") {
-    const moving = dragging && picked.includes(id);
     const p = layout[id];
     const section = sectionOf(board, id);
     const { width, height } = rects[id] ?? sizeOf(id, !!section, board);
@@ -338,13 +384,19 @@ export function Board({
               content={content}
               resolve={resolve}
               player={player}
-              open={expanded === asset.id}
+              open={opened.includes(asset.id)}
+              current={expanded === asset.id}
+              activate={() => focusFilm(asset.id)}
               picked={picked}
               focus={focus}
               inspect={inspect}
               change={change}
               details={details}
-              drop={expanded === asset.id ? tracks.drop : undefined}
+              drop={
+                (tracks.drop?.destination ?? expanded) === asset.id
+                  ? tracks.drop
+                  : undefined
+              }
             />
           </div>
         );

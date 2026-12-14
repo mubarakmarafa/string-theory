@@ -51,16 +51,20 @@ The log keeps what I said, what I pointed at, the answer and [what actually chan
 
 Use **+** for a composition, image, graphic, note, text, document or voice line. A new composition can start empty or with a brief. **Assets** holds the other cuts and individual ingredients. I can drag in a copy of a shot, reuse a whole film as a link or point into the drawer with the string.
 
-Adding a loose shot to a composition gives that use its own timing and controls. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card. One composition can show its tracks at a time.
+Adding a loose shot to a composition gives that use its own timing and controls. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
+
+Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the last shot of the wide cut to the start of the portrait cut. Look for **Copy** and the insertion line. Scrub the first second to see the dinner table. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
+
+Drag either title to bring the cuts closer. Loose cards make room, then come back when there’s space. **Space** folds just the selected composition. [Watch the move and copy](docs/journal/media/side-by-side.mp4) · [Why the cards move together](docs/journal/README.md#leave-both-open)
 
 Try selecting **After dark**, pressing **/** and typing “Use this”. Click **Play it back**, type “and this one” and draw an arrow to **The second laugh**. Finish with “Add them here.” Press **Enter**. The portrait cut should grow from 6 to 11.5 seconds. The camera brings the result into view above the summary. Press **F** back on the board to see everything again. [Watch the written direction](docs/journal/media/write-and-point.mp4).
 
-**Tune → Surface → Timeline** gives pictures their real widths in time. I’m starting with equal thumbnails. Both views share one playhead. Scrub to a frame, then press **/** to ask about that moment. **Option / Alt + ← or →** reorders a shot or adjusts an eligible sound cue. **Option / Alt + Backspace** takes a clip off a track.
+**Tune → Surface → Timeline** gives pictures their real widths in time. I’m starting with equal thumbnails. Switching views keeps your place in each film. Scrub to a frame, then press **/** to ask about that moment. **Option / Alt + ← or →** reorders a shot or adjusts an eligible sound cue. **Option / Alt + Backspace** takes a clip off a track.
 
 ![A single playhead at 8.84 seconds on the proportional timeline.](docs/journal/media/timeline.webp)
 
 - **Sound.** A read travels with its first picture and can run across cuts. Expand the line to change its start, delay or end. Expand a music bed to try **Duck under voice**. [How timing works](docs/mix.md)
-- **Picture.** Select a loose image or clip. **Add to Shots** extends the open film. **Overlay** puts it on top, keeping the cut and sound intact. Press **Space** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
+- **Picture.** Click the film you’re editing and select a loose image or clip. **Add to Shots** extends the cut. With several films open, the button names the destination. **Overlay** puts the picture on top, keeping the cut and sound intact. Press **Space** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
 - **Graphics.** Point to a graphic and a composition, even a folded one. Expand a loose wordmark or vignette to audition it. A linked size shares the cut and sound with its source but keeps its own crops and graphic positions. [The first framing tests](docs/formats.md)
 - **Review.** Choose **Download review video** on an expanded composition with pictures. Preview new voice takes first. Keep the tab visible while it records. The browser saves an MP4 or WebM file you can send on. There’s no hosted share link.
 

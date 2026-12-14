@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#did-that-one-land)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#leave-both-open)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open)
 
 ### On top of this
 
@@ -1071,5 +1071,54 @@ I tried again with the pointer on open canvas. One six-second film, one logo, th
 *How I tried it.* For the two takes with the logo I fed synthetic speech through a browser mic and scripted the pointer. The captions, agent and edit were live. The colour test above used controlled replies so I could repeat the delay. [Repeat the checks](../testing.md#three-directions-on-one-mic)
 
 I’m trying 3.4 seconds for a check while I keep talking, down to 1.3 seconds when another direction is waiting. The mic and the edit can both get on with it while the check is still there. With reduced motion the words and symbols do the work. I’m curious whether 1.3 seconds is enough when my eyes are on the opposite side of the board.
+
+### Leave both open
+
+> also the compositions behave like accordions where opening one closes the other...
+
+What if the short cut opened on everyone at dinner, before we see Mina press the ring? I knew exactly where to find that shot. It closes the longer film. Then I opened the short one and the row of shots I was looking at disappeared.
+
+| Opening the short cut folded the long one | Same gesture, both timelines in reach |
+| --- | --- |
+| ![The portrait timeline is open on the left. Only a small player remains on the right.](media/folding-away.webp) | ![Two open compositions with a column of loose footage between them.](media/side-by-side.webp) |
+
+I’d given one decision two jobs. The board needs to know which film I mean when I hit a key. That’s a poor reason to put the other film away. Now I can park a playhead in each, watch one while I fold the other and drag from one timeline to the other.
+
+> they should be aware of each other, avoid overlapping, shift and push each other and pull them back in etc.
+
+The gap between the two films turned out to be interesting. I like having **The hug** and the other spare shots there while I’m deciding what to use. When I pull the two films together, those shots need somewhere to go.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/row-poster.webp">
+  <img src="media/side-by-side.gif" width="640" alt="The portrait edit slides right. Loose footage slips out of the gap, the wide edit moves over and Undo brings the row back.">
+</picture>
+
+I keep the position I chose for each card. The first neighbour uses up the gap beside it before it nudges the next one. If a shot needs to change sides, it slips underneath the film in my hand. Folding the film frees the space again. I can move one yellow note without reorganising the whole board.
+
+The first pass looked fine when I let go. I stopped two recordings at the same point in the drag. Look at the play button on the right.
+
+| Easing every movement | Moving with the hand |
+| --- | --- |
+| ![The loose footage covers the start of the title and part of the play button.](media/clipped-in-motion.webp) | ![A narrow gutter separates all three shots from the title, play button and timeline.](media/room-in-motion.webp) |
+
+Each new pointer position restarted the easing. The title and the clips were arriving at different times. Now a row moves with my hand. I save the short glide for a change of sides.
+
+I still had to decide what happens when I drag **The long table** across the gap. Moving a shot within a cut changes its place. I want to try it in a second cut without losing my first edit. So the same drag across two timelines makes a copy. Two crops of the *same* timeline already share that shot.
+
+![The dinner table opens the 8.5-second portrait cut and still closes the 13-second wide one.](media/strip-in-place.webp)
+
+[Watch the move, Undo, copy and scrub · 19 seconds](media/side-by-side.mp4) · [Repeat the checks](../testing.md#two-cuts-in-reach)
+
+*Recording notes.* I scripted the pointer on the running board. The capture adds an arrow and a press indicator where the system cursor would disappear from the recording. The two close-ups come from separate passes through the same gesture.
+
+#### Which cut is “this cut”?
+
+I tried the reverse problem with the string and the live agent. I left the wide cut active, selected **After dark** and Shift-clicked the portrait film. Then I typed “Add this shot to the end of this cut.” Neither name is in the sentence.
+
+![The log shows both selections. After dark is the third picture in the portrait cut and still sits on the canvas beside it.](media/point-across.webp)
+
+The string gave the agent both names. The portrait cut grew from 6 to 9.25 seconds. The wide cut kept all four of its shots. Undo took the night shot out of the portrait cut and left both timelines open.
+
+*Still trying.* The gap is 16 board units and the change of sides takes 155 ms. Fit gives the displaced cards room after I let go. Once I pan or zoom by hand, I want the view to stay where I left it. I’m still deciding how much of a neighbouring cut I want to keep in view when I zoom right in.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

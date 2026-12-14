@@ -263,27 +263,30 @@ try {
     snapshot.home.layout.shot2,
   );
   assert.deepEqual(await picked(), []);
-  // Place both pictures deliberately so expanding the reel won't make
-  // automatic space between them. The front one must win a shared hit.
+  // Drop one picture almost directly on top of the other. Both must stay
+  // visible and individually addressable, including with motion disabled.
   await move("shot3", 154, 42);
   await clear();
   const [x, y] = await center("shot3");
   await drag(await center("shot2"), [x + 24, y + 20]);
   await clear();
-  const overlap = await page.evaluate(
-    ([x, y]) =>
-      document
-        .elementsFromPoint(x, y)
-        .filter((el) => el.matches(".shot"))
-        .map((el) => el.dataset.id),
-    await center("shot3"),
-  );
-  assert.deepEqual(overlap, ["shot2", "shot3"]);
+  await settle();
+  for (const id of ["shot2", "shot3"]) {
+    const hits = await page.evaluate(
+      ([x, y]) =>
+        document
+          .elementsFromPoint(x, y)
+          .filter((el) => el.matches(".shot"))
+          .map((el) => el.dataset.id),
+      await center(id),
+    );
+    assert.deepEqual(hits, [id]);
+  }
   await key("/");
-  await page.mouse.click(...(await center("shot3")));
+  await page.mouse.click(...(await center("shot2")));
   await page.locator(".strand[data-orbit=shot2]").waitFor();
   await key("Meta+z");
-  await drag(await center("shot3"), await center("line3"));
+  await drag(await center("shot2"), await center("line3"));
   await page.locator('.hint[data-targets="shot2 line3"]').waitFor();
   assert.equal(await page.locator(".shimmer").isVisible(), false);
   await key("Escape");
@@ -292,7 +295,7 @@ try {
   assert.equal(plans.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "Composition, guides, shift and marquee selection, camera, named targets, inspector undo, reload and overlapping cards passed.",
+    "Composition, guides, shift and marquee selection, camera, named targets, inspector undo, reload and separate hit targets passed.",
   );
 } catch (error) {
   await show("canvas-failure");

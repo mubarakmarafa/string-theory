@@ -131,9 +131,9 @@ try {
   await key("Space");
   await target.locator('[title="Collapse (Space)"]').waitFor();
   await wait(630);
-  const shots = page.locator(
-    '.composition-tracks [data-track-kind="shots"] .ct-clip',
-  );
+  const shots = page
+    .locator('[data-card="asset3"]')
+    .locator('.composition-tracks [data-track-kind="shots"] .ct-clip');
   assert.deepEqual(
     await shots.evaluateAll((els) =>
       els.map((el) => el.getAttribute("aria-label")),
@@ -146,8 +146,9 @@ try {
   await remove.click();
   await page.waitForFunction(
     () =>
-      document.querySelectorAll('[data-track-kind="shots"] .ct-clip').length ===
-      1,
+      document.querySelectorAll(
+        '[data-card="asset3"] [data-track-kind="shots"] .ct-clip',
+      ).length === 1,
   );
   for (const id of clips) await card(id).waitFor();
   await button("Undo").click();

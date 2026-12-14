@@ -19,6 +19,7 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | --- | --- | --- |
 | Find an interaction | [studio](../tests/studio.mjs) · [board-keys](../tests/board-keys.mjs) · [tuning](../tests/tuning.mjs) | Pick up the string, open Help from the keyboard and adjust a value in a closed group. |
 | Work on one surface | [workspace](../tests/workspace.mjs) · [workspace-authoring](../tests/workspace-authoring.mjs) · [campaign](../tests/campaign.mjs) | Start blank, borrow shots, fold a composition, edit another, restore an import and play three cuts. Measure the centre during a fold. |
+| Keep two cuts open | [parallel films](../tests/parallel-films.mjs) · [board pressure](../tests/board-pressure.mjs) · [layout](../tests/card-layout.test.mjs) | Compare playheads, copy across cuts and check the gaps while the hand is moving. |
 | Move between the sheet and a drawer | [canvas](../tests/canvas.mjs) · [canvas-frame](../tests/canvas-frame.mjs) · [surface-library](../tests/surface-library.mjs) | Pan, resize, reveal Assets, switch to list view and place an auditioned item. |
 | Borrow a reference | [drawer-strand](../tests/drawer-strand.mjs) | Keep a clip selected, scroll an asset, then point to the words, thumbnail, reply and edit in a log entry. Check all four edges of the rendered strand and the IDs in the outgoing request. |
 | Make room for controls | [card-expansion](../tests/card-expansion.mjs) · [card geometry](../tests/card-room.test.mjs) | Tap Space, pan, zoom, move a neighbour, then keep or discard the draft. Reverse the motion halfway through a fold. Repeat with a clip on a track. |
@@ -31,6 +32,28 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Follow the playhead | [playback](../tests/playback.mjs) · [track-input](../tests/track-input.mjs) · [continuous-voice](../tests/continuous-voice.mjs) · [switch](../tests/switch.mjs) | Scrub to a frame, adjust a read by 100 ms and let one voice continue across two cuts. Exercise playback without WebGPU. |
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
+
+## Two cuts in reach
+
+Start on the launch board in a fresh browser context. The [recording](journal/media/side-by-side.mp4) uses the prepared pictures. These checks exercise the editor without a paid call.
+
+1. Select **The second laugh** and tap **Space**. Both timelines should be visible. Scrub each to a different time. Start the wide cut, then fold and reopen the portrait one. The wide cut keeps playing.
+2. Pull the portrait header towards **Ten more minutes**. The shots between them should give way. Lifted cards can pass over another card. Neighbours underneath should stay clear of one another. Undo, then redo. Compare positions in board units so the camera can’t disguise a shift.
+3. Drag **The long table**, the last wide shot, to the start of the portrait timeline. Four shots should remain in the source. The portrait cut should gain one shot and 2.5 seconds. Switch focus and undo. Start a second copy and press **Esc** before dropping. Both timelines should match their starting order.
+4. Drop a loose shot on the other preview while its neighbour has focus. Check that the original stays on the board. Try a linked size of the same cut. The two views share one timeline, so dragging a strip between them should say **Same timeline** and leave the count alone.
+5. Set a zoom by hand, move a card and undo a colour edit. The camera should stay put. Press **F**, then drag a composition into a row near the edge. After release, the displaced cards should fit above the tools.
+
+```sh
+node --experimental-strip-types --test tests/card-layout.test.mjs tests/parallel-films.test.mjs
+node tests/parallel-films.mjs
+node tests/board-pressure.mjs
+BROWSER=webkit node tests/parallel-films.mjs
+BROWSER=webkit node tests/board-pressure.mjs
+```
+
+The [layout test](../tests/card-layout.test.mjs) checks all eight combinations of three folded or expanded films in both timeline views. During a fold, each pair should keep at least one separating edge from start to finish. The [browser test](../tests/board-pressure.mjs) samples the neighbours at 65 points during a drag. A still taken after release passed even when the moving pictures crossed.
+
+I also tried correcting a voice pairing, undoing it and immediately pressing **/**. The row was still moving when I started to draw. [Retarget](../tests/retarget.mjs) checks that the next line lands on the voice I aimed at. [Written pointing](../tests/written-pointing.mjs) checks that the resulting edit stays clear of the pad and the summary when a drawer opens.
 
 ## Two shots and a destination
 

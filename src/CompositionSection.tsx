@@ -48,6 +48,7 @@ export type TrackControls = Omit<
   | "inspect"
   | "focus"
   | "change"
+  | "addressable"
 > & { reveal?: { destination: string; layers: string[] } };
 type Props = TrackControls & {
   asset: AssetCard;
@@ -56,6 +57,8 @@ type Props = TrackControls & {
   resolve: Resolve;
   player: Player;
   open: boolean;
+  current: boolean;
+  activate: () => void;
   picked: string[];
   focus: string;
   inspect: (id: string) => void;
@@ -113,8 +116,7 @@ function coverFrame(
   );
 }
 
-// Saving uses the same source edit and framing as this preview. Changing
-// which composition is open releases the encoder and its audio graph.
+// Each preview owns its encoder. Folding that preview releases it.
 function SaveReview({
   content,
   asset,
@@ -188,6 +190,8 @@ export function CompositionSection({
   resolve,
   player,
   open,
+  current,
+  activate,
   picked,
   focus,
   inspect,
@@ -202,7 +206,7 @@ export function CompositionSection({
     preview?: boolean;
   }>();
   // Keep the outgoing rows painted inside the shrinking frame. They lose
-  // their hit targets immediately, including when another film opens.
+  // their hit targets immediately.
   const section = useRef<HTMLDivElement>(null);
   const [rows, showRows] = useState(open);
   useLayoutEffect(() => {
@@ -228,7 +232,8 @@ export function CompositionSection({
     () => composition(content, resolve, asset.frame),
     [content, resolve, asset.frame],
   );
-  const playing = player.playing === id || (open && player.playing === "board");
+  const playing =
+    player.playing === id || (current && player.playing === "board");
   const t =
     playing && !player.preparing
       ? player.elapsed
@@ -247,16 +252,29 @@ export function CompositionSection({
     if (playing) player.stop();
     park({ seconds: Math.max(0, Math.min(duration, seconds)), selecting });
   }
+  function scrub(seconds: number, selecting = false) {
+    // A ruler gesture supersedes the previous film's selection. A clip
+    // press supplies its own selection, which may include several items.
+    if (!selecting && (picked.length !== 1 || picked[0] !== id))
+      tracks.select(id, false);
+    if (!playing && (player.playing || player.preview)) player.stop();
+    seek(seconds, selecting);
+  }
   // Preserve the painted frame on pickup. A later instruction can refer
   // to a ruler position even when the composition has already been paused.
   useLayoutEffect(() => {
     if (
       !player.monitor ||
+      (open && !current && !playing) ||
       (!playing && (!cue || cue.selecting || player.playing)) ||
       player.preparing
     )
       return;
-    const frame = { id: open ? "board" : id, seconds: t, pause: () => seek(t) };
+    const frame = {
+      id: current ? "board" : id,
+      seconds: t,
+      pause: () => seek(t),
+    };
     player.monitor.current = frame;
     return () => {
       if (player.monitor.current === frame) player.monitor.current = null;
@@ -268,6 +286,7 @@ export function CompositionSection({
     playing,
     cue,
     open,
+    current,
     id,
     t,
   ]);
@@ -276,10 +295,7 @@ export function CompositionSection({
       seek(t);
       return;
     }
-    player.play(
-      open ? "board" : id,
-      cue?.preview || t >= duration - 0.03 ? 0 : t,
-    );
+    player.play(id, cue?.preview || t >= duration - 0.03 ? 0 : t);
     park(undefined);
   }
   const mode = open ? "Collapse" : "Expand";
@@ -295,6 +311,8 @@ export function CompositionSection({
     <div
       ref={section}
       className="reel"
+      role="group"
+      aria-label={name}
       style={
         {
           "--shell-pad": inset + "px",
@@ -304,6 +322,21 @@ export function CompositionSection({
         } as CSSProperties
       }
       data-expanded={open || undefined}
+      data-current={current || undefined}
+      onPointerDownCapture={(e) => {
+        if (
+          open &&
+          !current &&
+          e.button === 0 &&
+          !e.shiftKey &&
+          !(e.target as Element).closest(".reel-fold")
+        )
+          activate();
+      }}
+      onFocusCapture={(e) => {
+        if (open && !current && e.target.closest(".composition-tracks"))
+          activate();
+      }}
       data-drop={!!tracks.drop || undefined}
       data-format={format}
     >
@@ -359,6 +392,7 @@ export function CompositionSection({
             </button>
           )}
           <button
+            className="reel-fold"
             aria-label={mode + " " + name}
             title={mode + " (Space)"}
             onClick={() => inspect(id)}
@@ -426,14 +460,15 @@ export function CompositionSection({
         <CompositionTracks
           {...tracks}
           closing={!open}
-          board={open ? board : content}
+          board={current ? board : content}
+          addressable={current}
           resolve={resolve}
-          picked={picked}
-          focus={focus}
+          picked={current ? picked : []}
+          focus={current ? focus : ""}
           inspect={inspect}
           change={change}
           seconds={t}
-          seek={seek}
+          seek={scrub}
           playing={playing}
           reads={playing ? player.reads : undefined}
         />
