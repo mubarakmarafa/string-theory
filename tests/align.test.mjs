@@ -51,6 +51,17 @@ test("repeating a gap works at both ends and between cards", () => {
   }
 });
 
+test("a first pair can snap to the board gutter from each direction", () => {
+  for (const sign of [1, -1]) {
+    const x = align(rect(119 * sign), [rect(0)], 1);
+    assert.equal(x.dx, -3 * sign);
+    assert.equal(x.guides[0].x2 - x.guides[0].x1, 16);
+    const y = align(rect(0, 112 * sign), [rect(0)], 1);
+    assert.equal(y.dy, 4 * sign);
+    assert.equal(align(rect(0, 112 * sign), [rect(0)], 2).dy, 0);
+  }
+});
+
 test("vertical spacing uses the free space around unequal heights", () => {
   const { dy, guides } = align(
     rect(0, 98, 100, 120),

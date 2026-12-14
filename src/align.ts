@@ -4,6 +4,7 @@ export interface Rect {
   width: number;
   height: number;
 }
+export const cardGap = 16;
 
 export interface Guide {
   x1: number;
@@ -82,6 +83,16 @@ function along(moving: Rect, peers: Rect[], reach: number) {
         return { x1: x, x2: x + gap, y1: y, y2: y };
       }),
     );
+  }
+  // A pair has no repeated spacing to infer yet. Let it snap to the
+  // same clearance an expanding neighbour would leave. Prefer an
+  // existing rhythm when extending a row of three or more.
+  if (row.length === 2) {
+    const [a, b] = row;
+    const delta = (a === moving ? 1 : -1) * (b.x - end(a) - cardGap);
+    const x = end(a) + (a === moving ? delta : 0);
+    const y = (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2;
+    offer(delta, [{ x1: x, x2: x + cardGap, y1: y, y2: y }]);
   }
   return result;
 }

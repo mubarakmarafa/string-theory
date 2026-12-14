@@ -1,7 +1,8 @@
-import { clearSpace, sizeOf, type Page } from "./sections.ts";
+import { openFilms, sizeOf, type Page } from "./sections.ts";
 import { expanded } from "./surface.ts";
 import { trackHeight, trackRects } from "./trackGeometry.ts";
-import type { AssetCard } from "./model";
+import { settleCards } from "./cardLayout.ts";
+import type { AssetCard, Point } from "./model";
 import type { Rect } from "./align";
 import type { Layout } from "./useCanvas";
 import type { Resolve } from "./composition";
@@ -20,41 +21,6 @@ export function foldedSize(asset: AssetCard) {
   return { width: 368, height: 250 };
 }
 
-// Keep the user's coordinates underneath expansion. Only the cards touching
-// the larger face need to move, and closing it puts those cards back.
-export function makeRoom(
-  layout: Layout,
-  rects: Record<string, Rect>,
-  id: string,
-  space: Rect,
-  placed: readonly string[] = [],
-) {
-  const output = { ...layout };
-  const obstacles: Rect[] = [space];
-  const displaced: string[] = [];
-  output[id] = { x: space.x, y: space.y, z: layout[id]?.z ?? 0 };
-  for (const [other, box] of Object.entries(rects)) {
-    // A deliberate overlap belongs to the person arranging the board.
-    // Treating that drop as a new obstacle would send its neighbour flying.
-    if (other === id || placed.includes(other)) continue;
-    if (
-      box.x < space.x + space.width + 16 &&
-      box.x + box.width + 16 > space.x &&
-      box.y < space.y + space.height + 16 &&
-      box.y + box.height + 16 > space.y
-    )
-      displaced.push(other);
-    else obstacles.push(box);
-  }
-  for (const other of displaced) {
-    const box = rects[other],
-      at = clearSpace(box, obstacles, 22);
-    output[other] = { ...at, z: layout[other].z };
-    obstacles.push({ ...box, ...at });
-  }
-  return output;
-}
-
 export function surfaceLayout(
   page: Page,
   timeline: boolean,
@@ -62,37 +28,70 @@ export function surfaceLayout(
 ) {
   const { board } = page;
   const active = expanded(page);
-  let layout = { ...page.layout };
-  const rects: Record<string, Rect> = {};
-  for (const [id, p] of Object.entries(layout)) {
+  const opened = openFilms(page);
+  const folded: Record<string, Rect> = {};
+  const insets: Record<string, Point> = {};
+  for (const [id, p] of Object.entries(page.layout)) {
     const a = board.assets?.find((a) => a.id === id);
-    rects[id] = { ...p, ...(a ? foldedSize(a) : sizeOf(id, false, board)) };
+    folded[id] = { ...p, ...(a ? foldedSize(a) : sizeOf(id, false, board)) };
   }
-  if (active && rects[active.id]) {
-    const at = rects[active.id];
-    const width = frameWidth;
+  const desired = { ...folded };
+  for (const id of opened) {
+    const asset = board.assets!.find((a) => a.id === id)!;
+    const content = id === active?.id ? board : resolve?.(asset.ref);
+    if (!content) continue;
+    const at = folded[id];
     const height =
-      tracksTop + trackHeight(board, timeline, resolve) + frameMargin;
-    const opened = {
-      x: at.x + (at.width - width) / 2,
-      y: at.y + (at.height - height) / 2,
-      width,
-      height,
-    };
-    layout = makeRoom(layout, rects, active.id, opened, page.surface?.placed);
-    for (const [id, p] of Object.entries(layout))
-      rects[id] = { ...rects[id], ...p };
-    rects[active.id] = opened;
+      tracksTop + trackHeight(content, timeline, resolve) + frameMargin;
+    const dx = (frameWidth - at.width) / 2,
+      dy = (height - at.height) / 2;
+    insets[id] = { x: dx, y: dy };
+    desired[id] = { x: at.x - dx, y: at.y - dy, width: frameWidth, height };
+  }
+  const rects = settleCards(desired, {
+    folded,
+    opened,
+    held: page.surface?.placed,
+  });
+  function positions(boxes: Record<string, Rect>, base: Layout) {
+    const output = { ...base };
+    for (const [id, { x, y }] of Object.entries(boxes))
+      output[id] = { x, y, z: base[id].z };
+    return output;
+  }
+  const layout = positions(rects, page.layout);
+  // Only the active timeline contributes individual row targets. Its
+  // neighbours still reserve their full preview and all visible lanes.
+  if (active && rects[active.id]) {
+    const frame = rects[active.id];
     const members = trackRects(board, timeline, innerWidth, resolve);
     for (const [id, slot] of Object.entries(members)) {
       const p = {
-        x: opened.x + frameMargin + slot.x,
-        y: opened.y + tracksTop + slot.y,
+        x: frame.x + frameMargin + slot.x,
+        y: frame.y + tracksTop + slot.y,
         z: layout[active.id].z,
       };
       layout[id] = p;
       rects[id] = { ...slot, ...p };
     }
   }
-  return { layout, rects };
+  function dragging(next: Layout, held: readonly string[], media: boolean) {
+    const goals = { ...desired };
+    for (const id of held)
+      if (goals[id]) goals[id] = { ...goals[id], ...next[id] };
+    // Don't let a potential drop target run away from the pointer. During
+    // this gesture only, media can pass over a fixed, open preview.
+    const receiving = media && !opened.some((id) => held.includes(id));
+    if (receiving) for (const id of opened) goals[id] = rects[id];
+    return positions(
+      settleCards(goals, {
+        opened,
+        folded,
+        held: receiving ? [...held, ...opened] : held,
+        preview: true,
+      }),
+      next,
+    );
+  }
+  return { layout, rects, insets, dragging };
 }

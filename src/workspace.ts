@@ -1079,6 +1079,7 @@ export function addPhotos(
   current: Page,
   imported: { name: string; image: number }[],
   at?: Point,
+  destination?: Drop,
 ): Change {
   const page = copyPage(current);
   const ids = imported.map(({ name, image }) => {
@@ -1093,7 +1094,7 @@ export function addPhotos(
     });
     return id;
   });
-  const drop = findDrop(page.board, "shots", at);
+  const drop = page.surface ? destination : findDrop(page.board, "shots", at);
   if (!drop) for (const id of ids) floatCard(page, id, at);
   return {
     page: drop ? place(page, ids, drop) : page,
@@ -1165,6 +1166,7 @@ export function applyEdit(
   board: Board,
   offsets?: Page["layout"],
   shown?: Page["layout"],
+  insets?: Record<string, Point>,
 ): Page {
   const next = reconcile({ ...page, board }, page.board);
   if (!offsets) return next;
@@ -1185,7 +1187,12 @@ export function applyEdit(
       .map((card) => card.id)
       .filter((id) => !sectionOf(next.board, id));
     return ids.length
-      ? place(next, ids, undefined, onDropLayout(page, original, offsets, ids))
+      ? place(
+          next,
+          ids,
+          undefined,
+          onDropLayout(page, original, offsets, ids, insets),
+        )
       : next;
   }
   let result = next;

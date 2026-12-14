@@ -94,21 +94,25 @@ export function positions(page: Page): Layout {
   return layout;
 }
 
-// A composition is stored by its folded corner. A drag or agent move
-// translates that corner by the same distance as the open preview.
+// Store the centre we dropped, even when another open preview had
+// temporarily displaced this one. Older callers know only the delta.
 export function onDropLayout(
   page: Page,
   shown: Layout,
   dragged: Layout,
   ids: string[],
+  insets?: Record<string, Point>,
 ) {
   const next = { ...page.layout };
+  const opened = openFilms(page);
   for (const id of ids) {
     const p = dragged[id],
       original = page.layout[id];
     if (!p) continue;
-    next[id] =
-      openFilms(page).includes(id) && original && shown[id]
+    const inset = insets?.[id];
+    next[id] = inset
+      ? { ...p, x: p.x + inset.x, y: p.y + inset.y }
+      : opened.includes(id) && original && shown[id]
         ? {
             x: original.x + p.x - shown[id].x,
             y: original.y + p.y - shown[id].y,
@@ -151,8 +155,7 @@ function intersects(a: Rect, b: Rect, pad = 0) {
   );
 }
 
-// Check edges of the obstacles instead of searching a pixel grid. A loose
-// card may overlap another loose card, but it never conceals a section title.
+// Check edges of the obstacles instead of searching a pixel grid.
 export function clearSpace(box: Rect, avoid: Rect[], pad = gap): Point {
   const clear = (r: Rect) => !avoid.some((o) => intersects(r, o, pad));
   const { x, y, width: w, height: h } = box;
@@ -482,20 +485,16 @@ export function place(
     }
   }
   moveUnusedReads(next, page.board);
-  if (next.surface?.open) {
-    // Opening a composition moves neighbours temporarily. A deliberate
-    // drag after that should preserve the whole group exactly as dropped.
-    // Forget the exceptions on moving the composition or rejoining a row.
-    const pinned = new Set(next.surface.placed);
-    if (members.has(next.surface.open)) pinned.clear();
-    else
-      for (const id of members) {
-        if (dragged && !target) pinned.add(id);
-        else pinned.delete(id);
-      }
+  if (next.surface) {
+    // The most recent grip wins. Older placements keep their saved
+    // coordinates but can yield when another card needs the same space.
+    const pinned =
+      dragged && !target
+        ? [...members]
+        : next.surface.placed?.filter((id) => !members.has(id));
     next.surface = {
       ...next.surface,
-      placed: pinned.size ? [...pinned] : undefined,
+      placed: pinned?.length ? pinned : undefined,
     };
   }
   if (!target && !dragged) {

@@ -22,7 +22,8 @@ import { emptyPage, place, track, copyPage } from "../src/sections.ts";
 import { validScene } from "../server/scene.mjs";
 import { composition } from "../src/composition.ts";
 import { objects } from "../src/model.ts";
-import { makeRoom, surfaceLayout } from "../src/surfaceLayout.ts";
+import { surfaceLayout } from "../src/surfaceLayout.ts";
+import { settleCards } from "../src/cardLayout.ts";
 
 function check(pages) {
   const board = pages.home.board;
@@ -254,7 +255,7 @@ test("moving a group takes precedence over the temporary space around a film", (
   const ids = ["shot5", "shot6"];
   const target = {
     shot5: { x: -615, y: -310, z: 32 },
-    shot6: { x: -604, y: -104, z: 33 },
+    shot6: { x: -604, y: -76, z: 33 },
   };
   const moved = saveSurface(pages, place(page, ids, undefined, target));
   for (const timeline of [true, false]) {
@@ -271,33 +272,35 @@ test("moving a group takes precedence over the temporary space around a film", (
   const shifted = place(placed, ["asset1"], undefined, {
     asset1: { x: -360, y: -410, z: 34 },
   });
-  assert.equal(shifted.surface.placed, undefined);
+  assert.deepEqual(shifted.surface.placed, ["asset1"]);
   assert.equal(showComposition(moved).home.surface.placed, undefined);
 });
 
-test("laying a loose card over a displaced card keeps both where they were left", () => {
+test("the last card dropped takes priority and a displaced neighbour stays visible", () => {
   const space = { x: 0, y: 0, width: 712, height: 720 };
   const layout = {
-    film: { x: 200, y: 200, z: 1 },
     bystander: { x: -60, y: 50, z: 2 },
     photo: { x: 980, y: 180, z: 3 },
   };
   const size = { width: 150, height: 95 };
   const boxes = {
+    film: space,
     bystander: { ...layout.bystander, ...size },
     photo: { ...layout.photo, ...size },
   };
-  const before = makeRoom(layout, boxes, "film", space);
+  const before = settleCards(boxes, { opened: ["film"] });
   assert.ok(before.bystander.x < -150);
   const drop = { ...before.bystander, x: before.bystander.x + 18, z: 4 };
-  const after = makeRoom(
-    { ...layout, photo: drop },
-    { ...boxes, photo: { ...drop, ...size } },
-    "film",
-    space,
-    ["photo"],
+  const after = settleCards(
+    { ...boxes, photo: drop },
+    { opened: ["film"], held: ["photo"] },
   );
-  assert.deepEqual(after.bystander, before.bystander);
+  assert.notDeepEqual(after.bystander, before.bystander);
+  for (const other of [after.photo, after.film])
+    assert.ok(
+      Math.abs(after.bystander.x - other.x) >= size.width + 16 ||
+        Math.abs(after.bystander.y - other.y) >= size.height + 16,
+    );
   assert.deepEqual(after.photo, drop);
 });
 
