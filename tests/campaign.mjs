@@ -85,11 +85,26 @@ try {
   assert.match(await card("note1").innerText(), /linger on Jo/i);
   assert.match(await card("note3").innerText(), /Daisy Bell/);
   assert.equal(await card("asset3").count(), 0);
+  const version = card("asset2");
+  assert.match(
+    await version.getAttribute("aria-description"),
+    /Linked version/,
+  );
+  const header = version.locator(".reel-header");
+  assert.ok(await header.locator('[data-icon="Crop"]').isVisible());
+  assert.equal((await header.innerText()).match(/9:16/g)?.length, 1);
   await snap("sisters-board");
-  await card("shot5").click();
-  await page.keyboard.press("Space");
   const strip = page.locator(".swap-strip");
+  await edit("shot5");
+  assert.equal(await strip.count(), 0);
+  assert.equal(await page.locator(".clip-uses").count(), 0);
+  await snap("loose-clip");
+  await key("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await key("Escape");
+  await edit("shot1");
   await strip.waitFor();
+  await snap("timeline-clip");
   await page.waitForFunction(() => {
     const r = document.querySelector(".swap-strip")?.getBoundingClientRect();
     if (!r?.width) return false;

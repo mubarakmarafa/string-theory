@@ -8,7 +8,7 @@ import {
 import { type Board, type MusicCard, type Sound, type Speech } from "./model";
 import { composition, soloMusic, type Resolve } from "./composition";
 import { speechIntervals, type ReadInterval } from "./music";
-import { measuredRead, preparedSeconds } from "./timing.mjs";
+import { measuredRead, preparedSeconds, takeLength } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { microphone, type SpeechResult } from "./microphone";
@@ -292,7 +292,11 @@ export function usePlayer(
       throw error;
     }
   }
-  function play(id: string, from = 0) {
+  function play(
+    id: string,
+    from = 0,
+    onTakeLength?: (seconds: number) => void,
+  ) {
     stop();
     if (playing === id) return;
     setPlaying(id);
@@ -312,10 +316,22 @@ export function usePlayer(
       if (!line) return fail(Error("Assign a voice line to hear it here."));
       mix.current = line.sound;
       const preview = async () => {
+        if (onTakeLength) setPreparing(true);
         const source =
           prepared(line.text, line.voice) ??
           (await take(line.text, line.voice)).source;
-        if (token === run.current) await start(source, id, mix.current);
+        if (token !== run.current) return;
+        const sound = mix.current;
+        const startAt = (sound?.start ?? 0) + from * (sound?.rate ?? 1);
+        await start(source, id, from ? { ...sound, start: startAt } : sound);
+        // A full preview needs a seekable clock in edited seconds. Keep
+        // single-tap auditions on the canvas free of unnecessary updates.
+        if (token !== run.current || !onTakeLength) return;
+        onTakeLength(takeLength(media.duration, sound));
+        setPreparing(false);
+        const tick = () => setElapsed(takeLength(media.currentTime, sound));
+        timer.current = window.setInterval(tick, 60);
+        tick();
       };
       preview().catch(fail);
       return;
@@ -404,6 +420,10 @@ export function usePlayer(
     clips: clips.current,
     reads,
     elapsed,
+    readPosition: () =>
+      media.paused
+        ? 0
+        : Math.max(0, takeLength(media.currentTime, mix.current)),
     play,
     stop,
     playText,

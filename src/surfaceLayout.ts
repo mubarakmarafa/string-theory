@@ -13,6 +13,14 @@ export const frameWidth = 712,
   screenHeight = 385;
 export const tracksTop = barHeight + screenHeight + 12;
 export const innerWidth = frameWidth - 2 * frameMargin;
+
+// A card's selectable artwork may be smaller than its footprint. Placement
+// and spatial references need the entire card, including titles and tracks.
+export function worldBounds(rects: Record<string, Rect>) {
+  return Object.fromEntries(
+    Object.entries(rects).map(([id, r]) => [id, [r.x, r.y, r.width, r.height]]),
+  );
+}
 export function foldedSize(asset: AssetCard) {
   const ratio = asset.frame?.format;
   if (ratio === "9:16") return { width: 226, height: 416 };

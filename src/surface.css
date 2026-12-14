@@ -39,7 +39,7 @@ main .paper {
   height: auto;
   border-radius: var(--canvas-radius);
 }
-main :is(.strand, .shimmer-frame) {
+main :is(.strand, .shimmer-frame, .turn-trace) {
   clip-path: inset(
     var(--canvas-top) var(--canvas-right) var(--canvas-inset) var(--canvas-left)
       round var(--canvas-radius)

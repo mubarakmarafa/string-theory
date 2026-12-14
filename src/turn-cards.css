@@ -1,0 +1,208 @@
+/* The transcript stacks the same three pieces that fit across the shelf. */
+.turn-cards {
+  display: grid;
+  gap: 6px;
+  isolation: isolate;
+}
+.turn-card {
+  min-width: 0;
+  position: relative;
+  border-radius: 15px;
+  background: #ffffff0e;
+  box-shadow: inset 0 0 0 1px #ffffff07;
+}
+.dock .turn-cards {
+  width: min(620px, var(--shelf-room) - 18px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) auto;
+  align-items: stretch;
+  color: #f8f8fa;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  padding: 0;
+}
+.dock .turn-cards .turn-card {
+  padding: 6px 12px 10px;
+}
+.dock .card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -6px 2px 0;
+  min-height: 26px;
+  color: var(--turn-you);
+  font-size: 12px;
+}
+.dock .turn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dock .turn-cards strong {
+  font-weight: 550;
+}
+.dock .card-top .turn-signal {
+  margin-left: -2px;
+  margin-right: 0;
+}
+.dock .turn-cards .receipt-top {
+  color: var(--turn-work);
+}
+.dock .turn-cards[data-stage="applied"] .receipt-top {
+  color: var(--turn-saved);
+}
+.dock .turn-cards .receipt-top strong {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+.dock .turn-cards .turn-icon {
+  position: relative;
+  z-index: 2;
+  --size: 26px;
+  height: var(--size);
+  min-width: var(--size);
+  padding: 0;
+  margin-left: auto;
+  border-radius: 8px;
+  color: #cbcbcf;
+}
+.dock .turn-cards .turn-show {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--turn-saved);
+}
+.dock .turn-show + .turn-icon {
+  margin-left: -4px;
+}
+.dock .turn-cards .turn-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.dock .turn-cards .turn-report {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dock .turn-cards :is(.turn-request, .turn-update) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 430;
+  line-height: inherit;
+  margin: 0;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.dock .turn-cards .turn-pick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  height: 100%;
+  width: 100%;
+  z-index: 1;
+  background: transparent;
+}
+.dock .turn-cards .turn-pick[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #ffffff82;
+}
+.dock .turn-cards .decision-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 106px;
+  padding: 5px;
+}
+.dock .decision-card button {
+  font-size: 12px;
+  font-weight: 500;
+  flex: none;
+  height: 32px;
+  white-space: nowrap;
+  padding: 0 11px;
+  border-radius: 10px;
+  color: #eeeef0;
+}
+.dock .decision-card button.send {
+  color: #1c1c20;
+  margin: 0;
+}
+.dock .decision-card button svg {
+  width: 14px;
+  height: 14px;
+}
+.dock .decision-card .step-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.dock .decision-card .step-tools button {
+  padding: 0;
+  min-width: 32px;
+  flex: 1;
+}
+.turn-checklist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-size: 12px;
+  line-height: 17px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.turn-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #bcbcc4;
+}
+.turn-checklist li > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.turn-checklist li > i {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin: 4px 2px 0;
+  border: 1px solid #85858e;
+  border-radius: 50%;
+}
+.turn-checklist li[aria-current] {
+  color: white;
+}
+.turn-checklist li[aria-current] > i {
+  background: var(--turn-work);
+  border: none;
+}
+.turn-checklist li > svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--turn-saved);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-checklist li[aria-current] i {
+    animation: current-step 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes current-step {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 0 0 3px #aacaef1f;
+  }
+}

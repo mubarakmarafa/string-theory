@@ -2,6 +2,7 @@ import type { HistoryCapture } from "./historyLog";
 import { track, Dial } from "./Dial";
 import { outputContext } from "./outputContext";
 import { AssetEdit } from "./AssetEdit";
+import { referencedIn, swapOptions, swapPictures } from "./clipReferences.mjs";
 import { FrameEdit } from "./FrameEdit";
 import { formatName } from "./frames.mjs";
 import { GraphicEdit } from "./GraphicEdit";
@@ -99,14 +100,6 @@ function ShotPreview({
   );
 }
 
-function replacePicture(
-  shot: Board["shots"][number],
-  source: Board["shots"][number],
-) {
-  const { image, look, name, dials } = source;
-  return { ...shot, image, look, name, dials };
-}
-
 function playbackUnit(sample: Record<string, number | undefined>) {
   const keys = Object.keys(sample);
   if (keys.length !== 1) return;
@@ -200,9 +193,10 @@ export function Inspector({
       ? lines[draft.lines.indexOf(line!)]
       : undefined);
   const slot =
-    draft.sections?.find((s) => s.kind === "shots")?.items.indexOf(id) ?? i;
+    draft.sections?.find((s) => s.kind === "shots")?.items.indexOf(id) ??
+    (draft.workspace === undefined ? i : -1);
   const defaultVoice = draft.lines[slot];
-  const swaps = draft.shots.filter((s) => s !== shot && !s.hidden);
+  const swaps = shot ? swapOptions(draft, id) : [];
   const count = line?.text.trim().split(/\s+/).filter(Boolean).length;
   const wording = assigned?.wording;
   const shared =
@@ -216,6 +210,15 @@ export function Inspector({
   }, [draft]);
   const mix = line && playbackSummary(line);
   const cut = draft.cuts.find((c) => c.id === id);
+  const references = shot || cut ? referencedIn(board, id, resolve) : [];
+  const uses = references.length > 0 && (
+    <dl className="clip-uses">
+      <dt>Referenced in</dt>
+      {references.map((edit) => (
+        <dd key={edit.id}>{edit.name}</dd>
+      ))}
+    </dl>
+  );
   const sendAfterVoice = useRef(false);
   const spoken = useRef<Speech | undefined>(undefined);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -528,18 +531,6 @@ export function Inspector({
     }
     editCut(fields);
   }
-  function swap(other: typeof shot) {
-    change({
-      ...draft,
-      shots: draft.shots.map((s) =>
-        s === shot
-          ? replacePicture(s, other)
-          : s === other
-            ? replacePicture(s, shot)
-            : s,
-      ),
-    });
-  }
   const isPlaying = player.playing === id;
   const wordingSwitch = assigned && wording && (
     <>
@@ -710,7 +701,9 @@ export function Inspector({
                     : shot
                       ? slot >= 0
                         ? "Shot " + String(slot + 1).padStart(2, "0")
-                        : "Clip"
+                        : isStill(shot.image)
+                          ? "Image"
+                          : "Clip"
                       : cut
                         ? "Joined clip"
                         : "Voiceover"}
@@ -732,6 +725,9 @@ export function Inspector({
             <AssetEdit
               asset={{ ...source, ...details }}
               content={content}
+              versions={draft.assets?.flatMap((a) =>
+                a.ref === source.ref && a.frame ? [a.frame.format] : [],
+              )}
               player={player}
               preview={preview}
               resolve={resolve}
@@ -826,6 +822,7 @@ export function Inspector({
                     );
                   })}
                 </div>
+                {uses}
               </div>
               <div className="parameters">
                 <div className="section-title">
@@ -1010,33 +1007,44 @@ export function Inspector({
                     player={player}
                   />
                 </div>
-                <div className="asset-foot">
-                  <ArrowLeftRight />
-                  {swaps.length ? "Swap with" : "No other shots"}
-                  <div className="swap-strip">
-                    {swaps.map((s) => (
-                      <button
-                        key={s.id}
-                        className="swap"
-                        title={"Swap with " + s.name}
-                        aria-label={"Swap with " + s.name}
-                        onClick={() => swap(s)}
-                      >
-                        <Photo image={s.image} look={s.look} />
-                      </button>
-                    ))}
+                {(swaps.length > 0 || uses || shot.look) && (
+                  <div className="asset-foot">
+                    {uses}
+                    {swaps.length > 0 && (
+                      <>
+                        <ArrowLeftRight /> Swap with
+                        <div className="swap-strip">
+                          {swaps.map((s) => (
+                            <button
+                              key={s.id}
+                              className="swap"
+                              title={"Swap with " + s.name}
+                              aria-label={"Swap with " + s.name}
+                              onClick={() =>
+                                change(swapPictures(draft, shot, s))
+                              }
+                            >
+                              <Photo image={s.image} look={s.look} />
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {shot.look && (
+                      <>
+                        <span className="spacer" />
+                        <button
+                          className="compare"
+                          aria-pressed={compare}
+                          onClick={() => setCompare(!compare)}
+                        >
+                          <Columns />
+                          {compare ? "Edited" : "Original"}
+                        </button>
+                      </>
+                    )}
                   </div>
-                  <span className="spacer" />
-                  <button
-                    className="compare"
-                    disabled={!shot.look}
-                    aria-pressed={compare}
-                    onClick={() => setCompare(!compare)}
-                  >
-                    <Columns />
-                    {compare ? "Edited" : "Original"}
-                  </button>
-                </div>
+                )}
               </div>
               <div className="parameters">
                 <div className="section-title">

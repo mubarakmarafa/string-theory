@@ -21,6 +21,27 @@
   overflow: visible;
   z-index: 1;
 }
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep the form in layout while the picture clears its first label.
+     Reveal the header, dials and footer together on the last 110ms. */
+  .inline-content:has(.visual .asset)
+    :is(
+      .inspector-head,
+      .parameters,
+      .visual > :not(.asset),
+      .inspect-message,
+      .inspector-foot
+    ) {
+    transition: opacity 110ms ease-out 290ms;
+    @starting-style {
+      opacity: 0;
+    }
+    .inline-card[data-folding] & {
+      opacity: 0;
+      transition: opacity 36ms ease-out;
+    }
+  }
+}
 .inline-card[data-card] :is(.inspector-head, .note-detail > div) {
   cursor: grab;
 }

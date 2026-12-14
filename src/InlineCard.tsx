@@ -127,7 +127,12 @@ export function InlineCard({
     for (const animation of effects) {
       if (closing && animation.playState === "finished")
         animation.effect?.updateTiming({
-          easing: "cubic-bezier(.8,0,.74,.94)",
+          // Give the controls two frames to fade before the picture
+          // crosses them. The shell still tracks the neighbouring cards.
+          easing:
+            animation === effects[1]
+              ? "cubic-bezier(.8,0,.54,1)"
+              : "cubic-bezier(.8,0,.74,.94)",
         });
       animation.updatePlaybackRate(closing ? -1.45 : 1);
       animation.play();

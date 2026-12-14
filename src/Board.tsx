@@ -1,12 +1,4 @@
-import {
-  AudioLines,
-  Ellipsis,
-  Film,
-  Image as PhotoIcon,
-  Play,
-  Sliders,
-  Stop,
-} from "./icons";
+import { AudioLines, Film, Image as PhotoIcon, Play, Stop } from "./icons";
 import {
   type ReactNode,
   type RefObject,
@@ -15,14 +7,15 @@ import {
   useRef,
 } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
-import { type Board as Scene, type SectionKind, preciseTime } from "./model";
+import type { Board as Scene, SectionKind } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
-import { program, voiceWindows } from "./timing.mjs";
+import { program } from "./timing.mjs";
 import { CompositionSection, type TrackControls } from "./CompositionSection";
 import type { Rect } from "./align";
 import { MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { sectionOf, sizeOf, track } from "./sections";
 import { useCardPreview } from "./CutPlayer";
+import { PreviewButton, PreviewScope } from "./MediaPreview";
 import peaks from "./peaks.json";
 import { isStill, recordedTake } from "./sources.mjs";
 import { type usePlayer } from "./audio";
@@ -87,7 +80,11 @@ function ClipFace({
   inspect: (id: string) => void;
 }) {
   const { id, name } = asset;
-  const { picture, progress, control } = useCardPreview(board, asset, player);
+  const { picture, progress, control, at } = useCardPreview(
+    board,
+    asset,
+    player,
+  );
   return (
     <>
       <button
@@ -121,6 +118,7 @@ function ClipFace({
         {progress}
       </button>
       {control}
+      <PreviewButton media={asset} position={at} />
     </>
   );
 }
@@ -210,7 +208,7 @@ export function Board({
 }) {
   const light = useEdgeLight(focus);
   const shown = board;
-  const { cues, duration } = program(shown);
+  const { cues } = program(shown);
   const active =
     player.playing === "board" && !player.preparing
       ? cues.find((c) => player.elapsed >= c.start && player.elapsed < c.end)
@@ -273,21 +271,6 @@ export function Board({
       } as CSSProperties,
     };
   }
-  const entrances = new Map(
-    voiceWindows(shown, cues).map((w) => [w.id, w.start]),
-  );
-  function assignment(id: string) {
-    const matches = cues.flatMap((c, i) => (c.line === id ? [i] : []));
-    if (!voice.includes(id)) return "";
-    if (!matches.length) return "Unused";
-    if (matches.length === 1) {
-      const cue = cues[matches[0]];
-      const start = entrances.get(cue.id) ?? cue.start;
-      if (matches[0] === voice.indexOf(id) || start !== cue.start)
-        return preciseTime(start);
-    }
-    return "Shot " + matches.map((i) => i + 1).join(", ");
-  }
   const play = (id: string) => (
     <button
       className="mini-play"
@@ -340,20 +323,11 @@ export function Board({
                 <span>{linked.name}</span>
               </button>
             )}
-          <span className="spacer" />
-          <button
-            className="icon tiny"
-            onClick={() => inspect(id)}
-            title="Inspect (Space)"
-            aria-label={"Inspect " + name}
-          >
-            {"first" in asset || asset.look ? <Sliders /> : <Ellipsis />}
-          </button>
         </div>
       </div>
     );
   };
-  return (
+  const cards = (
     <div
       className="board workspace-board"
       ref={light}
@@ -416,11 +390,13 @@ export function Board({
       {board.graphics?.filter(loose).map((graphic) => (
         <div {...tile(graphic.id)} key={graphic.id}>
           <GraphicFace graphic={graphic} board={board} {...props(graphic.id)} />
+          <PreviewButton media={graphic} />
         </div>
       ))}
       {board.music?.filter(loose).map((music) => (
         <div {...tile(music.id)} key={music.id}>
           <MusicFace music={music} play={play(music.id)} {...props(music.id)} />
+          <PreviewButton media={music} />
         </div>
       ))}
       <div className="lines">
@@ -444,8 +420,6 @@ export function Board({
                 <span className="line-name" title={line.name}>
                   {line.name}
                 </span>
-                <span className="spacer" />
-                <span className="assignment">{assignment(line.id)}</span>
               </div>
               <p>{line.text}</p>
               <span
@@ -463,10 +437,16 @@ export function Board({
                 ) ?? <small>Edited · Play to hear</small>}
               </span>
             </div>
+            <PreviewButton media={line} />
           </div>
         ))}
       </div>
       {children}
     </div>
+  );
+  return (
+    <PreviewScope board={board} player={player} resolve={resolve}>
+      {cards}
+    </PreviewScope>
   );
 }

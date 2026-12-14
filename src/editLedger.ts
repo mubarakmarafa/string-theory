@@ -1,4 +1,6 @@
 import type { Board } from "./model";
+import { openFilms } from "./sections.ts";
+import { displayFilms } from "./surface.ts";
 import { refresh, type Workspace } from "./workspace.ts";
 
 // A log entry reverses only its own changes. Keep later edits on independent
@@ -49,6 +51,38 @@ function undoFields(before: unknown, after: unknown, now: unknown): unknown {
 export function applyDraft(original: Board, draft: Board, current: Board) {
   const result = undoFields(draft, original, current);
   return result === conflict ? undefined : (result as Board);
+}
+
+// Reconcile only the fields the agent actually changed. Comparing in the
+// original view keeps local track IDs from referring to a different film.
+// Preserve a user's more recent grip when both changed the placement hint.
+export function mergeTurn(
+  start: Workspace,
+  staged: Workspace,
+  live: Workspace,
+) {
+  if (start === live) return staged;
+  const view = (pages: Workspace) => pages.home.surface;
+  const changedView = view(start)?.open !== view(live)?.open;
+  const prior = openFilms(start.home);
+  const now = changedView ? displayFilms(live, prior, view(start)?.open) : live;
+  if (view(now)?.open !== view(start)?.open) return;
+  const placed = view(now)?.placed;
+  if (!equal(placed, view(start)?.placed) && view(staged)) {
+    staged = {
+      ...staged,
+      home: {
+        ...staged.home,
+        surface: { ...view(staged)!, placed: view(start)?.placed },
+      },
+    };
+  }
+  const merged = undoFields(staged, start, now);
+  if (merged === conflict) return;
+  const next = refresh(merged as Workspace);
+  return changedView
+    ? displayFilms(next, openFilms(live.home), view(live)?.open)
+    : next;
 }
 
 type Step = {

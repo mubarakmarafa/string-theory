@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { referencedPlan } from "../server/history.mjs";
+import { snapshot } from "../src/workPlan.ts";
 import { workingDay } from "../src/campaign.ts";
 import { composition } from "../src/composition.ts";
 import { layerFrame } from "../src/layerEdit.ts";
@@ -218,6 +220,106 @@ test("phantom keys, foreign material and a bad second layer cannot partially cha
   ]);
   assert.throws(() => apply(pages, later), /outside/);
   assert.deepEqual(pages, before);
+});
+
+test("pointing at a result corrects the same folded film without reviving old selections", () => {
+  const pages = showComposition(start(), undefined);
+  const { next, change } = apply(
+    pages,
+    ask(plan(pages, ["asset1", "graphic1"]), "asset1", [
+      { source: "graphic1", x: 93, y: 8, edge: "end", duration: 2 },
+    ]),
+  );
+  const history = {
+    request: "Put this logo in the corner for the last two seconds.",
+    reply: "Layered Alder wordmark on Ten more minutes.",
+    part: "reply",
+    quote: layerReceipt(change.assembly),
+    status: "applied",
+    source: "typed",
+    targets: [
+      {
+        id: "graphic1",
+        kind: "graphic",
+        name: "Alder wordmark",
+        roles: ["selected"],
+      },
+      {
+        id: "asset1",
+        kind: "asset",
+        name: "Ten more minutes",
+        roles: ["selected", "changed"],
+      },
+    ],
+  };
+  const follow = (ids = [], past = history) =>
+    referencedPlan(
+      snapshot(
+        next,
+        true,
+        {
+          speech: [
+            { text: "I meant bottom right. Make it a little bigger too." },
+          ],
+          marks: ids.length ? [{ kind: "group", through: ids }] : [],
+          history: past,
+          canUndo: true,
+        },
+        { x: 0, y: 0, zoom: 1 },
+      ),
+    );
+  const destinations = (input) =>
+    authoringTools(input, readCatalog(input), tool).find(
+      (t) => t.function.name === "overlay",
+    )?.function.parameters.properties.destination.enum;
+  const input = follow();
+  assert.deepEqual(input.marks, []);
+  assert.deepEqual(destinations(input), ["asset1"]);
+  const corrected = apply(
+    next,
+    ask(input, "asset1", [
+      { target: input.outputs.asset1.layers[0].key, x: 93, y: 92, size: 115 },
+    ]),
+  ).next;
+  assert.deepEqual(
+    composition(corrected.film.board).layers.map(({ graphic: g }) => [
+      g.x,
+      g.y,
+      g.size,
+      g.edge,
+      g.duration,
+    ]),
+    [[93, 92, 115, "end", 2]],
+  );
+  assert.deepEqual(corrected.home.board.graphics, pages.home.board.graphics);
+  assert.deepEqual(corrected.vertical.board, pages.vertical.board);
+  assert.equal(expanded(corrected.home), undefined);
+  assert.ok(follow(["shot6"]).outputs.asset1.layers);
+  const elsewhere = follow(["asset2"]);
+  assert.deepEqual(destinations(elsewhere), ["asset2"]);
+  assert.equal(elsewhere.outputs.asset1, undefined);
+  assert.equal(
+    destinations(follow([], { ...history, status: "undone" })),
+    undefined,
+  );
+  assert.equal(
+    destinations(
+      follow([], {
+        ...history,
+        targets: [{ ...history.targets[1], roles: ["selected"] }],
+      }),
+    ),
+    undefined,
+  );
+  assert.equal(
+    destinations(
+      follow([], {
+        ...history,
+        targets: [{ ...history.targets[1], missing: true, id: undefined }],
+      }),
+    ),
+    undefined,
+  );
 });
 
 test("move it and half size address the copy inside the folded film on successive directions", () => {

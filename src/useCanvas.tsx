@@ -443,7 +443,9 @@ export function useCanvas({
       bounds(result.targets),
       pane.getBoundingClientRect(),
       summary.getBoundingClientRect(),
-      main.querySelector(".handwriting-pad")?.getBoundingClientRect(),
+      main
+        .querySelector(".handwriting-pad:not([data-closing])")
+        ?.getBoundingClientRect(),
     );
     if (goal === view) return;
     steer(false);
@@ -470,7 +472,7 @@ export function useCanvas({
   // is on top, the hand should steer exactly the same camera.
   useLayoutEffect(() => {
     const pane = surface.current!;
-    const input = paper.current ?? pane;
+    const input = enabled ? pane : (paper.current ?? pane);
     const anchor = (p: { clientX: number; clientY: number }) => {
       const { left, top } = pane.getBoundingClientRect();
       return { x: p.clientX - left - center.x, y: p.clientY - top - center.y };
@@ -683,7 +685,7 @@ export function useCanvas({
     stopGlide();
     blockClick.current = false;
     const target = e.target as Element;
-    if (target.closest(".popover")) return;
+    if (target.closest(".popover, .media-preview, .preview-open")) return;
     const pan = e.button === 1 || space.current !== null;
     if (!pan && target.closest(".composition-tracks")) return;
     if (
@@ -925,24 +927,6 @@ export function useCanvas({
     toWorld,
     moving: preview?.kind === "move" ? preview : undefined,
     section: preview?.kind === "section" ? preview : undefined,
-    world: () => {
-      const pane = surface.current!;
-      const { x, y, zoom } = projection();
-      return Object.fromEntries(
-        Array.from(pane.querySelectorAll<HTMLElement>("[data-id]"), (el) => {
-          const b = el.getBoundingClientRect();
-          return [
-            el.dataset.id!,
-            [
-              (b.x - x) / zoom,
-              (b.y - y) / zoom,
-              b.width / zoom,
-              b.height / zoom,
-            ],
-          ];
-        }),
-      );
-    },
     toClient: (p: Point) => {
       const r = viewport();
       return {

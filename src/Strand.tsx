@@ -21,6 +21,8 @@ type Props = {
   phase: Phase;
   arrival?: Arrival;
   executing: boolean;
+  taskTargets?: string[];
+  retained?: string[];
   sidebar: boolean;
   history: boolean;
   pen: { readonly current: Point | null };
@@ -42,10 +44,60 @@ type Props = {
   speaking: { readonly current: boolean };
   areas: { current: Map<string, DOMRect> };
 };
+// A grouped result includes the labels and open tracks that travelled
+// with each card. Keep pointing and individual edits on their original
+// faces so a caption never becomes an extra hit target.
+function resultBoxes(
+  surface: HTMLElement,
+  ids: string[],
+  boxes: Map<string, DOMRect>,
+) {
+  if (ids.length < 2) return boxes;
+  const bounds = new Map(boxes);
+  for (const tile of surface.querySelectorAll<HTMLElement>(
+    ".tile[data-card]",
+  )) {
+    const id = tile.dataset.card!;
+    if (ids.includes(id)) bounds.set(id, tile.getBoundingClientRect());
+  }
+  return bounds;
+}
+
+function restingRim(
+  ids: string[],
+  boxes: Map<string, DOMRect>,
+  string: Tuning["string"],
+) {
+  const faces = ids.map((id) => boxes.get(id)).filter((r): r is DOMRect => !!r);
+  if (!faces.length) return "";
+  const avoid = Array.from(boxes)
+    .filter(([id]) => !ids.includes(id))
+    .map(([, r]) => r);
+  const rim = track(
+    faces[0],
+    faces.slice(1),
+    avoid,
+    string.gap,
+    string.rounding,
+    "",
+    true,
+    string.tautness,
+    string.opening,
+  );
+  return (
+    "M" +
+    rim
+      .section(0, rim.length - rim.opening)
+      .map(({ x, y }) => x.toFixed(1) + "," + y.toFixed(1))
+      .join(" ")
+  );
+}
+
 const pi = Math.PI;
 // Input is sampled independently of the animated spine. A moving tip can never
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
+  const trace = useRef<SVGPathElement>(null);
   const shine = useRef<HTMLCanvasElement>(null);
   const masks = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -148,6 +200,9 @@ export function Strand(props: Props) {
         let route: ReturnType<typeof track> | undefined;
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
+        let imprintKey = "",
+          imprintControls = "",
+          imprintBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
           seconds = 0;
 
@@ -174,6 +229,32 @@ export function Strand(props: Props) {
             string.tautness,
             string.opening,
           ].join(":");
+          // A new direction can borrow the live strand before Keep.
+          // Leave a still impression on the actual result, using the same
+          // contour and the same camera as the strand on the board.
+          const imprint = trace.current;
+          if (imprint) {
+            const retained = state.retained;
+            const traceKey = retained?.join(" ") ?? "";
+            if (
+              traceKey !== imprintKey ||
+              boxes !== imprintBoxes ||
+              controls !== imprintControls
+            ) {
+              imprintKey = traceKey;
+              imprintBoxes = boxes;
+              imprintControls = controls;
+              const outline = retained?.length
+                ? restingRim(
+                    retained,
+                    resultBoxes(sheet, retained, boxes),
+                    string,
+                  )
+                : "";
+              if (outline) imprint.setAttribute("d", outline);
+              else imprint.removeAttribute("d");
+            }
+          }
           if (controls !== lastControls) {
             dirty = true;
             lastControls = controls;
@@ -220,7 +301,8 @@ export function Strand(props: Props) {
           }
 
           dirty = false;
-          ink.begin(string.ink === "value", string.sampleSize);
+          const completed = phase === "done" && !!state.taskTargets?.length;
+          ink.begin(!completed && string.ink === "value", string.sampleSize);
           const sx = 1200 / innerWidth,
             sy = 800 / innerHeight;
           const paint = (
@@ -264,7 +346,7 @@ export function Strand(props: Props) {
           // The original selection takes it back on re-entry to the board.
           const row = state.drawer.current;
           const pointingAtRow =
-            state.sidebar &&
+            (state.sidebar || row?.matches(".turn-pick")) &&
             phase === "plan" &&
             !stroke &&
             !state.pen.current &&
@@ -304,7 +386,7 @@ export function Strand(props: Props) {
             const points = sample(mark.points, knots - 2).map((p, j) => {
               if (reduced) return p;
               const k = j / (knots - 3);
-              const wave = busy ? Math.sin(t * 0.012 - 13 * k) * 3 : 0;
+              const wave = busy ? Math.sin(t * 0.01 - 13 * k) * 1.6 : 0;
               const drop = review ? Math.min(age / 420, 1) * 6 : fade * 34;
               return { x: p.x, y: p.y + Math.sin(k * pi) * (wave + drop) };
             });
@@ -318,11 +400,15 @@ export function Strand(props: Props) {
           // Keep the same path slot for the disc, pickup, cursor and card rims.
           // A hover can guide a loose end, but can never add to a selection.
           const target = state.writtenPick ?? marks.at(-1);
-          const chosen =
-            phase !== "idle" &&
-            !inPanel &&
-            !state.pointing &&
-            (target?.kind === "group" || target?.kind === "point")
+          // Follow the actual outcome. The selection can be larger than
+          // the change, or the tool can have made an entirely new card.
+          const work = state.taskTargets?.filter((id) => boxes.has(id));
+          const chosen = work?.length
+            ? work
+            : phase !== "idle" &&
+                !inPanel &&
+                !state.pointing &&
+                (target?.kind === "group" || target?.kind === "point")
               ? target.through
               : [];
           const cursor =
@@ -428,6 +514,7 @@ export function Strand(props: Props) {
             !!rim || anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
+            completed,
             rim?.rect.x ?? (hovering ? boxes.get(hovering)?.x : ""),
             rim?.rect.y ?? (hovering ? boxes.get(hovering)?.y : ""),
             rim?.rect.width,
@@ -446,9 +533,10 @@ export function Strand(props: Props) {
           if (routeKey !== geometry || boxes !== routeBoxes) {
             routeKey = geometry;
             routeBoxes = boxes;
+            const bounds = completed ? resultBoxes(sheet, ids, boxes) : boxes;
             const faces = rim
               ? [rim.rect]
-              : ids.map((k) => boxes.get(k)).filter((r): r is DOMRect => !!r);
+              : ids.map((k) => bounds.get(k)).filter((r): r is DOMRect => !!r);
             const avoid = rim
               ? []
               : Array.from(boxes)
@@ -498,7 +586,9 @@ export function Strand(props: Props) {
           }
           const coverage = hint ? hover.coverage : 1;
           let path: Point[] = [];
-          const nib = state.pen.current;
+          // Once a change lands, let the reply finish in ink while Rive
+          // stays on the result, even during a long handwritten answer.
+          const nib = completed ? null : state.pen.current;
           if (nib) {
             // The pen draws the stroke itself. Keep the traveller at its
             // moving endpoint so pickup and return share the same line.
@@ -599,7 +689,7 @@ export function Strand(props: Props) {
             );
             if (!reduced && busy) {
               pts.forEach((p, i) => {
-                p.y += Math.sin(t * 0.018 + i * 0.34) * 1.65;
+                p.y += Math.sin(t * 0.009 + i * 0.23) * 0.95;
               });
             }
             state.strandTip.current = atRest
@@ -617,8 +707,8 @@ export function Strand(props: Props) {
             );
             let width = atRest
               ? 2.25 + lift * 0.4
-              : busy
-                ? 3.3
+              : busy || completed
+                ? 2.05
                 : route?.wrap
                   ? 2.15 * rubberWidth(strain, pull.thinning)
                   : 2.65 *
@@ -698,13 +788,23 @@ export function Strand(props: Props) {
         <canvas className="ink-burn" />
         <canvas className="ink-dodge" />
       </div>
+      <svg className="turn-trace" aria-hidden>
+        <path ref={trace} />
+      </svg>
       <CanvasPointer
         pointing={props.pointing}
         planning={props.phase === "plan"}
         paused={props.pointerPaused}
         system={props.tune.surface.systemCursor}
       >
-        <canvas aria-hidden ref={canvas} className={"strand " + props.phase} />
+        <canvas
+          aria-hidden
+          ref={canvas}
+          className={"strand " + props.phase}
+          data-result={
+            (props.phase === "done" && !!props.taskTargets?.length) || undefined
+          }
+        />
       </CanvasPointer>
     </>
   );

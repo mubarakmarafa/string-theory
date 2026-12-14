@@ -21,6 +21,7 @@ import "./asset-edit.css";
 type Props = {
   asset: AssetCard;
   content: Board;
+  versions?: string[];
   player: ReturnType<typeof usePlayer>;
   preview: RefObject<HTMLDivElement | null>;
   resolve?: Resolve;
@@ -35,6 +36,7 @@ function count(n: number, label: string) {
 export function AssetEdit({
   asset,
   content,
+  versions = [],
   player,
   preview,
   resolve,
@@ -179,9 +181,11 @@ export function AssetEdit({
             onChange={(e) => edit({ name, description: e.target.value })}
           />
         </label>
-        <p className="quote">
-          <Link /> Changes apply wherever this composition is linked.
-        </p>
+        {versions.length > 0 && (
+          <p className="quote">
+            <Link /> Shared timeline with {[...new Set(versions)].join(", ")}
+          </p>
+        )}
         <button
           className="shared-open"
           type="button"

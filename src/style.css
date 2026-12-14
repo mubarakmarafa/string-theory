@@ -247,10 +247,6 @@ header {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.caption .icon {
-  color: var(--muted);
-  margin: -1px -5px -1px 0;
-}
 .voice-picker {
   box-shadow: var(--raised);
   background: white;
@@ -286,11 +282,6 @@ header {
   gap: 8px;
   color: #626262;
   font-size: 12px;
-}
-.assignment {
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 .meta .mini-play {
   margin: -1.5px;
@@ -594,11 +585,10 @@ small {
   touch-action: none;
   cursor: default;
 }
-.paper.working {
-  cursor: progress;
+.paper:is(.working, .done) {
+  pointer-events: none;
 }
-.paper.review,
-.paper.done {
+.paper.review {
   cursor: pointer;
 }
 :where(main) kbd {

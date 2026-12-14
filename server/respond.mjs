@@ -40,7 +40,12 @@ export async function respond({
 
   const result = await response.json();
   if (result.status !== "completed" || !Array.isArray(result.output))
-    throw Error("Agent response incomplete");
+    throw Object.assign(Error("Agent response incomplete"), {
+      code:
+        result.incomplete_details?.reason === "max_output_tokens"
+          ? "too_many_tokens"
+          : "incomplete",
+    });
   const calls = [];
   for (const item of result.output) {
     if (item.type === "reasoning") continue;
@@ -49,7 +54,9 @@ export async function respond({
       (item.status && item.status !== "completed") ||
       !tools.some((tool) => tool.function.name === item.name)
     )
-      throw Error("Unexpected agent output");
+      throw Object.assign(Error("Unexpected agent output"), {
+        code: "unexpected_tool",
+      });
     const args = JSON.parse(item.arguments);
     if (!args || typeof args !== "object" || Array.isArray(args))
       throw Error("Invalid tool arguments");

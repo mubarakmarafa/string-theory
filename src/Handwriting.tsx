@@ -41,6 +41,7 @@ type Props = {
   ref: Ref<HandwritingHandle>;
   active: boolean;
   visible: boolean;
+  filed: boolean;
   pen: Nib;
   strandTip?: Nib;
   onChange(text: string): void;
@@ -262,6 +263,7 @@ export function Handwriting({
   ref,
   active,
   visible,
+  filed,
   pen,
   strandTip,
   onChange,
@@ -619,8 +621,8 @@ export function Handwriting({
         <div
           key={pad.id}
           className="handwriting-pad"
-          data-closing={closing || undefined}
-          aria-hidden={closing || undefined}
+          data-closing={closing || filed || undefined}
+          aria-hidden={closing || filed || undefined}
           style={{
             left: frame.sheet.x - pane.x,
             top: frame.sheet.y - pane.y,

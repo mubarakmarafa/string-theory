@@ -33,7 +33,7 @@ import { poster } from "./photos";
 import { Photo, lookStyle } from "./Photo";
 import { coverShot } from "./workspace";
 import { track } from "./sections";
-import { cueStart, isEffect, trackLength } from "./tracks.mjs";
+import { trackLength } from "./tracks.mjs";
 
 export type Player = ReturnType<typeof usePlayer>;
 type Props = {
@@ -273,21 +273,15 @@ export function MusicFace({
     <div {...face(music.id, props)} className="script-card music-card">
       <div className="meta">
         {play}
-        {music.name}
+        <span className="line-name" title={music.name}>
+          {music.name}
+        </span>
         <span className="spacer" />
-        {preciseTime(trackLength(music.track))}
+        <span className="music-duration">
+          {preciseTime(trackLength(music.track))}
+        </span>
       </div>
       <Waveform samples={peaks[music.track]} music bars={72} />
-      <div className="music-info">
-        <MusicNote />
-        {isEffect(music.track)
-          ? "Cue at " + preciseTime(cueStart(music.at))
-          : music.duck
-            ? "Ducks under voice"
-            : "Music"}
-        <span className="spacer" />
-        {Math.round(music.volume * 100)}%
-      </div>
     </div>
   );
 }

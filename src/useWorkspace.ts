@@ -2,8 +2,8 @@ import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import {
   type Change,
   home,
-  refresh,
-  contents,
+  libraryEntries,
+  nameComposition,
   type Workspace,
 } from "./workspace";
 import {
@@ -32,15 +32,7 @@ export function useWorkspace(
   const opened = useMemo(() => openFilms(page), [page]);
   const lastTransaction = useRef<string | undefined>(undefined);
   const reversed = useRef<(change: Reversal) => void>(undefined);
-  const entries = useMemo(() => {
-    const all = contents(pages, home);
-    if (!active) return all;
-    // The same member is visible on the sheet and in its source edit.
-    const source = new Set(page.board.sections?.flatMap((s) => s.items));
-    return all.filter(
-      (e) => !(e.groupId === home && e.source && source.has(e.source)),
-    );
-  }, [pages, active]);
+  const entries = useMemo(() => libraryEntries(pages), [pages]);
   const resolve = useCallback((id: string) => pages[id]?.board, [pages]);
   // The first visit should not write a demo. An undo back to that same
   // object does need to replace the previously saved edit.
@@ -76,19 +68,7 @@ export function useWorkspace(
     return commit(() => saveSurface(base, next, child));
   }
   function updateDetails({ ref, name, description }: Details) {
-    return commit(() => {
-      const source = pages[ref];
-      const rename = (p: Page) => ({
-        ...p,
-        description,
-        board: { ...p.board, title: name },
-      });
-      return refresh({
-        ...pages,
-        [ref]: rename(source),
-        home: ref === active?.ref ? rename(page) : page,
-      });
-    });
+    return commit(() => nameComposition(pages, ref, name, description));
   }
   function restore(change?: Reversal) {
     if (!change) return;
@@ -118,6 +98,7 @@ export function useWorkspace(
     pages,
     // A card can commit a draft and open a second editor in one event.
     latest: () => ledger.pages,
+    publish: (next: Workspace) => commit(() => next),
     page,
     current: home,
     entries,

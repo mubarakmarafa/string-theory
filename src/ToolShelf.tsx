@@ -4,7 +4,6 @@ import {
   Circle,
   Pencil,
   Square,
-  Messages,
   Spinner,
   Undo,
   X,
@@ -13,7 +12,10 @@ import {
 } from "./icons";
 import { voices, type Phase } from "./model";
 import type { Tool } from "./annotation";
-import { TurnSignal, TurnSummary, type SignalStage } from "./TurnFeedback";
+import { TurnSignal } from "./TurnFeedback";
+import { DirectionCards, ShelfReference } from "./TurnCards";
+import { useDrawerDwell } from "./useDrawerDwell";
+import { historyPick, type HistoryPick } from "./History";
 import { shortRequest, updateLine, type Direction } from "./turnProgress";
 
 // Animate the shell alone. Keeping the tools at their final coordinates
@@ -23,18 +25,28 @@ export function ToolShelf({
   state,
   written,
   avoid,
+  reference,
+  onPick,
   children,
 }: {
   phase: Phase;
   state: string;
   written: boolean;
   avoid?: string;
+  onPick: (pick: HistoryPick) => void;
+  reference?: HistoryPick;
   children: ReactNode;
 }) {
+  const choose = (button: Element) => {
+    const pick = historyPick(button);
+    if (pick) onPick(pick);
+  };
+  const dwell = useDrawerDwell(phase === "plan", ".turn-pick", choose);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const content = body.current!;
     const dock = content.parentElement!;
+    const surface = document.querySelector<HTMLElement>(".surface");
     const measure = () => {
       dock.style.width = content.offsetWidth + "px";
       dock.style.height = content.offsetHeight + "px";
@@ -42,6 +54,11 @@ export function ToolShelf({
       // Measure the final content, independent of the shell's animation.
       dock.style.removeProperty("--shelf-shift");
       dock.style.removeProperty("--shelf-lift");
+      // Leave both bottom corners usable on smaller sheets. A full row
+      // needs space for Zoom on the left and Tune and Help on the right.
+      const raised =
+        surface && content.offsetWidth > surface.clientWidth - 244 ? 52 : 0;
+      if (raised) dock.style.setProperty("--shelf-lift", raised + "px");
       if (!avoid) return;
       const target = document.querySelector(
         `.surface [data-id="${CSS.escape(avoid)}"]`,
@@ -72,7 +89,10 @@ export function ToolShelf({
         dock.style.setProperty("--shelf-shift", x - center + "px");
         dock.style.setProperty("--shelf-lift", "52px");
       } else if (row.top - bounds.top > height + gap * 2) {
-        dock.style.setProperty("--shelf-lift", bottom - row.top + gap + "px");
+        dock.style.setProperty(
+          "--shelf-lift",
+          raised + bottom - row.top + gap + "px",
+        );
       } else {
         const side = (row.left + row.right) / 2 < center ? 1 : -1;
         dock.style.setProperty(
@@ -92,8 +112,7 @@ export function ToolShelf({
       frame = requestAnimationFrame(measure);
     });
     observer.observe(content);
-    const surface = document.querySelector(".surface");
-    if (surface && avoid) observer.observe(surface);
+    if (surface) observer.observe(surface);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -106,10 +125,20 @@ export function ToolShelf({
       aria-label={phase === "idle" ? "Board tools" : "String tools"}
       data-state={state}
       data-written={written || undefined}
+      {...dwell}
+      onClick={(e) => {
+        if (!(e.target as Element).closest(".turn-pick")) return;
+        choose(e.target as Element);
+        document
+          .querySelector<HTMLElement>(".paper.plan")
+          ?.focus({ preventScroll: true });
+      }}
     >
       <div className="shelf-body" ref={body}>
         <span className="dock-center" aria-hidden />
-        {children}
+        <ShelfReference.Provider value={reference}>
+          {children}
+        </ShelfReference.Provider>
       </div>
     </div>
   );
@@ -119,42 +148,65 @@ export function VoiceProgress({
   pending,
   caption,
   item,
+  recalled,
+  added,
   leaving,
   listening,
   finish,
+  dismiss,
   openLog,
 }: {
   pending: number;
   caption?: string;
   item?: Direction;
+  recalled: boolean;
+  added: boolean;
   leaving: boolean;
   listening: boolean;
   finish: () => void;
+  dismiss: () => void;
   openLog: () => void;
 }) {
+  const stop = listening && (
+    <button
+      className="voice-finish"
+      aria-label="Send and finish"
+      aria-keyshortcuts="/"
+      title="Send and stop listening (/)"
+      onClick={finish}
+    >
+      <kbd>/</kbd> Finish
+    </button>
+  );
   return (
     <div className="voice-progress">
       <span role="status" className="turn-announcement" aria-atomic="true">
         {item ? shortRequest(item.request) + " " + updateLine(item) : ""}
       </span>
       {item ? (
-        <button
-          className="voice-result"
-          aria-label={
-            item.outcome
-              ? "See last reply in Convo log"
-              : "See instruction in Convo log"
+        <DirectionCards
+          key={item.id}
+          item={item}
+          title={added && item.outcome?.transaction ? "Added" : undefined}
+          recalled={recalled}
+          leaving={leaving}
+          queued={pending - 1}
+          onLog={openLog}
+          controls={
+            <>
+              {item.outcome && (
+                <button className="send" onClick={dismiss}>
+                  <Check />
+                  {item.outcome.transaction ? "Keep" : "Dismiss"}
+                </button>
+              )}
+              {stop ||
+                (!item.outcome && (
+                  <span className="working-hint">Keep pointing</span>
+                ))}
+            </>
           }
-          aria-description={item.request + " " + updateLine(item)}
-          onClick={openLog}
-        >
-          <TurnSummary
-            key={item.id}
-            item={item}
-            leaving={leaving}
-            queued={pending - 1}
-          />
-        </button>
+        />
       ) : pending && caption ? (
         <span className="turn-summary" data-stage="user">
           <TurnSignal stage="user" />
@@ -180,17 +232,7 @@ export function VoiceProgress({
           <kbd>Enter</kbd> Send and keep listening
         </span>
       )}
-      {listening && (
-        <button
-          className="voice-finish"
-          aria-label="Send and finish"
-          aria-keyshortcuts="/"
-          title="Send and stop listening (/)"
-          onClick={finish}
-        >
-          <kbd>/</kbd> Finish
-        </button>
-      )}
+      {!item && stop}
     </div>
   );
 }
@@ -269,6 +311,8 @@ export function CallSettings({
 export function Receipt({
   phase,
   summary,
+  locate,
+  settling,
   added,
   reply,
   typed,
@@ -285,7 +329,9 @@ export function Receipt({
   children,
 }: {
   phase: "review" | "done";
-  summary?: { request: string; actions: string[]; stage: SignalStage };
+  summary?: Direction;
+  locate?: () => void;
+  settling?: Direction["work"];
   added: boolean;
   reply: string;
   typed: boolean;
@@ -302,7 +348,13 @@ export function Receipt({
   children?: ReactNode;
 }) {
   const review = phase === "review";
-  const actions = summary?.actions.filter((row) => row !== reply) ?? [];
+  const item =
+    summary ??
+    ({
+      id: -1,
+      request: typed ? "Written direction" : "Your selection",
+      outcome: { status: "answered", reply, actions: [] },
+    } satisfies Direction);
   const title =
     canRevert && added
       ? "Added"
@@ -310,7 +362,7 @@ export function Receipt({
         ? hasProposal
           ? "Check the edit"
           : "One question"
-        : summary?.stage === "undone"
+        : summary?.outcome?.status === "undone"
           ? "Undone"
           : canRevert
             ? "Edited"
@@ -320,83 +372,67 @@ export function Receipt({
       className="receipt"
       data-typed={typed || undefined}
       aria-label="Agent response"
+      aria-live="polite"
     >
-      <div className="receipt-top">
-        {children}
-        <TurnSignal stage={summary?.stage ?? "answered"} />
-        <strong>{title}</strong>
-        <button
-          aria-label="Open Convo log"
-          title="Open Convo log"
-          onClick={openLog}
-        >
-          <Messages />
-        </button>
-        <button
-          aria-label="Back to tools"
-          title="Back to tools (Esc)"
-          onClick={back}
-        >
-          <X />
-        </button>
-      </div>
-      <div className="receipt-text" aria-live="polite" tabIndex={0}>
-        <p className="request-line" title={summary?.request}>
-          {summary?.request}
-        </p>
-        {(!typed || !actions.length) && <p className="agent-line">{reply}</p>}
-        {actions.length > 0 && (
-          <ul>
-            {actions.slice(0, 3).map((action, i) => (
-              <li key={i}>{action}</li>
-            ))}
-          </ul>
-        )}
-        {actions.length > 3 && (
-          <button className="more-actions" onClick={openLog}>
-            {actions.length - 3} more in Convo log
+      <DirectionCards
+        item={settling ? { ...item, outcome: undefined, work: settling } : item}
+        title={settling ? "Arranging" : title}
+        locate={settling ? undefined : locate}
+        onLog={openLog}
+        repair={repair}
+        edit={
+          <button
+            className="turn-icon"
+            onClick={correct}
+            title={
+              typed ? "Edit your instruction" : "Return to the original marks"
+            }
+            aria-label={typed ? "Edit words" : "Correct"}
+          >
+            <Pencil />
           </button>
-        )}
-        {repair && <p className="repair">{repair}</p>}
-      </div>
-      <div className="receipt-actions">
-        {canRevert && (
-          <button onClick={revert} title="Undo this edit">
-            <Undo />
-            Undo edit
-          </button>
-        )}
-        {review && (
-          <button onClick={redraw}>
-            <Reset />
-            Redraw
-          </button>
-        )}
-        <button
-          onClick={correct}
-          title={
-            typed ? "Edit your instruction" : "Return to the original marks"
-          }
-        >
-          {typed ? "Edit words" : "Correct"}
-        </button>
-        {hasProposal || canRevert ? (
-          <button className="send" onClick={keep}>
-            Keep
-            <Check />
-          </button>
-        ) : (
-          <button className="send" onClick={again}>
-            Continue
-            <kbd aria-hidden>/</kbd>
-          </button>
-        )}
-      </div>
-      {(hasProposal || canRevert) && (
-        <button className="next-plan" onClick={again}>
-          <kbd>/</kbd> Continue with the string
-        </button>
-      )}
+        }
+        controls={
+          <>
+            {settling ? (
+              <span className="working-hint">In progress</span>
+            ) : hasProposal || canRevert ? (
+              <button className="send" onClick={keep}>
+                <Check />
+                Keep
+              </button>
+            ) : (
+              <button className="send" onClick={again}>
+                Continue<kbd aria-hidden>/</kbd>
+              </button>
+            )}
+            <div className="step-tools">
+              {children}
+              {canRevert && (
+                <button
+                  onClick={revert}
+                  title="Undo this edit"
+                  aria-label="Undo edit"
+                >
+                  <Undo />
+                </button>
+              )}
+              {review && (
+                <button onClick={redraw} title="Redraw" aria-label="Redraw">
+                  <Reset />
+                </button>
+              )}
+              <button
+                aria-label="Back to tools"
+                title="Back to tools (Esc)"
+                onClick={back}
+              >
+                <X />
+              </button>
+            </div>
+          </>
+        }
+      />
     </section>
   );
 }

@@ -9,11 +9,13 @@ import {
 import { frameAt, visibleCards } from "./grounding.mjs";
 import { recordedTake, validPicture } from "./sources.mjs";
 import { isEffect } from "./tracks.mjs";
+import type { Work } from "./workPlan";
 import { changes, layerReceipt, type EditEvidence } from "./historyActions.ts";
 
 export type HistoryStatus =
   "applied" | "answered" | "clarifying" | "draft" | "undone" | "failed";
 export type HistoryCapture = EditEvidence & {
+  work?: Work;
   selected?: string[];
   marks?: Pick<Mark, "kind" | "from" | "to" | "through" | "at">[];
   speech?: Speech[];
@@ -104,6 +106,7 @@ export type HistoryEntry = Exchange & {
   // The contents of a folded composition have no individual cards here.
   addedTo?: string;
   actions: string[];
+  work?: Work;
 };
 
 const perBoard = 60;
@@ -123,6 +126,10 @@ function text(value = "", limit = 240) {
 
 export function historyActions(input: HistoryCapture) {
   if (input.status && input.status !== "applied") return [];
+  if (input.work?.tasks.length)
+    return input.work.tasks.flatMap((t) =>
+      t.summary ? [text(t.summary)] : [],
+    );
   // The reply already names the destination. Give the setting its own
   // short, referable line in both the live confirmation and the log.
   const detail = input.after && input.reply && layerReceipt(input.assembly);
@@ -538,6 +545,7 @@ export function createHistoryLog({ singleSurface = false } = {}) {
           addedTo: assembly.destination,
         }),
       actions,
+      ...(input.work && { work: input.work }),
       source: input.source ?? "board",
       status,
       ...((input.typed || input.source === "typed") && { typed: true }),
@@ -693,6 +701,13 @@ export function historyPayload(
     status,
     part: pick.part,
     ...(line && { quote: text(line.text) }),
+    ...(!line &&
+      pick.part === "request" &&
+      entry.work && { quote: text(entry.work.interpretation) }),
+    ...(!line &&
+      !action &&
+      pick.part === "reply" &&
+      reply && { quote: text(reply) }),
     ...(action && { quote: action }),
     ...(pointed !== undefined && { pointed }),
     ...(typed && { typed }),

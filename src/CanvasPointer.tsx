@@ -11,7 +11,7 @@ const arrow =
 const controls =
   "button:not([data-id]), input, select, textarea, a, [contenteditable], [data-handle], .popover, [role=slider]";
 const references =
-  ".library[data-planning] .library-item, .history[data-planning] [data-history-entry]";
+  ".library[data-planning] .library-item, .history[data-planning] [data-history-entry], .dock.plan .turn-pick";
 
 type Props = {
   pointing: boolean;

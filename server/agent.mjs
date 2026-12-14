@@ -1,5 +1,6 @@
 import { assignLine } from "../src/narration.mjs";
 import { cast } from "../src/sources.mjs";
+import { swapPictures } from "../src/clipReferences.mjs";
 import { boardTools, runPlan, withoutOverlap } from "./runtime.mjs";
 import {
   readBoard,
@@ -25,6 +26,8 @@ import { nextCutId } from "./join.mjs";
 import { referencedPlan } from "./history.mjs";
 import { guide, reference } from "./guide.mjs";
 import { choicesFor, tool, pick, sides } from "./choices.mjs";
+import { planEdits, needsOutline } from "./outline.mjs";
+import { validOutline } from "../src/planValidation.mjs";
 import { respond } from "./respond.mjs";
 
 export { readBoard };
@@ -87,7 +90,7 @@ function toolsFor({ board, marks, speech }) {
   const swap = (first, second) =>
     tool(
       "swap",
-      "Exchange the images in two shot positions. Keep script timing.",
+      "Exchange two pictures. With one timeline shot and one loose take, replace the shot and keep the loose take. Keep script timing.",
       { first, second },
     );
   // A single silent link supplies both operands. Leave a clarification
@@ -153,6 +156,7 @@ function toolsFor({ board, marks, speech }) {
       ),
     );
   const boardActions = {
+    arrange: visibleCards(board).length,
     move: visibleCards(board).length,
     tidy: pictures.length && lines.length,
     control: shots.length || cuts.length || lines.length,
@@ -382,14 +386,18 @@ export function perform(input, calls) {
         return review("Which two pictures should trade places?");
       const a = get(args.first),
         b = get(args.second);
-      changes.add(a.id).add(b.id);
-      reports.push("Swapped " + a.name + " and " + b.name);
-      [a.name, b.name] = [b.name, a.name];
-      [a.image, b.image] = [b.image, a.image];
-      [a.look, b.look] = [b.look, a.look];
-      [a.dials, b.dials] = [b.dials, a.dials];
-      if (frame === a.id) frame = b.id;
-      else if (frame === b.id) frame = a.id;
+      Object.assign(next, swapPictures(next, a, b));
+      const changed = [a, b].filter((s) => get(s.id) !== s);
+      for (const s of changed) changes.add(s.id);
+      if (changed.length === 1) {
+        const slot = changed[0];
+        reports.push("Replaced " + slot.name + " with " + get(slot.id).name);
+        if (frame === slot.id) frame = undefined;
+      } else {
+        reports.push("Swapped " + a.name + " and " + b.name);
+        if (frame === a.id) frame = b.id;
+        else if (frame === b.id) frame = a.id;
+      }
     }
     if (name === "grade") {
       let id = args.shot;
@@ -500,6 +508,30 @@ function withSource(plan, local) {
   };
 }
 
+// Resting a pointer on the board is still useful evidence for “this”.
+// It mustn't hide a different source explicitly named in a direction.
+// Keep the original pointing transcript in readString either way.
+function scopeForTools(input) {
+  if (
+    input.library ||
+    !input.marks.length ||
+    input.marks.some((m) => m.kind !== "hover")
+  )
+    return input;
+  const words = input.speech
+    .map((s) => s.text)
+    .join(" ")
+    .toLowerCase();
+  const hovered = new Set(input.marks.flatMap((m) => m.through));
+  const named = visibleCards(input.board).some(
+    (c) =>
+      !hovered.has(c.id) &&
+      c.name?.trim().length >= 3 &&
+      words.includes(c.name.toLowerCase()),
+  );
+  return named || input.step?.finished.length ? { ...input, marks: [] } : input;
+}
+
 export async function direct(request, key) {
   const library = libraryItem(request);
   if (
@@ -515,7 +547,7 @@ export async function direct(request, key) {
         : "I can’t find that item in Assets. Point to it again.",
     };
   const gestures = referencedPlan(request);
-  const input = withSource(gestures, library?.local);
+  const input = withSource(scopeForTools(gestures), library?.local);
   if (input.history) {
     const missing = input.history.targets[input.history.pointed]?.missing;
     const silent = !input.speech.some((s) => s.text?.trim());
@@ -569,6 +601,7 @@ export async function direct(request, key) {
       input.expanded && { expanded: input.expanded }),
     library,
     ...(creating && authoringContext(catalog)),
+    step: input.step,
     string: readString(gestures),
   };
   if (creating) choices.push(...authoringTools(input, catalog, tool));
@@ -577,24 +610,74 @@ export async function direct(request, key) {
     lines,
     spoken,
   });
-  let scopedTools = tools;
+  const canPlan = spoken && !input.brief && !input.inspector && !input.step;
+  if (canPlan) tools.push(planEdits);
+  let scopedTools = input.step
+    ? tools.filter((t) => t.function.name !== "undo")
+    : tools;
   const tier = process.env.AGENT_TIER || "ultrafast";
   const model =
     process.env.AGENT_MODEL ||
     (tier === "ultrafast" ? "gpt-6.1-sol" : "gpt-4.1-mini");
   const signal = AbortSignal.timeout(32000);
+  const unverified = {
+    board: input.board,
+    changed: [],
+    review: true,
+    report: "I couldn’t verify the order of those edits. Nothing changed.",
+  };
   let feedback;
+  let planningAgain = false;
+  let parallel = !input.brief && batch;
   for (let round = 0; round < 2; round++) {
-    const { calls, tier: serviceTier } = await respond({
+    const retryOutline = () => {
+      planningAgain = true;
+      parallel = false;
+      feedback = {
+        reason:
+          "This would run only part of the request. Use one arrange for alignment or layout. Otherwise return a single plan_edits covering the complete request in order.",
+      };
+      scopedTools = tools.filter((t) =>
+        ["plan_edits", "report", "arrange"].includes(t.function.name),
+      );
+    };
+    const response = await respond({
       key,
       model,
       tier,
       instructions: guide(gestures, scopedTools),
       tools: scopedTools,
-      parallel: !input.brief && batch,
+      parallel,
       input: JSON.stringify({ ...context, feedback }),
       signal,
+    }).catch((e) => {
+      if (
+        canPlan &&
+        (e.code === "too_many_tokens" ||
+          (planningAgain && e.code === "unexpected_tool"))
+      )
+        return null;
+      throw e;
     });
+    // A retry can still be incomplete or repeat a tool from the discarded
+    // batch. Never dispatch any of it to the editor.
+    if (!response || (canPlan && needsOutline(response.calls))) {
+      if (round) return unverified;
+      retryOutline();
+      continue;
+    }
+    const { calls, tier: serviceTier } = response;
+    if (calls.some((c) => c.name === "plan_edits")) {
+      if (canPlan && calls.length === 1 && validOutline(calls[0].args)) {
+        const { interpretation, steps } = calls[0].args;
+        return { plan: { interpretation, steps }, serviceTier };
+      }
+      if (!round) {
+        retryOutline();
+        continue;
+      }
+      return unverified;
+    }
     // The inspector already supplies the joined clip. Ask only for timing.
     if (input.inspector)
       for (const { name, args } of calls) {
@@ -646,11 +729,16 @@ export async function direct(request, key) {
             report: "Should I make one separate clip from these two shots?",
           };
         scopedTools = scopedTools.filter((t) =>
-          ["join", "report", "control", "edit_cut"].includes(t.function.name),
+          ["join", "report", "control", "edit_cut", "plan_edits"].includes(
+            t.function.name,
+          ),
         );
         feedback = {
           reason:
-            "Joining preserves the ad. Return one join call, plus only any requested controls on the new clip. If the user also wants to change source material, ask them to split the request.",
+            "A join creates a separate clip. Use one join plus only the requested controls on the new clip." +
+            (canPlan
+              ? " If the user also requested edits to the sources, use plan_edits for both operations."
+              : " Keep source footage intact."),
         };
         continue;
       }

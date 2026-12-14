@@ -12,6 +12,7 @@ import { layerScope, overlayPlan, overlayTool } from "./overlay.mjs";
 import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
+import { referencedFilms } from "../src/direction.mjs";
 import { addressedIds } from "./scope.mjs";
 import { canvasSource } from "../src/sectionLayout.mjs";
 
@@ -202,11 +203,10 @@ function assemblyScope(input, catalog) {
   const destinations = assets.filter(
     (a) => focus.has(a.id) || pointed.includes(a.id),
   );
-  const words = input.speech
-    .map((s) => s.text)
+  const words = [input.step?.instruction, ...input.speech.map((s) => s.text)]
     .join(" ")
     .toLowerCase();
-  const candidates = destinations.length
+  const current = destinations.length
     ? destinations
     : assets.filter(
         (a) =>
@@ -217,6 +217,10 @@ function assemblyScope(input, catalog) {
               a.id === b.id || a.name.toLowerCase() !== b.name.toLowerCase(),
           ),
       );
+  const prior = referencedFilms(input.history);
+  const candidates = current.length
+    ? current
+    : assets.filter((a) => prior.includes(a.id));
   const sources = visibleCards(board).filter(media);
   // A selected composition may be the only explicit mark. Hovering over
   // footage then names the inputs. Otherwise keep the selection's scope.
@@ -344,6 +348,18 @@ export function authoringTools(input, catalog, tool) {
         },
       ),
     );
+  const selected = addressedIds(input.marks);
+  const originals = (input.board.assets ?? [])
+    .filter((a) => !a.frame && (!selected || selected.includes(a.id)))
+    .map((a) => a.id);
+  if (originals.length)
+    actions.push(
+      tool(
+        "rename_composition",
+        "Name an existing original composition. Linked versions keep the new title and their own ratio. Use alone.",
+        { target: { type: "string", enum: originals }, name },
+      ),
+    );
   const version = versionTool(input, tool);
   if (version) actions.push(version);
   actions.push(
@@ -461,23 +477,24 @@ const validIds = (ids) =>
   new Set(ids).size === ids.length;
 const validVoice = (value) => Number.isInteger(value) && !!cast[value];
 
+// These operations create or address local workspace IDs. The planner
+// and dispatcher must agree about which ones need their own step.
+const workspaceCalls = new Set([
+  "compose",
+  "assemble",
+  "overlay",
+  "versions",
+  "rename_composition",
+  "write_card",
+  "reuse",
+  "place",
+]);
+export const isWorkspaceCall = (call) => workspaceCalls.has(call.name);
+
 // Creation happens in the client transaction that also owns placement,
 // membership and undo. Return only checked data, never an arbitrary board.
 export function author(input, calls, catalog) {
-  if (
-    !calls.some((c) =>
-      [
-        "compose",
-        "assemble",
-        "overlay",
-        "versions",
-        "write_card",
-        "reuse",
-        "place",
-      ].includes(c.name),
-    )
-  )
-    return;
+  if (!calls.some(isWorkspaceCall)) return;
   const { board } = input;
   const reply = (report, authoring) => ({
     board,
@@ -505,11 +522,31 @@ export function author(input, calls, catalog) {
     !input.speech.some((s) => s.text?.trim()) ||
     (input.brief && type !== "compose")
   )
-    return reply("Can we make one new thing at a time?");
+    return reply(
+      "I couldn’t verify the destinations for these changes. Nothing changed.",
+    );
   const selected = addressedIds(input.marks);
   const inScope = (id) => !selected || selected.includes(id);
   const library = new Map(catalog.map((entry) => [entry.id, entry]));
 
+  if (type === "rename_composition") {
+    const source = board.assets?.find((a) => a.id === args.target && !a.frame);
+    if (!source || !inScope(source.id))
+      return reply("Which original composition should I rename?");
+    if (!cleanTitle(args.name))
+      return reply("What should I call it? Titles can be up to 42 characters.");
+    const title = args.name.trim();
+    if (title === source.name)
+      return {
+        ...reply("It’s already called " + title + "."),
+        unchanged: true,
+      };
+    return reply("Renamed " + source.name + " to " + title + ".", {
+      type,
+      target: source.id,
+      name: title,
+    });
+  }
   if (type === "versions") {
     const proposal = proposeVersions(input, args);
     return reply(proposal.report, proposal.authoring);
