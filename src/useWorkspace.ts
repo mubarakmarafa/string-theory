@@ -8,12 +8,14 @@ import {
 } from "./workspace";
 import {
   expanded,
+  displayFilms,
+  focusFilm,
   initialSurface,
   saveSurface,
-  showComposition,
+  toggleFilm,
 } from "./surface";
 import { editLedger, type Reversal } from "./editLedger";
-import type { Page } from "./sections";
+import { openFilms, type Page } from "./sections";
 import type { AssetCard } from "./model";
 
 type Details = Pick<AssetCard, "ref" | "name" | "description">;
@@ -27,6 +29,7 @@ export function useWorkspace(
   const [pages, setPages] = useState(ledger.pages);
   const page = pages.home;
   const active = expanded(page);
+  const opened = useMemo(() => openFilms(page), [page]);
   const lastTransaction = useRef<string | undefined>(undefined);
   const reversed = useRef<(change: Reversal) => void>(undefined);
   const entries = useMemo(() => {
@@ -91,6 +94,23 @@ export function useWorkspace(
     if (!change) return;
     lastTransaction.current = undefined;
     reversed.current?.(change);
+    // Undo the edit in the user's current view, even if they've since
+    // brought another timeline alongside it.
+    const stillHere = opened.filter((id) =>
+      ledger.pages.home.board.assets?.some(
+        (a) =>
+          a.id === id &&
+          a.ref === page.board.assets?.find((b) => b.id === id)?.ref,
+      ),
+    );
+    if (stillHere.length === opened.length) {
+      try {
+        ledger.view(displayFilms(ledger.pages, stillHere, active?.id));
+      } catch {
+        // An older snapshot may have no room to project this film. Its
+        // recorded view is always safe to show.
+      }
+    }
     setPages(ledger.pages);
     return ledger.pages.home;
   }
@@ -105,6 +125,7 @@ export function useWorkspace(
     change,
     updateDetails,
     active,
+    opened,
     title: page.surface!.title,
     rename: (title: string) =>
       change({
@@ -113,8 +134,8 @@ export function useWorkspace(
         board: active ? page.board : { ...page.board, title },
       }),
     // Opening a composition can also finish an edit in the same key event.
-    expand: (id?: string) =>
-      commit(() => showComposition(ledger.pages, id), true),
+    expand: (id: string) => commit(() => toggleFilm(ledger.pages, id), true),
+    focus: (id: string) => commit(() => focusFilm(ledger.pages, id), true),
     lastTransaction,
     reversed,
     canUndo: ledger.canUndo,

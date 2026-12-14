@@ -37,14 +37,27 @@ export type Page = {
   board: Board;
   layout: Layout;
   description: string;
-  // Only the project sheet has a surface. Its active rows belong to the
-  // composition shown in place. A bare composition still plays on its own.
-  surface?: { title: string; open?: string; placed?: string[] };
+  // The active film supplies the local row addresses. More than one film
+  // can be visible, in the order the user opened them. Older saves only
+  // have "open", which is enough to restore a single film.
+  surface?: {
+    title: string;
+    open?: string;
+    opened?: string[];
+    placed?: string[];
+  };
   // An exclusive read moved out with a picture can travel back with it.
   // Moving a read out by hand does not opt into that behavior.
   parked?: Record<string, string>;
 };
-export type Drop = { kind: SectionKind; index: number };
+export type Drop = { kind: SectionKind; index: number; destination?: string };
+export function openFilms(page: Page): string[] {
+  const { open, opened } = page.surface ?? {};
+  if (!open) return [];
+  return [...new Set([...(opened ?? []), open])].filter(
+    (id) => page.layout[id] && page.board.assets?.some((a) => a.id === id),
+  );
+}
 export const cardSize = { width: 416, height: 310 };
 export function sectionOf(board: Board, id: string) {
   return board.sections?.find((s) => s.items.includes(id));
@@ -95,7 +108,7 @@ export function onDropLayout(
       original = page.layout[id];
     if (!p) continue;
     next[id] =
-      id === page.surface?.open && original && shown[id]
+      openFilms(page).includes(id) && original && shown[id]
         ? {
             x: original.x + p.x - shown[id].x,
             y: original.y + p.y - shown[id].y,

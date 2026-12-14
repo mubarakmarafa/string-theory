@@ -276,7 +276,7 @@ function project() {
 }
 
 test("folds retain loose references, isolate member slots and follow a renumbered shot", () => {
-  const { log, scope, board, open, ids } = project();
+  const { log, scope, board, open, ids, save, page } = project();
   const entry = log.record(scope(), board(), {
     selected: ["shot1", "shot3", "shot5", "note1", "asset1"],
   });
@@ -284,8 +284,16 @@ test("folds retain loose references, isolate member slots and follow a renumbere
   open();
   assert.deepEqual(ids(entry), outside);
   open("asset2");
-  // Both cuts have a shot1. The vertical's spare shot3 also takes the
-  // original ID of the film's third member when that composition reopens.
+  // Both cuts have a shot1. Opening the portrait leaves its spare in
+  // Assets. Deliberately add a loose take using the first film's shot3.
+  assert.deepEqual(ids(entry), outside);
+  assert.ok(!board().shots.some((s) => s.id === "shot3"));
+  const loose = { ...board().shots.find((s) => s.id === "shot6"), id: "shot3" };
+  save({
+    ...page(),
+    layout: { ...page().layout, shot3: { x: 1200, y: 0, z: 99 } },
+    board: { ...board(), shots: [...board().shots, loose] },
+  });
   assert.deepEqual(ids(entry), outside);
   open("asset1");
   const third = board().sections.find((s) => s.kind === "shots").items[2];

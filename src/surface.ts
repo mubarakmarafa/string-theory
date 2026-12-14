@@ -1,5 +1,11 @@
 import { objects, type AssetCard, type Board, type Framing } from "./model.ts";
-import { copyPage, floatCard, sectionOf, type Page } from "./sections.ts";
+import {
+  copyPage,
+  floatCard,
+  openFilms,
+  sectionOf,
+  type Page,
+} from "./sections.ts";
 import { canvasSource } from "./sectionLayout.mjs";
 import {
   refresh,
@@ -74,10 +80,7 @@ function remapBoard(b: Board, key: Rename): Board {
   };
 }
 
-function renameSource(pages: Workspace, ref: string): Workspace {
-  const src = pages[ref],
-    b = src.board,
-    root = pages.home.board;
+function availableNames(b: Board, root: Board, skip?: Page["layout"]) {
   const names = new Map<string, string>();
   // Leave existing addresses alone whenever possible, including holes in
   // numbering. Each source can have an independent first shot.
@@ -85,7 +88,7 @@ function renameSource(pages: Workspace, ref: string): Workspace {
     const taken = new Set(root[kind]?.map((c) => c.id));
     const reserved = new Set(b[kind]?.map((c) => c.id));
     for (const { id } of b[kind] ?? []) {
-      if (!taken.has(id)) continue;
+      if (skip?.[id] || !taken.has(id)) continue;
       const prefix = id.replace(/\d+$/, "");
       let n = 1;
       while (taken.has(prefix + n) || reserved.has(prefix + n)) n++;
@@ -97,6 +100,21 @@ function renameSource(pages: Workspace, ref: string): Workspace {
       reserved.add(prefix + n);
     }
   }
+  return names;
+}
+
+function renameSource(
+  pages: Workspace,
+  ref: string,
+  initial: boolean,
+): Workspace {
+  const src = pages[ref],
+    b = src.board;
+  const names = availableNames(
+    b,
+    pages.home.board,
+    initial ? undefined : src.layout,
+  );
   if (!names.size) return pages;
   const key: Rename = (id) => names.get(id) ?? id;
   const mapped = remapBoard(b, key);
@@ -307,6 +325,43 @@ export function placedTargets(before: Board, after: Board, ids: string[]) {
   return ids.map((id) => added.get(id) ?? id);
 }
 
+function withLoose(rows: Board, loose: Board): Board {
+  return {
+    ...rows,
+    shots: [...rows.shots, ...loose.shots],
+    cuts: [...rows.cuts, ...loose.cuts],
+    lines: [...rows.lines, ...loose.lines],
+    assets: [...(loose.assets ?? []), ...(rows.assets ?? [])],
+    notes: [...(loose.notes ?? []), ...(rows.notes ?? [])],
+    graphics: [...(rows.graphics ?? []), ...(loose.graphics ?? [])],
+    music: [...(rows.music ?? []), ...(loose.music ?? [])],
+  };
+}
+
+// Opening a comparison should never unpack that film's unused takes and
+// notes across the sheet. Keep them in Assets, including through edits
+// that create a strip with the same local number as an unused take.
+function storeRows(src: Page, view: Page): Page {
+  const rows = partition(view.board, true);
+  const result = { ...src, board: rows, description: view.description };
+  if (!Object.keys(src.layout).length) return result;
+  const spare = partition(src.board, false);
+  const names = availableNames(spare, rows);
+  const key: Rename = (id) => names.get(id) ?? id;
+  return {
+    ...result,
+    board: withLoose(rows, names.size ? remapBoard(spare, key) : spare),
+    layout: Object.fromEntries(
+      Object.entries(src.layout).map(([id, p]) => [key(id), p]),
+    ),
+    parked:
+      src.parked &&
+      Object.fromEntries(
+        Object.entries(src.parked).map(([id, read]) => [key(id), key(read)]),
+      ),
+  };
+}
+
 export function saveSurface(
   pages: Workspace,
   page: Page,
@@ -318,20 +373,18 @@ export function saveSurface(
     : copyPage(page);
   const next: Workspace = { ...pages, home: view };
   if (child) next[child.ref] = child.page;
+  const remaining = openFilms(view);
   if (active) {
-    const src = pages[active.ref];
-    const board = partition(view.board, true);
-    next[active.ref] = {
-      ...src,
-      board,
-      layout: {},
-      description: view.description,
-      parked: undefined,
-    };
+    next[active.ref] = storeRows(pages[active.ref], view);
     if (!expanded(view)) {
       // Removing a composition from the canvas leaves its source in Assets.
-      return refresh(close(next));
+      return displayFilms(refresh(close(next)), remaining);
     }
+    if (view.surface?.opened && view.surface.opened.length !== remaining.length)
+      view.surface = {
+        ...view.surface,
+        opened: remaining.length > 1 ? remaining : undefined,
+      };
   }
   return refresh(next);
 }
@@ -342,7 +395,8 @@ export function showComposition(original: Workspace, id?: string): Workspace {
   let pages = close(original);
   const target = pages.home.board.assets?.find((a) => a.id === id);
   if (!target) return pages;
-  pages = renameSource(pages, target.ref);
+  const initial = !original.home.surface;
+  pages = renameSource(pages, target.ref, initial);
   const root = pages.home,
     source = pages[target.ref],
     s = source.board,
@@ -350,17 +404,8 @@ export function showComposition(original: Workspace, id?: string): Workspace {
   const view = copyPage(root);
   view.surface = { title: root.surface!.title, open: id };
   view.description = source.description;
-  view.board = {
-    ...s,
-    workspace: false,
-    shots: [...s.shots, ...b.shots],
-    cuts: [...s.cuts, ...b.cuts],
-    lines: [...s.lines, ...b.lines],
-    assets: [...(b.assets ?? []), ...(s.assets ?? [])],
-    notes: [...(b.notes ?? []), ...(s.notes ?? [])],
-    graphics: [...(s.graphics ?? []), ...(b.graphics ?? [])],
-    music: [...(s.music ?? []), ...(b.music ?? [])],
-  };
+  view.board = withLoose(initial ? s : partition(s, true), b);
+  if (!initial) return { ...pages, home: view };
   view.parked = { ...source.parked, ...root.parked };
   for (const { id } of objects(view.board)) {
     if (view.layout[id] || sectionOf(view.board, id)) continue;
@@ -369,10 +414,59 @@ export function showComposition(original: Workspace, id?: string): Workspace {
   }
   // Existing links came from the source. Only a subsequent drop creates
   // a new instance on its picture row.
-  return saveSurface({ ...pages, home: view }, view);
+  return saveSurface(
+    {
+      ...pages,
+      home: view,
+      [target.ref]: { ...source, layout: {}, parked: undefined },
+    },
+    view,
+  );
 }
 
 export function initialSurface(pages: Workspace) {
   if (pages.home.surface) return pages;
   return showComposition(pages, pages.home.board.assets?.[0]?.id);
+}
+
+// Changing which timeline receives a keystroke must not change the order
+// or the positions of the open films. Only the focused film projects its
+// local clip IDs into the editable board. The others keep their own IDs.
+export function displayFilms(
+  pages: Workspace,
+  ids: readonly string[],
+  focus?: string,
+) {
+  const available = ids.filter(
+    (id) =>
+      pages.home.layout[id] &&
+      pages.home.board.assets?.some((a) => a.id === id),
+  );
+  const active = focus && available.includes(focus) ? focus : available.at(-1);
+  const next = showComposition(pages, active);
+  const surface = next.home.surface!;
+  const opened = available.length > 1 ? available : undefined;
+  const placed = active ? pages.home.surface?.placed : undefined;
+  if (surface.opened === opened && surface.placed === placed) return next;
+  return {
+    ...next,
+    home: { ...next.home, surface: { ...surface, opened, placed } },
+  };
+}
+
+export function focusFilm(pages: Workspace, id: string) {
+  const ids = openFilms(pages.home);
+  if (id === pages.home.surface?.open || !ids.includes(id)) return pages;
+  return displayFilms(pages, ids, id);
+}
+
+export function toggleFilm(pages: Workspace, id: string) {
+  const ids = openFilms(pages.home);
+  return ids.includes(id)
+    ? displayFilms(
+        pages,
+        ids.filter((other) => other !== id),
+        pages.home.surface?.open,
+      )
+    : displayFilms(pages, [...ids, id], id);
 }
