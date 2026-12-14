@@ -63,12 +63,8 @@ main {
 .dock.working {
   border-radius: 28px;
 }
-/* Keep the permanent controls on the leading edge while the tray
-   makes room for actions on a selection. */
-.dock.idle .shelf-body {
-  left: 0;
-  transform: none;
-}
+/* Keep the tools centred on their final hit positions. Anchoring to the
+   shrinking left edge would slide the mic away during a second pickup. */
 .dock.idle:not(:has(.popover)) {
   overflow: clip;
 }
