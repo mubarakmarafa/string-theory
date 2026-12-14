@@ -558,6 +558,14 @@ function Studio({
     if (!library && player.preview.startsWith("library:")) player.finishClip();
   }, [library, player.preview]);
   const edit = saved.current;
+  const followup = planning ? (progress.head ?? echo) : undefined;
+  const retained =
+    followup?.outcome?.transaction &&
+    log.entries.some(
+      (e) => e.id === followup.outcome?.entry && e.status === "applied",
+    )
+      ? followup.targets
+      : undefined;
   const catchingUp =
     done && progress.head && receipt && progress.head.id < receipt.id;
   const settling = useArrangement(
@@ -2164,17 +2172,18 @@ function Studio({
         entry = log.record(captured, { defer: true });
         const actions = historyActions(captured);
         const completed = { ...outcome, entry, reply, actions };
-        progress.finish(direction, completed);
+        progress.finish(direction, completed, changed);
         setReceipt({
           id: direction,
           request: requestLabel,
+          targets: changed,
           work: result.work,
           outcome: completed,
         });
         if (!more) setLibraryKey(undefined);
         if (written) {
           note = writing.current?.commit();
-          writing.current?.reply(reply);
+          if (!result.work && text.length <= 135) writing.current?.reply(reply);
           writingStart.current = null;
           setWrittenReply(true);
         }
@@ -2983,8 +2992,15 @@ function Studio({
         ref={writing}
         visible={
           planning ||
-          (working && !progress.pending?.work) ||
-          ((done || review) && !receipt?.work)
+          working ||
+          ((done || review) &&
+            !receipt?.work &&
+            (receipt?.request.length ?? 0) <= 135)
+        }
+        filed={
+          working &&
+          (!!progress.pending?.work ||
+            (currentDirection?.text?.length ?? 0) > 135)
         }
         pen={pen}
         strandTip={strandTip}
@@ -2995,6 +3011,7 @@ function Studio({
       <Strand
         arrival={log.arrival}
         executing={!!progress.pending || !!settling}
+        retained={retained}
         taskTargets={
           done && saved.current?.transaction
             ? (settling?.targets ?? changed)

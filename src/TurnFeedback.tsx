@@ -54,9 +54,13 @@ export function useTurnFeedback() {
       list.map((item) => (item.id === id ? { ...item, work } : item)),
     );
   }
-  function finish(id: number, outcome: Outcome) {
+  function finish(id: number, outcome: Outcome, targets?: string[]) {
     set((list) =>
-      list.map((item) => (item.id === id ? { ...item, outcome } : item)),
+      list.map((item) =>
+        item.id === id
+          ? { ...item, outcome, targets: targets ?? item.targets }
+          : item,
+      ),
     );
   }
   return {

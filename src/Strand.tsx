@@ -22,6 +22,7 @@ type Props = {
   arrival?: Arrival;
   executing: boolean;
   taskTargets?: string[];
+  retained?: string[];
   sidebar: boolean;
   history: boolean;
   pen: { readonly current: Point | null };
@@ -43,10 +44,41 @@ type Props = {
   speaking: { readonly current: boolean };
   areas: { current: Map<string, DOMRect> };
 };
+function restingRim(
+  ids: string[],
+  boxes: Map<string, DOMRect>,
+  string: Tuning["string"],
+) {
+  const faces = ids.map((id) => boxes.get(id)).filter((r): r is DOMRect => !!r);
+  if (!faces.length) return "";
+  const avoid = Array.from(boxes)
+    .filter(([id]) => !ids.includes(id))
+    .map(([, r]) => r);
+  const rim = track(
+    faces[0],
+    faces.slice(1),
+    avoid,
+    string.gap,
+    string.rounding,
+    "",
+    true,
+    string.tautness,
+    string.opening,
+  );
+  return (
+    "M" +
+    rim
+      .section(0, rim.length - rim.opening)
+      .map(({ x, y }) => x.toFixed(1) + "," + y.toFixed(1))
+      .join(" ")
+  );
+}
+
 const pi = Math.PI;
 // Input is sampled independently of the animated spine. A moving tip can never
 // change a snap or the geometry sent to the agent.
 export function Strand(props: Props) {
+  const trace = useRef<SVGPathElement>(null);
   const shine = useRef<HTMLCanvasElement>(null);
   const masks = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -149,6 +181,9 @@ export function Strand(props: Props) {
         let route: ReturnType<typeof track> | undefined;
         let routeKey = "",
           routeBoxes: Map<string, DOMRect> | undefined;
+        let imprintKey = "",
+          imprintControls = "",
+          imprintBoxes: Map<string, DOMRect> | undefined;
         let lastControls = "",
           seconds = 0;
 
@@ -175,6 +210,28 @@ export function Strand(props: Props) {
             string.tautness,
             string.opening,
           ].join(":");
+          // A new direction can borrow the live strand before Keep.
+          // Leave a still impression on the actual result, using the same
+          // contour and the same camera as the strand on the board.
+          const imprint = trace.current;
+          if (imprint) {
+            const retained = state.retained;
+            const traceKey = retained?.join(" ") ?? "";
+            if (
+              traceKey !== imprintKey ||
+              boxes !== imprintBoxes ||
+              controls !== imprintControls
+            ) {
+              imprintKey = traceKey;
+              imprintBoxes = boxes;
+              imprintControls = controls;
+              const outline = retained?.length
+                ? restingRim(retained, boxes, string)
+                : "";
+              if (outline) imprint.setAttribute("d", outline);
+              else imprint.removeAttribute("d");
+            }
+          }
           if (controls !== lastControls) {
             dirty = true;
             lastControls = controls;
@@ -504,7 +561,9 @@ export function Strand(props: Props) {
           }
           const coverage = hint ? hover.coverage : 1;
           let path: Point[] = [];
-          const nib = state.pen.current;
+          // Once a change lands, let the reply finish in ink while Rive
+          // stays on the result, even during a long handwritten answer.
+          const nib = completed ? null : state.pen.current;
           if (nib) {
             // The pen draws the stroke itself. Keep the traveller at its
             // moving endpoint so pickup and return share the same line.
@@ -704,6 +763,9 @@ export function Strand(props: Props) {
         <canvas className="ink-burn" />
         <canvas className="ink-dodge" />
       </div>
+      <svg className="turn-trace" aria-hidden>
+        <path ref={trace} />
+      </svg>
       <CanvasPointer
         pointing={props.pointing}
         planning={props.phase === "plan"}

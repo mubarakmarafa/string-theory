@@ -13,6 +13,7 @@ const request = "Could you put this logo here for the last two seconds?";
 const summary = "Put this logo here for the last two seconds?";
 const waiting = [];
 const interrupted = [];
+const followups = [];
 const count = async (step) =>
   page.locator('.turn-signal[data-step="' + step + '"]').count();
 const animating = () =>
@@ -29,6 +30,17 @@ try {
   await page.route("**/api/studio", async (route) => {
     const body = route.request().postDataJSON();
     if (body.action !== "direct") return route.fallback();
+    if (body.history) {
+      followups.push(body);
+      return route.fulfill({
+        json: {
+          board: body.board,
+          answer: true,
+          report: "Two seconds.",
+          changed: [],
+        },
+      });
+    }
     const gate = Promise.withResolvers();
     waiting.push(gate);
     await gate.promise;
@@ -149,6 +161,21 @@ try {
       ),
     0,
   );
+  // The action says where the layer landed. Quoting its visible words is
+  // more precise than forwarding the agent's separate spoken reply.
+  await key("/");
+  const pick = page.locator('.dock .turn-pick[data-history-part="reply"]');
+  await pick.hover();
+  await pick.and(page.locator('[aria-pressed="true"]')).waitFor();
+  await page.locator(".turn-trace path[d]").waitFor();
+  await page.keyboard.type("How long does this last?");
+  await key("Enter");
+  await receipt.locator('[data-stage="answered"]').waitFor();
+  assert.equal(followups.length, 1);
+  assert.equal(followups[0].history.quote, action);
+  assert.notEqual(followups[0].history.reply, action);
+  assert.equal(followups[0].outputs.asset2.layers[0].duration, 2);
+  await page.locator(".turn-trace path[d]").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log(
     "Cancel, saved overlay, live motion preference change, undo and a static repeat passed.",

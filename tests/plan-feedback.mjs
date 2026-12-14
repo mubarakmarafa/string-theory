@@ -135,9 +135,24 @@ try {
       '.turn-pick[data-history-part="reply"][aria-pressed="true"][data-wrapped]',
     )
     .waitFor();
+  const retained = page.locator(".turn-trace path[d]");
+  await retained.waitFor();
+  // Moving onto the cards must leave the same board result visible.
+  const box = await retained.boundingBox();
+  for (const id of ["shot5", "shot6"]) {
+    const [cx, cy] = await center(id);
+    assert.ok(
+      cx > box.x &&
+        cx < box.x + box.width &&
+        cy > box.y &&
+        cy < box.y + box.height,
+      id + " lost its outline",
+    );
+  }
   await snap("point-at-reply");
   await write("Undo that whole edit");
   await receipt.locator('[data-stage="undone"]').waitFor();
+  await retained.waitFor({ state: "detached" });
   assert.equal(requests[3].history.part, "reply");
   assert.equal(requests[3].history.quote, requests[3].history.reply);
   assert.match(requests[3].history.reply, /Cooled After dark/);
