@@ -200,8 +200,11 @@ try {
     (await saved()).board.shots.find((s) => s.id === "shot5").look.warmth,
     +amount,
   );
+  const viewBeforeUndo = await camera();
   await button("Undo").click();
   await idle();
+  await page.waitForTimeout(275);
+  assert.equal(await camera(), viewBeforeUndo);
   same(placed, await item("shot6").boundingBox());
   await button("Undo").click();
   await idle();

@@ -1407,7 +1407,13 @@ function Studio({
   }
   function restore(next?: Page) {
     if (!next) return;
-    requestAnimationFrame(canvas.keepInView);
+    // Undoing a colour or a word should leave the camera exactly where
+    // the editor put it, even if a previous drag filled the whole view.
+    const moved = Object.entries(next.layout).some(([id, p]) => {
+      const q = page.layout[id];
+      return !q || p.x !== q.x || p.y !== q.y;
+    });
+    if (moved) requestAnimationFrame(canvas.keepInView);
     revealLayers(undefined);
     select("");
     showBoard(next.board);
