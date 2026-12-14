@@ -24,14 +24,14 @@ import { usePlayer } from "./audio";
 import { useClip } from "./CutPlayer";
 import { Artwork } from "./Artwork";
 import { mediaDuration } from "./graphics.mjs";
-import { isStill, recordedTake } from "./sources.mjs";
+import { isStill } from "./sources.mjs";
 import { preparedSeconds } from "./timing.mjs";
 import { trackLength } from "./tracks.mjs";
 import { lookStyle } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
 import { previewMotion } from "./previewMotion";
-import peaks from "./peaks.json";
+import { linePeaks } from "./performanceAudio";
 import musicPeaks from "./music-peaks.json";
 import "./media-preview.css";
 
@@ -336,7 +336,6 @@ function Design({ graphic }: { graphic: Graphic }) {
   );
 }
 
-const samples: Record<string, number[]> = peaks;
 function Recording({
   board,
   media,
@@ -399,7 +398,7 @@ function Recording({
   }
   const bars =
     "text" in media
-      ? samples[recordedTake(media.text, media.voice) ?? ""]
+      ? linePeaks(media)
       : "track" in media
         ? musicPeaks[media.track]
         : undefined;

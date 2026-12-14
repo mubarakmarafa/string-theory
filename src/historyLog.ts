@@ -7,7 +7,7 @@ import {
   type Speech,
 } from "./model.ts";
 import { frameAt, visibleCards } from "./grounding.mjs";
-import { recordedTake, validPicture } from "./sources.mjs";
+import { activePerformance, recordedTake, validPicture } from "./sources.mjs";
 import { isEffect } from "./tracks.mjs";
 import type { Work } from "./workPlan";
 import { changes, layerReceipt, type EditEvidence } from "./historyActions.ts";
@@ -237,7 +237,7 @@ function miniature(
   if ("voice" in card)
     return {
       kind: "line",
-      take: recordedTake(card.text, card.voice),
+      take: activePerformance(card)?.id ?? recordedTake(card.text, card.voice),
       detail: text(card.text, 120),
     };
   if ("track" in card)
@@ -605,6 +605,14 @@ export function createHistoryLog({ singleSurface = false } = {}) {
         ? {
             ...e,
             status: "applied",
+            ...(input.reply && {
+              reply: text(input.reply, 600),
+              lines: e.lines.map((line) =>
+                line.part === "reply"
+                  ? { ...line, text: text(input.reply, 600) }
+                  : line,
+              ),
+            }),
             transaction: input.transaction,
             scope: text(input.scope ?? e.scope, 96),
             actions: historyActions({ ...input, status: "applied" }),

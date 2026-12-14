@@ -148,3 +148,12 @@ export function takeFile(text, voice) {
   const key = recordedTake(text, voice);
   return key && "/take-" + key + ".mp3";
 }
+
+// Keep a performance on the card through a temporary change of script or
+// speaker. Switching back to the same words and voice can recall it.
+/** @param {Pick<import("./model").Board["lines"][number], "text" | "voice" | "performance">} line */
+export function activePerformance(line) {
+  const take = line.performance;
+  if (take && !take.off && take.text === line.text && take.voice === line.voice)
+    return take;
+}

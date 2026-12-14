@@ -14,7 +14,8 @@ import { liveTake } from "./live";
 import { microphone, type SpeechResult } from "./microphone";
 import { quiet, speechPace, type VoicePolicy } from "./conversation";
 import { VoiceMeter } from "./voiceWave";
-import { takeFile as prepared } from "./sources.mjs";
+import { activePerformance, takeFile as prepared } from "./sources.mjs";
+import { performanceAudio } from "./performanceAudio";
 
 export type { VoicePolicy } from "./conversation";
 
@@ -49,7 +50,10 @@ export async function cachedRead(text: string, voice: number) {
   return (await takes.get(voice + ":" + text))?.source;
 }
 
-function take(text: string, voice: number) {
+function take(line: Board["lines"][number]): Promise<Take> {
+  const performance = activePerformance(line);
+  if (performance) return performanceAudio(performance);
+  const { text, voice } = line;
   const key = voice + ":" + text;
   const cached = takes.get(key);
   if (cached) return cached;
@@ -142,9 +146,10 @@ export async function knownReads(
   await Promise.all(
     voices.map(async (cue) => {
       const { line } = cue;
-      const source = prepared(line.text, line.voice)
-        ? take(line.text, line.voice)
-        : takes.get(line.voice + ":" + line.text);
+      const source =
+        activePerformance(line) || prepared(line.text, line.voice)
+          ? take(line)
+          : takes.get(line.voice + ":" + line.text);
       if (!source) {
         pending = true;
         return;
@@ -296,9 +301,12 @@ export function usePlayer(
     id: string,
     from = 0,
     onTakeLength?: (seconds: number) => void,
+    audition?: { board: Board; until?: number },
   ) {
     stop();
-    if (playing === id) return;
+    // A comparison switches between two recordings of the same card.
+    if (!audition && playing === id) return;
+    const playback = audition?.board ?? board;
     setPlaying(id);
     const token = run.current;
     function fail(error: Error) {
@@ -306,28 +314,30 @@ export function usePlayer(
       stop();
       notice(error.message);
     }
-    const asset = board.assets?.find((a) => a.id === id);
-    const music = board.music?.find((m) => m.id === id);
+    const asset = playback.assets?.find((a) => a.id === id);
+    const music = playback.music?.find((m) => m.id === id);
     if (id !== "board" && !asset && !music) {
       const picture =
-        board.shots.find((s) => s.id === id) ??
-        board.cuts.find((c) => c.id === id);
-      const line = board.lines.find((l) => l.id === (picture?.line ?? id));
+        playback.shots.find((s) => s.id === id) ??
+        playback.cuts.find((c) => c.id === id);
+      const line = playback.lines.find((l) => l.id === (picture?.line ?? id));
       if (!line) return fail(Error("Assign a voice line to hear it here."));
       mix.current = line.sound;
       const preview = async () => {
         if (onTakeLength) setPreparing(true);
-        const source =
-          prepared(line.text, line.voice) ??
-          (await take(line.text, line.voice)).source;
+        const performance = activePerformance(line);
+        const url = !performance && prepared(line.text, line.voice);
+        const source = url || (await take(line)).source;
         if (token !== run.current) return;
         const sound = mix.current;
+        if (performance && (sound?.start ?? 0) >= performance.seconds)
+          throw Error("This take starts past the end. Reduce the trim.");
         const startAt = (sound?.start ?? 0) + from * (sound?.rate ?? 1);
         await start(source, id, from ? { ...sound, start: startAt } : sound);
         // A full preview needs a seekable clock in edited seconds. Keep
         // single-tap auditions on the canvas free of unnecessary updates.
         if (token !== run.current || !onTakeLength) return;
-        onTakeLength(takeLength(media.duration, sound));
+        onTakeLength(takeLength(performance?.seconds ?? media.duration, sound));
         setPreparing(false);
         const tick = () => setElapsed(takeLength(media.currentTime, sound));
         timer.current = window.setInterval(tick, 60);
@@ -339,23 +349,29 @@ export function usePlayer(
     // A linked card is an entry point into the same edit. Prepare all the
     // voices and source sound together before the first frame starts.
     async function playSequence() {
-      const scene = asset ? resolve?.(asset.ref) : board;
+      const scene = asset ? resolve?.(asset.ref) : playback;
       if (!scene) throw Error("This composition is unavailable.");
       // An isolated song still has its own fades and a seekable clock.
       const plan = music ? soloMusic(music) : composition(scene, resolve);
       if (!plan.duration)
         throw Error("Add a shot, voice or music to a section first.");
+      // A bounded audition shouldn't synthesize unrelated dialogue or
+      // fail on a timing conflict elsewhere in the cut.
+      const until = Math.min(plan.duration, audition?.until ?? Infinity);
+      const audible = (cue: { start: number; end: number }) =>
+        !audition || (cue.start < until && cue.end > from);
+      const beds = plan.beds.filter(audible);
       setPreparing(true);
       const controller = new AbortController();
       score.current = controller;
       const [clock, cues] = await Promise.all([
-        prepareScore(plan.beds, controller.signal, clips.current),
+        prepareScore(beds, controller.signal, clips.current),
         Promise.all(
-          plan.voices.map(async (cue) => {
+          plan.voices.filter(audible).map(async (cue) => {
             const { line } = cue;
-            const recording = await take(line.text, line.voice);
+            const recording = await take(line);
             const { source, duration } = recording;
-            const phrases = plan.beds.some((b) => b.music)
+            const phrases = beds.some((b) => b.music)
               ? await voicedParts(recording, cue.start, line.sound)
               : undefined;
             const { start, end } = measuredRead(cue, duration);
@@ -390,7 +406,7 @@ export function usePlayer(
       let index = -1;
       function tick() {
         const t = seconds();
-        if (t >= plan.duration) return stop();
+        if (t >= until) return stop();
         setElapsed(t);
         // Let the element reach its natural end. The decoder may start
         // a few frames after the clock, especially on first playback.
