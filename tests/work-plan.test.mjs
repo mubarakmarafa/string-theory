@@ -67,6 +67,7 @@ function decisions(t, ...turns) {
     requests.push({
       tools: query.tools.map((t) => t.name),
       data: JSON.parse(query.input),
+      parallel: query.parallel_tool_calls,
     });
     const turn = turns.shift();
     assert.ok(turn, "Unexpected extra model turn");
@@ -248,6 +249,7 @@ test("mixed tools and an overlong response get a second chance at a complete pla
   for (let i = 0; i < 2; i++) {
     const result = await direct(base, "test");
     assert.deepEqual(result.plan, plan);
+    assert.equal(seen[i * 2 + 1].parallel, false);
     assert.deepEqual(seen[i * 2 + 1].tools.sort(), [
       "arrange",
       "plan_edits",

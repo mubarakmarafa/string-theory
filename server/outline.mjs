@@ -5,11 +5,15 @@ import { tool } from "./choices.mjs";
 const item = {
   label: {
     type: "string",
+    minLength: 1,
+    maxLength: 64,
     description:
       "Short verb and subject for the checklist, up to 64 characters.",
   },
   instruction: {
     type: "string",
+    minLength: 1,
+    maxLength: 640,
     description:
       "One verifiable part of the user's request. Preserve exact names, numbers, quoted words and dependencies. Up to 640 characters.",
   },
@@ -21,8 +25,10 @@ export const planEdits = tool(
   {
     interpretation: {
       type: "string",
+      minLength: 1,
+      maxLength: 96,
       description:
-        "The user's goal in plain words, up to 96 characters. No internal keys.",
+        "A short headline for the goal, about 8 words. Put details in the steps. No internal keys.",
     },
     steps: {
       type: "array",

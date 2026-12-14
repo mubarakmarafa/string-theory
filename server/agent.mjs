@@ -621,8 +621,10 @@ export async function direct(request, key) {
     (tier === "ultrafast" ? "gpt-6.1-sol" : "gpt-4.1-mini");
   const signal = AbortSignal.timeout(32000);
   let feedback;
+  let parallel = !input.brief && batch;
   for (let round = 0; round < 2; round++) {
     const retryOutline = () => {
+      parallel = false;
       feedback = {
         reason:
           "This would run only part of the request. Use one arrange for alignment or layout. Otherwise return a single plan_edits covering the complete request in order.",
@@ -637,7 +639,7 @@ export async function direct(request, key) {
       tier,
       instructions: guide(gestures, scopedTools),
       tools: scopedTools,
-      parallel: !input.brief && batch,
+      parallel,
       input: JSON.stringify({ ...context, feedback }),
       signal,
     }).catch((e) => {
