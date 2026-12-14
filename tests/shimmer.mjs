@@ -38,8 +38,8 @@ try {
     copy.height = canvas.height;
     const ctx = copy.getContext("2d", { willReadFrequently: true });
     ctx.globalCompositeOperation = "copy";
-    function measure(energy) {
-      layer.draw(path, 300, energy);
+    function measure(energy, cue = 0) {
+      layer.draw(path, 300, energy, cue);
       // Sample in the submission frame, before the compositor takes the texture.
       ctx.drawImage(canvas, 0, 0);
       const { width, height, data } = ctx.getImageData(
@@ -58,7 +58,28 @@ try {
       return { light, far };
     }
     const quiet = measure(0),
-      loud = measure(1);
+      loud = measure(1),
+      working = measure(0, -0.32),
+      landed = measure(0, 1);
+    function sampleSignal(step) {
+      const badge = document.createElement("canvas");
+      badge.width = 216;
+      badge.height = 80;
+      badge.dataset.step = step;
+      layer.signal(badge, 0);
+      layer.signal(badge, 370);
+      ctx.drawImage(badge, 0, 0);
+      const { data } = ctx.getImageData(0, 0, badge.width, badge.height);
+      const rgb = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4)
+        for (let c = 0; c < 3; c++) rgb[c] += data[i + c] * data[i + 3];
+      layer.signal(badge, 1200);
+      const hidden = badge.hidden;
+      layer.signal(null, 1250);
+      return { rgb, hidden, released: !badge.dataset.engine };
+    }
+    const blue = sampleSignal("working");
+    const mint = sampleSignal("applied");
     const visible = !canvas.hidden;
     layer.draw([], 400, 0);
     const cleared = canvas.hidden;
@@ -67,6 +88,10 @@ try {
     return {
       quiet,
       loud,
+      working,
+      landed,
+      blue,
+      mint,
       visible,
       cleared,
       disposed: canvas.hidden && !canvas.dataset.engine,
@@ -79,6 +104,16 @@ try {
       result.quiet.light > 0 && result.loud.light > result.quiet.light * 2,
     );
     assert.equal(result.quiet.far + result.loud.far, 0);
+    assert.ok(result.working.light > result.quiet.light);
+    assert.ok(
+      result.landed.light > result.working.light && result.landed.far === 0,
+    );
+    assert.ok(
+      result.blue.rgb[2] > result.blue.rgb[1] &&
+        result.mint.rgb[1] > result.mint.rgb[2],
+    );
+    assert.ok(!result.blue.hidden && result.mint.hidden);
+    assert.ok(result.blue.released && result.mint.released);
   } else console.log("No WebGPU adapter, checking fallback only");
   for (const mode of ["reduce", "no-preference"]) {
     await page.emulateMedia({ reducedMotion: mode });

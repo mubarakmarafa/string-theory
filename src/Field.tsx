@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   createSurfaceFieldController,
   SurfaceField,
@@ -38,15 +45,19 @@ export function Field({
   const [motion] = useState(() =>
     matchMedia("(prefers-reduced-motion: reduce)"),
   );
-  const [reduced, setReduced] = useState(motion.matches);
+  // An edit can arrive in the same frame as a preference change. Read
+  // the current value on that render as well as listening for changes.
+  const subscribe = useCallback(
+    (update: () => void) => {
+      motion.addEventListener("change", update);
+      return () => motion.removeEventListener("change", update);
+    },
+    [motion],
+  );
+  const reduced = useSyncExternalStore(subscribe, () => motion.matches);
   const { pitch, minor, x, y } = grid(camera);
   const active = !reduced && !!working.length;
   const [mounted, setMounted] = useState(active);
-  useEffect(() => {
-    const update = () => setReduced(motion.matches);
-    motion.addEventListener("change", update);
-    return () => motion.removeEventListener("change", update);
-  }, [motion]);
   const field = useRef<ReturnType<typeof drawGrid>>(undefined);
   useLayoutEffect(() => {
     const layer = drawGrid(

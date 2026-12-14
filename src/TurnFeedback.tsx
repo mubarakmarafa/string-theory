@@ -85,8 +85,17 @@ export function TurnSignal({
       {!vertical && (
         <>
           <span className="turn-origin" />
+          {animate && (stage === "working" || stage === "applied") && (
+            <canvas
+              className="turn-glow"
+              key={stage}
+              data-step={stage}
+              width={216}
+              height={80}
+            />
+          )}
           <svg
-            key={stage}
+            key={"wisps-" + stage}
             className="turn-threads"
             viewBox="0 0 34 16"
             fill="none"

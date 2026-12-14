@@ -2712,6 +2712,8 @@ function Studio({
         onChange={setTyped}
       />
       <Strand
+        arrival={log.arrival}
+        executing={!!progress.pending}
         boundary={boundary}
         pen={pen}
         drawer={drawer}

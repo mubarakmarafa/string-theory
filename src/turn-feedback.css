@@ -274,3 +274,24 @@
     animation: thread-check 245ms 150ms ease-out backwards;
   }
 }
+.turn-glow {
+  position: absolute;
+  z-index: -1;
+  left: -29px;
+  top: -8px;
+  width: 108px;
+  height: 40px;
+  pointer-events: none;
+}
+.turn-signal:has(.turn-glow[data-engine="vgpu"])
+  .turn-threads
+  path:not(:first-child),
+.turn-signal:has(.turn-glow[data-engine="vgpu"])::after {
+  animation: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-glow {
+    display: none;
+  }
+}

@@ -4,6 +4,7 @@ import wasm from "@rive-app/canvas/rive.wasm?url";
 import { slots, knots } from "./budget.mjs";
 import { type Mark, type Point, type Phase, hit, sample } from "./model";
 import { createShimmer } from "./shimmer";
+import { arrivalDuration, type Arrival } from "./turnProgress";
 import { strandInk } from "./strandInk";
 import { arrowCenterOffset, CanvasPointer } from "./CanvasPointer";
 import { voiceWave } from "./voiceWave";
@@ -18,6 +19,8 @@ import "./strand.css";
 RuntimeLoader.setWasmUrl(wasm);
 type Props = {
   phase: Phase;
+  arrival?: Arrival;
+  executing: boolean;
   sidebar: boolean;
   history: boolean;
   pen: { readonly current: Point | null };
@@ -237,6 +240,12 @@ export function Strand(props: Props) {
             });
           };
           let used = 0;
+          light.signal(
+            reduced || phase === "idle"
+              ? null
+              : dock.querySelector<HTMLCanvasElement>(".turn-glow"),
+            t,
+          );
           const busy = phase === "working",
             review = phase === "review";
           const fade =
@@ -395,6 +404,24 @@ export function Strand(props: Props) {
               : destination
                 ? [destination]
                 : [];
+          // The hand may already be on another card while the previous edit
+          // lands. Never transfer its green glint to an unrelated subject.
+          const { arrival } = state;
+          const freeEnd = !rim && !drawing && !ids.length && !over;
+          const onResult =
+            arrival &&
+            ids.length &&
+            ids.every((id) => arrival.targets.includes(id));
+          const elapsed = arrival
+            ? Math.max(0, (t - arrival.at) / arrivalDuration)
+            : 1;
+          const cue =
+            elapsed < 1 && (freeEnd || onResult)
+              ? Math.sin(Math.pow(elapsed, 0.65) * pi) *
+                (onResult ? 0.75 : 0.86)
+              : state.executing && (freeEnd || busy)
+                ? -0.32
+                : 0;
           const key = rim?.key ?? ids.join(" ");
           const hint = rim && !rim.picked ? key : hovering;
           const wrap =
@@ -579,13 +606,14 @@ export function Strand(props: Props) {
               ? null
               : { ...pts.at(-1)!, energy };
             light.draw(
-              reduced || (atRest && !energy)
+              reduced || (atRest && !energy && !cue)
                 ? []
                 : pieces > 1
                   ? sample(tail(pts, 280), knots)
                   : pts,
               t,
               energy,
+              cue,
             );
             let width = atRest
               ? 2.25 + lift * 0.4
