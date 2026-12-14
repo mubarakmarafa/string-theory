@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { needsOutline } from "../server/outline.mjs";
 import { direct } from "../server/agent.mjs";
 import { validScene } from "../server/scene.mjs";
 import { workingDay } from "../src/campaign.ts";
@@ -256,6 +257,52 @@ test("mixed tools and an overlong response get a second chance at a complete pla
       "report",
     ]);
   }
+});
+
+test("a second overlong output leaves the entire plan available to correct", async (t) => {
+  const seen = decisions(t, "long", "long");
+  const result = await direct(base, "test");
+  assert.equal(seen.length, 2);
+  assert.equal(result.board, base.board);
+  assert.deepEqual(result.changed, []);
+  assert.equal(result.review, true);
+  assert.equal(result.authoring, undefined);
+});
+
+test("one workspace operation cannot swallow a second destination or a change to the originals", async (t) => {
+  const layer = (destination) => ({
+    name: "overlay",
+    args: { destination, layers: [{ source: "graphic1" }] },
+  });
+  assert.equal(needsOutline([layer("asset1"), layer("asset1")]), false);
+  assert.ok(needsOutline([layer("asset1"), layer("asset2")]));
+  for (const name of ["reuse", "place", "alternate_take"])
+    assert.ok(needsOutline([{ name }, { name: "grade" }]));
+  const both = {
+    interpretation: "Warm After dark and join the takes",
+    steps: [
+      { label: "Warm After dark", instruction: "Set After dark warmth to 20." },
+      {
+        label: "Join the clips",
+        instruction: "Join After dark and Play it back.",
+      },
+    ],
+  };
+  const seen = decisions(
+    t,
+    [
+      ["join", { offset: 0 }],
+      ["grade", { shot: "shot6", warmth: 20 }],
+    ],
+    [["plan_edits", both]],
+  );
+  const answer = await direct(
+    { ...base, speech: [{ text: "Warm After dark and join the two clips." }] },
+    "test",
+  );
+  assert.deepEqual(answer.plan, both);
+  assert.ok(seen[1].tools.includes("plan_edits"));
+  assert.ok(!seen[1].tools.includes("grade"));
 });
 
 test("naming an original updates the projected edit and every linked ratio", async (t) => {

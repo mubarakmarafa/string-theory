@@ -477,24 +477,24 @@ const validIds = (ids) =>
   new Set(ids).size === ids.length;
 const validVoice = (value) => Number.isInteger(value) && !!cast[value];
 
+// These operations create or address local workspace IDs. The planner
+// and dispatcher must agree about which ones need their own step.
+const workspaceCalls = new Set([
+  "compose",
+  "assemble",
+  "overlay",
+  "versions",
+  "rename_composition",
+  "write_card",
+  "reuse",
+  "place",
+]);
+export const isWorkspaceCall = (call) => workspaceCalls.has(call.name);
+
 // Creation happens in the client transaction that also owns placement,
 // membership and undo. Return only checked data, never an arbitrary board.
 export function author(input, calls, catalog) {
-  if (
-    !calls.some((c) =>
-      [
-        "compose",
-        "assemble",
-        "overlay",
-        "versions",
-        "rename_composition",
-        "write_card",
-        "reuse",
-        "place",
-      ].includes(c.name),
-    )
-  )
-    return;
+  if (!calls.some(isWorkspaceCall)) return;
   const { board } = input;
   const reply = (report, authoring) => ({
     board,

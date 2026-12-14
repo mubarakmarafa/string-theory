@@ -1,3 +1,4 @@
+import { isWorkspaceCall } from "./authoring.mjs";
 import { tool } from "./choices.mjs";
 
 // The model proposes public, checkable instructions. Only a normal tool
@@ -46,20 +47,18 @@ export const planEdits = tool(
 
 // A workspace operation creates or addresses local IDs on the client.
 // Ask for the ordering before applying any of a mixed batch.
-const individual = new Set([
-  "compose",
-  "assemble",
-  "versions",
-  "rename_composition",
-  "write_card",
-  "overlay",
-  "plan_edits",
-]);
 export function needsOutline(calls) {
-  if (calls.length < 2 || calls.every((c) => c.name === "overlay"))
-    return false;
+  if (calls.length < 2) return false;
+  // One overlay can hold several layers on the same film. Two films
+  // need two destinations, even when both use the same source graphic.
+  if (calls.every((c) => c.name === "overlay"))
+    return (
+      calls.some((c) => c.args?.destination !== calls[0].args?.destination) ||
+      calls.reduce((n, c) => n + (c.args?.layers?.length ?? 0), 0) > 8
+    );
   return (
-    calls.some((c) => individual.has(c.name)) ||
+    calls.some(isWorkspaceCall) ||
+    calls.some((c) => c.name === "plan_edits" || c.name === "alternate_take") ||
     calls.length > 40 ||
     calls.filter((c) => c.name === "move").length > 5
   );

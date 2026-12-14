@@ -54,7 +54,9 @@ export async function respond({
       (item.status && item.status !== "completed") ||
       !tools.some((tool) => tool.function.name === item.name)
     )
-      throw Error("Unexpected agent output");
+      throw Object.assign(Error("Unexpected agent output"), {
+        code: "unexpected_tool",
+      });
     const args = JSON.parse(item.arguments);
     if (!args || typeof args !== "object" || Array.isArray(args))
       throw Error("Invalid tool arguments");

@@ -620,10 +620,18 @@ export async function direct(request, key) {
     process.env.AGENT_MODEL ||
     (tier === "ultrafast" ? "gpt-6.1-sol" : "gpt-4.1-mini");
   const signal = AbortSignal.timeout(32000);
+  const unverified = {
+    board: input.board,
+    changed: [],
+    review: true,
+    report: "I couldn’t verify the order of those edits. Nothing changed.",
+  };
   let feedback;
+  let planningAgain = false;
   let parallel = !input.brief && batch;
   for (let round = 0; round < 2; round++) {
     const retryOutline = () => {
+      planningAgain = true;
       parallel = false;
       feedback = {
         reason:
@@ -643,10 +651,18 @@ export async function direct(request, key) {
       input: JSON.stringify({ ...context, feedback }),
       signal,
     }).catch((e) => {
-      if (!round && canPlan && e.code === "too_many_tokens") return null;
+      if (
+        canPlan &&
+        (e.code === "too_many_tokens" ||
+          (planningAgain && e.code === "unexpected_tool"))
+      )
+        return null;
       throw e;
     });
-    if (!response || (!round && canPlan && needsOutline(response.calls))) {
+    // A retry can still be incomplete or repeat a tool from the discarded
+    // batch. Never dispatch any of it to the editor.
+    if (!response || (canPlan && needsOutline(response.calls))) {
+      if (round) return unverified;
       retryOutline();
       continue;
     }
@@ -660,12 +676,7 @@ export async function direct(request, key) {
         retryOutline();
         continue;
       }
-      return {
-        board: input.board,
-        changed: [],
-        review: true,
-        report: "I couldn’t verify the order of those edits. Nothing changed.",
-      };
+      return unverified;
     }
     // The inspector already supplies the joined clip. Ask only for timing.
     if (input.inspector)
@@ -718,11 +729,16 @@ export async function direct(request, key) {
             report: "Should I make one separate clip from these two shots?",
           };
         scopedTools = scopedTools.filter((t) =>
-          ["join", "report", "control", "edit_cut"].includes(t.function.name),
+          ["join", "report", "control", "edit_cut", "plan_edits"].includes(
+            t.function.name,
+          ),
         );
         feedback = {
           reason:
-            "Joining preserves the ad. Return one join call, plus only any requested controls on the new clip. If the user also wants to change source material, ask them to split the request.",
+            "A join creates a separate clip. Use one join plus only the requested controls on the new clip." +
+            (canPlan
+              ? " If the user also requested edits to the sources, use plan_edits for both operations."
+              : " Keep source footage intact."),
         };
         continue;
       }
