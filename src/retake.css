@@ -1,0 +1,169 @@
+/* Keep the script legible even when the voice card is tiny in the overview. */
+.dock.retake {
+  z-index: 8;
+}
+.retake-shelf {
+  width: min(416px, var(--shelf-room));
+  padding: 10px 14px 14px;
+  animation: show-shelf-tools 100ms 75ms ease-out backwards;
+}
+.take-top,
+.take-status,
+.take-actions,
+.take-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.take-top {
+  margin: 0 -2px 0 5px;
+  color: var(--shelf-muted);
+  font-size: 12px;
+}
+.take-status {
+  white-space: nowrap;
+  color: #fff;
+  font-weight: 540;
+}
+.take-status .spinner {
+  width: 14px;
+  height: 14px;
+}
+.take-status i {
+  width: 7px;
+  height: 7px;
+  background: #ff6d6d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ff605524;
+  margin: 0 4px;
+}
+.take-clock,
+.take-play span,
+.take-detail {
+  font-variant-numeric: tabular-nums;
+}
+.take-name {
+  margin-left: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dock .take-top button {
+  --size: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.take-script {
+  max-height: 25vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  color: white;
+  margin: 6px 5px 15px;
+}
+.take-error {
+  font-size: 13px;
+  margin: -4px 5px 12px;
+  color: #ffcea8;
+}
+.take-pair {
+  margin-bottom: 10px;
+}
+.dock .take-play {
+  flex: 1;
+  background: #ffffff0d;
+  border-radius: 12px;
+  padding: 0 12px;
+  gap: 7px;
+  height: 42px;
+  font-size: 13px;
+  justify-content: flex-start;
+}
+.dock .take-play[aria-pressed="true"] {
+  background: #ffffff1c;
+  box-shadow: inset 0 0 0 1px #ffffff45;
+}
+.take-play span {
+  color: var(--shelf-muted);
+  font-size: 12px;
+  margin-left: auto;
+}
+.dock .take-play svg {
+  width: 15px;
+}
+.take-actions {
+  flex-wrap: wrap;
+  min-height: 34px;
+}
+.take-actions button {
+  font-size: 13px;
+  font-weight: 480;
+}
+.take-actions .send {
+  padding: 0 13px;
+}
+.take-actions kbd {
+  box-shadow: none;
+  font-size: 10px;
+  text-transform: none;
+  color: #59595e;
+}
+.dock .take-actions svg,
+.dock .take-top button svg {
+  width: 16px;
+  height: 16px;
+}
+.take-detail {
+  font-size: 12px;
+  margin-left: 5px;
+  color: var(--shelf-muted);
+  flex: 1;
+}
+.dock .take-context {
+  padding: 0 6px;
+  margin-right: auto;
+  color: var(--shelf-muted);
+  font-size: 12px;
+}
+.take-context span {
+  width: 23px;
+  height: 14px;
+  border-radius: 8px;
+  background: #ffffff38;
+  padding: 2px;
+}
+.take-context span::before {
+  display: block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms ease;
+}
+.take-context[aria-pressed="true"] span {
+  background: #fff;
+}
+.take-context[aria-pressed="true"] span::before {
+  transform: translateX(9px);
+  background: #242427;
+}
+@media (max-width: 600px) {
+  .dock .take-play {
+    padding: 0 6px;
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .retake-shelf {
+    animation: none;
+  }
+  .take-context span::before {
+    transition: none;
+  }
+}

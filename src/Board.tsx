@@ -1,4 +1,4 @@
-import { AudioLines, Film, Image as PhotoIcon, Play, Stop } from "./icons";
+import { AudioLines, Film, Image as PhotoIcon, Mic, Play, Stop } from "./icons";
 import {
   type ReactNode,
   type RefObject,
@@ -16,11 +16,10 @@ import { MusicFace, WrittenFace, GraphicFace } from "./AssetFace";
 import { sectionOf, sizeOf, track } from "./sections";
 import { useCardPreview } from "./CutPlayer";
 import { PreviewButton, PreviewScope } from "./MediaPreview";
-import peaks from "./peaks.json";
-import { isStill, recordedTake } from "./sources.mjs";
+import { linePeaks } from "./performanceAudio";
+import { activePerformance, isStill } from "./sources.mjs";
 import { type usePlayer } from "./audio";
 
-const envelopes: Record<string, number[]> = peaks;
 // The planning layer intercepts pointer events. Follow its existing hit test
 // so overlapping cards still have a single lit edge, even at a different zoom.
 function useEdgeLight(focus: string) {
@@ -176,6 +175,7 @@ export function Board({
   rects,
   tracks,
   details,
+  retake,
   change,
   inspect,
   select,
@@ -197,6 +197,7 @@ export function Board({
   rects: Record<string, Rect>;
   tracks: TrackControls;
   details: (id: string) => void;
+  retake?: (id: string) => void;
   inspect: (id: string) => void;
   change: (board: Scene) => void;
 
@@ -431,17 +432,31 @@ export function Board({
                   "wave " + (player.playing === line.id ? "playing" : "")
                 }
               >
-                {envelopes[recordedTake(line.text, line.voice) ?? ""]?.map(
-                  (height, j) => (
-                    <i
-                      key={j}
-                      style={{ height, animationDelay: -j * 0.034 + "s" }}
-                    />
-                  ),
-                ) ?? <small>Edited · Play to hear</small>}
+                {linePeaks(line)?.map((height, j) => (
+                  <i
+                    key={j}
+                    style={{ height, animationDelay: -j * 0.034 + "s" }}
+                  />
+                )) ?? (
+                  <small>
+                    {activePerformance(line)
+                      ? "Take unavailable"
+                      : "Edited · Play to hear"}
+                  </small>
+                )}
               </span>
             </div>
             <PreviewButton media={line} />
+            {retake && (
+              <button
+                className="record-open"
+                title="Record a retake in this voice"
+                aria-label={"Retake " + line.name}
+                onClick={() => retake(line.id)}
+              >
+                <Mic />
+              </button>
+            )}
           </div>
         ))}
       </div>

@@ -355,19 +355,22 @@ export function usePlayer(
       const plan = music ? soloMusic(music) : composition(scene, resolve);
       if (!plan.duration)
         throw Error("Add a shot, voice or music to a section first.");
-      // A bounded audition shouldn't synthesize unrelated dialogue or
-      // fail on a timing conflict elsewhere in the cut.
+      // Give the picture and music a short lead-in for the comparison.
+      // Don't play a fragment of the previous sentence or synthesize it.
       const until = Math.min(plan.duration, audition?.until ?? Infinity);
       const audible = (cue: { start: number; end: number }) =>
         !audition || (cue.start < until && cue.end > from);
       const beds = plan.beds.filter(audible);
+      const voices = plan.voices.filter(
+        (cue) => !audition || (cue.start >= from && cue.start < until),
+      );
       setPreparing(true);
       const controller = new AbortController();
       score.current = controller;
       const [clock, cues] = await Promise.all([
         prepareScore(beds, controller.signal, clips.current),
         Promise.all(
-          plan.voices.filter(audible).map(async (cue) => {
+          voices.map(async (cue) => {
             const { line } = cue;
             const recording = await take(line);
             const { source, duration } = recording;
