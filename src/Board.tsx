@@ -167,6 +167,7 @@ function useSideChanges(
 export function Board({
   children,
   detail,
+  compositionDetail,
   folding,
   board,
   expanded,
@@ -188,6 +189,7 @@ export function Board({
   board: Scene;
   children?: ReactNode;
   detail?: string;
+  compositionDetail: number;
   folding?: boolean;
   expanded?: string;
   opened: readonly string[];
@@ -332,9 +334,11 @@ export function Board({
       className="board workspace-board"
       ref={light}
       data-compact={view.zoom < 0.9 || undefined}
+      data-overview={compositionDetail < 0.2 || undefined}
       style={
         {
           "--board-zoom": view.zoom,
+          "--composition-detail": compositionDetail,
           transform:
             "translate3d(" +
             view.x +

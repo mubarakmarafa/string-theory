@@ -2891,6 +2891,7 @@ function Studio({
             <Board
               key={current}
               board={board}
+              compositionDetail={tune.compositionDetail(zoom)}
               expanded={source?.id}
               opened={workspace.opened}
               focusFilm={focusFilm}

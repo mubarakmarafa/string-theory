@@ -88,6 +88,9 @@ const settings = {
   surface: {
     _collapsed: true,
     timeline: false,
+    levelOfDetail: true,
+    "fadeBelow (%)": [50, 35, 100, 1],
+    "fadeRange (%)": [12, 2, 20, 1],
     systemCursor: false,
     radius: [15, 0, 36, 1],
     paper: "#fbfbfb",
@@ -202,6 +205,13 @@ export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
     wrapping,
     hover,
     surface,
+    // One value for the entire board. Keep the fade in zoom space so the
+    // same pinch in either direction always passes through the same details.
+    compositionDetail(zoom: number) {
+      if (!surface.levelOfDetail) return 1;
+      const below = surface["fadeBelow (%)"] - zoom * 100;
+      return Math.max(0, Math.min(1, 1 - below / surface["fadeRange (%)"]));
+    },
   };
 }
 export type Tuning = ReturnType<typeof useTuning>;
