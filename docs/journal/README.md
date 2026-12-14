@@ -4,11 +4,11 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#four-seconds-later)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-the-controls-belong)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
-*I put these entries together from the builds, recordings and my conversation with a coding assistant. The quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. The recordings are silent. Some clips are cropped or slowed down to make the gestures easier to see.*
+*I put these entries together from the builds, recordings and my conversation with a coding assistant. The quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. Recordings are silent unless I’ve noted a spoken direction. Some clips are cropped or slowed down to make the gestures easier to see.*
 
 ## 12 December 2026
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong)
 
 ### On top of this
 
@@ -1178,5 +1178,89 @@ The first recording said “Created Jo’s smile”. That sounded like I’d gen
 I’m trying six seconds for a single check, 2.4 seconds each when another direction is waiting, and 1.7 seconds for the ripple. The edits keep running. If I’ve started drawing, the board holds still until I lift the pen. If I pan away, I get to stay there.
 
 *Recording notes.* The comparison uses the same scripted instruction and answer in both builds. In the film I scripted the pointer and fed captions to a browser with a synthetic mic. The live agent chose the tool and named the note. The film is silent and runs at the speed I saw.
+
+### All of them
+
+> No, do them all.
+
+That was my entire second prompt. I’d selected the board and asked for the loose voices in a row, the clips in another, the notes lined up and the films together off to the side. The agent asked me to split the job into smaller edits. I tried again. Same question.
+
+When I replayed the long request on the old board, I got a different failure. The agent moved the two films 1,100 pixels to the right and called it a day. Everything it said it had done was true. The rest of the mess was exactly where I’d left it.
+
+| Where I started | One direction later |
+| --- | --- |
+| ![The half-cut dinner scene with clips, voice takes, notes and art on either side.](media/quiet-edit.webp) | ![Three loose reads above five pictures. The notes are together, the sound and graphics sit below them, and the two films are on the right.](media/voices-in-a-row.webp) |
+
+I’d selected 25 things. Nine of them already had a job inside the film. Pulling the voices out of sync to put all the voice cards in a straight line would have been awful. I gave the agent a way to lay out whole groups. It can say which things go together and where they go. The board knows how much room they need.
+
+I tried the four-word follow-up again with the failed exchange in reach. It put sixteen cards in five groups. The cut played just as it had before.
+
+[Watch the whole board move · 22 seconds](media/all-of-them.mp4) · [What I checked](../testing.md#twenty-five-things-selected)
+
+#### A job with a middle
+
+Then I tried a direction where the last thing I wanted depended on something that didn’t exist yet.
+
+> Make a composition called Evening Edit from After Dark, then play it back. Put the Alder wordmark over just the second shot, then make a linked square version of this new cut.
+
+*Play it back* is the name of a clip. This one made me smile.
+
+![Halfway through the request, the string is waiting on the board. The toolbar and Convo log both show the second step, placing the wordmark.](media/three-steps.webp)
+
+The first step makes a film. Now “the second shot” has an address. The next step can put the wordmark on that use of the shot. The last step sees a film with a logo and makes a square version. I can stop it in the middle. I can also change my mind after I’ve seen both films and undo the whole job once.
+
+On the first recording I panned away to look at something else. When I came back, the two new films were somewhere above the screen. I didn’t want the camera following the agent around while I was working. I added **Show** to the result and tried the same move again.
+
+![After choosing Show, the two new cuts share a green outline. The wordmark is visible on the second shot of the wide film. The log lists all three changes.](media/two-evenings.webp)
+
+[Watch me leave the edit and find it again · 31 seconds](media/making-an-edit.mp4)
+
+I’m trying a limit of six steps for a plan. A simple trim goes straight through. Even the big tidy is a single layout change. Its checklist follows the cards as they move. The last few rows arrive too quickly to read every line, so I left the full list in the log.
+
+### Which corner?
+
+> agents fail successfully
+
+I was thinking about the little green check. How could an agent possibly know I wanted the bottom corner if all I said was “in the corner”?
+
+I folded the film, pointed to the loose artwork and asked for the logo for the last two seconds. The agent chose the top right. It looked perfectly reasonable. I’d wanted it down by the table.
+
+| “Put this logo in the corner for the last two seconds.” | “I meant bottom right. Make it a little bigger too.” |
+| --- | --- |
+| ![The folded film at twelve seconds with the small wordmark above the guests. The action says Top right.](media/the-first-corner.webp) | ![The same moment with one larger wordmark near the table. The action says Bottom right and 115% size.](media/the-other-corner.webp) |
+
+The useful part turned out to be the words **Top right**. They told me exactly which decision to question. I wanted to point at those words as easily as I could point at the picture.
+
+![The string wraps around the edit in the middle of the toolbar. A reference reads Alder wordmark · Top right · Last 2s. The film stays marked in green.](media/the-edit-is-a-target.webp)
+
+My first attempt at correcting it asked me to expand the film. I’d pointed at a sentence that already identified the exact layer in the exact cut. Why send me looking for it again?
+
+Now I can pick up the string, rest it on that action and say what I meant. The same layer moves. The loose artwork stays put. The first edit and the correction each have their own undo.
+
+[Watch the misunderstanding and the correction · 26 seconds](media/which-corner.mp4)
+
+I settled on three little cards. What I asked for. What happened. What I can do next. They run across the toolbar and down the side of the log. I can point at my original direction or the result in either place. **Keep** lets the mark go. The check only says the edit landed. I still get to decide whether it works.
+
+*Recording notes.* The three spoken films above run at the speed of the board. I scripted the pointer and played prepared synthetic speech into the browser microphone. The captions, plans, actions and corrections came from live requests. I included the input audio so you can follow the words against the gestures. The recordings use a pointer marker where the browser capture omits the system cursor.
+
+### Where the controls belong
+
+> why am i looking at a clip and then i can swap other clips into it?
+
+I wanted to see Jo’s expression. I opened the clip and found five other shots competing for my attention.
+
+![A paused full-window view of The hug with a single transport below the image. The board is blurred behind it.](media/look-closer.webp)
+
+I tried separating three reasons to open a clip. To watch it, use the little expand button that appears on hover or keyboard focus. To see what I can adjust, press **Space** on the card. To replace a shot, press **Space** on its place in the cut.
+
+| A place in the cut | The original on the board |
+| --- | --- |
+| ![The opening shot in Ten more minutes offers five possible replacements.](media/swap-this-use.webp) | ![The original After dark lists Ten more minutes and its linked square version beneath the picture.](media/where-its-used.webp) |
+
+I replaced the opening with *After dark* and made a square version. When I went back to the original, it could finally answer a question I actually had. Where did I use this?
+
+I took the three dots off the clip captions and the cue times off the loose sounds. Timing belongs with the track. I kept the linked version symbol visible even when the film is folded. It tells me something I need to know before I touch the edit.
+
+[Watch the preview, replacement and linked cut · 23 seconds, silent](media/find-the-controls.mp4) · [How I reviewed both interactions](../testing.md#two-questions-for-the-same-screen)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

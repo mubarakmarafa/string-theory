@@ -33,6 +33,46 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Twenty-five things selected
+
+[The spoken test](journal/media/all-of-them.mp4) starts with Select All. “Put the voice clips in a row, then the loose clips in another. Line up my notes too, and keep the compositions together on the right.”
+
+On the earlier build, a live attempt shifted two compositions 1,100 pixels to the right and left the rest where it was. I also kept a failed exchange in which the agent asked for smaller edits. I tried the full instruction and the follow-up “No, do them all.” against that exchange. Both live attempts now put the same sixteen free cards in five groups. Three reads, five clips and three notes each get a row. The two films share a column. Two graphics and a sound stay together. Nine items already belong to tracks and stay there.
+
+The [layout cases](../tests/arrange.test.mjs) check the underlying geometry. [Arrange the board](../tests/arrange-board.mjs) checks actual positions after motion, opens all five edits in the log and undoes the whole arrangement. Run it again with reduced motion to see the same result without waiting through a checklist. The test exercises both settings.
+
+### One direction, different kinds of work
+
+These are live trials with the launch board. Each starts from a fresh copy. The descriptions below identify the intended outcome even if the model chooses different wording.
+
+| Direction | What I saw |
+| --- | --- |
+| Make Evening Edit from **After dark** and **Play it back**. Place the wordmark over just the second shot. Make a linked square cut. | [One plan and three completed steps](journal/media/making-an-edit.mp4). The 5.5 s cut starts with 3.25 s of the window. The graphic is attached only to the last 2.25 s. The new 1:1 version shares the cut. |
+| Put the logo at bottom right for the last two seconds of **both** films. | The wide original got a layer from 11 to 13 s. The independent portrait film got one from 4 to 6 s. Both kept their durations. |
+| Set the original **After dark** to warmth 20. Join it to **Play it back** with the second sound half a second early. | The source kept its new warmth. The new clip had the two sources in order and an audio offset of −0.5 s. |
+| Put the wordmark “in the corner” at the end of a folded film. Point at the resulting action and ask for bottom right, a little bigger. | [The first edit chose top right](journal/media/which-corner.mp4). The correction moved the same layer from 93%, 8% to 93%, 92%, set size to 115% and kept the final two seconds. The loose original stayed on the board. |
+
+That last direction is deliberately ambiguous. If the first edit already lands in the corner you wanted, try asking for the other corner. The important part is being able to correct the particular placement by pointing at its description.
+
+The following exercises use controlled replies so they can test timing and failure reliably.
+
+- [Working through a plan](../tests/work-plan.test.mjs) checks that later steps can see new IDs, that a mixed reply cannot silently drop a destination and that aborting or failing a step publishes none of the draft. A retry that still exceeds the limit leaves the original untouched.
+- [Working beside a plan](../tests/plan-feedback.mjs) holds a step open. Drag a different card, pan, then use **Show** to find the finished work. Refer to the direction and the action in turn. Undo the plan. The separate drag must survive.
+- [Where the graphic goes](../tests/layer-placement.test.mjs) checks a reference to a folded film, a newer selection, a stale reference and an undone placement. [What a clip belongs to](../tests/clip-references.test.mjs) distinguishes actual uses from copies with the same name or picture.
+
+## Two questions for the same screen
+
+I ran two independent visual reviews, each with a baseline and one polish pass. Reviewers saw the same states at 1440 × 900 and 1160 × 760 and motion at the wider size. These were design judgements by AI reviewers, separate from the automated checks and the live attempts.
+
+| Question | Baseline | After one pass | What changed |
+| --- | --- | --- | --- |
+| Can I see the work first and find the right control when I want it? | 8.0/10 | 8.3/10 | The preview target grew at Fit. Controls wait for the picture to clear them. The mic stays visible as the toolbar contracts. |
+| Can I tell what the agent understood, follow it and correct the result? | 7.5/10 | 8.3/10 | Long steps wrap clear of Cancel. Keep appears after the cards settle. The result stays marked when I point to the words describing it. |
+
+[Preview different kinds of media](../tests/media-preview.mjs) opens a shot, a voice, a sound, both films, artwork, a photo and a joined clip. Check Space, scrubbing, focus on return and the camera position. [Watch the manual sequence](journal/media/find-the-controls.mp4). The editor stays on the canvas. Only the viewer covers the board.
+
+I stopped after the main problems were resolved. At high zoom-out the preview control still gets small. A fast arrangement can finish before I read the individual steps. **Show all 5 edits** in the log lets me read them afterwards.
+
 ## Two cuts in reach
 
 Start on the launch board in a fresh browser context. The [recording](journal/media/side-by-side.mp4) uses the prepared pictures. These checks exercise the editor without a paid call.
