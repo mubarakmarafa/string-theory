@@ -103,7 +103,7 @@ try {
     await tool("Start call").click();
     await tool("Mute microphone").waitFor();
     await page.waitForTimeout(420);
-    await tool("Send").click();
+    await tool("Send and finish").click();
     await page.locator(".dock.done").waitFor();
     // Authored level, pace and trim must never leak into the speaker.
     await check();
