@@ -6,7 +6,7 @@ import {
   styles,
 } from "../src/graphics.mjs";
 import { track } from "../src/sectionLayout.mjs";
-import { addressedIds } from "./scope.mjs";
+import { addressedIds, previousEdit } from "./scope.mjs";
 
 // Destination addresses belong to the outer canvas. Picture and layer
 // addresses belong to the destination, even when it shares no visible rows.
@@ -15,10 +15,12 @@ export function layerScope(input, assembly) {
   const row = track(board, "shots")?.items ?? [];
   const canvases = (board.assets ?? []).filter((a) => !row.includes(a.id));
   let destinations = assembly.destinations.filter((a) => canvases.includes(a));
-  if (!destinations.length)
+  if (!destinations.length) {
+    const recent = previousEdit(input)?.placement?.destination;
     destinations = canvases.filter(
-      (a) => a.id === expanded || canvases.length === 1,
+      (a) => a.id === expanded || a.id === recent || canvases.length === 1,
     );
+  }
   const sources = assembly.sources.filter(
     (s) =>
       /^(shot|cut|graphic)\d+$/.test(s.id) ||

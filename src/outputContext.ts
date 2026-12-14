@@ -57,8 +57,10 @@ export function outputContext(
   resolve?: Resolve,
   ids: string[] = [],
   existing?: Format[],
+  recent?: string,
 ) {
   const requested = board.assets?.filter((a) => ids.includes(a.id)) ?? [];
+  const recentAsset = board.assets?.find((a) => a.id === recent);
   const assets = requested.length
     ? requested
     : ids.length
@@ -75,7 +77,13 @@ export function outputContext(
     board.sections?.some((s) => s.kind === "shots" && s.items.length)
   )
     outputs.current = { ...parts(board, resolve), existing };
-  for (const asset of assets.slice(0, 8)) {
+  // Keep the last edited composition in the bounded view unless a fresh
+  // composition selection replaces it. Local layer keys need this owner.
+  const visible =
+    recentAsset && !requested.length
+      ? [recentAsset, ...assets.filter((a) => a !== recentAsset)]
+      : assets;
+  for (const asset of visible.slice(0, 8)) {
     const content = resolve?.(asset.ref);
     if (content && asset.count)
       outputs[asset.id] = parts(content, resolve, asset.frame);

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { workingDay } from "../src/campaign.ts";
 import { composition } from "../src/composition.ts";
 import { layerFrame } from "../src/layerEdit.ts";
+import { exchange } from "../src/direction.mjs";
+import { reference } from "../server/guide.mjs";
 import { author, catalog, contents } from "../src/workspace.ts";
 import {
   expanded,
@@ -212,4 +214,82 @@ test("phantom keys, foreign material and a bad second layer cannot partially cha
   ]);
   assert.throws(() => apply(pages, later), /outside/);
   assert.deepEqual(pages, before);
+});
+
+test("move it and half size address the copy inside the folded film on successive directions", () => {
+  const pages = start();
+  const original = pages.home.board.graphics.find((g) => g.id === "graphic1");
+  const placement = ask(plan(pages, ["asset2", "graphic1"]), "asset2", [
+    { source: "graphic1", x: 8, y: 8, edge: "end", duration: 2 },
+  ]);
+  let { change, next } = apply(pages, placement);
+  let previous = exchange(
+    "Put the logo on this.",
+    placement.report,
+    change.changed,
+    "applied",
+    change.assembly,
+  );
+  for (const [text, settings] of [
+    ["Move it.", { x: 92, y: 92 }],
+    ["Half size.", { size: 50 }],
+  ]) {
+    const input = { ...plan(next, []), speech: [{ text }], previous };
+    assert.deepEqual(reference(input, {}).previous.placement, {
+      destination: "asset2",
+      layers: ["graphic1"],
+    });
+    const edit = ask(input, "asset2", [{ target: "graphic1", ...settings }]);
+    ({ change, next } = apply(next, edit));
+    previous = exchange(
+      text,
+      edit.report,
+      change.changed,
+      "applied",
+      change.assembly,
+    );
+    assert.deepEqual(
+      next.home.board.graphics.find((g) => g.id === "graphic1"),
+      original,
+    );
+    assert.deepEqual(next.film.board, pages.film.board);
+  }
+  const { layers } = composition(next.vertical.board);
+  assert.deepEqual(
+    layers.map(({ graphic: g, start, end }) => [
+      g.id,
+      g.x,
+      g.y,
+      g.size,
+      start,
+      end,
+    ]),
+    [["graphic1", 92, 92, 50, 4, 6]],
+  );
+  const newTarget = { ...plan(next, ["asset1"]), previous };
+  assert.equal(reference(newTarget, {}).previous.placement, undefined);
+  assert.equal(
+    ask(newTarget, "asset2", [{ target: "graphic1", opacity: 0 }]).review,
+    true,
+  );
+  const stale = { ...plan(pages, []), previous };
+  assert.equal(reference(stale, {}).previous.placement, undefined);
+  assert.equal(
+    ask(stale, "asset2", [{ target: "graphic1", opacity: 0 }]).review,
+    true,
+  );
+  assert.equal(
+    exchange("a", "b", ["asset2"], "applied", {
+      destination: "asset1",
+      layers: ["graphic1"],
+    }).placement,
+    undefined,
+  );
+  assert.equal(
+    exchange("a", "b", ["asset2"], "applied", {
+      destination: "asset2",
+      layers: ["not-a-layer"],
+    }).placement,
+    undefined,
+  );
 });

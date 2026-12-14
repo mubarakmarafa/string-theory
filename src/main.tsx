@@ -1811,6 +1811,7 @@ function Studio({
                 resolve,
                 submitted.flatMap((m) => m.through),
                 siblings?.flatMap((a) => (a.frame ? [a.frame.format] : [])),
+                history ? undefined : lastTurn.current?.placement?.destination,
               )
             : undefined,
           catalog:
@@ -1976,6 +1977,7 @@ function Studio({
         reply,
         result.changed.length ? result.changed : focus,
         result.answer ? "answered" : result.review ? "clarifying" : "applied",
+        turn.assembly,
       );
       report(
         result.answer

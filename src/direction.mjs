@@ -9,7 +9,7 @@ export const studio = [
 
 export const navigation = [
   "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
-  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. Typing pauses the mic. Click to add or deselect cards while writing. Drawings can accompany a selection. Enter or / sends. Hold / to send on release. Escape cancels. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
+  "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. While speaking, Enter sends and keeps listening immediately. Edits run in order. Pauses never send. / sends and stops. Hold / to send on release. Escape drops only the open draft. Typing pauses the mic. Click or draw to add targets while writing, then Enter sends the note. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
 ].join(" ");
 
@@ -169,7 +169,7 @@ export function rememberScene(build) {
 
 // Keep at most one exchange in the active view. The model can understand
 // “yes, do that” or “same here” without accumulating a chat transcript.
-export function exchange(request, reply, ids, status) {
+export function exchange(request, reply, ids, status, placement) {
   if (
     typeof request !== "string" ||
     !request.trim() ||
@@ -178,6 +178,20 @@ export function exchange(request, reply, ids, status) {
     !["answered", "clarifying", "applied"].includes(status)
   )
     return;
+  // The loose original and the layer placed inside another composition
+  // can both be called graphic1. Their addresses have different owners.
+  const { destination, layers } = placement ?? {};
+  const placed =
+    status === "applied" &&
+    typeof destination === "string" &&
+    /^asset[1-9]\d{0,15}$/.test(destination) &&
+    ids.includes(destination) &&
+    Array.isArray(layers) &&
+    layers.length > 0 &&
+    layers.length <= 8 &&
+    layers.every(
+      (key) => typeof key === "string" && /^graphic[1-9]\d{0,15}$/.test(key),
+    );
   return {
     request: request.trim().slice(-480),
     reply: reply.trim().slice(0, 200),
@@ -185,5 +199,6 @@ export function exchange(request, reply, ids, status) {
       ...new Set(ids.filter((id) => typeof id === "string" && id.length <= 48)),
     ].slice(0, 12),
     status,
+    ...(placed && { placement: { destination, layers: [...new Set(layers)] } }),
   };
 }
