@@ -77,8 +77,17 @@ export function surfaceLayout(
   }
   function dragging(next: Layout, held: readonly string[], media: boolean) {
     const goals = { ...desired };
-    for (const id of held)
-      if (goals[id]) goals[id] = { ...goals[id], ...next[id] };
+    const homes = { ...folded };
+    for (const id of held) {
+      if (!goals[id]) continue;
+      const { x, y } = next[id];
+      goals[id] = { ...goals[id], x, y };
+      homes[id] = {
+        ...homes[id],
+        x: x + (insets[id]?.x ?? 0),
+        y: y + (insets[id]?.y ?? 0),
+      };
+    }
     // Don't let a potential drop target run away from the pointer. During
     // this gesture only, media can pass over a fixed, open preview.
     const receiving = media && !opened.some((id) => held.includes(id));
@@ -86,9 +95,9 @@ export function surfaceLayout(
     return positions(
       settleCards(goals, {
         opened,
-        folded,
+        folded: homes,
         held: receiving ? [...held, ...opened] : held,
-        preview: true,
+        preview: receiving,
       }),
       next,
     );

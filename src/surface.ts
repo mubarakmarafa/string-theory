@@ -446,7 +446,7 @@ export function displayFilms(
   const next = showComposition(pages, active);
   const surface = next.home.surface!;
   const opened = available.length > 1 ? available : undefined;
-  const placed = active ? pages.home.surface?.placed : undefined;
+  const placed = pages.home.surface?.placed;
   if (surface.opened === opened && surface.placed === placed) return next;
   return {
     ...next,

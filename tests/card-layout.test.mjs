@@ -150,3 +150,40 @@ test("stacked cards separate deterministically, including negative and fractiona
     }),
   );
 });
+
+test("all eight arrangements of three films keep a separating edge through every fold", () => {
+  // If the same edge has clearance at both endpoints, it also has it at
+  // every intermediate point of the shared position and size easing.
+  const clearances = (a, b) => [
+    b.x - a.x - a.width,
+    a.x - b.x - b.width,
+    b.y - a.y - a.height,
+    a.y - b.y - b.height,
+  ];
+  const first = initialSurface(campaign());
+  const ids = first.home.board.assets.map((a) => a.id);
+  for (const timeline of [true, false]) {
+    const arrangements = Array.from({ length: 2 ** ids.length }, (_, mask) => {
+      let pages = toggleFilm(first, ids[0]);
+      for (const [bit, id] of ids.entries())
+        if (mask & (1 << bit)) pages = toggleFilm(pages, id);
+      return view(pages, timeline).boxes;
+    });
+    for (const [i, a] of arrangements.entries())
+      for (const bit of ids.keys()) {
+        const b = arrangements[i ^ (1 << bit)];
+        const keys = Object.keys(a);
+        for (const [j, id] of keys.entries())
+          for (const other of keys.slice(j + 1)) {
+            const start = clearances(a[id], a[other]);
+            const end = clearances(b[id], b[other]);
+            assert.ok(
+              start.some(
+                (space, side) => Math.min(space, end[side]) >= cardGap - 0.001,
+              ),
+              [i, ids[bit], id, other].join(" "),
+            );
+          }
+      }
+  }
+});

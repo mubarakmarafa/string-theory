@@ -27,6 +27,14 @@ const space = (a: Rect, b: Rect, axis: Axis) =>
 const apart = (a: Rect, b: Rect, gap: number) =>
   space(a, b, "x") >= gap - 0.001 || space(a, b, "y") >= gap - 0.001;
 
+// Keep one separating edge for the whole animation. If two cards start
+// side by side and finish stacked, their corners can cross halfway there
+// even though both arrangements look fine in a still.
+const edge = (a: Card, b: Card): Axis =>
+  space(a.home, b.home, "x") > space(a.home, b.home, "y") ? "x" : "y";
+const side = (a: Rect, b: Rect, axis: Axis) =>
+  Math.sign(center(b, axis) - center(a, axis)) || 1;
+
 type Move = { axis: Axis; distance: Map<Card, number>; cost: number };
 
 // When there is room on one side, grow into it. The folded rectangle must
@@ -65,6 +73,7 @@ function push(
   sign: number,
   gap: number,
   ceiling: number,
+  resizing: boolean,
 ): Move | undefined {
   const cross = axis === "x" ? "y" : "x";
   const step = (a: Rect, b: Rect) =>
@@ -73,21 +82,21 @@ function push(
     sign * (center(b, axis) - center(a, axis));
   const travel = step(wall.box, first.box);
   if (travel * first.weight >= ceiling) return;
-  // Keep side-by-side cards beside each other through a resize. A short
-  // vertical escape can otherwise carry a neighbour across the new face.
-  let cost =
-    space(first.home, wall.home, axis) < 0 &&
-    space(first.home, wall.home, cross) >= 0
-      ? travel * 2
-      : 0;
+  let cost = 0;
   const distance = new Map<Card, number>([[first, sign * travel]]);
   const line = [first];
   for (const card of line) {
     const amount = sign * distance.get(card)!;
     const box = card.box;
     for (const other of cards) {
-      if (other === card || space(box, other.box, cross) >= gap - 0.001)
-        continue;
+      if (other === card) continue;
+      if (resizing) {
+        if (
+          edge(card, other) !== axis ||
+          side(card.home, other.home, axis) !== sign
+        )
+          continue;
+      } else if (space(box, other.box, cross) >= gap - 0.001) continue;
       // Only propagate into a previously clear gap in front of us. Other
       // initial collisions get their own choice of direction below.
       const separation = step(box, other.box);
@@ -115,13 +124,23 @@ export function settleCards(
     gap = cardGap,
   }: Options = {},
 ): Boxes {
-  const cards: Card[] = Object.entries(boxes).map(([id, box]) => ({
-    id,
-    box,
-    home: folded?.[id] ?? box,
-    weight: opened.includes(id) ? 3 : 1,
-    fixed: held.includes(id),
-  }));
+  // A saved sheet may already have overlaps. Find a clean folded layout
+  // first so all open/closed combinations agree on their neighbours.
+  const rest =
+    folded && opened.length && !preview
+      ? settleCards(folded, { held, gap })
+      : undefined;
+  const cards: Card[] = Object.entries(boxes).map(([id, box]) => {
+    const fixed = held.includes(id);
+    const home = rest?.[id] ?? box;
+    if (rest && folded && !fixed)
+      box = {
+        ...box,
+        x: box.x + home.x - folded[id].x,
+        y: box.y + home.y - folded[id].y,
+      };
+    return { id, box, home, weight: opened.includes(id) ? 3 : 1, fixed };
+  });
   // Fix the grip first, then keep open films nearer their intended centres.
   // Address order breaks symmetric ties independently of the paint order.
   cards.sort(
@@ -132,7 +151,7 @@ export function settleCards(
       a.home.y - b.home.y ||
       a.id.localeCompare(b.id),
   );
-  if (folded)
+  if (rest)
     for (const card of cards)
       if (!card.fixed && opened.includes(card.id))
         growIntoSpace(card, cards, gap);
@@ -141,13 +160,20 @@ export function settleCards(
     for (let j = i + 1; j < cards.length; j++) {
       const b = cards[j];
       if (preview && a.fixed && b.fixed) continue;
-      if (apart(a.box, b.box, gap)) continue;
+      const axisToKeep = rest && edge(a, b);
+      if (axisToKeep) {
+        if (
+          space(a.box, b.box, axisToKeep) >= gap - 0.001 &&
+          side(a.box, b.box, axisToKeep) === side(a.home, b.home, axisToKeep)
+        )
+          continue;
+      } else if (apart(a.box, b.box, gap)) continue;
       let best: Move | undefined;
       for (const axis of ["x", "y"] as const) {
-        const dir =
-          Math.sign(center(b.box, axis) - center(a.box, axis)) ||
-          Math.sign(center(b.home, axis) - center(a.home, axis)) ||
-          1;
+        if (axisToKeep && axisToKeep !== axis) continue;
+        const dir = rest
+          ? side(a.home, b.home, axis)
+          : side(a.box, b.box, axis);
         for (const victim of [b, a]) {
           if (victim.fixed) continue;
           const candidate = push(
@@ -158,6 +184,7 @@ export function settleCards(
             victim === b ? dir : -dir,
             gap,
             best?.cost ?? Infinity,
+            !!rest,
           );
           if (candidate && (!best || candidate.cost < best.cost))
             best = candidate;
@@ -166,6 +193,10 @@ export function settleCards(
       if (best) {
         for (const [card, delta] of best.distance)
           card.box = { ...card.box, [best.axis]: card.box[best.axis] + delta };
+      } else if (rest) {
+        // Multiple grips can trap a neighbour between two immovable cards.
+        // Honour the drop and let that neighbour find a different edge.
+        return settleCards(boxes, { held, opened, gap });
       } else {
         // A tight grip on both sides can leave no straight exit. Choose
         // the nearest empty corner for the trapped item, never the group.
