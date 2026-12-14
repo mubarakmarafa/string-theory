@@ -1076,7 +1076,7 @@ I’m trying 3.4 seconds for a check while I keep talking, down to 1.3 seconds w
 
 > also the compositions behave like accordions where opening one closes the other...
 
-I wanted to see if the moment Mina presses the ring could open the six-second cut. I knew exactly where to find it in the longer one. Then I opened the short one and the row of shots I was looking at disappeared.
+What if the short cut opened on everyone at dinner, before we see Mina press the ring? I knew exactly where to find that shot. It closes the longer film. Then I opened the short one and the row of shots I was looking at disappeared.
 
 | Opening the short cut folded the long one | Same gesture, both timelines in reach |
 | --- | --- |
@@ -1103,13 +1103,21 @@ The first pass looked fine when I let go. I stopped two recordings at the same p
 
 Each new pointer position restarted the easing. The title and the clips were arriving at different times. Now a row moves with my hand. I save the short glide for a change of sides.
 
-I still had to decide what happens when I drag **Press and hold** across the gap. Moving a shot within a cut changes its place. I want to try it in a second cut without losing my first edit. So the same drag across two timelines makes a copy. Two crops of the *same* timeline already share that shot.
+I still had to decide what happens when I drag **The long table** across the gap. Moving a shot within a cut changes its place. I want to try it in a second cut without losing my first edit. So the same drag across two timelines makes a copy. Two crops of the *same* timeline already share that shot.
 
-![The portrait cut now has three pictures and runs 9.5 seconds. All four pictures remain in the 13-second cut.](media/strip-in-place.webp)
+![The dinner table opens the 8.5-second portrait cut and still closes the 13-second wide one.](media/strip-in-place.webp)
 
-[Watch the whole move, Undo and copy · 18 seconds](media/side-by-side.mp4) · [Repeat the checks](../testing.md#two-cuts-in-reach)
+[Watch the move, Undo, copy and scrub · 19 seconds](media/side-by-side.mp4) · [Repeat the checks](../testing.md#two-cuts-in-reach)
 
 *Recording notes.* I scripted the pointer on the running board. The capture adds an arrow and a press indicator where the system cursor would disappear from the recording. The two close-ups come from separate passes through the same gesture.
+
+#### Which cut is “this cut”?
+
+I tried the reverse problem with the string and the live agent. I left the wide cut active, selected **After dark** and Shift-clicked the portrait film. Then I typed “Add this shot to the end of this cut.” Neither name is in the sentence.
+
+![The log shows both selections. After dark is the third picture in the portrait cut and still sits on the canvas beside it.](media/point-across.webp)
+
+The string gave the agent both names. The portrait cut grew from 6 to 9.25 seconds. The wide cut kept all four of its shots. Undo took the night shot out of the portrait cut and left both timelines open.
 
 *Still trying.* The gap is 16 board units and the change of sides takes 155 ms. Fit gives the displaced cards room after I let go. Once I pan or zoom by hand, I want the view to stay where I left it. I’m still deciding how much of a neighbouring cut I want to keep in view when I zoom right in.
 

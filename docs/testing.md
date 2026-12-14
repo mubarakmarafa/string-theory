@@ -39,7 +39,7 @@ Start on the launch board in a fresh browser context. The [recording](journal/me
 
 1. Select **The second laugh** and tap **Space**. Both timelines should be visible. Scrub each to a different time. Start the wide cut, then fold and reopen the portrait one. The wide cut keeps playing.
 2. Pull the portrait header towards **Ten more minutes**. The shots between them should give way. Lifted cards can pass over another card. Neighbours underneath should stay clear of one another. Undo, then redo. Compare positions in board units so the camera can’t disguise a shift.
-3. Drag the second wide shot to the start of the portrait timeline. Four shots should remain in the source. The portrait cut should gain one shot and 3.5 seconds. Switch focus and undo. Start a second copy and press **Esc** before dropping. Both timelines should match their starting order.
+3. Drag **The long table**, the last wide shot, to the start of the portrait timeline. Four shots should remain in the source. The portrait cut should gain one shot and 2.5 seconds. Switch focus and undo. Start a second copy and press **Esc** before dropping. Both timelines should match their starting order.
 4. Drop a loose shot on the other preview while its neighbour has focus. Check that the original stays on the board. Try a linked size of the same cut. The two views share one timeline, so dragging a strip between them should say **Same timeline** and leave the count alone.
 5. Set a zoom by hand, move a card and undo a colour edit. The camera should stay put. Press **F**, then drag a composition into a row near the edge. After release, the displaced cards should fit above the tools.
 

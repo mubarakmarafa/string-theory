@@ -53,7 +53,7 @@ Use **+** for a composition, image, graphic, note, text, document or voice line.
 
 Adding a loose shot to a composition gives that use its own timing and controls. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
 
-Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the second shot of the wide cut to the start of the portrait cut. Look for **Copy** and the insertion line. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
+Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the last shot of the wide cut to the start of the portrait cut. Look for **Copy** and the insertion line. Scrub the first second to see the dinner table. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
 
 Drag either title to bring the cuts closer. Loose cards make room, then come back when there’s space. **Space** folds just the selected composition. [Watch the move and copy](docs/journal/media/side-by-side.mp4) · [Why the cards move together](docs/journal/README.md#leave-both-open)
 
