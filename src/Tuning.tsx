@@ -1,5 +1,5 @@
 import { DialRoot, DialStore, useDialKit, type DialConfig } from "dialkit";
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import controls from "dialkit/styles.css?raw";
 import { followDefaults } from "./looseStrand";
 import { defaultOrbitRadius } from "./thread";
@@ -9,6 +9,7 @@ import "./tuning.css";
 const panelCSS = controls.replace(/^@import url\(.*?\);/m, "");
 const panelId = "string-theory";
 const settings = {
+  stringDemo: false,
   orb: {
     _collapsed: true,
     shape: {
@@ -146,11 +147,14 @@ migrateFollow();
 
 export type WorkspaceAction = "blank" | "example" | "resume" | "citrus";
 
+export function endStringDemo() {
+  if (DialStore.getValue(panelId, "stringDemo"))
+    DialStore.updateValue(panelId, "stringDemo", false);
+}
+
 export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
-  const { orb, string, follow, magnet, wrapping, hover, surface } = useDialKit(
-    "Tune",
-    settings,
-    {
+  const { stringDemo, orb, string, follow, magnet, wrapping, hover, surface } =
+    useDialKit("Tune", settings, {
       id: panelId,
       persist: true,
       defaultCollapsed: true,
@@ -170,9 +174,11 @@ export function useTuning(switchWorkspace: (action: WorkspaceAction) => void) {
           switchWorkspace(name.slice("workspace.".length) as WorkspaceAction);
         }
       },
-    },
-  );
+    });
+  // Keep the dial values between visits, but always open the board at rest.
+  useEffect(endStringDemo, []);
   return {
+    stringDemo,
     orb: { ...orb, shape: orb.shape as "mic" | "coil" | "loop" | "orbit" },
     string: {
       ...string,
@@ -234,10 +240,12 @@ export function TuningRoot() {
     <div
       onKeyDown={(event) => {
         const { key, target } = event;
-        if (
-          (target as Element).closest("input, textarea, [contenteditable]") ||
-          ["Enter", " ", "Escape"].includes(key)
-        )
+        const editing = (target as Element).closest(
+          "input, textarea, [contenteditable]",
+        );
+        if (key === "Escape" && !editing && !event.defaultPrevented)
+          endStringDemo();
+        if (editing || ["Enter", " ", "Escape"].includes(key))
           event.stopPropagation();
       }}
     >

@@ -29,6 +29,7 @@ import { workingDay } from "./campaign";
 import { surfaceLayout } from "./surfaceLayout";
 import { trackDrop, trackSeconds } from "./CompositionTracks";
 import {
+  endStringDemo,
   TuningRoot,
   tuningStyle,
   useTuning,
@@ -414,6 +415,9 @@ function Studio({
     speech = useRef<Speech[]>([]);
   // A key can arrive before React has painted the hover state.
   const cursor = useRef<Point | null>(null);
+  // The preview follows the hand even over the dials. Keep that position
+  // independent of the pointer used to record a real instruction.
+  const hand = useRef<Point | null>(null);
   const boundary = useRef<Element | true | null>(null);
   const drawer = useRef<HTMLButtonElement | null>(null);
   const shift = useRef(false);
@@ -428,7 +432,7 @@ function Studio({
         el?.closest(".surface,.paper") && !el.closest(".popover") ? last : null;
     };
     const trace = (event: PointerEvent) => {
-      last = point(event);
+      hand.current = last = point(event);
       locate(event.target as Element);
       // Scrolling and layout changes fire pointerover under a still hand.
       // Only an actual gesture should change which reference we follow.
@@ -499,6 +503,14 @@ function Studio({
     review = phase === "review",
     done = phase === "done",
     idle = phase === "idle";
+  // Run the same renderer without giving it the board's input layer.
+  const demo = idle && tune.stringDemo;
+  const tracking = planning || demo;
+  useLayoutEffect(() => {
+    // A keyboard-only pickup may precede the first pointer sample.
+    if (demo && !hand.current)
+      hand.current = { x: innerWidth / 2, y: innerHeight - 180 };
+  }, [demo]);
   // Only one board layer can receive focus. Hand the keyboard back to
   // the board when the plan ends, without re-selecting a dismissed card.
   const wasIdle = useRef(idle);
@@ -1161,7 +1173,7 @@ function Studio({
       !saved.current &&
       !markList.current.length &&
       !live.current &&
-      !planning
+      !tracking
     )
       return;
     const before = areas.current;
@@ -1195,7 +1207,7 @@ function Studio({
     canvas.camera.x,
     canvas.camera.y,
     zoom,
-    planning,
+    tracking,
     displayed,
   ]);
   // The landing face expands inside its final tile. Follow that short
@@ -1222,11 +1234,11 @@ function Studio({
         frame = requestAnimationFrame(follow);
     }
     return () => cancelAnimationFrame(frame);
-  }, [!!moving, hasSelection]);
+  }, [!!moving, hasSelection, tracking]);
   useEffect(() => {
     window.addEventListener("resize", remeasure);
     return () => window.removeEventListener("resize", remeasure);
-  }, [planning, hasSelection]);
+  }, [tracking, hasSelection]);
   // The camera is fixed while a plan is open. Reuse one measured scene
   // across microphone packets, including when the pointer changes cards.
   const proposal = useRef<ReturnType<typeof readBoard> | undefined>(undefined);
@@ -1294,7 +1306,7 @@ function Studio({
         log.payload,
         liveIngredient,
       ),
-    policy,
+    { policy, muted: tune.stringDemo },
   );
   const stringKey = useStringKey(
     () => {
@@ -1312,11 +1324,18 @@ function Studio({
   // Keep permission prompts tied to an explicit pickup. Unlocking a plan
   // after the author has switched to typing must leave the mic off.
   useLayoutEffect(() => {
-    if (planning && wantsMic.current && access === "open") {
+    if (tune.stringDemo) {
+      wantsMic.current = false;
+      stringKey.cancel();
+      if (planning) {
+        setCall(false);
+        player.stopReply();
+      }
+    } else if (planning && wantsMic.current && access === "open") {
       wantsMic.current = false;
       void mic.start();
     }
-  }, [planning, access]);
+  }, [planning, access, tune.stringDemo]);
   const recordFocus = mic.focus;
   const drafting = planning && !!typed.trim();
   const firstTarget =
@@ -1467,7 +1486,7 @@ function Studio({
     setError("");
     saved.current = null;
     setCall(talking);
-    wantsMic.current = true;
+    wantsMic.current = !tune.stringDemo;
     let ids = carry ? canvas.picked : [];
     // Freeze what was actually visible when voice started. An unrelated
     // preview must never take precedence over an explicit selection.
@@ -1746,8 +1765,7 @@ function Studio({
     setError((message) => (message === microphoneUnavailable ? "" : message));
     wantsMic.current = false;
     stringKey.cancel();
-    if (mic.recording && mic.partial.trim()) void mic.finish();
-    else if (!mic.pending.current || mic.recording) mic.cancel();
+    mic.silence();
     setCall(false);
     const box = canvas.viewport();
     const at = anchor ??
@@ -2236,6 +2254,9 @@ function Studio({
           )
             trigger.focus({ preventScroll: true });
           select("");
+        } else if (demo) {
+          e.preventDefault();
+          endStringDemo();
         } else if (!idle) {
           e.preventDefault();
           reset();
@@ -2300,6 +2321,7 @@ function Studio({
         !selected
       ) {
         e.preventDefault();
+        if (demo) return;
         if (planning) void send();
         else {
           const target = start(cursor.current ?? undefined, true, true, call);
@@ -2563,6 +2585,7 @@ function Studio({
         key={inline?.revision}
         ref={editor}
         inline={!!inline}
+        muted={tune.stringDemo}
         resolve={resolve}
         id={inspecting}
         record={log.record}
@@ -2850,18 +2873,18 @@ function Studio({
         pen={pen}
         drawer={drawer}
         writtenPick={held}
-        pointing={planning && !anchored}
+        pointing={demo || (planning && !anchored)}
         pointerPaused={canvas.busy || inModal || (!planning && !idle)}
         sidebar={library || historyOpen}
         history={historyOpen}
-        phase={phase}
+        phase={demo ? "plan" : phase}
         tune={tune}
         cursor={cursor}
         shift={shift}
         arranging={canvas.busy}
         marks={marks}
         live={live}
-        pointer={pointer}
+        pointer={demo ? hand : pointer}
         strandTip={strandTip}
         areas={areas}
         level={mic.level}
@@ -2974,41 +2997,54 @@ function Studio({
             >
               <Redo />
             </button>
-            <button
-              className="pull"
-              aria-label="Pull string"
-              aria-keyshortcuts={keys.pull}
-              title="Listen and draw (/) · Hold / to talk and send on release"
-              onPointerDown={(e) => {
-                if (e.button === 0) {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = point(e);
-                }
-              }}
-              onPointerMove={(e) => {
-                if (!drag.current) return;
-                const p = point(e);
-                if (idle && distance(drag.current, p) > 6) start(p, true);
-              }}
-              onPointerUp={() => {
-                if (!drag.current) return;
-                drag.current = null;
-                if (idle) start();
-              }}
-              onClick={(e) => {
-                if (!e.detail) start();
-              }}
-            >
-              <span className="ball" aria-hidden />
-              <kbd>/</kbd>
-            </button>
-            <button
-              title="Start a call with spoken replies"
-              onClick={toggleCall}
-              aria-label="Start call"
-            >
-              <Phone />
-            </button>
+            {demo ? (
+              <button
+                className="end-demo"
+                title="End string demo (Esc)"
+                aria-label="End string demo"
+                onClick={endStringDemo}
+              >
+                <MicOff /> String demo <X />
+              </button>
+            ) : (
+              <>
+                <button
+                  className="pull"
+                  aria-label="Pull string"
+                  aria-keyshortcuts={keys.pull}
+                  title="Listen and draw (/) · Hold / to talk and send on release"
+                  onPointerDown={(e) => {
+                    if (e.button === 0) {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      drag.current = point(e);
+                    }
+                  }}
+                  onPointerMove={(e) => {
+                    if (!drag.current) return;
+                    const p = point(e);
+                    if (idle && distance(drag.current, p) > 6) start(p, true);
+                  }}
+                  onPointerUp={() => {
+                    if (!drag.current) return;
+                    drag.current = null;
+                    if (idle) start();
+                  }}
+                  onClick={(e) => {
+                    if (!e.detail) start();
+                  }}
+                >
+                  <span className="ball" aria-hidden />
+                  <kbd>/</kbd>
+                </button>
+                <button
+                  title="Start a call with spoken replies"
+                  onClick={toggleCall}
+                  aria-label="Start call"
+                >
+                  <Phone />
+                </button>
+              </>
+            )}
             <AddMenu
               workspace={workspace}
               idle={idle}
@@ -3261,7 +3297,7 @@ function Studio({
               <button
                 className={recording ? "voice recording" : "voice"}
                 aria-pressed={recording}
-                disabled={finishing}
+                disabled={finishing || tune.stringDemo}
                 aria-label={
                   recording ? "Mute microphone" : "Turn on microphone"
                 }
@@ -3278,6 +3314,7 @@ function Studio({
               </button>
               <button
                 className="call-button"
+                disabled={tune.stringDemo}
                 aria-pressed={call}
                 aria-label={call ? "End call" : "Start call"}
                 title={
