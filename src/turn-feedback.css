@@ -1,0 +1,276 @@
+/* The same two endpoints sit across the shelf and down the log. */
+:root {
+  --turn-you: #f5bc8d;
+  --turn-work: #aacaef;
+  --turn-saved: #97dfbd;
+}
+.turn-signal {
+  --accent: var(--turn-work);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  width: 49px;
+  height: 24px;
+  flex: none;
+  pointer-events: none;
+  color: var(--accent);
+}
+.turn-signal[data-step="applied"] {
+  --accent: var(--turn-saved);
+}
+.turn-signal:is([data-step="clarifying"], [data-step="user"]) {
+  --accent: var(--turn-you);
+}
+.turn-signal[data-step="failed"] {
+  --accent: #ffa699;
+}
+.turn-signal[data-step="undone"] {
+  --accent: #c7c7cf;
+}
+.turn-origin,
+.turn-node {
+  flex: none;
+  border-radius: 50%;
+  background: var(--turn-you);
+  width: 6px;
+  height: 6px;
+}
+.turn-signal .turn-threads {
+  position: absolute;
+  width: 33px;
+  height: 16px;
+  left: 4px;
+  z-index: -1;
+  overflow: visible;
+}
+.turn-threads path:first-child {
+  opacity: 0.38;
+}
+.turn-threads path:not(:first-child) {
+  stroke-dasharray: 12 34;
+  stroke-dashoffset: 14;
+  opacity: 0;
+}
+.turn-node {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  background: #1d1d20;
+  box-shadow: inset 0 0 0 9px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.turn-node:empty::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.turn-signal:is([data-step="answered"], [data-step="draft"])
+  .turn-node::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  width: 8px;
+  height: 8px;
+}
+.turn-signal .turn-node svg,
+.dock .turn-signal .turn-node svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
+}
+.turn-signal[data-rail] {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: -5.5px;
+  border-radius: 50%;
+  background: var(--back-surface);
+  box-shadow: 0 0 0 2px var(--back-surface);
+}
+.turn-signal[data-rail] .turn-node {
+  width: 16px;
+  height: 16px;
+  background: var(--back-surface);
+}
+.turn-signal[data-step="user"] .turn-node {
+  box-shadow: none;
+}
+.turn-signal[data-rail][data-step="answered"] .turn-node {
+  box-shadow: none;
+}
+.turn-summary {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  font-size: 12px;
+  line-height: 17px;
+}
+.dock .voice-progress .turn-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dock .latest-reply {
+  padding-inline: 8px;
+  font-size: 12px;
+  color: var(--turn-work);
+  flex: none;
+}
+.turn-copy {
+  min-width: 0;
+  flex: 1;
+}
+.turn-copy > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn-request {
+  color: #c9c9cf;
+}
+.turn-update {
+  color: #f7f7f9;
+  font-weight: 500;
+}
+[data-stage="working"] .turn-update {
+  color: var(--turn-work);
+}
+.turn-count {
+  flex: none;
+  color: #c9c9cf;
+  font-size: 11px;
+}
+.turn-signal::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: -14px -28px;
+  background: radial-gradient(
+    ellipse at 61% 50%,
+    currentColor 0,
+    transparent 68%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.turn-signal[data-rail]::after {
+  inset: -6px;
+}
+@keyframes thread-pickup {
+  0% {
+    transform: translateY(3px);
+    opacity: 0.25;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes thread-carry {
+  0% {
+    stroke-dashoffset: 15;
+    opacity: 0;
+  }
+  28%,
+  64% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: -34;
+    opacity: 0;
+  }
+}
+@keyframes thread-settle {
+  0% {
+    transform: scale(0.56);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes thread-check {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes thread-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes thread-arrival {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  24% {
+    opacity: 0.28;
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-summary,
+  .turn-update,
+  .history-pending {
+    animation: thread-pickup 200ms cubic-bezier(0.2, 0.75, 0.22, 1) backwards;
+  }
+  .turn-summary[data-leaving] {
+    animation: thread-pickup 185ms ease-in reverse forwards;
+  }
+  [data-step="working"] .turn-node::before {
+    animation: thread-breathe 1.15s ease-in-out infinite;
+  }
+  .turn-signal[data-animate]:is([data-step="applied"], [data-step="working"])
+    .turn-threads
+    path:not(:first-child) {
+    animation: thread-carry 740ms ease-out both;
+  }
+  .turn-signal[data-animate][data-step="working"]
+    .turn-threads
+    path:not(:first-child) {
+    animation-duration: 1.5s;
+    animation-iteration-count: infinite;
+  }
+  .turn-signal[data-animate] .turn-threads path:last-child {
+    animation-delay: 95ms !important;
+  }
+  .turn-signal[data-animate][data-step="applied"]::after {
+    animation: thread-arrival 1s ease-out both;
+  }
+  .turn-signal[data-animate][data-step="applied"] .turn-node {
+    animation: thread-settle 390ms 115ms ease-out backwards;
+  }
+  .turn-signal[data-animate][data-step="applied"] .turn-node path {
+    stroke-dasharray: 32;
+    animation: thread-check 245ms 150ms ease-out backwards;
+  }
+}

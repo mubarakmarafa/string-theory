@@ -112,6 +112,12 @@ try {
   await say("shot7");
   assert.equal(plans.length, 1, "The second edit needs the first result");
   assert.match(await page.locator(".voice-progress").innerText(), /1 queued/);
+  const summary = page.locator(".turn-summary");
+  assert.equal(
+    await summary.locator(".turn-request").textContent(),
+    turns[0].text,
+  );
+  assert.equal(await summary.getAttribute("data-stage"), "working");
   await stop("/");
   await page.locator(".dock.working").waitFor();
   assert.equal(
@@ -122,6 +128,19 @@ try {
   first.resolve();
   await saved(turns[1]);
   await saved(turns[2]);
+  // The later edits have landed without waiting on the shelf. Even if
+  // they finished together the confirmations get separate reading time.
+  for (const turn of turns.slice(0, 2)) {
+    await page
+      .locator('.turn-summary[data-stage="applied"] .turn-request')
+      .filter({ hasText: turn.text })
+      .waitFor();
+  }
+  await page.locator('.receipt [data-step="applied"]').waitFor();
+  assert.equal(
+    await page.locator(".request-line").textContent(),
+    turns[2].text,
+  );
   assert.equal(plans.length, 3);
 
   // A new pickup starts a new stream. Escape drops only the unsent draft,

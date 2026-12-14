@@ -124,6 +124,8 @@ try {
   await press("Enter");
   await select(".paper.done").waitFor();
   await reply.waitFor();
+  await select('.receipt [data-step="answered"]').waitFor();
+  assert.equal(await select('[data-step="applied"]').count(), 0);
   assert.equal(plans.length, 1);
   assert.deepEqual(plans[0].marks[0].through, ["shot1"]);
   assert.equal(await entry.count(), 1);
@@ -149,6 +151,9 @@ try {
   mode = "review";
   await press("/");
   await select(".paper.review").waitFor();
+  await select('.receipt [data-step="clarifying"]').waitFor();
+  await entry.nth(1).locator('[data-step="clarifying"]').waitFor();
+  assert.equal(await select('[data-step="applied"]').count(), 0);
   assert.equal(plans[1].history.part, "target");
   assert.equal(plans[1].history.targets[plans[1].history.pointed].id, "shot1");
   assert.equal(plans[1].previous, undefined);
@@ -166,6 +171,8 @@ try {
   mode = "offline";
   await press("Enter");
   await entry.nth(2).waitFor();
+  await select('.dock [data-step="failed"]').waitFor();
+  assert.equal(await select('[data-step="applied"]').count(), 0);
   await plan();
   assert.equal(
     await field.inputValue(),

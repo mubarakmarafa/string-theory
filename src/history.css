@@ -117,21 +117,17 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   font-weight: 580;
   line-height: 18px;
 }
-.history-by::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--back-surface);
-  box-shadow:
-    0 0 0 3px var(--back-surface),
-    inset 0 0 0 1px #acacb5;
+.history-pending .history-line {
+  padding: 6px 8px;
 }
-[data-history-part="request"] .history-by::before {
-  background: #d3d3da;
-  box-shadow: 0 0 0 3px var(--back-surface);
+.history-pending .history-by small {
+  color: var(--turn-work);
+}
+.history-entry[data-status="working"]::before {
+  border: 0;
+  width: 1px;
+  background: linear-gradient(var(--turn-you), var(--turn-work));
+  opacity: 0.5;
 }
 .history-by small,
 .history-by time,
@@ -147,14 +143,14 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
-.history-by svg,
+.history-by > svg,
 .history-target > svg,
 .history-latest svg {
   width: 14px;
   height: 14px;
   color: #d5d5db;
 }
-.history-by svg {
+.history-by > svg {
   visibility: hidden;
 }
 .history-line:is(:hover:enabled, :focus-visible, [aria-pressed="true"]) svg {

@@ -13,6 +13,8 @@ import {
 } from "./icons";
 import { voices, type Phase } from "./model";
 import type { Tool } from "./annotation";
+import { TurnSignal, TurnSummary, type SignalStage } from "./TurnFeedback";
+import { shortRequest, updateLine, type Direction } from "./turnProgress";
 
 // Animate the shell alone. Keeping the tools at their final coordinates
 // means a growing transcript can't steer a click onto a different control.
@@ -115,46 +117,80 @@ export function ToolShelf({
 
 export function VoiceProgress({
   pending,
-  reply,
+  caption,
+  item,
+  leaving,
+  listening,
   finish,
   openLog,
 }: {
   pending: number;
-  reply?: string;
+  caption?: string;
+  item?: Direction;
+  leaving: boolean;
+  listening: boolean;
   finish: () => void;
   openLog: () => void;
 }) {
   return (
     <div className="voice-progress">
-      {pending ? (
-        <span role="status">
-          <Spinner className="spinner" />
-          {pending > 1 ? "Working · " + (pending - 1) + " queued" : "Working…"}
-        </span>
-      ) : reply ? (
+      <span role="status" className="turn-announcement" aria-atomic="true">
+        {item ? shortRequest(item.request) + " " + updateLine(item) : ""}
+      </span>
+      {item ? (
         <button
           className="voice-result"
-          title={reply}
-          aria-label="See last reply in Convo log"
+          aria-label={
+            item.outcome
+              ? "See last reply in Convo log"
+              : "See instruction in Convo log"
+          }
+          aria-description={item.request + " " + updateLine(item)}
           onClick={openLog}
         >
-          <Messages />
-          <span>{reply}</span>
+          <TurnSummary
+            key={item.id}
+            item={item}
+            leaving={leaving}
+            queued={pending - 1}
+          />
         </button>
+      ) : pending && caption ? (
+        <span className="turn-summary" data-stage="user">
+          <TurnSignal stage="user" />
+          <span className="turn-copy">
+            <span className="turn-request" dir="auto">
+              {shortRequest(caption)}
+            </span>
+            <span className="turn-update">Finishing your words…</span>
+          </span>
+          {pending > 1 && (
+            <span className="turn-count">{pending - 1} queued</span>
+          )}
+        </span>
+      ) : pending ? (
+        <span>
+          <Spinner className="spinner" />
+          {pending > 1
+            ? "Listening · " + (pending - 1) + " queued"
+            : "Finishing your words…"}
+        </span>
       ) : (
         <span>
           <kbd>Enter</kbd> Send and keep listening
         </span>
       )}
-      <button
-        className="voice-finish"
-        aria-label="Send and finish"
-        aria-keyshortcuts="/"
-        title="Send and stop listening (/)"
-        onClick={finish}
-      >
-        <kbd>/</kbd> Finish
-      </button>
+      {listening && (
+        <button
+          className="voice-finish"
+          aria-label="Send and finish"
+          aria-keyshortcuts="/"
+          title="Send and stop listening (/)"
+          onClick={finish}
+        >
+          <kbd>/</kbd> Finish
+        </button>
+      )}
     </div>
   );
 }
@@ -248,7 +284,7 @@ export function Receipt({
   children,
 }: {
   phase: "review" | "done";
-  summary?: { request: string; actions: string[] };
+  summary?: { request: string; actions: string[]; stage: SignalStage };
   reply: string;
   typed: boolean;
   canRevert: boolean;
@@ -269,9 +305,11 @@ export function Receipt({
     ? hasProposal
       ? "Check the edit"
       : "One question"
-    : canRevert
-      ? "Edited"
-      : "Reply";
+    : summary?.stage === "undone"
+      ? "Undone"
+      : canRevert
+        ? "Edited"
+        : "Reply";
   return (
     <section
       className="receipt"
@@ -280,6 +318,7 @@ export function Receipt({
     >
       <div className="receipt-top">
         {children}
+        <TurnSignal stage={summary?.stage ?? "answered"} />
         <strong>{title}</strong>
         <button
           aria-label="Open Convo log"
@@ -304,10 +343,7 @@ export function Receipt({
         {actions.length > 0 && (
           <ul>
             {actions.slice(0, 3).map((action, i) => (
-              <li key={i}>
-                <Check />
-                {action}
-              </li>
+              <li key={i}>{action}</li>
             ))}
           </ul>
         )}

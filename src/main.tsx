@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { TurnSummary, useTurnFeedback } from "./TurnFeedback";
+import { stageFor, type Outcome } from "./turnProgress";
 import {
   ArrowUp,
   Crop,
@@ -336,14 +338,19 @@ function Studio({
   const [pace, setPace] = useState(1);
   const policy = { conversation: call, voice, pace };
   const wantsMic = useRef(false);
-  const [directions, queue] = useState<DirectionInput[]>([]);
+  const [directions, queue] = useState<
+    (DirectionInput & { caption?: string })[]
+  >([]);
   const [continuing, continueVoice] = useState(false);
   const [drain, finishQueue] = useState<"discard" | "show">();
   const currentDirection = directions[0];
+  const progress = useTurnFeedback();
   const [finishing, setFinishing] = useState(false);
   const [receipt, setReceipt] = useState<{
+    id: number;
     request: string;
     actions: string[];
+    stage: ReturnType<typeof stageFor>;
   }>();
   const [released, setReleased] = useState(false);
   const voiceSelection = useRef<number | undefined>(undefined);
@@ -516,20 +523,26 @@ function Studio({
   // A cut belongs to the composition it changes. A new card gets the
   // camera to itself, even if the tool also touched its source material.
   const edit = saved.current;
-  const result = edit?.transaction
-    ? {
-        key: edit.transaction,
-        targets: done
-          ? (edit.created ? [edit.created] : changed).flatMap((id) => {
-              const target =
-                source && (sectionOf(board, id) || sectionOf(edit.before, id))
-                  ? source.id
-                  : id;
-              return rects[target] ? [rects[target]] : [];
-            })
-          : [],
-      }
-    : undefined;
+  const catchingUp =
+    done && progress.head && receipt && progress.head.id < receipt.id;
+  const result =
+    (done || idle) && !catchingUp && edit?.transaction
+      ? {
+          key: edit.transaction,
+          targets: (done
+            ? edit.created
+              ? [edit.created]
+              : changed
+            : []
+          ).flatMap((id) => {
+            const target =
+              source && (sectionOf(board, id) || sectionOf(edit.before, id))
+                ? source.id
+                : id;
+            return rects[target] ? [rects[target]] : [];
+          }),
+        }
+      : undefined;
   const canvas = useCanvas({
     layout: shown,
     result,
@@ -1301,6 +1314,7 @@ function Studio({
     continueVoice(false);
     setFinishing(false);
     setReceipt(undefined);
+    if (!committed) progress.clear();
     wantsMic.current = false;
     player.stopReply();
     setCall(false);
@@ -1666,7 +1680,7 @@ function Studio({
       const draft = snapshot();
       const take = mic.seal(true);
       if (take) {
-        queue((old) => [...old, { ...draft, take }]);
+        queue((old) => [...old, { ...draft, take, caption: mic.partial }]);
         continueVoice(true);
         // Keep the live pointer and its tool. A still hand will get a new
         // dwell timer on the new take. No selection leaks across Enter.
@@ -1794,7 +1808,7 @@ function Studio({
             "Mark",
         )
         .join(" · ");
-    if (!more) setReceipt({ request: requestLabel, actions: [] });
+    const direction = progress.begin(requestLabel);
     try {
       const res = await request(
         "direct",
@@ -1859,7 +1873,7 @@ function Studio({
       );
       let note: number | undefined;
       function report(
-        status: HistoryCapture["status"],
+        status: Outcome["status"],
         after?: Scene,
         changed?: string[],
         created?: string,
@@ -1868,10 +1882,17 @@ function Studio({
           workspace.lastTransaction.current !== priorTransaction
             ? workspace.lastTransaction.current
             : undefined;
+        const outcome = {
+          status:
+            transaction && status === "clarifying"
+              ? ("applied" as const)
+              : status,
+          transaction,
+        };
         const captured: HistoryCapture = {
           ...turn,
           reply,
-          status: transaction && status === "clarifying" ? "applied" : status,
+          status: stageFor(outcome),
           after: transaction ? after : undefined,
           changed,
           created,
@@ -1881,9 +1902,13 @@ function Studio({
           afterOffsets: result.offsets,
         };
         entry = log.record(captured);
+        const actions = historyActions(captured);
+        progress.finish(direction, { ...outcome, reply, actions });
         setReceipt({
+          id: direction,
           request: requestLabel,
-          actions: historyActions(captured),
+          actions,
+          stage: stageFor(outcome),
         });
         if (!more) setLibraryKey(undefined);
         if (written) {
@@ -2016,6 +2041,11 @@ function Studio({
     } catch (e) {
       if (!signal.aborted) {
         log.record({ ...turn, status: "failed" });
+        progress.finish(direction, {
+          status: "failed",
+          reply: "",
+          actions: [],
+        });
         if (!more) {
           setPhase("plan");
           setLabel("");
@@ -2647,6 +2677,7 @@ function Studio({
         {historyOpen && (
           <History
             log={log}
+            pending={progress.pending}
             close={() => showHistory(false)}
             planning={planning}
             recording={recording}
@@ -3063,10 +3094,13 @@ function Studio({
               </div>
             )}
             {!historyOpen && <HistoryReference log={log} />}
-            {recording && !drafting && !finishing && (
+            {((recording && !drafting && !finishing) || progress.head) && (
               <VoiceProgress
                 pending={directions.length}
-                reply={continuing ? saved.current?.label : undefined}
+                caption={currentDirection?.caption}
+                item={progress.head}
+                leaving={progress.leaving}
+                listening={recording && !drafting && !finishing}
                 finish={() => void send()}
                 openLog={() => showHistory(true)}
               />
@@ -3157,14 +3191,35 @@ function Studio({
               </button>
             </div>
           </div>
-        ) : working ? (
+        ) : working || catchingUp ? (
           <div className="working-tools" role="status">
-            <Spinner className="spinner" />
-            <span>{label}</span>
-            {!drain && (
-              <button onClick={reset} title="Cancel (Esc)" aria-label="Cancel">
-                <X />
+            {progress.head ? (
+              <TurnSummary
+                key={progress.head.id}
+                item={progress.head}
+                leaving={progress.leaving}
+                queued={directions.length - 1}
+              />
+            ) : (
+              <>
+                <Spinner className="spinner" />
+                <span>{label}</span>
+              </>
+            )}
+            {catchingUp ? (
+              <button className="latest-reply" onClick={progress.clear}>
+                Latest reply
               </button>
+            ) : (
+              !drain && (
+                <button
+                  onClick={reset}
+                  title="Cancel (Esc)"
+                  aria-label="Cancel"
+                >
+                  <X />
+                </button>
+              )
             )}
           </div>
         ) : (

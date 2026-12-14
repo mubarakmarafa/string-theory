@@ -337,20 +337,23 @@ main {
   padding: 0 6px;
 }
 .dock .voice-progress .voice-result {
+  --size: 42px;
+  width: 0;
   flex: 1;
   justify-content: flex-start;
   margin-left: -4px;
   padding-inline: 4px;
 }
-.dock .voice-progress svg {
+.dock .voice-progress > span > svg {
   width: 15px;
   height: 15px;
   flex: none;
 }
-.dock .voice-result span {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
+.dock .user-words:not(.waiting) {
+  color: #ffdec4;
+}
+.dock .live-reply > span {
+  color: #cae2ff;
 }
 .dock
   .tool-row
@@ -454,7 +457,10 @@ main {
   padding: 8px 10px 8px 18px;
   gap: 12px;
 }
-.working-tools span {
+.working-tools:has(.turn-summary) {
+  width: min(352px, var(--shelf-room));
+}
+.working-tools > span {
   flex: 1;
 }
 .dock .spinner {
@@ -471,6 +477,9 @@ main {
 }
 .receipt-top {
   margin: 0 -3px 2px 3px;
+}
+.receipt-top .turn-signal {
+  margin-right: 6px;
 }
 .receipt-top strong {
   flex: 1;
@@ -553,11 +562,6 @@ main {
 }
 .receipt-text li + li {
   margin-top: 3px;
-}
-.receipt-text li svg {
-  width: 14px;
-  height: 17px;
-  color: var(--shelf-muted);
 }
 .dock .more-actions {
   padding: 0 5px;
