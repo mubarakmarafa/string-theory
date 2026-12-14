@@ -153,6 +153,7 @@ function toolsFor({ board, marks, speech }) {
       ),
     );
   const boardActions = {
+    arrange: visibleCards(board).length,
     move: visibleCards(board).length,
     tidy: pictures.length && lines.length,
     control: shots.length || cuts.length || lines.length,

@@ -26,7 +26,7 @@ import "@fontsource-variable/inter";
 import type { Rect } from "./align";
 import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
-import { surfaceLayout } from "./surfaceLayout";
+import { surfaceLayout, worldBounds } from "./surfaceLayout";
 import { trackDrop, trackSeconds } from "./CompositionTracks";
 import {
   endStringDemo,
@@ -1325,7 +1325,7 @@ function Studio({
   const proposal = useRef<ReturnType<typeof readBoard> | undefined>(undefined);
   useLayoutEffect(() => {
     proposal.current = planning
-      ? readBoard(board, {}, canvas.world())
+      ? readBoard(board, {}, worldBounds(rects))
       : undefined;
   }, [planning, board, layout]);
   const discuss = useMemo(
@@ -2071,7 +2071,7 @@ function Studio({
                 )
               : undefined,
           playhead: position,
-          world: canvas.world(),
+          world: worldBounds(rects),
           offsets: layout,
           layout: Object.fromEntries(
             [...areas.current].map(([id, r]) => [

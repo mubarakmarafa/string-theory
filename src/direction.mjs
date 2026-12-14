@@ -1,6 +1,6 @@
 // Keep live guidance and the editing turn in sync.
 export const studio = [
-  "One canvas holds loose cards and compositions (assets). At most one composition shows its tracks. Level workspace means all are collapsed. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
+  "One canvas holds loose cards and compositions (assets). Several compositions can be open. The active one's track members are in the current board. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
   "Adding a canvas card creates an instance with local controls. Its canvasSource is the original, which stays in place. Remove takes an instance out of the composition. Move to canvas keeps an item with no other copy.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
   "Graphics layers play over the picture without changing its duration or sound. Stack titles, graphics, photos or silent clips, even on a folded composition. Stills can hold. Video overlays play once up to the clip length.",

@@ -6,6 +6,7 @@ import { wordingTool, editWording } from "./wording.mjs";
 import { controlRange } from "./ranges.mjs";
 import { editable, voiceScope } from "./scope.mjs";
 import { moveTool, moveCards } from "./move.mjs";
+import { arrangeTool, arrangeCards } from "./arrange.mjs";
 import { joinTool, joinClips } from "./join.mjs";
 import { tidyTool, tidyCards } from "./tidy.mjs";
 import {
@@ -63,6 +64,7 @@ const controlTool = {
   },
 };
 const actions = [
+  [arrangeTool, arrangeCards],
   [moveTool, moveCards],
   [tidyTool, tidyCards],
   [joinTool, joinClips],
@@ -236,8 +238,9 @@ export async function runPlan(input, calls, perform) {
     review: true,
     report,
   });
-  if (!calls.length || calls.length > 12)
-    return review("Could you split that into smaller edits?");
+  if (!calls.length) return review("What should I change?");
+  if (calls.length > 40)
+    return review("I couldn’t verify every step. Nothing changed.");
   if (
     calls.length > 1 &&
     calls.some((c) => ["undo", "report"].includes(c.name))
@@ -276,6 +279,8 @@ export async function runPlan(input, calls, perform) {
     board: base.board,
     layout: { ...(input.world ?? input.layout) },
   };
+  current.world = current.layout;
+  const steps = [];
   const changed = new Set(base.changed),
     reports = base.report && !base.unchanged && !tentative ? [base.report] : [];
   const settings = new Map(),
@@ -308,6 +313,7 @@ export async function runPlan(input, calls, perform) {
     const result = await apply.get(name)(current, args, created);
     if (result.review)
       return { ...review(result.report), repair: result.repair };
+    if (result.steps) steps.push(...result.steps);
     for (const key of result.fields ?? []) {
       const field = args.target + "." + key;
       if (sliders.has(field))
@@ -352,6 +358,15 @@ export async function runPlan(input, calls, perform) {
     board: current.board,
     offsets: current.offsets,
     changed: [...changed],
+    ...(steps.length && {
+      steps,
+      interpretation:
+        steps.length === 1
+          ? steps[0].label
+          : "Organize " +
+            steps.reduce((n, s) => n + s.targets.length, 0) +
+            " cards by type",
+    }),
     created,
     report: issue || reports.join(" "),
     review: Boolean(tentative || issue),

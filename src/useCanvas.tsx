@@ -925,24 +925,6 @@ export function useCanvas({
     toWorld,
     moving: preview?.kind === "move" ? preview : undefined,
     section: preview?.kind === "section" ? preview : undefined,
-    world: () => {
-      const pane = surface.current!;
-      const { x, y, zoom } = projection();
-      return Object.fromEntries(
-        Array.from(pane.querySelectorAll<HTMLElement>("[data-id]"), (el) => {
-          const b = el.getBoundingClientRect();
-          return [
-            el.dataset.id!,
-            [
-              (b.x - x) / zoom,
-              (b.y - y) / zoom,
-              b.width / zoom,
-              b.height / zoom,
-            ],
-          ];
-        }),
-      );
-    },
     toClient: (p: Point) => {
       const r = viewport();
       return {

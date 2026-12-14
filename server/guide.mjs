@@ -54,6 +54,10 @@ export function guide(input, tools) {
       );
   } else {
     notes.push(navigation);
+    if (has("arrange"))
+      notes.push(
+        "For alignment, rows, grids, cleanup or grouping on the canvas use ONE arrange with every requested group in order. Scope board for everything, even with a selection. Use ids=[] for kinds, compositions in a side column when set aside, and other last for whole-board cleanup. Preserve each timeline. Reserve move for precise nudges and tidy for matching reads to shots.",
+      );
     if (marks.length)
       notes.push(
         "Use selection order, enclosures and timed focus. Arrows point from start to end. A shape is an annotation unless asked to add a graphic. Respect the selection except for an explicit neighbor, assigned read or paused frame. Later corrections win.",
