@@ -22,7 +22,9 @@ main:has(.inspector[open]) .shimmer-frame {
 .strand-ink:has(.strand.idle, .strand.plan) {
   z-index: 7;
 }
-.strand-ink:has(.strand[data-white]) {
+/* Pickup can move the arrow into this group a frame before the resting
+   mic redraws. Only an idle coil may turn off the arrow's contrast. */
+.strand-ink:has(.strand.idle[data-white]) {
   mix-blend-mode: normal;
 }
 
@@ -75,7 +77,7 @@ main:has(.inspector[open]) .ink-masks,
 :root[data-drawer] .ink-masks {
   display: none;
 }
-:root[data-drawer]:has(.strand:not([data-white]))::view-transition-group(
+:root[data-drawer]:has(.strand:not(.idle[data-white]))::view-transition-group(
     dock-string
   ) {
   mix-blend-mode: difference;

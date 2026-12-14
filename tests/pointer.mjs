@@ -125,10 +125,24 @@ try {
   await aligned(released);
   await key("Escape"); // Clear the strip focused by Space.
   const rest = await control(".ct-clip", "grab");
+  // Freeze the last frame with the mic at rest. The new arrow must
+  // already invert the picture before Rive advances the travelling line.
+  await page.locator(".strand.idle[data-white]").waitFor();
+  await page.clock.pauseAt(
+    new Date(await page.evaluate(() => Date.now() + 180)),
+  );
+  assert.equal(
+    await page
+      .locator(".strand-ink")
+      .evaluate((e) => getComputedStyle(e).mixBlendMode),
+    "normal",
+  );
   await key("/");
+  await save("first-frame");
   await aligned(rest, true);
   await key("Escape");
   assert.equal(await native(rest), "grab");
+  await page.clock.resume();
   // The arrow must stay under a stationary hand from the first frame
   // of pickup through the instant of release.
   const origin = await point();
