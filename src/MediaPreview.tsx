@@ -30,6 +30,7 @@ import { trackLength } from "./tracks.mjs";
 import { lookStyle } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
+import { previewMotion } from "./previewMotion";
 import peaks from "./peaks.json";
 import musicPeaks from "./music-peaks.json";
 import "./media-preview.css";
@@ -43,6 +44,7 @@ type Source = {
   media: Media;
   trigger: HTMLButtonElement;
   position: number;
+  photoAspect?: number;
 };
 const Preview = createContext<
   ((media: Media, trigger: HTMLButtonElement, position?: number) => void) | null
@@ -95,6 +97,14 @@ export function PreviewScope({
               ? player.elapsed
               : player.readPosition()
             : 0;
+        // The board has already decoded the photo. Give the opening
+        // frame its final proportions before the dialog image loads.
+        const photo =
+          "image" in media && isStill(media.image)
+            ? trigger.parentElement?.querySelector<HTMLImageElement>(
+                ".clip-poster",
+              )
+            : undefined;
         player.stop();
         setPreview({
           board,
@@ -102,6 +112,9 @@ export function PreviewScope({
           media,
           trigger,
           position: position ?? audio,
+          photoAspect: photo?.naturalHeight
+            ? photo.naturalWidth / photo.naturalHeight
+            : undefined,
         });
       }}
     >
@@ -121,9 +134,11 @@ function PreviewDialog({
   media,
   trigger,
   position,
+  photoAspect,
   close: unmount,
 }: Source & { close(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const motion = useRef<Animation | undefined>(undefined);
   const [closing, setClosing] = useState(false);
   const close = () => setClosing(true);
   useLayoutEffect(() => {
@@ -132,18 +147,27 @@ function PreviewDialog({
     dialog
       .querySelector<HTMLButtonElement>(".preview-toggle")
       ?.focus({ preventScroll: true });
+    motion.current = previewMotion(dialog, trigger);
     return () => {
+      motion.current?.cancel();
       dialog.close();
       if (trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [trigger]);
   useLayoutEffect(() => {
     if (!closing) return;
-    // Wait only for the dialog's own fade, never a child spinner. A
-    // reduced-motion preference leaves no transition to wait for.
-    const fade = ref.current!.getAnimations();
-    if (!fade.length) return unmount();
-    void Promise.allSettled(fade.map((a) => a.finished)).then(unmount);
+    const opening = motion.current;
+    if (!opening) return unmount();
+    const dialog = ref.current!;
+    const back = previewMotion(dialog, trigger, opening);
+    if (!back) return unmount();
+    motion.current = back;
+    // A quick reversal can land a few frames before the dimming clears.
+    // Don't wait for descendants such as a looping buffering spinner.
+    const effects = [back, ...dialog.getAnimations()];
+    void Promise.allSettled(effects.map((effect) => effect.finished)).then(
+      unmount,
+    );
   }, [closing]);
   return (
     <dialog
@@ -191,7 +215,7 @@ function PreviewDialog({
       </button>
       <Closing value={closing}>
         {"image" in media && isStill(media.image) ? (
-          <Still shot={media} />
+          <Still shot={media} photoAspect={photoAspect} />
         ) : "image" in media || "first" in media ? (
           <Film board={board} clip={media} position={position} />
         ) : "style" in media ? (
@@ -209,8 +233,8 @@ function PreviewDialog({
   );
 }
 
-function Still({ shot }: { shot: Shot }) {
-  const [aspect, setAspect] = useState(16 / 9);
+function Still({ shot, photoAspect }: { shot: Shot; photoAspect?: number }) {
+  const [aspect, setAspect] = useState(photoAspect ?? 16 / 9);
   const warmth = shot.look?.warmth ?? 0;
   return (
     <Stage aspect={aspect}>
