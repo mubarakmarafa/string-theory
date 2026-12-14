@@ -666,6 +666,53 @@ function Studio({
     // active rows and inserting the clip belong to the same undo step.
     return drop?.destination ? editingFilm(pages, drop.destination) : pages;
   }
+  function otherTimeline(kind: SectionKind, x: number, y: number) {
+    const drop = dropAt(kind, canvas.toWorld({ x, y }));
+    if (!drop || drop.destination === source?.id) return;
+    const other = board.assets?.find((a) => a.id === drop.destination);
+    // Versions share a timeline. Inserting into a different crop of
+    // this film would duplicate the clip on both sides of the gesture.
+    if (other?.ref === source?.ref) return "shared" as const;
+    return drop;
+  }
+  function copyStrip(id: string, drop: Drop, x: number, y: number) {
+    if (!source || !drop.destination || !sectionOf(board, id)) return;
+    const origin = canvasSource(board, id);
+    if (id.startsWith("asset") && origin) return moveCards([origin], drop);
+    const entry = entries.find(
+      (e) => e.groupId === source.ref && e.source === id,
+    );
+    if (!entry) return notice("Choose the original composition on the canvas.");
+    try {
+      const base = dropBase(drop);
+      // Reuse the actual trim, mix or layer being dragged. If it already
+      // has a loose original, both strips should still point back to it.
+      const copy = author(
+        base,
+        current,
+        { type: "reuse", ids: [entry.key], include: true },
+        [{ ...entry, local: origin }],
+        undefined,
+        drop,
+      );
+      if (copy.hint) return notice(copy.hint);
+      if (copy.created && drop.kind === "music")
+        timeDrop(copy.page, copy.created, drop, { x, y });
+      stage(copy, base);
+    } catch (e) {
+      notice((e as Error).message);
+    }
+  }
+  function timeDrop(result: Page, id: string, drop: Drop, p: Point) {
+    const target = drop.destination ?? source?.id;
+    const node = target && reel(target)?.querySelector(".composition-tracks");
+    if (!node || p.y < node.getBoundingClientRect().top) return;
+    const start = trackSeconds(node, p.x);
+    if (start == null) return;
+    result.board.music = result.board.music?.map((m) =>
+      m.id === id && m.at !== undefined ? { ...m, at: +start.toFixed(2) } : m,
+    );
+  }
   function dropTarget(ids: string[], at?: Point) {
     // Moving a set of open controls by its title is a positioning gesture.
     if (
@@ -686,25 +733,8 @@ function Studio({
       const result = place(base.home, ids, destination, dragged);
       const hint = destination && voiceHint(result.board, ids);
       if (hint) return notice(hint);
-      if (destination?.kind === "music" && at && ids.length === 1) {
-        const node =
-          reel(destination.destination ?? source!.id)?.querySelector(
-            ".composition-tracks",
-          ) ?? null;
-        const p = canvas.toClient(at);
-        const start = trackSeconds(node, p.x);
-        const cue = result.board.music?.find((m) => m.id === ids[0]);
-        if (
-          cue &&
-          cue.at !== undefined &&
-          start != null &&
-          node &&
-          p.y >= node.getBoundingClientRect().top
-        )
-          result.board.music = result.board.music?.map((m) =>
-            m.id === cue.id ? { ...m, at: +start.toFixed(2) } : m,
-          );
-      }
+      if (destination?.kind === "music" && at && ids.length === 1)
+        timeDrop(result, ids[0], destination, canvas.toClient(at));
       if (!save(result, undefined, base)) return;
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
@@ -2714,6 +2744,14 @@ function Studio({
                     ? canvas.togglePick(id)
                     : canvas.boardProps.canvas.pick(id),
                 reorder: (ids, drop) => moveCards(ids, drop),
+                across:
+                  workspace.opened.length > 1
+                    ? {
+                        hit: otherTimeline,
+                        highlight: setExternal,
+                        copy: copyStrip,
+                      }
+                    : undefined,
                 remove: (id) => moveCards([id]),
                 add: addTo,
                 notice,

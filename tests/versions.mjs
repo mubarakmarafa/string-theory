@@ -135,6 +135,19 @@ try {
   await tracks
     .locator('[data-track-kind="graphics"] [data-id="graphic1"]')
     .waitFor();
+  // A drop between two framings of one edit can't copy into itself.
+  const firstStrip = p.locator('[data-card="asset1"] [data-clip="shot1"]');
+  const otherStrip = p.locator('[data-card="asset2"] [data-clip="shot1"]');
+  const beforeSharedDrop = await workspace();
+  await firstStrip.hover();
+  await p.mouse.down();
+  const end = await otherStrip.boundingBox();
+  await p.mouse.move(end.x + end.width / 2, end.y + end.height / 2, {
+    steps: 12,
+  });
+  await tracks.locator(".ct-away", { hasText: "Same timeline" }).waitFor();
+  await p.mouse.up();
+  assert.deepEqual(await workspace(), beforeSharedDrop);
   await card("graphic1").dblclick();
   await dialog.getByLabel("On-screen text").fill("A sip of sunshine");
   await submit();

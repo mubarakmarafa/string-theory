@@ -140,6 +140,24 @@ try {
   console.log(
     "Both timelines stay visible with independent scrubbing, inspection, reordering and Undo.",
   );
+  // Crossing the gap into a different film must never remove the strip.
+  const firstSlot = await spot(shots(portrait).first(), 0.12);
+  await drag(shots(main).nth(1), firstSlot);
+  assert.deepEqual(await names(main), original);
+  assert.deepEqual(await names(portrait), [original[1], ...other]);
+  await button("Undo").click();
+  assert.deepEqual(await names(portrait), other);
+  await drag(shots(main).first(), firstSlot, async () => {
+    await tile(portrait).locator(".ct-insert").waitFor();
+    await tile(main).locator(".ct-away", { hasText: "Copy" }).waitFor();
+    await key("Escape");
+  });
+  assert.equal(await page.locator("[data-drop]").count(), 0);
+  assert.deepEqual(await names(main), original);
+  assert.deepEqual(await names(portrait), other);
+  console.log(
+    "Copied one strip at the chosen time. Escape cancelled the second copy.",
+  );
   // A shot can go straight into the unfocused edit. It stays available at the source.
   const before = await tile(portrait).boundingBox();
   const name = await card("shot6").getAttribute("aria-label");
