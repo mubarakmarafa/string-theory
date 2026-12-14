@@ -44,6 +44,25 @@ type Props = {
   speaking: { readonly current: boolean };
   areas: { current: Map<string, DOMRect> };
 };
+// A grouped result includes the labels and open tracks that travelled
+// with each card. Keep pointing and individual edits on their original
+// faces so a caption never becomes an extra hit target.
+function resultBoxes(
+  surface: HTMLElement,
+  ids: string[],
+  boxes: Map<string, DOMRect>,
+) {
+  if (ids.length < 2) return boxes;
+  const bounds = new Map(boxes);
+  for (const tile of surface.querySelectorAll<HTMLElement>(
+    ".tile[data-card]",
+  )) {
+    const id = tile.dataset.card!;
+    if (ids.includes(id)) bounds.set(id, tile.getBoundingClientRect());
+  }
+  return bounds;
+}
+
 function restingRim(
   ids: string[],
   boxes: Map<string, DOMRect>,
@@ -226,7 +245,11 @@ export function Strand(props: Props) {
               imprintBoxes = boxes;
               imprintControls = controls;
               const outline = retained?.length
-                ? restingRim(retained, boxes, string)
+                ? restingRim(
+                    retained,
+                    resultBoxes(sheet, retained, boxes),
+                    string,
+                  )
                 : "";
               if (outline) imprint.setAttribute("d", outline);
               else imprint.removeAttribute("d");
@@ -491,6 +514,7 @@ export function Strand(props: Props) {
             !!rim || anchored || !!hovering || (review && !!destination);
           const geometry = [
             key,
+            completed,
             rim?.rect.x ?? (hovering ? boxes.get(hovering)?.x : ""),
             rim?.rect.y ?? (hovering ? boxes.get(hovering)?.y : ""),
             rim?.rect.width,
@@ -509,9 +533,10 @@ export function Strand(props: Props) {
           if (routeKey !== geometry || boxes !== routeBoxes) {
             routeKey = geometry;
             routeBoxes = boxes;
+            const bounds = completed ? resultBoxes(sheet, ids, boxes) : boxes;
             const faces = rim
               ? [rim.rect]
-              : ids.map((k) => boxes.get(k)).filter((r): r is DOMRect => !!r);
+              : ids.map((k) => bounds.get(k)).filter((r): r is DOMRect => !!r);
             const avoid = rim
               ? []
               : Array.from(boxes)

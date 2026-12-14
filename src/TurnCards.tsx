@@ -126,6 +126,8 @@ function requestLine({ work, outcome, request, targets }: Direction) {
 export function DirectionCards({
   item,
   title,
+  locate,
+  recalled,
   edit,
   controls,
   onLog,
@@ -135,6 +137,8 @@ export function DirectionCards({
 }: {
   item: Direction;
   title?: string;
+  locate?: () => void;
+  recalled?: boolean;
   edit?: ReactNode;
   controls?: ReactNode;
   onLog?: () => void;
@@ -183,7 +187,7 @@ export function DirectionCards({
       action={
         <>
           <div className="card-top receipt-top">
-            <TurnSignal stage={stage} />
+            <TurnSignal stage={stage} animate={!recalled} />
             <strong>{heading}</strong>
             {work && work.tasks.length > 1 && (
               <span className="turn-count">
@@ -191,6 +195,17 @@ export function DirectionCards({
                   ? position + 1 + " of " + work.tasks.length
                   : work.tasks.length + " steps"}
               </span>
+            )}
+            {locate && (
+              <button
+                type="button"
+                className="turn-icon turn-show"
+                onClick={locate}
+                title="Show result on canvas"
+                aria-label="Show result on canvas"
+              >
+                Show
+              </button>
             )}
             {onLog && (
               <button

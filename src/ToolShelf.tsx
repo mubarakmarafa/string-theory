@@ -148,6 +148,8 @@ export function VoiceProgress({
   pending,
   caption,
   item,
+  recalled,
+  added,
   leaving,
   listening,
   finish,
@@ -157,6 +159,8 @@ export function VoiceProgress({
   pending: number;
   caption?: string;
   item?: Direction;
+  recalled: boolean;
+  added: boolean;
   leaving: boolean;
   listening: boolean;
   finish: () => void;
@@ -183,6 +187,8 @@ export function VoiceProgress({
         <DirectionCards
           key={item.id}
           item={item}
+          title={added && item.outcome?.transaction ? "Added" : undefined}
+          recalled={recalled}
           leaving={leaving}
           queued={pending - 1}
           onLog={openLog}
@@ -305,6 +311,7 @@ export function CallSettings({
 export function Receipt({
   phase,
   summary,
+  locate,
   settling,
   added,
   reply,
@@ -323,6 +330,7 @@ export function Receipt({
 }: {
   phase: "review" | "done";
   summary?: Direction;
+  locate?: () => void;
   settling?: Direction["work"];
   added: boolean;
   reply: string;
@@ -369,6 +377,7 @@ export function Receipt({
       <DirectionCards
         item={settling ? { ...item, outcome: undefined, work: settling } : item}
         title={settling ? "Arranging" : title}
+        locate={settling ? undefined : locate}
         onLog={openLog}
         repair={repair}
         edit={

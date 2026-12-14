@@ -517,7 +517,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
       const user = part === "request";
       const condensed = i === first && outlined && !full;
       const line = condensed ? undefined : i;
-      const who = user ? "You" : "Agent";
+      const who = condensed ? "The plan" : user ? "You" : "Agent";
       const label = user
         ? !entry.reply && statusLabel
           ? statusLabel

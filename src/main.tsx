@@ -522,7 +522,7 @@ function Studio({
   const interactive = idle || working || done;
   const handBusy = useRef(false);
   const steered = useRef(false);
-  const stayHere = useRef<string | undefined>(undefined);
+  const [parked, park] = useState<string>();
   // Run the same renderer without giving it the board's input layer.
   const demo = idle && tune.stringDemo;
   const tracking = planning || demo;
@@ -559,12 +559,12 @@ function Studio({
   }, [library, player.preview]);
   const edit = saved.current;
   const followup = planning ? (progress.head ?? echo) : undefined;
+  const recalled = followup?.outcome?.entry
+    ? log.entries.find((e) => e.id === followup.outcome?.entry)
+    : undefined;
   const retained =
-    followup?.outcome?.transaction &&
-    log.entries.some(
-      (e) => e.id === followup.outcome?.entry && e.status === "applied",
-    )
-      ? followup.targets
+    recalled?.status === "applied" && recalled.transaction
+      ? followup?.targets
       : undefined;
   const catchingUp =
     done && progress.head && receipt && progress.head.id < receipt.id;
@@ -601,10 +601,13 @@ function Studio({
   const subject = addition
     ? { key: addition.transaction, ids: addition.added }
     : done && !catchingUp && edit?.transaction
-      ? { key: edit.transaction, ids: edit.created ? [edit.created] : changed }
+      ? {
+          key: edit.transaction,
+          ids: edit.created && !receipt?.work ? [edit.created] : changed,
+        }
       : undefined;
   const result =
-    subject && subject.key !== stayHere.current
+    subject && subject.key !== parked
       ? {
           key: subject.key,
           targets: subject.ids.flatMap((id) => {
@@ -2203,8 +2206,7 @@ function Studio({
         if (!workspace.publish(ready))
           throw Error("I couldn’t save that edit. Try again.");
         result.board = ready.home.board;
-        if (steered.current)
-          stayHere.current = workspace.lastTransaction.current;
+        if (steered.current) park(workspace.lastTransaction.current);
         if (
           !steered.current ||
           !sameFootage(board, result.board, player.preview)
@@ -3446,7 +3448,9 @@ function Studio({
               <VoiceProgress
                 pending={directions.length}
                 caption={currentDirection?.caption}
-                item={progress.head ?? echo}
+                item={followup}
+                recalled={!!echo && !progress.head}
+                added={addedWork(recalled)}
                 dismiss={() => {
                   setEcho(undefined);
                   progress.dismiss();
@@ -3592,6 +3596,11 @@ function Studio({
           <Receipt
             phase={review ? "review" : "done"}
             summary={receipt}
+            locate={
+              subject && parked === subject.key && subject.ids.length
+                ? () => park(undefined)
+                : undefined
+            }
             settling={settling?.work}
             added={addedWork(
               log.entries.findLast((e) => e.id === receipt?.outcome?.entry),

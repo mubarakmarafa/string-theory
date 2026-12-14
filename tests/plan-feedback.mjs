@@ -118,10 +118,25 @@ try {
     Math.abs((await center("shot5"))[1] - parked[1]) < 3,
     "Respect the hand's view",
   );
-  const moved = await center("note2");
-  assert.ok(Math.hypot(moved[0] - x, moved[1] - y) > 28);
+  const dragged = await center("note2");
+  assert.ok(Math.hypot(dragged[0] - x, dragged[1] - y) > 28);
   assert.equal(await receipt.locator(".turn-request").textContent(), goal);
   await snap("plan-landed");
+  const show = button("Show result on canvas");
+  await show.click();
+  await show.waitFor({ state: "detached" });
+  await wait(547);
+  const moved = await center("note2");
+  assert.ok(
+    Math.hypot(moved[0] - dragged[0], moved[1] - dragged[1]) > 20,
+    "The camera moves only on request",
+  );
+  const limit = (await receipt.boundingBox()).y;
+  for (const id of ["shot5", "shot6"]) {
+    const [x, y] = await center(id);
+    assert.ok(x > 16 && x < 1424 && y > 70 && y < limit);
+  }
+  await snap("show-results");
   await key("/");
   await reference("request").hover();
   await page

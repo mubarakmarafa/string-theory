@@ -67,6 +67,14 @@
   border-radius: 8px;
   color: #cbcbcf;
 }
+.dock .turn-cards .turn-show {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--turn-saved);
+}
+.dock .turn-show + .turn-icon {
+  margin-left: -4px;
+}
 .dock .turn-cards .turn-icon svg {
   width: 15px;
   height: 15px;
