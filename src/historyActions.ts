@@ -9,9 +9,11 @@ import {
 import { names, track } from "./sectionLayout.mjs";
 import { shotDuration } from "./timing.mjs";
 import { isEffect } from "./tracks.mjs";
+import type { LayerEdit } from "./layerEdit";
+import type { Change } from "./workspace";
 
 export type EditEvidence = {
-  assembly?: { destination: string; names: string[]; layers?: string[] };
+  assembly?: Change["assembly"];
   board?: Board;
   after?: Board;
   changed?: string[];
@@ -24,6 +26,26 @@ const percent = (n: number) => Math.round(n * 100) + "%";
 const seconds = (n: number) => +n.toFixed(2) + "s";
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
+
+// A folded film's local layers are absent from the outer board diff. Read
+// the accepted edit so moving an existing layer never sounds like a copy.
+function layerAction(name: string, film: string, edit?: LayerEdit) {
+  if (!edit?.target) return "Layered " + name + " over " + film;
+  const { x, y, size, opacity, fit, duration, offset, fade } =
+    edit.settings ?? {};
+  const details = [];
+  if (fit) details.push(fit === "fill" ? "Full frame" : "Inset");
+  if (opacity != null) details.push(opacity + "% opacity");
+  if (size != null) details.push(size + "% size");
+  if (duration != null)
+    details.push(duration ? seconds(duration) : "Full length");
+  if (offset != null && offset > 0) details.push(seconds(offset) + " offset");
+  if (fade != null) details.push(seconds(fade) + " fade");
+  if (edit.stack) details.push(edit.stack === "front" ? "In front" : "At back");
+  const verb =
+    x != null || y != null ? "Moved " : size != null ? "Resized " : "Adjusted ";
+  return [verb + name + " on " + film, ...details].join(" · ");
+}
 
 // Describe only the effects that survived a turn. A proposed tool call can
 // be rejected, or a later step can reverse it before anything is committed.
@@ -44,8 +66,8 @@ export function changes({
   if (assembly && after && result.has(assembly.destination)) {
     const { names, destination } = assembly;
     if (assembly.layers)
-      return names.map(
-        (name) => "Layered " + name + " over " + describe(destination),
+      return names.map((name, i) =>
+        layerAction(name, describe(destination), assembly.edits?.[i]),
       );
     const items =
       names.length < 4 ? names.join(" → ") : names.length + " cards";

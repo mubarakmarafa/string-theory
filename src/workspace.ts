@@ -113,7 +113,12 @@ export type Change = {
   changed: string[];
   hint?: string;
   child?: { ref: string; page: Page };
-  assembly?: { destination: string; names: string[]; layers?: string[] };
+  assembly?: {
+    destination: string;
+    names: string[];
+    layers?: string[];
+    edits?: LayerEdit[];
+  };
 };
 export const home = "home";
 export { musicNames };
@@ -849,7 +854,11 @@ function assemble(
     page: open ? page : view,
     ...(!open && { child: { ref: target.ref, page } }),
     changed: [target.id],
-    assembly: { destination: target.id, names, ...(layers && { layers }) },
+    assembly: {
+      destination: target.id,
+      names,
+      ...(action.type === "overlay" && { layers, edits: action.layers }),
+    },
   });
   if (action.type === "overlay") {
     if (!action.layers.length || action.layers.length > 8)

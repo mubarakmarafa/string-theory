@@ -11,12 +11,13 @@ import {
   X,
   Plus,
 } from "./icons";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
 import { Photo } from "./Photo";
 import { ArtworkStack } from "./Artwork";
-import { composition, type Resolve } from "./composition";
+import { composition, type Layer, type Resolve } from "./composition";
+import { fullBleed } from "./graphics.mjs";
 import { layerFrame } from "./layerEdit";
 import { coverShot } from "./workspace";
 import {
@@ -61,8 +62,24 @@ type Props = TrackControls & {
   change: (b: Board) => void;
   details: (id: string) => void;
 };
-function coverFrame(board: Board, resolve: Resolve, asset: AssetCard) {
-  const { pictures, layers } = composition(board, resolve, asset.frame);
+// Reserve one spot for Play across the whole cut. It shouldn't jump away
+// from the pointer just as a title appears or cover the proof of an edit.
+function transportPosition(layers: Layer[]) {
+  const items = layers
+    .map((l) => l.graphic)
+    .filter((g) => g.opacity && !fullBleed(g));
+  if (!items.some((g) => g.y >= 65)) return;
+  if (!items.some((g) => g.y <= 35)) return "top";
+  if (!items.some((g) => g.y >= 65 && g.x < 65)) return;
+  if (!items.some((g) => g.y <= 35 && g.x < 65)) return "top";
+  return "right";
+}
+
+function coverFrame(
+  board: Board,
+  { pictures, layers }: ReturnType<typeof composition>,
+  asset: AssetCard,
+) {
   const cover = coverShot(board);
   const picture = pictures.find((p) => p.shot === cover) ?? pictures[0];
   if (!picture)
@@ -207,6 +224,10 @@ export function CompositionSection({
     };
   }, [open, rows]);
   const { name, id, duration } = asset;
+  const film = useMemo(
+    () => composition(content, resolve, asset.frame),
+    [content, resolve, asset.frame],
+  );
   const playing = player.playing === id || (open && player.playing === "board");
   const t =
     playing && !player.preparing
@@ -219,10 +240,7 @@ export function CompositionSection({
       park((current) => (current?.preview ? undefined : current));
       return;
     }
-    const at = layerFrame(
-      composition(content, resolve, asset.frame).layers,
-      show.layers,
-    );
+    const at = layerFrame(film.layers, show.layers);
     if (at !== undefined) park({ seconds: at, selecting: true, preview: true });
   }, [show]);
   function seek(seconds: number, selecting = false) {
@@ -369,12 +387,13 @@ export function CompositionSection({
                 prime={playing}
               />
             ) : (
-              coverFrame(content, resolve, asset)
+              coverFrame(content, film, asset)
             )}
           </div>
           {duration > 0 ? (
             <button
               className="reel-transport"
+              data-place={transportPosition(film.layers)}
               aria-label={(playing ? "Pause " : "Play ") + name}
               title={playing ? "Pause" : "Play composition"}
               onClick={toggle}

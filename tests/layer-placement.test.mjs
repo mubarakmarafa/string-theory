@@ -241,6 +241,14 @@ test("move it and half size address the copy inside the folded film on successiv
     });
     const edit = ask(input, "asset2", [{ target: "graphic1", ...settings }]);
     ({ change, next } = apply(next, edit));
+    assert.match(
+      changes({
+        board: input.board,
+        after: next.home.board,
+        assembly: change.assembly,
+      })[0],
+      settings.size ? /^Resized .*50% size/ : /^Moved /,
+    );
     previous = exchange(
       text,
       edit.report,

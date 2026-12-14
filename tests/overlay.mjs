@@ -42,7 +42,7 @@ studio.answer = (body) =>
         args: {
           destination: "asset2",
           layers: [
-            { source: "graphic1", edge: "end", duration: 2, x: 8, y: 8 },
+            { source: "graphic1", edge: "end", duration: 2, x: 0, y: 100 },
           ],
         },
       },
@@ -70,6 +70,12 @@ try {
   );
   await card("graphic1").waitFor();
   await wait(700);
+  const clock = await folded.locator(".reel-transport").boundingBox();
+  const logo = await folded.locator('[data-style="wordmark"]').boundingBox();
+  assert.ok(
+    clock.y + clock.height < logo.y,
+    "Play must leave the placed logo visible",
+  );
   await snap("folded-wordmark");
   await button("Back to tools").click();
   await button("Convo log").click();
