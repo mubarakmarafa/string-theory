@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#let-me-do-this-one)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#how-far-do-i-have-to-pull)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card) · [Retakes](#let-me-do-this-one)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card) · [Retakes](#let-me-do-this-one) · [Loose takes](#how-far-do-i-have-to-pull)
 
 ### On top of this
 
@@ -1332,5 +1332,27 @@ I’m trying a few defaults. A line in the cut plays in context. A loose one pla
 I’m still curious whether I could say “like this” and go straight into the performance. For now I like having a clean start. **Esc** throws away the attempt. After **Keep retake** I can undo the edit or switch back to the original in the line’s controls.
 
 *Recording notes.* I scripted the pointer and keys and fed a synthetic direction and an alternate cast reading into the browser mic. The captions, agent decision and voice conversion ran live. The clip combines those inputs with the board’s playback, cropped around the cut with a pointer marker over the comparison controls. Listen for the performance at 7 seconds, the retake at 13, the original at 18 and the retake again at 23. [How I checked the sound](../testing.md#perform-the-same-words-twice)
+
+### How far do I have to pull?
+
+> i wonder if it's because i'm not dragging far away enough from the expanded composition ??
+
+I’d asked for a voice clip. It landed just above the cut. Three times I pulled it into empty space and watched it go straight back. I folded the film, tried again and it stayed put.
+
+That question bothered me. How would I know how much force it takes to get a voice clip away from a film? I hadn’t even put it in the film yet.
+
+[Watch both drops with sound · 10 seconds](media/move-a-take.mp4)
+
+Listen to “I can stay a little longer.” I’m moving the card as she says it. I want to be able to carry on listening while I decide where it goes.
+
+| Sitting beside the edit | Used in the edit |
+| --- | --- |
+| ![One more cup sits just above the right edge of the open film. Two voices are on the timeline.](media/loose-take.webp) | ![The original stays above the left edge. A third strip named One more cup appears under the pictures.](media/take-in-the-cut.webp) |
+
+On the second drag the card **should** go back. I’ve put a copy on the voice track. When I undo that edit, the strip disappears and the original stays exactly where I left it.
+
+I’m trying the picture and the timeline as the two places that accept a drop. The title and the little bit of paper around the edges give me room to move things. The film can reclaim space as I move away.
+
+*Recording notes.* I asked the live agent for **One more cup** and generated the read. I replayed those responses for this recording, scripted the pointer and synced the audio to the player. A small dot marks the native cursor. The stills are cropped around the film. [What I could reproduce](../testing.md#move-a-take-beside-an-open-film)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

@@ -644,15 +644,21 @@ function Studio({
     marking,
     page: current,
     sidebar: library || historyOpen,
-    commit: (next, ids, at) => {
+    commit: ({ layout: next, ids, at }, release) => {
       const destination = dropTarget(ids, at);
-      moveCards(
-        ids,
-        destination,
-        onDropLayout(page, layout, next, ids, insets),
-        at,
-      );
-      if (inline && !inline.closing && !destination)
+      // A quick exit from a preview mustn't leave a copy in that film.
+      if (
+        destination &&
+        dropTarget(ids, release)?.destination === destination.destination
+      )
+        return moveCards(ids, destination, at);
+      const positions = onDropLayout(page, layout, next, ids, insets);
+      if (!workspace.moveLoose(ids, positions)) return;
+      saved.current = null;
+      lastTurn.current = undefined;
+      setChanged([]);
+      requestAnimationFrame(canvas.keepInView);
+      if (inline && !inline.closing)
         inspectId({
           ...inline,
           placed: ids.includes(inline.id)
@@ -732,22 +738,26 @@ function Studio({
   function dropAt(kind?: SectionKind, at?: Point): Drop | undefined {
     if (!source || !kind || !at) return;
     const p = canvas.toClient(at);
+    const inside = (part: Element | null) => {
+      const box = part?.getBoundingClientRect();
+      return (
+        box &&
+        p.x >= box.left &&
+        p.x < box.right &&
+        p.y >= box.top &&
+        p.y < box.bottom
+      );
+    };
     for (const id of workspace.opened) {
       const el = reel(id);
-      if (!el) continue;
-      const box = el.getBoundingClientRect();
-      if (
-        p.x < box.left ||
-        p.y < box.top ||
-        p.x > box.right ||
-        p.y > box.bottom
-      )
-        continue;
+      if (!el || !inside(el)) continue;
+      // Only the picture and tracks receive media. Skimming the title
+      // or padding while arranging a nearby card must leave it loose.
       const line = el.querySelector(".composition-tracks");
-      if (line && p.y >= line.getBoundingClientRect().top) {
+      if (line && inside(line)) {
         const slot = trackDrop(line, p.x, kind);
         if (slot) return { ...slot, destination: id };
-      }
+      } else if (!inside(el.querySelector(".reel-screen"))) continue;
       const asset = board.assets!.find((a) => a.id === id)!;
       const content = id === source.id ? board : resolve(asset.ref);
       if (content)
@@ -819,21 +829,15 @@ function Studio({
       return;
     return dropAt(commonKind(ids), at);
   }
-  function moveCards(
-    ids: string[],
-    destination?: Drop,
-    dragged?: Layout,
-    at?: Point,
-  ) {
+  function moveCards(ids: string[], destination?: Drop, at?: Point) {
     try {
       const base = dropBase(destination);
-      const result = place(base.home, ids, destination, dragged);
+      const result = place(base.home, ids, destination);
       const hint = destination && voiceHint(result.board, ids);
       if (hint) return notice(hint);
       if (destination?.kind === "music" && at && ids.length === 1)
         timeDrop(result, ids[0], destination, canvas.toClient(at));
       if (!save(result, undefined, base)) return;
-      if (dragged && !destination) requestAnimationFrame(canvas.keepInView);
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
       } else if (

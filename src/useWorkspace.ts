@@ -67,6 +67,20 @@ export function useWorkspace(
   function change(next: Page, child?: Change["child"], base = pages) {
     return commit(() => saveSurface(base, next, child));
   }
+  // A free drop changes only the positions of the cards in hand. Leave
+  // every timeline and any edits that arrived during the drag alone.
+  function moveLoose(ids: string[], positions: Page["layout"]) {
+    const latest = ledger.pages;
+    const { home } = latest;
+    if (!ids.length || ids.some((id) => !home.layout[id] || !positions[id]))
+      return false;
+    const layout = { ...home.layout };
+    for (const id of ids) layout[id] = positions[id];
+    return commit(() => ({
+      ...latest,
+      home: { ...home, layout, surface: { ...home.surface!, placed: ids } },
+    }));
+  }
   function updateDetails({ ref, name, description }: Details) {
     return commit(() => nameComposition(pages, ref, name, description));
   }
@@ -104,6 +118,7 @@ export function useWorkspace(
     entries,
     resolve,
     change,
+    moveLoose,
     updateDetails,
     active,
     opened,
