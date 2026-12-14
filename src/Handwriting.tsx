@@ -433,10 +433,18 @@ export function Handwriting({
       const field = input.current!;
       const draft = current.current;
       if (!draft || draft.closing || draft.committed) {
-        const film = root.current
+        const films = root.current
           ?.closest("main")
-          ?.querySelector(".surface .reel[data-expanded]")
-          ?.getBoundingClientRect();
+          ?.querySelectorAll(".surface .reel[data-expanded]");
+        const film = Array.from(films ?? [], (el) =>
+          el.getBoundingClientRect(),
+        ).find(
+          (b) =>
+            b.left <= point.x &&
+            point.x <= b.right &&
+            b.top <= point.y &&
+            point.y <= b.bottom,
+        );
         publish({ id: next.current++, at: { ...point }, film, text: "" });
         field.readOnly = false;
         field.hidden = false;

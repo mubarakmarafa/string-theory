@@ -198,7 +198,7 @@ main {
   margin-left: 2px;
 }
 .dock .membership span {
-  max-width: 135px;
+  max-width: min(22vw, 228px);
   overflow: hidden;
   text-overflow: ellipsis;
 }

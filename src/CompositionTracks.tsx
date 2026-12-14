@@ -67,7 +67,7 @@ type Props = {
   drop?: Drop;
   add?: (kind: SectionKind) => void;
   remove?: (id: string) => void;
-  idFor?: (id: string) => string;
+  addressable: boolean;
 };
 
 const headings = {
@@ -322,7 +322,7 @@ export function CompositionTracks({
   drop,
   add,
   remove,
-  idFor,
+  addressable,
 }: Props) {
   const view = useMemo(
     () => tracksFor(board, timeline, resolve, reads),
@@ -485,7 +485,8 @@ export function CompositionTracks({
       <button
         key={key}
         type="button"
-        data-id={closing ? undefined : (idFor?.(clip.id) ?? clip.id)}
+        data-id={!closing && addressable ? clip.id : undefined}
+        data-clip={closing ? undefined : clip.id}
         data-track-index={clip.index}
         data-muted={clip.silent || undefined}
         data-warning={!!clip.issue || undefined}

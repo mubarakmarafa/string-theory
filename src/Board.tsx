@@ -130,6 +130,8 @@ export function Board({
   folding,
   board,
   expanded,
+  opened,
+  focusFilm,
   rects,
   tracks,
   details,
@@ -148,6 +150,8 @@ export function Board({
   detail?: string;
   folding?: boolean;
   expanded?: string;
+  opened: readonly string[];
+  focusFilm: (id: string) => void;
   rects: Record<string, Rect>;
   tracks: TrackControls;
   details: (id: string) => void;
@@ -338,13 +342,19 @@ export function Board({
               content={content}
               resolve={resolve}
               player={player}
-              open={expanded === asset.id}
+              open={opened.includes(asset.id)}
+              current={expanded === asset.id}
+              activate={() => focusFilm(asset.id)}
               picked={picked}
               focus={focus}
               inspect={inspect}
               change={change}
               details={details}
-              drop={expanded === asset.id ? tracks.drop : undefined}
+              drop={
+                (tracks.drop?.destination ?? expanded) === asset.id
+                  ? tracks.drop
+                  : undefined
+              }
             />
           </div>
         );

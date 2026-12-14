@@ -24,6 +24,17 @@
 .reel[data-expanded] {
   background: #fff;
 }
+/* Keep both edits legible. The active header marks where a keyboard
+   command or a single click in Assets will go. */
+.workspace-board:has(.reel[data-expanded]:not([data-current]))
+  .reel[data-current]
+  .reel-header
+  > svg:first-child {
+  color: var(--ws-ink);
+  background: var(--ws-subtle);
+  box-shadow: 0 0 0 calc(3px * var(--reel-scale)) var(--ws-subtle);
+  border-radius: 3px;
+}
 .reel-tile:not(.dragged) .reel:hover,
 .reel-tile.focus .reel,
 .reel[data-drop] {

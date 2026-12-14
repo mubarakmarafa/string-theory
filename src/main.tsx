@@ -136,7 +136,7 @@ import {
 } from "./sections";
 import { program } from "./timing.mjs";
 import { canvasSource, removalLabel } from "./sectionLayout.mjs";
-import { placedTargets } from "./surface";
+import { focusFilm as editingFilm, placedTargets } from "./surface";
 import "./workspace.css";
 import "./surface.css";
 import "./aperture.css";
@@ -308,7 +308,7 @@ function Studio({
   const siblings = source
     ? board.assets?.filter((a) => a.ref === source.ref)
     : undefined;
-  const { layout, rects } = useMemo(
+  const { layout, rects, insets, dragging } = useMemo(
     () => surfaceLayout(page, tune.surface.timeline, resolve),
     [page, tune.surface.timeline, resolve],
   );
@@ -550,7 +550,12 @@ function Studio({
     sidebar: library || historyOpen,
     commit: (next, ids, at) => {
       const destination = dropTarget(ids, at);
-      moveCards(ids, destination, onDropLayout(page, layout, next, ids), at);
+      moveCards(
+        ids,
+        destination,
+        onDropLayout(page, layout, next, ids, insets),
+        at,
+      );
       if (inline && !inline.closing && !destination)
         inspectId({
           ...inline,
@@ -577,7 +582,13 @@ function Studio({
   // Preview the same membership change that the dock will commit. A shared
   // read, or one moved separately, stays where the editor put it.
   const membership = useMemo(() => {
-    if (!one || board.workspace || !accepts(one) || one === source?.id) return;
+    if (
+      !one ||
+      board.workspace ||
+      !accepts(one) ||
+      workspace.opened.includes(one)
+    )
+      return;
     const next = enroll(page, [one], !member);
     const read = board.lines.find(
       (l) =>
@@ -585,11 +596,13 @@ function Studio({
         !!sectionOf(board, l.id) !== !!sectionOf(next.board, l.id),
     );
     const original = canvasSource(board, one);
+    const destination = source?.name || "composition";
     const action = member
       ? removalLabel(board, one)
       : "Add to " +
-        (track(board, accepts(one)!)?.name ?? trackNames[accepts(one)!]);
-    const destination = source?.name || "composition";
+        (workspace.opened.length > 1
+          ? destination
+          : (track(board, accepts(one)!)?.name ?? trackNames[accepts(one)!]));
     const detail = original
       ? "Remove from " + destination + ". The original stays on the canvas."
       : member
@@ -614,24 +627,51 @@ function Studio({
     const kind = accepts(ids[0]);
     return ids.every((id) => accepts(id) === kind) ? kind : undefined;
   }
-  function dropAt(kind?: SectionKind, at?: Point) {
+  function reel(id: string) {
+    return canvas.surfaceProps.ref.current?.querySelector<HTMLElement>(
+      `[data-card="${id}"] .reel[data-expanded]`,
+    );
+  }
+  function dropAt(kind?: SectionKind, at?: Point): Drop | undefined {
     if (!source || !kind || !at) return;
     const p = canvas.toClient(at);
-    const el = canvas.surfaceProps.ref.current?.querySelector<HTMLElement>(
-      ".reel[data-expanded]",
-    );
-    if (!el) return;
-    const box = el.getBoundingClientRect();
-    if (p.x < box.left || p.y < box.top || p.x > box.right || p.y > box.bottom)
-      return;
-    const line = el.querySelector(".composition-tracks");
-    if (line && p.y >= line.getBoundingClientRect().top)
-      return trackDrop(line, p.x, kind);
-    return { kind, index: track(board, kind)?.items.length ?? 0 };
+    for (const id of workspace.opened) {
+      const el = reel(id);
+      if (!el) continue;
+      const box = el.getBoundingClientRect();
+      if (
+        p.x < box.left ||
+        p.y < box.top ||
+        p.x > box.right ||
+        p.y > box.bottom
+      )
+        continue;
+      const line = el.querySelector(".composition-tracks");
+      if (line && p.y >= line.getBoundingClientRect().top) {
+        const slot = trackDrop(line, p.x, kind);
+        if (slot) return { ...slot, destination: id };
+      }
+      const asset = board.assets!.find((a) => a.id === id)!;
+      const content = id === source.id ? board : resolve(asset.ref);
+      if (content)
+        return {
+          kind,
+          index: track(content, kind)?.items.length ?? 0,
+          destination: id,
+        };
+    }
+  }
+  function dropBase(drop?: Drop) {
+    // Direct manipulation chooses its own destination. Changing the
+    // active rows and inserting the clip belong to the same undo step.
+    return drop?.destination ? editingFilm(pages, drop.destination) : pages;
   }
   function dropTarget(ids: string[], at?: Point) {
     // Moving a set of open controls by its title is a positioning gesture.
-    if (ids.includes(source?.id ?? "") || (inline && ids.includes(inline.id)))
+    if (
+      workspace.opened.some((id) => ids.includes(id)) ||
+      (inline && ids.includes(inline.id))
+    )
       return;
     return dropAt(commonKind(ids), at);
   }
@@ -642,12 +682,15 @@ function Studio({
     at?: Point,
   ) {
     try {
-      const result = place(page, ids, destination, dragged);
+      const base = dropBase(destination);
+      const result = place(base.home, ids, destination, dragged);
       const hint = destination && voiceHint(result.board, ids);
       if (hint) return notice(hint);
       if (destination?.kind === "music" && at && ids.length === 1) {
-        const surface = canvas.surfaceProps.ref.current;
-        const node = surface?.querySelector(".composition-tracks") ?? null;
+        const node =
+          reel(destination.destination ?? source!.id)?.querySelector(
+            ".composition-tracks",
+          ) ?? null;
         const p = canvas.toClient(at);
         const start = trackSeconds(node, p.x);
         const cue = result.board.music?.find((m) => m.id === ids[0]);
@@ -662,7 +705,7 @@ function Studio({
             m.id === cue.id ? { ...m, at: +start.toFixed(2) } : m,
           );
       }
-      if (!save(result)) return;
+      if (!save(result, undefined, base)) return;
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
       } else if (
@@ -677,6 +720,13 @@ function Studio({
   }
   const moving = canvas.moving;
   const target = moving ? dropTarget(moving.ids, moving.at) : external;
+  const displayed = useMemo(
+    () =>
+      moving && !target && !inline
+        ? dragging(moving.layout, moving.ids, !!commonKind(moving.ids))
+        : canvas.boardProps.canvas.layout,
+    [moving, target, inline, dragging, canvas.boardProps.canvas.layout],
+  );
   const inModal = !!(
     (inspecting && !opening) ||
     creator ||
@@ -689,17 +739,32 @@ function Studio({
   function finishEditing() {
     return !inline || inline.closing || editor.current?.finish(true);
   }
-  function expand(id?: string) {
-    player.stop();
+  function focusFilm(id: string) {
+    if (source?.id === id || !idle || !workspace.opened.includes(id)) return;
+    if (!finishEditing()) return;
+    if (player.playing === "board") player.stop();
+    if (workspace.focus(id)) {
+      // Row IDs are local to a film. Keep loose selections across the
+      // change, but never silently select the same number on another row.
+      if (canvas.picked.some((key) => sectionOf(board, key)))
+        canvas.restoreSelection(
+          canvas.picked.filter((key) => page.layout[key]),
+        );
+      setChanged([]);
+      lastTurn.current = undefined;
+      saved.current = null;
+    }
+  }
+  function expand(id: string) {
+    if (player.playing === "board") player.stop();
     setError("");
     setChanged([]);
     saved.current = null;
     lastTurn.current = undefined;
     select("");
-    const closing = id === source?.id;
-    if (workspace.expand(closing ? undefined : id)) {
-      if (id) canvas.boardProps.canvas.pick(id);
-      requestAnimationFrame(canvas.frameSelection);
+    if (workspace.expand(id)) {
+      canvas.boardProps.canvas.pick(id);
+      requestAnimationFrame(() => canvas.frameFilm(id));
     }
   }
   const [showOriginal, setShowOriginal] = useState<string>();
@@ -713,8 +778,9 @@ function Studio({
       showLibrary(true);
       return;
     }
-    if (source?.id !== original.id) expand(original.id);
+    if (!workspace.opened.includes(original.id)) expand(original.id);
     else {
+      focusFilm(original.id);
       canvas.restoreSelection([original.id]);
       requestAnimationFrame(canvas.frameSelection);
     }
@@ -789,8 +855,8 @@ function Studio({
         .querySelector<HTMLElement>(`[data-id="${pending.focus}"]`)
         ?.focus({ preventScroll: true });
   }, [page]);
-  function stage(change: Change) {
-    if (!save(change.page, change.child)) return false;
+  function stage(change: Change, base = pages) {
+    if (!save(change.page, change.child, base)) return false;
     if (change.hint) notice(change.hint);
     if (change.created) canvas.boardProps.canvas.pick(change.created);
     staged.current = {
@@ -823,7 +889,9 @@ function Studio({
         notice("The board changed while the images loaded. Add them again.");
         return;
       }
-      stage(addPhotos(page, photos, at));
+      const drop = dropAt("shots", at);
+      const base = dropBase(drop);
+      stage(addPhotos(base.home, photos, at, drop), base);
     } catch (error) {
       notice(
         error instanceof Error ? error.message : "Couldn’t add the image.",
@@ -925,9 +993,10 @@ function Studio({
     const kind = accepts(item.kind);
     const drop = dropAt(kind, at);
     try {
+      const base = dropBase(drop);
       stage(
         author(
-          pages,
+          base,
           current,
           {
             type: "reuse",
@@ -938,6 +1007,7 @@ function Studio({
           at,
           drop,
         ),
+        base,
       );
     } catch (e) {
       notice((e as Error).message);
@@ -983,7 +1053,6 @@ function Studio({
         });
       return;
     }
-    player.stop();
     select("");
     canvas.boardProps.canvas.pick(id);
     const asset = board.assets?.find((a) => a.id === id);
@@ -996,9 +1065,18 @@ function Studio({
               a.frame?.format === asset.frame?.format,
           )
         : asset;
-      if (original) return expand(original.id);
+      if (original) {
+        if (original !== asset && workspace.opened.includes(original.id)) {
+          focusFilm(original.id);
+          canvas.boardProps.canvas.pick(original.id);
+          requestAnimationFrame(canvas.frameSelection);
+          return;
+        }
+        return expand(original.id);
+      }
     }
 
+    player.stop();
     const face = rects[id];
     if (!face) return;
     const pane = canvas.viewport();
@@ -1087,7 +1165,7 @@ function Studio({
     canvas.camera.y,
     zoom,
     planning,
-    canvas.boardProps.canvas.layout,
+    displayed,
   ]);
   // The landing face expands inside its final tile. Follow that short
   // motion so the string and the next hit test use the visible edge.
@@ -1269,16 +1347,17 @@ function Studio({
       player.stopReply();
     else player.stop();
   }
-  function save(next: Page, child?: Change["child"]) {
-    if (!workspace.change(next, child)) return false;
+  function save(next: Page, child?: Change["child"], base = pages) {
+    if (!workspace.change(next, child, base)) return false;
     const after = workspace.latest().home.board;
     showBoard(after);
     const placed = track(after, "graphics")?.items.filter(
-      (id) => !sectionOf(board, id),
+      (id) => !sectionOf(base.home.board, id),
     );
+    const destination = base.home.surface?.open;
     revealLayers(
-      source && placed?.length
-        ? { destination: source.id, layers: placed }
+      destination && placed?.length
+        ? { destination, layers: placed }
         : undefined,
     );
     saved.current = null;
@@ -1287,7 +1366,7 @@ function Studio({
     return true;
   }
   function replace(next: Scene, offsets?: Layout) {
-    return save(applyEdit(page, next, offsets, layout));
+    return save(applyEdit(page, next, offsets, layout, insets));
   }
   function undo() {
     restore(workspace.undo());
@@ -1374,7 +1453,8 @@ function Studio({
           id: monitor.id,
           seconds,
           speaking:
-            player.playing === "board"
+            player.playing === "board" ||
+            (source && player.playing === source.id)
               ? player.reads.some(
                   (r) =>
                     !r.scope && r.line && r.start <= seconds && seconds < r.end,
@@ -1420,6 +1500,7 @@ function Studio({
         tentative.board,
         tentative.offsets,
         tentative.shown,
+        insets,
       );
       if (!workspace.change(next)) return;
       showBoard(next.board);
@@ -2567,7 +2648,9 @@ function Studio({
               canvas.toWorld(point(e)),
             );
             setExternal((last) =>
-              last?.index === dest?.index && last?.kind === dest?.kind
+              last?.index === dest?.index &&
+              last?.kind === dest?.kind &&
+              last?.destination === dest?.destination
                 ? last
                 : dest,
             );
@@ -2618,6 +2701,8 @@ function Studio({
               key={current}
               board={board}
               expanded={source?.id}
+              opened={workspace.opened}
+              focusFilm={focusFilm}
               detail={inline?.id}
               folding={inline?.closing}
               rects={rects}
@@ -2646,7 +2731,7 @@ function Studio({
               select={select}
               player={player}
               focus={focus}
-              canvas={canvas.boardProps.canvas}
+              canvas={{ ...canvas.boardProps.canvas, layout: displayed }}
               changed={changed}
             >
               {inline && (
@@ -2897,7 +2982,7 @@ function Studio({
                   className="inspect"
                   aria-label={
                     chosen
-                      ? source?.id === chosen.id
+                      ? workspace.opened.includes(chosen.id)
                         ? "Collapse"
                         : "Expand"
                       : inline?.id === one
@@ -2917,7 +3002,7 @@ function Studio({
                   <Sliders />
                   <span>
                     {chosen
-                      ? source?.id === chosen.id
+                      ? workspace.opened.includes(chosen.id)
                         ? "Collapse"
                         : "Expand"
                       : inline?.id === one

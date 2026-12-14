@@ -72,8 +72,8 @@ export function useWorkspace(
       return false;
     }
   }
-  function change(next: Page, child?: Change["child"]) {
-    return commit(() => saveSurface(pages, next, child));
+  function change(next: Page, child?: Change["child"], base = pages) {
+    return commit(() => saveSurface(base, next, child));
   }
   function updateDetails({ ref, name, description }: Details) {
     return commit(() => {
