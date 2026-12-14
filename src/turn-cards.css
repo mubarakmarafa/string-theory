@@ -141,6 +141,7 @@
 }
 .turn-checklist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   font-size: 12px;
   line-height: 17px;
@@ -150,22 +151,22 @@
 }
 .turn-checklist li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   color: #bcbcc4;
 }
 .turn-checklist li > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .turn-checklist li > i {
   box-sizing: border-box;
   width: 9px;
   height: 9px;
   flex: none;
-  margin: 0 2px;
+  margin: 4px 2px 0;
   border: 1px solid #85858e;
   border-radius: 50%;
 }
@@ -179,15 +180,13 @@
 .turn-checklist li > svg {
   width: 13px;
   height: 13px;
+  margin-top: 2px;
   flex: none;
   color: var(--turn-saved);
 }
 @media (prefers-reduced-motion: no-preference) {
   .turn-checklist li[aria-current] i {
     animation: current-step 1.2s ease-in-out infinite alternate;
-  }
-  .turn-cards .turn-update {
-    animation: thread-pickup 190ms ease-out;
   }
 }
 @keyframes current-step {

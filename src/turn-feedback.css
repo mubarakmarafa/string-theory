@@ -267,7 +267,7 @@
   .brief-reply:has([data-leaving]) {
     opacity: 0;
   }
-  .turn-summary,
+  .turn-summary:not(.turn-cards),
   .turn-update,
   .history-pending {
     animation: thread-pickup 200ms cubic-bezier(0.2, 0.75, 0.22, 1) backwards;

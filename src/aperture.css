@@ -39,9 +39,7 @@ main {
     opacity: 1;
   }
 }
-.dock .plan-tools,
-.dock .working-tools,
-.dock .receipt,
+.dock :is(.plan-tools, .working-tools):not(:has(.turn-cards)),
 .dock
   .home-tools
   > :is(.inspect, .make-version, .membership, .overlay-action, .divider) {
@@ -71,6 +69,17 @@ main {
   width: max-content;
   max-width: var(--shelf-room);
   transform: translateX(-50%);
+}
+/* A reference or a wrapped step can grow before the shell remeasures.
+   Keep the dark surface under every line, including that first frame. */
+.shelf-body:has(.turn-cards) {
+  background: #1d1d20;
+  border-radius: inherit;
+}
+/* The measured shelf lifts itself on narrow sheets. Keep the corner
+   tools below the cards, even with the log open. */
+:root:has(main .dock .turn-cards) {
+  --utility-bottom: calc(var(--canvas-inset) + 30px);
 }
 .dock.idle .shelf-body {
   left: 0;
@@ -323,7 +332,7 @@ main {
   font-size: 12px;
 }
 .dock .voice-progress > span,
-.dock .voice-progress button {
+.dock .voice-progress > button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -352,7 +361,7 @@ main {
   padding: 0 6px;
 }
 .dock .plan-tools:has(.voice-progress .turn-cards) {
-  width: min(638px, var(--shelf-room));
+  width: min(636px, var(--shelf-room));
   max-width: var(--shelf-room);
   padding: 8px;
 }
@@ -484,8 +493,12 @@ main {
   max-width: var(--shelf-room);
 }
 .dock .working-hint {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
   text-align: center;
   font-size: 12px;
+  color: var(--shelf-muted);
 }
 .working-tools > span {
   flex: 1;

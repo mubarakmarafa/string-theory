@@ -40,6 +40,12 @@ try {
   }
   await arrange();
   await page.locator(".receipt .turn-checklist").waitFor();
+  const keep = page.getByRole("button", { name: "Keep", exact: true });
+  assert.equal(
+    await keep.count(),
+    0,
+    "No Keep while the rows are still arriving",
+  );
   const travel = await page.evaluate(() =>
     document
       .getAnimations()
@@ -54,6 +60,7 @@ try {
   await page.waitForTimeout(252);
   await snap("arranging");
   await resting();
+  await keep.waitFor();
   assert.match(
     await page.locator(".receipt .turn-request").textContent(),
     /compositions on the right/,

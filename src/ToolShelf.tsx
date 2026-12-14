@@ -190,8 +190,8 @@ export function VoiceProgress({
             <>
               {item.outcome && (
                 <button className="send" onClick={dismiss}>
-                  {item.outcome.transaction ? "Keep" : "Dismiss"}
                   <Check />
+                  {item.outcome.transaction ? "Keep" : "Dismiss"}
                 </button>
               )}
               {stop ||
@@ -385,7 +385,9 @@ export function Receipt({
         }
         controls={
           <>
-            {hasProposal || canRevert ? (
+            {settling ? (
+              <span className="working-hint">In progress</span>
+            ) : hasProposal || canRevert ? (
               <button className="send" onClick={keep}>
                 <Check />
                 Keep

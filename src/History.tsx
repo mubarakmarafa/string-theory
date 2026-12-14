@@ -424,6 +424,7 @@ function Actions({
 
 function Decision({
   entry,
+  settling,
   keep,
   onUndo,
   planning,
@@ -440,7 +441,9 @@ function Decision({
   if (status !== "applied" || !transaction || !onUndo) return null;
   return (
     <div className="history-controls">
-      {keep ? (
+      {settling ? (
+        <small>In progress</small>
+      ) : keep ? (
         <button
           className="history-keep"
           aria-label="Keep this edit"
@@ -480,9 +483,13 @@ function Decision({
 const Turn = memo(function Turn(turn: TurnProps) {
   const { entry, pick, disabled, scope } = turn;
   const { id, lines, targets, source, status, at } = entry;
-  const stage = stageFor(entry);
+  const stage = turn.settling ? "working" : stageFor(entry);
   const statusLabel =
-    stage === "applied" && addedWork(entry) ? "Added" : statuses[stage];
+    stage === "working"
+      ? "Arranging"
+      : stage === "applied" && addedWork(entry)
+        ? "Added"
+        : statuses[stage];
   const before: number[] = [],
     after: number[] = [];
   targets.forEach(({ roles }, i) => {
@@ -585,7 +592,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
     (status === "applied" && entry.transaction && turn.onUndo) ||
     status === "undone";
   return (
-    <li className="history-entry" data-status={status}>
+    <li className="history-entry" data-status={stage}>
       {scope && (
         <div className="history-scope" title={scope}>
           {scope}
@@ -626,7 +633,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
               <div className="history-line">
                 <span className="history-by">
                   <TurnSignal vertical stage="working" />
-                  Agent <small>Arranging…</small>
+                  Agent <small>{statusLabel}</small>
                 </span>
                 <Checklist work={turn.settling} />
               </div>
@@ -767,7 +774,7 @@ export function History({
     const observer = new ResizeObserver(followEnd);
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [last, pending?.id]);
+  }, [last, pending?.id, !!settling]);
 
   function navigate(e: KeyboardEvent<HTMLElement>) {
     if (e.key === "Escape") {
@@ -881,7 +888,9 @@ export function History({
                     <div className="history-line">
                       <span className="history-by">
                         <TurnSignal vertical stage="working" /> Agent{" "}
-                        <small>Working…</small>
+                        <small>
+                          {pending.work ? "Working" : "Reading the board"}
+                        </small>
                       </span>
                       {pending.work && <Checklist work={pending.work} />}
                     </div>

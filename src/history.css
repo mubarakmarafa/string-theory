@@ -65,7 +65,7 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
     :focus-within,
     :has([aria-pressed="true"])
   ) {
-  opacity: 0.74;
+  opacity: 0.78;
 }
 .history-entry + .history-entry {
   margin-top: 18px;
@@ -160,10 +160,10 @@ main > header .history-toggle[aria-expanded="true"]:enabled {
   font-weight: 580;
   line-height: 18px;
 }
-.history-pending .history-line {
+.history-entry[data-status="working"] div.history-line {
   padding: 6px 8px;
 }
-.history-pending .history-by small {
+.history-entry[data-status="working"] .action-card .history-by small {
   color: var(--turn-work);
 }
 .history-by small,

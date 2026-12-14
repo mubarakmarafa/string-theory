@@ -105,6 +105,24 @@ function Reference({
   );
 }
 
+// Until the plan arrives we only know what was said and pointed to.
+// Prefer a complete opening sentence over a cut-off transcript. The full
+// request stays on the card's title and in the Convo log.
+function requestLine({ work, outcome, request, targets }: Direction) {
+  if (work?.interpretation) return work.interpretation;
+  const words = shortRequest(request);
+  if (outcome || words.length <= 80) return words;
+  const opening = words.match(/^.{1,70}?[.!?](?=\s|$)/)?.[0];
+  if (opening)
+    return opening
+      .replace(/,\s*(?:uh|um),\s+/gi, " ")
+      .replace(/,\s*please[.!?]$/i, "");
+  const count = new Set(targets).size;
+  if (count)
+    return count === 1 ? "1 item referenced" : count + " items referenced";
+  return "Full request in Convo log";
+}
+
 export function DirectionCards({
   item,
   title,
@@ -142,7 +160,7 @@ export function DirectionCards({
     ? first
     : outcome
       ? outcome.reply || updateLine(item)
-      : "Reading the board…";
+      : "Reading the board";
   const entry = outcome?.entry;
   return (
     <TurnCards
@@ -157,7 +175,7 @@ export function DirectionCards({
             {edit}
           </div>
           <p className="request-line turn-request" title={request} dir="auto">
-            {work?.interpretation || shortRequest(request)}
+            {requestLine(item)}
           </p>
           <Reference entry={entry} part="request" text={request} />
         </>
