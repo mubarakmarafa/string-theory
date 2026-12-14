@@ -1,25 +1,50 @@
 import type { HistoryEntry, HistoryStatus } from "./historyLog";
 
-export const arrivalDuration = 1050;
-export type Arrival = { transaction: string; at: number; targets: string[] };
+// Keep the crest visible after the camera comes to rest. A second
+// confirmation gets its own wave even if both edits finished together.
+export const arrivalDuration = 1700;
+
+export function confirmationTime(stage: HistoryStatus, queued: boolean) {
+  if (stage === "applied") return queued ? 2400 : 6000;
+  if (queued) return 1300;
+  if (stage === "failed" || stage === "clarifying") return;
+  return 5200;
+}
+
+export type Arrival = {
+  transaction: string;
+  at: number;
+  targets: string[];
+  added: string[];
+};
+
+export function addedWork(entry?: HistoryEntry) {
+  return (
+    !!entry &&
+    (entry.addedTo !== undefined ||
+      entry.targets.some((t) => t.roles.includes("created")))
+  );
+}
 
 export function editArrival(
   entry: HistoryEntry | undefined,
   at: number,
 ): Arrival | undefined {
   if (!entry?.transaction || entry.status !== "applied") return;
-  const targets = entry.targets
-    .filter(
-      (t) =>
-        !t.missing &&
-        (t.roles.includes("changed") || t.roles.includes("created")),
-    )
-    .map((t) => t.id);
-  return { transaction: entry.transaction, at, targets };
+  const targets: string[] = [];
+  const added: string[] = [];
+  for (const { id, missing, roles } of entry.targets) {
+    if (missing) continue;
+    if (roles.includes("created") || id === entry.addedTo) added.push(id);
+    if (roles.includes("created") || roles.includes("changed"))
+      targets.push(id);
+  }
+  return { transaction: entry.transaction, at, targets, added };
 }
 
 export type Outcome = {
   status: HistoryStatus;
+  entry?: string;
   transaction?: string;
   reply: string;
   actions: string[];

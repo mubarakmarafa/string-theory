@@ -101,6 +101,8 @@ export type HistoryEntry = Exchange & {
   targets: HistoryTarget[];
   scope?: string;
   transaction?: string;
+  // The contents of a folded composition have no individual cards here.
+  addedTo?: string;
   actions: string[];
 };
 
@@ -524,12 +526,17 @@ export function createHistoryLog({ singleSurface = false } = {}) {
         pages.delete(page);
       return;
     }
+    const assembly = input.assembly;
     const entry: HistoryEntry = {
       id: String(++sequence),
       at: Date.now(),
       page,
       scope: text(input.scope ?? board.title, 96),
       transaction: status === "applied" ? input.transaction : undefined,
+      ...(assembly &&
+        (!assembly.layers || assembly.edits?.some((edit) => !edit.target)) && {
+          addedTo: assembly.destination,
+        }),
       actions,
       source: input.source ?? "board",
       status,

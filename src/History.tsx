@@ -28,6 +28,7 @@ import { preciseTime, type Board } from "./model";
 import { useDrawerDwell } from "./useDrawerDwell";
 import { TurnSignal } from "./TurnFeedback";
 import {
+  addedWork,
   arrivalDuration,
   editArrival,
   stageFor,
@@ -63,15 +64,20 @@ export function useHistory(page: string, board: Board) {
   const [entries, show] = useState(store.entries);
   const [pick, attach] = useState<HistoryPick>();
   const [arrival, signal] = useState<Arrival>();
-  // Only the act of recording or accepting an edit can light up a card.
-  // Reopening the log, resolving a reference or redoing an edit cannot.
+  const announced = useRef<string>(undefined);
+  // The compact check can grow into a full reply when the mic closes.
+  // Keep the original cue, even if the user has since moved the camera.
   const announce = useCallback(
     (id?: string) => {
+      if (!id || id === announced.current) return;
       const event = editArrival(
         store.entries.findLast((e) => e.id === id),
         performance.now(),
       );
-      if (event) signal(event);
+      if (event) {
+        announced.current = id;
+        signal(event);
+      }
     },
     [store],
   );
@@ -89,9 +95,9 @@ export function useHistory(page: string, board: Board) {
     [entries, pick, page],
   );
   const record = useCallback(
-    (input: HistoryCapture) => {
+    (input: HistoryCapture, options?: { defer?: boolean }) => {
       const key = store.record(page, board, input);
-      announce(key);
+      if (!options?.defer) announce(key);
       show(store.entries);
       return key;
     },
@@ -120,6 +126,7 @@ export function useHistory(page: string, board: Board) {
     page,
     entries,
     arrival,
+    announce,
     record,
     promote,
     setUndone,
@@ -445,6 +452,8 @@ const Turn = memo(function Turn(turn: TurnProps) {
   const { entry, pick, disabled, scope } = turn;
   const { id, lines, targets, source, status, at } = entry;
   const stage = stageFor(entry);
+  const statusLabel =
+    stage === "applied" && addedWork(entry) ? "Added" : statuses[stage];
   const before: number[] = [],
     after: number[] = [];
   targets.forEach(({ roles }, i) => {
@@ -494,8 +503,8 @@ const Turn = memo(function Turn(turn: TurnProps) {
         const user = part === "request";
         const who = user ? "You" : "Agent";
         const label = user
-          ? !entry.reply && statuses[status]
-            ? statuses[status]
+          ? !entry.reply && statusLabel
+            ? statusLabel
             : source === "inspector"
               ? "Inspector"
               : source === "create"
@@ -503,7 +512,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
                 : ""
           : part === "live"
             ? "Live"
-            : statuses[stage];
+            : statusLabel;
         return (
           <div key={i}>
             <button
