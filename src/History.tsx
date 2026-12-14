@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -25,6 +26,14 @@ import {
 } from "./icons";
 import { preciseTime, type Board } from "./model";
 import { useDrawerDwell } from "./useDrawerDwell";
+import { TurnSignal } from "./TurnFeedback";
+import {
+  arrivalDuration,
+  editArrival,
+  stageFor,
+  type Arrival,
+  type Direction,
+} from "./turnProgress";
 import { Photo } from "./Photo";
 import { poster } from "./photos";
 import { Waveform } from "./Waveform";
@@ -53,6 +62,24 @@ export function useHistory(page: string, board: Board) {
   const [store] = useState(() => createHistoryLog({ singleSurface: true }));
   const [entries, show] = useState(store.entries);
   const [pick, attach] = useState<HistoryPick>();
+  const [arrival, signal] = useState<Arrival>();
+  // Only the act of recording or accepting an edit can light up a card.
+  // Reopening the log, resolving a reference or redoing an edit cannot.
+  const announce = useCallback(
+    (id?: string) => {
+      const event = editArrival(
+        store.entries.findLast((e) => e.id === id),
+        performance.now(),
+      );
+      if (event) signal(event);
+    },
+    [store],
+  );
+  useEffect(() => {
+    if (!arrival) return;
+    const timer = setTimeout(() => signal(undefined), arrivalDuration);
+    return () => clearTimeout(timer);
+  }, [arrival]);
   useLayoutEffect(() => {
     store.observe(page, board);
     show(store.entries);
@@ -64,27 +91,35 @@ export function useHistory(page: string, board: Board) {
   const record = useCallback(
     (input: HistoryCapture) => {
       const key = store.record(page, board, input);
+      announce(key);
       show(store.entries);
       return key;
     },
-    [page, board, store],
+    [page, board, store, announce],
   );
   function promote(id: string | undefined, input: HistoryCapture) {
     store.promote(id, input);
+    announce(id);
     show(store.entries);
   }
   function setUndone(transaction: string, undone: boolean) {
     store.setUndone(transaction, undone);
+    if (undone)
+      signal((current) =>
+        current?.transaction === transaction ? undefined : current,
+      );
     show(store.entries);
   }
   function clear() {
     store.clear();
+    signal(undefined);
     show(store.entries);
     attach(undefined);
   }
   return {
     page,
     entries,
+    arrival,
     record,
     promote,
     setUndone,
@@ -290,9 +325,10 @@ function Targets({
                 <small key={j}>{line}</small>
               ))}
             </span>
-            {changed && entry.status === "applied" && !entry.actions.length && (
-              <Check />
-            )}
+            {changed &&
+              stageFor(entry) === "applied" &&
+              !entry.actions.length &&
+              !entry.reply && <Check />}
           </button>
         );
       })}
@@ -316,7 +352,7 @@ const time = new Intl.DateTimeFormat(undefined, {
 });
 const statuses = {
   answered: "",
-  applied: "",
+  applied: "Edited",
   draft: "Draft",
   clarifying: "To confirm",
   failed: "Not applied",
@@ -325,6 +361,7 @@ const statuses = {
 
 type TurnProps = {
   entry: HistoryEntry;
+  fresh?: boolean;
   pick?: HistoryPick;
   disabled: boolean;
   scope?: string;
@@ -358,7 +395,7 @@ function Actions({
           aria-label={"Refer to edit · " + action}
           aria-pressed={pick?.action === i}
         >
-          {status === "undone" ? <Undo /> : <Check />}
+          {status === "undone" && <Undo />}
           <span>{action}</span>
         </button>
       ))}
@@ -407,6 +444,7 @@ function Actions({
 const Turn = memo(function Turn(turn: TurnProps) {
   const { entry, pick, disabled, scope } = turn;
   const { id, lines, targets, source, status, at } = entry;
+  const stage = stageFor(entry);
   const before: number[] = [],
     after: number[] = [];
   targets.forEach(({ roles }, i) => {
@@ -443,6 +481,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
             disabled={disabled}
           >
             <span className="history-by">
+              <TurnSignal vertical stage="user" animate={false} />
               You
               <Link />
               {stamp}
@@ -464,7 +503,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
                 : ""
           : part === "live"
             ? "Live"
-            : statuses[status];
+            : statuses[stage];
         return (
           <div key={i}>
             <button
@@ -484,6 +523,11 @@ const Turn = memo(function Turn(turn: TurnProps) {
               title="Refer to this in a new plan"
             >
               <span className="history-by">
+                <TurnSignal
+                  vertical
+                  stage={user ? "user" : part === "live" ? "answered" : stage}
+                  animate={!user && !!turn.fresh}
+                />
                 {who}
                 {label && <small>{label}</small>}
                 <Link />
@@ -507,6 +551,7 @@ const Turn = memo(function Turn(turn: TurnProps) {
 
 type Props = {
   log: Log;
+  pending?: Direction;
   close: () => void;
   onPick: (pick: HistoryPick) => void;
   disabled?: boolean;
@@ -518,6 +563,7 @@ type Props = {
 
 export function History({
   log,
+  pending,
   close,
   onPick,
   disabled = false,
@@ -531,6 +577,7 @@ export function History({
   const [confirm, ask] = useState(false);
   const { page, entries, reference } = log;
   const last = entries.at(-1)?.id;
+  const initial = useRef(last);
   const scopes = entries.some(
     (entry) => entry.page !== page || entry.scope !== entries[0].scope,
   );
@@ -610,7 +657,7 @@ export function History({
     const observer = new ResizeObserver(followEnd);
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [last]);
+  }, [last, pending?.id]);
 
   function navigate(e: KeyboardEvent<HTMLElement>) {
     if (e.key === "Escape") {
@@ -679,12 +726,13 @@ export function History({
             ?.focus({ preventScroll: true });
         }}
       >
-        {entries.length ? (
+        {entries.length || pending ? (
           <ol role="list" aria-label="Directions, replies and edits">
             {entries.map((entry, i) => (
               <Turn
                 key={entry.id}
                 entry={entry}
+                fresh={entry.id === last && entry.id !== initial.current}
                 pick={reference?.entry === entry.id ? reference : undefined}
                 disabled={disabled}
                 planning={planning}
@@ -697,6 +745,28 @@ export function History({
                 onUndo={onUndo}
               />
             ))}
+            {pending && (
+              <li
+                key={"working-" + pending.id}
+                className="history-entry history-pending"
+                data-status="working"
+              >
+                <div className="history-line" data-history-part="request">
+                  <span className="history-by">
+                    <TurnSignal vertical stage="user" /> You
+                  </span>
+                  <span className="history-words" dir="auto">
+                    {pending.request}
+                  </span>
+                </div>
+                <div className="history-line">
+                  <span className="history-by">
+                    <TurnSignal vertical stage="working" /> Agent{" "}
+                    <small>Working…</small>
+                  </span>
+                </div>
+              </li>
+            )}
           </ol>
         ) : (
           <div className="history-empty" role="status">

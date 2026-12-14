@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#keep-the-arrow)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#did-that-one-land)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -920,7 +920,7 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow)
+[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land)
 
 ### On top of this
 
@@ -1022,5 +1022,48 @@ My first pass kept the orbit centred on the tip. On a tight turn the loose end c
 <img src="media/pen-tip.png" width="524" alt="An enlarged test stroke on orange. On the left a gap separates the stroke and the arrow. On the right they meet at the tip.">
 
 The dot had been hiding something. I drew a long underline and found eight pixels of air between the pen and the line. Rounding the bends in the string had also shortened both ends. I pinned the first and last points of the stroke. Now I can put the arrow exactly where I want the underline to finish.
+
+### Did that one land?
+
+> it seems to happen so fast and i have no clue...
+
+I asked for a little more warmth on **The hug** and a cooler **After dark**. The first picture changed. The toolbar still said “Working…”. It was telling the truth about the second shot. I’d missed the end of the first.
+
+I held the second answer back and took these at the same point in the edit.
+
+| Before | Keeping the words in view |
+| --- | --- |
+| ![A spinner and Working under the live caption area.](media/hidden-reply.png) | ![Warm this one up, followed by a check and Adjusted color on The hug.](media/visible-reply.png) |
+
+> maybe having my instructions summarised as a component that settles, then the agent picks it up
+
+I gave each direction two lines. The first is mine. I can spare the “could you please” but I’d like to keep the “only” in “only the last two seconds”. The second line belongs to the board. It can tell me the name of the layer, the corner I put it in and how long it stays there. I already have all that information from the edit. There’s no extra call to summarise it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/first-two-edits.webp">
+  <img src="media/first-two-edits.gif" width="818" alt="The logo appears at the top left. While the mic picks up the next sentence, the first check holds. The logo moves to the bottom right and a second check appears.">
+</picture>
+
+*Two crops of the same recording, playing together.* [Watch the whole board · 22 seconds](media/see-it-land.mp4)
+
+The warm dot is my end of the string. Two blue threads move towards the agent’s end as it works. A green check appears when the board saves an edit. Turn the same little sequence upright and it runs down the edge of the **Convo log**. I can point back at “Bottom right” long after the toolbar has moved on.
+
+I got the light wrong on the first try.
+
+<img src="media/which-card.png" width="345" alt="Both pictures show the top shot changing. On the left a green glow also surrounds the bottom shot under the pointer. On the right the lower loop stays black.">
+
+I was already pointing at **Play it back** when **The hug** changed. Lighting up the string made it look like I’d changed the wrong shot. I kept the ripple in the dots around the picture I’d edited and let the string stay quiet when it was busy with something else.
+
+In one take I said “Make it smaller” with the string around a yellow note. I meant the logo. There were two good candidates, so the agent asked. The logo stayed where it was. That question needed to be as easy to spot as the check.
+
+![The string surrounds the note about the score. The agent asks whether to resize the wordmark or the note.](media/a-question.webp)
+
+I tried again with the pointer on open canvas. One six-second film, one logo, three changes.
+
+![The small logo sits at the lower right. The open log shows the original placement, the move and the resize to 50%.](media/three-checks.webp)
+
+*How I tried it.* For the two takes with the logo I fed synthetic speech through a browser mic and scripted the pointer. The captions, agent and edit were live. The colour test above used controlled replies so I could repeat the delay. [Repeat the checks](../testing.md#three-directions-on-one-mic)
+
+I’m trying 3.4 seconds for a check while I keep talking, down to 1.3 seconds when another direction is waiting. The mic and the edit can both get on with it while the check is still there. With reduced motion the words and symbols do the work. I’m curious whether 1.3 seconds is enough when my eyes are on the opposite side of the board.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

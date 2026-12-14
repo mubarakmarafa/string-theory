@@ -141,27 +141,35 @@ try {
     "Pickup changed the color of the strand",
   );
   await show("pulled");
-  // The whole visible strand should be at the pointer after pickup.
+  // The curl surrounds the visible arrow. Its click point is at the tip.
   const bounds = await page.locator(".strand").evaluate((canvas) => {
     const { width, height } = canvas;
+    const arrow = document
+      .querySelector(".canvas-pointer path")
+      .getBoundingClientRect();
+    const x = arrow.x + arrow.width / 2;
+    const y = arrow.y + arrow.height / 2;
     const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
     let ink = 0,
+      near = Infinity,
       far = 0;
     for (let i = 3; i < rgba.length; i += 4) {
       if (rgba[i] < 32) continue;
       ink++;
       const px = (i - 3) / 4;
-      far = Math.max(
-        far,
-        Math.hypot((px % width) - 210, Math.floor(px / width) - 360),
+      const radius = Math.hypot(
+        (px % width) + 0.5 - x,
+        Math.floor(px / width) + 0.5 - y,
       );
+      near = Math.min(near, radius);
+      far = Math.max(far, radius);
     }
-    return { ink, far };
+    return { ink, near, far };
   });
   // At rest the 22 px curl breathes by a pixel. Include the outside
   // edge of the stroke and its antialiasing in the sampled ink.
   assert.ok(
-    bounds.ink > 55 && bounds.far >= 20 && bounds.far <= 26,
+    bounds.ink > 55 && bounds.near > 16 && bounds.far >= 20 && bounds.far <= 26,
     JSON.stringify(bounds),
   );
   await page.mouse.click(first.x, first.y);

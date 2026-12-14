@@ -82,7 +82,11 @@ try {
   const entry = page.locator(".history-entry").last();
   assert.match(
     await entry.innerText(),
-    /Layered Alder wordmark over The second laugh/,
+    /Layered Alder wordmark on The second laugh/,
+  );
+  assert.equal(
+    await entry.locator(".history-action").textContent(),
+    "Alder wordmark · Bottom left · Last 2s",
   );
   await entry.getByRole("button", { name: "Undo this edit" }).click();
   await folded.locator('[data-style="wordmark"]').waitFor({ state: "hidden" });
