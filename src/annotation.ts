@@ -1,6 +1,29 @@
 import { classify, distance, hit, type Mark, type Point } from "./model.ts";
+import type { Camera } from "./useCanvas";
 
 export type Tool = "pen" | "circle" | "rectangle" | "arrow";
+
+export function sameView(a: Camera, b: Camera) {
+  return a.zoom === b.zoom && a.x === b.x && a.y === b.y;
+}
+
+// All points in a stroke, including the ones over empty paper, share
+// the same board transform. Preserve the original IDs and speech times.
+export function projectPoint(p: Point, from: Camera, to: Camera): Point {
+  const ratio = to.zoom / from.zoom;
+  return {
+    x: to.x + (p.x - from.x) * ratio,
+    y: to.y + (p.y - from.y) * ratio,
+  };
+}
+
+export function projectMarks(marks: Mark[], from: Camera, to: Camera) {
+  if (sameView(from, to)) return marks;
+  return marks.map((mark) => ({
+    ...mark,
+    points: mark.points.map((p) => projectPoint(p, from, to)),
+  }));
+}
 
 // During a written instruction, a drawing can sit beside a selection.
 // A passing hover or a later arrow shouldn't evict the cards being edited.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { trace, annotation } from "../src/annotation.ts";
+import { trace, annotation, projectMarks } from "../src/annotation.ts";
 
 const point = (x, y) => ({ x, y });
 const boxes = new Map(
@@ -77,4 +77,34 @@ test("a click still selects with any annotation tool and a freehand line keeps i
   }
   assert.deepEqual(draw("pen", a, b, c).points, [a, b, c]);
   assert.equal(draw("pen", a, point(33, 30)).kind, "link");
+});
+
+test("a pan and pinch carry the whole stroke across empty paper without rewriting the sent copy", () => {
+  const mark = draw("pen", point(-47, 93), point(-25, 105), point(29, 101));
+  mark.voice = 11;
+  const original = structuredClone(mark);
+  const start = { x: 15, y: 25, zoom: 0.5 };
+  const end = { x: -8, y: 7, zoom: 2 };
+  const projected = projectMarks([mark], start, end);
+  assert.deepEqual(projected[0].points, [
+    point(-256, 279),
+    point(-168, 327),
+    point(48, 311),
+  ]);
+  assert.deepEqual(mark, original);
+  assert.deepEqual(projectMarks(projected, end, start), [original]);
+});
+
+test("zooming an arrow keeps both endpoints, order and timing through a round trip", () => {
+  const path = [draw("arrow", point(205, 35), point(15, 37))];
+  const start = { x: 720, y: 400, zoom: 0.15 };
+  const end = { x: -1065, y: 300, zoom: 4 };
+  assert.equal(projectMarks(path, start, { ...start }), path);
+  const closer = projectMarks(path, start, end);
+  const [back] = projectMarks(closer, end, start);
+  assert.deepEqual(back.through, ["last", "first"]);
+  for (const [i, p] of path[0].points.entries())
+    assert.ok(
+      Math.hypot(p.x - back.points[i].x, p.y - back.points[i].y) < 1e-9,
+    );
 });

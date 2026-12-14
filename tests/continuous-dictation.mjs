@@ -13,6 +13,7 @@ const turns = [
   { id: "shot7", text: "Just a little warmer here.", warmth: 9 },
   { id: "shot8", text: "Cool this one down a touch.", warmth: -7 },
 ];
+const transcript = Promise.withResolvers();
 const first = Promise.withResolvers();
 const fourth = Promise.withResolvers();
 let heard = 0;
@@ -69,6 +70,16 @@ async function enterAndPoint(id, action) {
   await move(id);
   await sent;
 }
+async function zoomAtPointer(delta) {
+  const before = await page.locator(".zoom").textContent();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, delta);
+  await page.keyboard.up("Control");
+  await page.waitForFunction(
+    (old) => document.querySelector(".zoom").textContent !== old,
+    before,
+  );
+}
 
 try {
   await page.addInitScript(() => {
@@ -85,6 +96,7 @@ try {
     const body = route.request().postDataJSON();
     if (body.action === "listen") {
       const text = turns[heard++]?.text ?? "Unexpected extra take.";
+      if (heard === 1) await transcript.promise;
       return route.fulfill({ json: { text, words: [{ text, start: 0.5 }] } });
     }
     if (body.action !== "direct") return route.fallback();
@@ -105,10 +117,15 @@ try {
   await move("shot5");
   await key("/");
   await say("shot5");
-  await enterAndPoint("shot6", "direct");
+  // Zoom once with the first words still in flight, then again with
+  // the second turn waiting on the first edit. Keep pointing as we go.
+  await enterAndPoint("shot6", "listen");
+  await zoomAtPointer(-155);
+  transcript.resolve();
   await say("shot6");
   // The second recording must drain even while the first edit is blocked.
   await enterAndPoint("shot7", "listen");
+  await zoomAtPointer(120);
   await say("shot7");
   assert.equal(plans.length, 1, "The second edit needs the first result");
   assert.match(await page.locator(".voice-progress").innerText(), /1 queued/);
@@ -172,6 +189,15 @@ try {
   for (const [i, { id, text, warmth }] of turns.entries()) {
     const plan = plans[i];
     assert.ok(validScene(plan));
+    const [x, y, w, h] = plan.layout[id];
+    const [px, py] = plan.marks[0].points[0];
+    assert.ok(
+      Math.abs(px - x - w / 2) < 3 && Math.abs(py - y - h / 2) < 3,
+      "The pointer and its named shot should use the same zoom",
+    );
+    // Changing the camera must not move any of the source footage.
+    for (const [axis, value] of plan.world.shot5.entries())
+      assert.ok(Math.abs(value - plans[0].world.shot5[axis]) < 1);
     assert.equal(plan.speech.length, 1);
     const [segment] = plan.speech;
     assert.equal(segment.text, text);
@@ -215,6 +241,7 @@ try {
   await snap("continuous-dictation-failure");
   throw error;
 } finally {
+  transcript.resolve();
   first.resolve();
   fourth.resolve();
   await browser.close();
