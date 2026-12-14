@@ -736,6 +736,7 @@ function Studio({
       if (destination?.kind === "music" && at && ids.length === 1)
         timeDrop(result, ids[0], destination, canvas.toClient(at));
       if (!save(result, undefined, base)) return;
+      if (dragged && !destination) requestAnimationFrame(canvas.keepInView);
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
       } else if (
@@ -1406,6 +1407,7 @@ function Studio({
   }
   function restore(next?: Page) {
     if (!next) return;
+    requestAnimationFrame(canvas.keepInView);
     revealLayers(undefined);
     select("");
     showBoard(next.board);
@@ -1454,6 +1456,7 @@ function Studio({
   }
   function start(p?: Point, carry = true, usePlayback = true, talking = false) {
     if (!finishEditing()) return;
+    canvas.settleTargets();
     reset();
     setError("");
     saved.current = null;

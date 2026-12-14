@@ -197,6 +197,21 @@ export function useCanvas({
   function stopGlide() {
     cancelAnimationFrame(glideFrame.current);
   }
+  // A new mark holds one set of screen coordinates. If it follows an
+  // undo or a fold immediately, finish just the moving hit areas first.
+  function settleTargets() {
+    stopGlide();
+    const board = surface.current?.querySelector(".workspace-board");
+    for (const motion of board?.getAnimations({ subtree: true }) ?? []) {
+      if (
+        motion instanceof CSSTransition &&
+        /^(left|top|transform|translate|width|height|padding-.+|margin-.+)$/.test(
+          motion.transitionProperty,
+        )
+      )
+        motion.finish();
+    }
+  }
   function steer() {
     stopGlide();
     manual.current = true;
@@ -234,20 +249,24 @@ export function useCanvas({
       zoom: z,
     });
   }
-  // Opening Assets shouldn't undo a careful pan. Move the camera only as
-  // far as needed to keep the selected material inside the narrower sheet.
+  // A drawer or a fold can reveal just the selection. After a hand move
+  // in Fit view, include the neighbours that gave way and leave room
+  // above the tools. Pan by the minimum distance and only zoom if needed.
   function revealSelection(
-    ids = picked,
+    ids: string[] | null = picked,
     apply: (goal: Camera) => void = setView,
   ) {
     const pane = surface.current;
-    if (!pane || !ids.length) return;
+    if (!pane || (ids && !ids.length)) return;
     const { cards } = measure(pane, camera, true);
-    const selected = cards.filter((card) => ids.includes(card.id));
+    const selected = ids
+      ? cards.filter((card) => ids.includes(card.id))
+      : cards;
     if (!selected.length) return;
     const box = bounds(selected);
     const x = center.x - 28;
-    const y = center.y - 28;
+    // The usable centre already excludes the height of the toolbar.
+    const y = center.y - (ids ? 28 : 12);
     const zoom = scale(
       Math.min(view.zoom, (2 * x) / box.width, (2 * y) / box.height),
     );
@@ -266,6 +285,16 @@ export function useCanvas({
       y: shift(view.y, y, box.y, box.height),
       zoom,
     });
+  }
+  function keepInView() {
+    if (
+      manual.current ||
+      gesture.current ||
+      surface.current?.inert ||
+      surface.current?.querySelector(".inline-card")
+    )
+      return;
+    revealSelection(null, (goal) => glideTo(goal, 240));
   }
   function glideTo(goal: Camera, duration: number) {
     stopGlide();
@@ -831,6 +860,8 @@ export function useCanvas({
     },
     frameSelection: () => (manual.current ? revealSelection() : fit()),
     frameFilm,
+    keepInView,
+    settleTargets,
     boardProps,
     picked: boardProps.canvas.picked,
     overlay,

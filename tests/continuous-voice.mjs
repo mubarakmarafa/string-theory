@@ -12,7 +12,7 @@ const browser =
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 const dialog = page.getByRole("dialog");
-const section = page.locator('.reel[data-expanded="true"]');
+const section = page.locator('[data-card="asset2"] .reel[data-expanded]');
 const preview = section.locator(".reel-transport");
 const ruler = section.getByRole("slider", { name: "Scrub composition" });
 async function play() {
@@ -81,7 +81,7 @@ try {
   await dialog.getByLabel("Spoken words").fill(lines[0]);
   await button("Add voice line", dialog).click();
   await card("line1").waitFor();
-  await button("Add to Voiceover").click();
+  await button("Add to First sip").click();
   const voice = section.locator('[data-track-kind="voice"] .ct-clip');
   await voice.waitFor();
   assert.equal(await card("line1").count(), 1);
@@ -162,7 +162,11 @@ try {
   assert.equal(await button("Play First sip").innerText(), "0:04.5");
   await button("Play First sip").click();
   await page.waitForFunction(() => window.voice?.ended === true);
-  assert.equal(await page.locator(".composition-tracks").count(), 0);
+  assert.equal(await section.locator(".composition-tracks").count(), 0);
+  assert.equal(
+    await page.locator('[data-card="asset1"] .composition-tracks').count(),
+    1,
+  );
   assert.deepEqual(await page.evaluate(() => window.reads), ["/take-0-0.mp3"]);
   assert.deepEqual(errors, []);
   console.log(
