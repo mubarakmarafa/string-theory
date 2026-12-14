@@ -13,7 +13,7 @@ const errors = [];
 const btn = (name, root = p) => root.getByRole("button", { name, exact: true });
 const card = (id) => p.locator('[data-id="' + id + '"]');
 const play = (id) => card(id).locator(".reel-transport");
-const tracks = p.locator(".composition-tracks");
+const tracks = p.locator(".reel[data-current] .composition-tracks");
 const expand = async (id) => {
   await card(id).locator('[title="Expand (Space)"]').click();
   await p
@@ -36,9 +36,11 @@ const submit = async (name = "Done") => {
   await btn(name, dialog).click();
   await dialog.waitFor({ state: "detached" });
 };
-const collapse = async () => {
-  await p.locator('.reel[data-expanded] [title="Collapse (Space)"]').click();
-  await tracks.waitFor({ state: "hidden" });
+const collapse = async (id) => {
+  await card(id).locator('[title="Collapse (Space)"]').click();
+  await p
+    .locator(`[data-card="${id}"] .composition-tracks`)
+    .waitFor({ state: "hidden" });
 };
 const start = async () => {
   await card("asset1").locator(".reel-header strong").click();
@@ -67,7 +69,7 @@ try {
   await slide("Vertical", 0);
   await submit("Add graphic");
   await card("graphic1").waitFor();
-  await collapse();
+  await collapse("asset1");
   await start();
   const box = dialog.locator(".frame-box");
   await box.locator("video").waitFor();
@@ -146,7 +148,11 @@ try {
   await btn("Undo").click();
   await card("graphic1").waitFor();
   assert.deepEqual((await workspace()).home.board.assets[1].frame, view);
-  await collapse();
+  await collapse("asset1");
+  await p
+    .locator('[data-card="asset2"] .ct-clip[data-id="graphic1"]')
+    .waitFor();
+  await collapse("asset2");
   await p.reload();
   await workspaceReady(p);
   const data = await workspace();

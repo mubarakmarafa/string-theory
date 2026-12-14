@@ -17,7 +17,7 @@ const tile = (id) => surface.locator(`[data-card="${id}"]`);
 const card = (id) => surface.locator(`[data-id="${id}"]`);
 const handle = (id) => card(id).locator(".reel-header strong");
 const transport = (id) => card(id).locator(".reel-transport");
-const tracks = surface.locator(".composition-tracks");
+const tracks = surface.locator(".reel[data-current] .composition-tracks");
 const row = (kind) => tracks.locator(`[data-track-kind="${kind}"]`);
 const clips = (kind) => row(kind).locator(".ct-clip");
 const library = page.getByRole("complementary", { name: "Asset library" });
@@ -223,7 +223,8 @@ try {
   await instance.dblclick();
   await duration(30);
   assert.equal(await card("asset1").getAttribute("aria-expanded"), "true");
-  assert.equal(await card("asset2").getAttribute("aria-expanded"), "false");
+  assert.equal(await card("asset2").getAttribute("aria-expanded"), "true");
+  assert.equal(await tile("asset2").locator(".ct-clip").count(), 6);
 
   const unique = (await order())[0];
   assert.notEqual(unique, "shot1");
@@ -264,7 +265,9 @@ try {
   await dialog.waitFor({ state: "hidden" });
   await page.reload();
   await boardReady(page);
-  await duration(22);
+  // Playing the second edit gave that timeline focus before the reload.
+  await duration(37);
+  await tile("asset1").locator('.ct-ruler[aria-valuemax="22"]').waitFor();
   assert.equal(
     await card("note1").locator("p").innerText(),
     "Try another ending.",
@@ -273,7 +276,7 @@ try {
     await card("note2").locator("p").innerText(),
     "Keep the ending quiet.",
   );
-  await card("asset2").locator('[title="Expand (Space)"]').click();
+  assert.equal(await card("asset2").getAttribute("aria-expanded"), "true");
   await duration(37);
   assert.equal(await instance.getAttribute("aria-label"), demo);
   // The 30-second bed loops once underneath the 37-second edit.

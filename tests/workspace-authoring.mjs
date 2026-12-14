@@ -23,7 +23,7 @@ try {
     root.getByRole("button", { name, exact: true });
   const card = (id) => page.locator('.surface [data-id="' + id + '"]');
   const title = page.locator(".project-title");
-  const tracks = page.locator(".composition-tracks");
+  const tracks = page.locator(".reel[data-current] .composition-tracks");
   const ingredient = (key) => page.locator('[data-library-key="' + key + '"]');
   page.on("pageerror", (e) => errors.push(e.message));
   let resume;
@@ -192,6 +192,7 @@ try {
   await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
   await page.keyboard.press("Space");
   await tracks.locator(".ct-empty").waitFor();
+  assert.equal(await page.locator(".reel[data-expanded]").count(), 3);
   await button("Assets").click();
   await ingredient("a1_shot1").click();
   await tracks.locator('.ct-ruler[aria-valuemax="8"]').waitFor();

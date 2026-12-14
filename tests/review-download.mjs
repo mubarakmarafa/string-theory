@@ -24,7 +24,9 @@ await page.route("**/api/studio", (route) => {
 try {
   await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:5187/");
   await workspaceReady(page);
-  const save = button("Download review video");
+  const save = page
+    .locator(".reel[data-current]")
+    .getByRole("button", { name: "Download review video", exact: true });
   await save.click();
   await button("Cancel video export").click();
   await save.waitFor();
