@@ -1,7 +1,16 @@
+/* Interpolate the same value for a pinch, a single zoom step or a change
+   in Tune. Nothing about the card's footprint or time axis depends on it. */
+@property --reel-detail {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 .reel {
-  /* Keep the main controls usable at fit, without scaling the plate. */
-  --reel-scale: clamp(1, 1 / var(--board-zoom), 2.25);
-  --reel-target: clamp(28px, 24px / var(--board-zoom), 64px);
+  --reel-detail: var(--composition-detail);
+  /* Compensate for zoom while there is room. Folded cards have a shorter
+     header, so the header itself sets the limit on the hit area. */
+  --reel-scale: clamp(1, 1 / var(--board-zoom), 2);
+  --reel-target: clamp(28px, 24px / var(--board-zoom), var(--reel-bar) - 4px);
   --reel-label: calc(12px * var(--reel-scale));
   height: 100%;
   width: 100%;
@@ -16,6 +25,7 @@
     0 10px 26px #1414180b;
   background: #f1f1f2;
   transition:
+    --reel-detail 140ms ease-out,
     padding var(--board-travel),
     border-radius var(--board-travel),
     background 160ms ease,
@@ -119,9 +129,21 @@
   padding: 0;
 }
 .reel-header button {
-  /* Keep the hit target even when a drawer reduces the sheet's fit.
-     The face ends at the preview edge and the spare height grows up. */
-  margin-top: min(0px, var(--reel-bar) - var(--reel-target));
+  /* The bar can still be growing into its expanded height. */
+  max-height: calc(100% - 4px);
+}
+.reel-header :is(.reel-count, .save-review:not([data-saving]), .reel-settings) {
+  opacity: var(--reel-detail);
+}
+/* An invisible export button mustn't catch a drag. Keep the keyboard
+   route available, and never hide Cancel during an export. */
+.workspace-board[data-overview]
+  .reel-header:not(:has(button:focus-visible))
+  :is(.save-review:not([data-saving]), .reel-settings) {
+  pointer-events: none;
+}
+.reel-header:has(button:focus-visible) {
+  --reel-detail: 1;
 }
 .reel-header .save-review[data-saving] {
   width: auto;
@@ -143,9 +165,6 @@
 }
 .reel-header button + button {
   margin-left: -8px;
-}
-.reel-header button:last-child {
-  margin-right: -5px;
 }
 .reel-screen {
   position: relative;
@@ -246,14 +265,18 @@
   border-radius: calc(var(--card-radius) - 3px);
 }
 .reel-transport {
+  --play-size: clamp(30px, 30px / var(--board-zoom), 56px);
   position: absolute;
   bottom: 12px;
   left: 12px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
   align-items: center;
   gap: 7px;
-  height: clamp(30px, 30px / var(--board-zoom), 64px);
-  padding: 0 max(12px, 0.65em);
+  height: var(--play-size);
+  min-width: var(--play-size);
+  max-width: calc(100% - 24px);
+  padding: 0 min(max(12px, 0.65em), (var(--play-size) - 1em) / 2);
   z-index: 3;
   color: var(--inverse-ink);
   background: rgba(15, 15, 18, 0.68);
@@ -262,6 +285,31 @@
   font-size: var(--reel-label);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+.reel-clock {
+  overflow: hidden;
+}
+/* Finish closing the clock even if a pinch stops halfway through the fade. */
+.workspace-board[data-overview] .reel-transport {
+  grid-template-columns: 1em minmax(0, 0fr);
+  gap: 0;
+}
+.workspace-board[data-overview] .reel-clock {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reel-transport {
+    transition:
+      grid-template-columns 160ms ease,
+      gap 160ms ease,
+      background 140ms;
+  }
+  .reel-clock {
+    transition: opacity 80ms 95ms;
+  }
+  .workspace-board[data-overview] .reel-clock {
+    transition: opacity 60ms;
+  }
 }
 .reel-transport[data-place="top"] {
   top: 12px;
@@ -274,8 +322,16 @@
 .reel .reel-transport:not(:disabled):is(:hover, :focus-visible) {
   background: #111114e0;
 }
-.reel-screen[data-seconds] .reel-transport {
+.reel-screen[data-seconds] .reel-transport,
+.reel-transport[data-place="top"] {
   font-size: min(var(--reel-label), 7cqi);
+}
+/* A lower-third graphic can move Play up beside Preview. In a narrow
+   version keep the current time and give Preview its own space. */
+@container (width < 300px) {
+  .reel-transport[data-place="top"] .reel-total {
+    display: none;
+  }
 }
 .reel-transport svg {
   width: 1em;

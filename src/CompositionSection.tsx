@@ -374,7 +374,7 @@ export function CompositionSection({
             {separateRatio ? name.slice(0, -suffix.length) : name}
           </strong>
           {open && (
-            <span>
+            <span className="reel-count">
               {asset.count === 1
                 ? "1 shot"
                 : asset.count
@@ -394,6 +394,7 @@ export function CompositionSection({
           )}
           {open && (
             <button
+              className="reel-settings"
               aria-label={"Composition settings for " + name}
               title={asset.frame ? "Framing and layout" : "Composition details"}
               onClick={() => details(id)}
@@ -449,8 +450,19 @@ export function CompositionSection({
               ) : (
                 <Play />
               )}
-              {playing || cue != null ? preciseTime(t) + " / " : ""}
-              {preciseTime(duration)}
+              <span className="reel-clock">
+                {playing || cue != null ? (
+                  <>
+                    {preciseTime(t)}
+                    <span className="reel-total">
+                      {" "}
+                      / {preciseTime(duration)}
+                    </span>
+                  </>
+                ) : (
+                  preciseTime(duration)
+                )}
+              </span>
             </button>
           ) : open ? (
             <button className="reel-fill" onClick={() => tracks.add?.("shots")}>

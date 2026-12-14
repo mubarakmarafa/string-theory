@@ -70,6 +70,8 @@ Try selecting **After dark**, pressing **/** and typing “Use this”. Click **
 
 ![A single playhead at 8.84 seconds on the proportional timeline.](docs/journal/media/timeline.webp)
 
+Zoom out to compare cuts. **Tune → Surface → Level Of Detail** fades settings, export, shot counts and timing labels. **Fade Below (%)** starts at 50 and **Fade Range (%)** spans 12 percentage points, so the quiet view arrives at 38% zoom. Turn **Level Of Detail** off to keep the controls visible at a smaller size. [Compare the two views](docs/journal/README.md#what-can-i-still-do-from-here)
+
 - **Sound.** A read travels with its first picture and can run across cuts. Expand the line to change its start, delay or end. Expand a music bed to try **Duck under voice**. [How timing works](docs/mix.md)
 - **Picture.** Click the film you’re editing and select a loose image or clip. **Add to Shots** extends the cut. With several films open, the button names the destination. **Overlay** puts the picture on top, keeping the cut and sound intact. Press **Space** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
 - **Graphics.** Point to a graphic and a composition, even a folded one. Expand a loose wordmark or vignette to audition it. A linked size shares the cut and sound with its source but keeps its own crops and graphic positions. [The first framing tests](docs/formats.md)

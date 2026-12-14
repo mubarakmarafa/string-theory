@@ -37,6 +37,9 @@
 .ct-ruler[aria-disabled="true"] {
   cursor: default;
 }
+.ct-ruler:focus-visible {
+  --reel-detail: 1;
+}
 .ct-tick,
 .ct-end {
   position: absolute;
@@ -46,7 +49,11 @@
 }
 .ct-tick > span {
   /* Only paint complete labels, with a digit of air before the next. */
-  opacity: sign(var(--room) - var(--clock) - 1ch);
+  opacity: min(var(--reel-detail), sign(var(--room) - var(--clock) - 1ch));
+}
+.ct-end,
+.ct-length {
+  opacity: var(--reel-detail);
 }
 .ct-tick::before,
 .ct-tick i,

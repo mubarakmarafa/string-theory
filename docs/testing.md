@@ -33,6 +33,12 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
 
+## Zoom out during an edit
+
+[Zoom the composition](../tests/composition-detail.mjs) checks the button bounds on a wide cut and a folded portrait version, down to 15%. At 44% the default fade is halfway through. At 36% a drag where Download used to be should reach the card. Tab to the same control and it should become visible. Start playback, zoom in and pause. Switch **Level Of Detail** off and on without moving the playhead or the first shot.
+
+[Tuning](../tests/tuning.mjs) checks that the choice and the start of the fade survive a reload and that Reset restores the defaults. [Download](../tests/review-download.mjs) starts a save, zooms out and cancels from the header. [Overlay](../tests/overlay.mjs) puts a wordmark at the bottom of a portrait film. Play moves up, leaving space for the preview button beside it.
+
 ## Twenty-five things selected
 
 [The spoken test](journal/media/all-of-them.mp4) starts with Select All. “Put the voice clips in a row, then the loose clips in another. Line up my notes too, and keep the compositions together on the right.”
