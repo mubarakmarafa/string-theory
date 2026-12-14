@@ -35,6 +35,7 @@ type Proposed = {
   report: string;
   undo?: boolean;
   answer?: boolean;
+  performance?: { target: string };
   unchanged?: boolean;
   authoring?: Direction | Rename;
   interpretation?: string;
@@ -252,7 +253,7 @@ export async function runTurn({
     );
     const proposed = await ask(context);
     signal.throwIfAborted();
-    if ("plan" in proposed || proposed.undo)
+    if ("plan" in proposed || proposed.undo || proposed.performance)
       throw Error("I couldn’t verify that step. Nothing changed.");
     const result = stage(draft, proposed, timeline, context.offsets);
     if (

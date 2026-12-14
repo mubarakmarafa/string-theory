@@ -20,6 +20,7 @@ import {
   selectedIds,
   addressedIds,
   activeFrame,
+  performanceTargets,
   voiceScope,
 } from "./scope.mjs";
 import { nextCutId } from "./join.mjs";
@@ -523,10 +524,16 @@ function scopeForTools(input) {
     .join(" ")
     .toLowerCase();
   const hovered = new Set(input.marks.flatMap((m) => m.through));
-  const named = visibleCards(input.board).some(
+  // A timeline instance often has the same name as its loose source.
+  // Mentioning that shared name still means the one under the pointer.
+  const cards = visibleCards(input.board);
+  const visited = new Set(
+    cards.filter((c) => hovered.has(c.id)).map((c) => c.name.toLowerCase()),
+  );
+  const named = cards.some(
     (c) =>
-      !hovered.has(c.id) &&
       c.name?.trim().length >= 3 &&
+      !visited.has(c.name.toLowerCase()) &&
       words.includes(c.name.toLowerCase()),
   );
   return named || input.step?.finished.length ? { ...input, marks: [] } : input;
@@ -612,6 +619,18 @@ export async function direct(request, key) {
   });
   const canPlan = spoken && !input.brief && !input.inspector && !input.step;
   if (canPlan) tools.push(planEdits);
+  // A performance needs the user's next recording. It can't run inside
+  // a proposed edit or reuse an instruction as the audio for the take.
+  const reads =
+    canPlan && (!library || library.local) ? performanceTargets(input) : [];
+  const retake = reads.length
+    ? tool(
+        "perform_take",
+        "Use alone when the user wants to perform a voice line themselves, e.g. ‘Let me do this one’. Target one pointed or named line in its existing cast. A separate recording follows. Use report for how-to questions or an unclear line. Rewriting, casting and mixing are separate edits.",
+        { target: pick(...reads) },
+      )
+    : undefined;
+  if (retake) tools.push(retake);
   let scopedTools = input.step
     ? tools.filter((t) => t.function.name !== "undo")
     : tools;
@@ -659,6 +678,29 @@ export async function direct(request, key) {
         return null;
       throw e;
     });
+    if (response?.calls.some((c) => c.name === "perform_take")) {
+      const { calls, tier: serviceTier } = response;
+      const { board } = input;
+      const { args } = calls[0];
+      if (calls.length !== 1 || !validArgs(retake?.function.parameters, args))
+        return {
+          board,
+          changed: [],
+          review: true,
+          report: "Point to one voice line to record a retake on its own.",
+          serviceTier,
+        };
+      const line = board.lines.find((l) => l.id === args.target);
+      return {
+        board,
+        changed: [],
+        answer: true,
+        review: false,
+        performance: { target: line.id },
+        report: "Ready for your take of " + line.name + ".",
+        serviceTier,
+      };
+    }
     // A retry can still be incomplete or repeat a tool from the discarded
     // batch. Never dispatch any of it to the editor.
     if (!response || (canPlan && needsOutline(response.calls))) {

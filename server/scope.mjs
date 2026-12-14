@@ -87,3 +87,22 @@ export function voiceScope(input, id) {
     );
   }
 }
+
+// The recording belongs to a line. An explicit line wins over a picture
+// beside it. A picture alone can only stand in for one unshared read.
+export function performanceTargets(input) {
+  const { board, marks } = input;
+  const lines = board.lines.filter((l) => l.text.trim()).map((l) => l.id);
+  const picked = addressedIds(marks);
+  if (!picked) return lines; // A direction can also name the line.
+  const direct = lines.filter((id) => picked.includes(id));
+  if (direct.length) return direct;
+  const playing = input.playhead?.speaking && activeFrame(input)?.voice;
+  if (playing && lines.includes(playing))
+    return voiceScope(input, playing) ? [] : [playing];
+  const assigned = voiceTargets(board)
+    .filter((c) => picked.includes(c.id))
+    .map((c) => c.line);
+  const linked = lines.filter((id) => assigned.includes(id));
+  return linked.length === 1 && !voiceScope(input, linked[0]) ? linked : [];
+}
