@@ -259,7 +259,7 @@ The regular check looks at the first update too. As soon as a reply arrives, the
 
 ## Live checks
 
-These can use paid services. Keep credentials on the server as described in [Run locally](../README.md#run-locally). With live tools enabled, `LIVE=1 npm run check:browser` exercises real calls. The script accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` destination. `LIVE=1 node tests/inspector.mjs` tries a real edit with a fixed transcript. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` takes a recorded request for a deeper voice followed by a few seconds of silence.
+These can use paid services. Keep credentials on the server as described in [Run locally](guide.md#run-locally). With live tools enabled, `LIVE=1 npm run check:browser` exercises real calls. The script accepts `STUDIO_URL`, `DEMO_CODE` and a `SCREENSHOTS` destination. `LIVE=1 node tests/inspector.mjs` tries a real edit with a fixed transcript. `TEST_WAV=/absolute/path/to/direction.wav node tests/microphone.mjs` takes a recorded request for a deeper voice followed by a few seconds of silence.
 
 I repeated these directions on the [single surface](journal/README.md#one-surface-two-ways-to-listen). The words of an answer can vary. These are the changes I checked.
 
