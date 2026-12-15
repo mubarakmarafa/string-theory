@@ -204,6 +204,7 @@ export function validScene(input) {
     if (
       !["shots", "voice", "music", "graphics"].includes(kind) ||
       !Array.isArray(items) ||
+      items.includes(input.expanded) ||
       new Set(items).size !== items.length ||
       !items.every(
         (id) =>

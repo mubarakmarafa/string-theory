@@ -132,6 +132,7 @@ function playbackSummary(line: Board["lines"][number]) {
 export function Inspector({
   ref,
   board,
+  expanded,
   resolve,
   creating = false,
   inline = false,
@@ -152,6 +153,7 @@ export function Inspector({
   locked: boolean;
   unlock: (code: string) => Promise<void>;
   board: Board;
+  expanded?: string;
   resolve?: (id: string) => Board | undefined;
   id: string;
   close: (
@@ -244,7 +246,7 @@ export function Inspector({
       rememberScene((part?: string, seconds?: number) =>
         dialogue(
           {
-            ...inspectorView(readBoard(draft), id),
+            ...inspectorView(readBoard(draft, {}, {}, [], expanded), id),
             inspector: id,
             frame:
               seconds === undefined
@@ -259,7 +261,7 @@ export function Inspector({
           id,
         ),
       ),
-    [draft, id, resolve, version, lastTurn],
+    [draft, id, resolve, version, lastTurn, expanded],
   );
   const mic = useSpeech(
     (part) => {
@@ -454,6 +456,7 @@ export function Inspector({
         "direct",
         {
           board: draft,
+          expanded,
           inspector: id,
           previous: lastTurn,
           ...(version && {

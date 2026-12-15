@@ -7,6 +7,7 @@ import { boardTools, runPlan, withoutOverlap } from "./runtime.mjs";
 import {
   readBoard,
   neighbors,
+  trackParents,
   voiceTargets,
   visibleCards,
 } from "../src/grounding.mjs";
@@ -224,10 +225,15 @@ function toolsFor({ board, marks, speech }) {
   return result(tools, true);
 }
 
-export function readString({ board, marks, speech, spots }) {
+export function readString({ board, marks, speech, spots, expanded }) {
   const cards = new Map(visibleCards(board).map((c) => [c.id, c.name]));
-  const named = (id) => cards.get(id);
-  const target = (id) => id && { id, name: named(id) };
+  const parents = trackParents(board, expanded);
+  const target = (id) =>
+    id && {
+      id,
+      name: cards.get(id),
+      ...(parents.has(id) && { parent: parents.get(id) }),
+    };
   const order = gestureOrder(marks);
   return {
     ...(order.length > 1 && { order }),
@@ -640,6 +646,7 @@ export async function direct(request, key) {
     input.layout,
     input.world,
     addressedIds(input.marks),
+    input.expanded,
   );
   const context = {
     ...reference(gestures, scene),

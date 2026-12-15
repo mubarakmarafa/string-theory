@@ -41,6 +41,20 @@ export function voiceTargets(board) {
   ];
 }
 
+// A strip belongs to the composition displaying it. Its loose source and
+// other versions can have the same name, so derive ownership from the rows.
+export function trackParents(board, expanded) {
+  const owner = board.assets?.find((a) => a.id === expanded);
+  const parents = new Map();
+  if (!owner || board.sections?.some((s) => s.items.includes(owner.id)))
+    return parents;
+  for (const { kind, items } of board.sections ?? []) {
+    const parent = { id: owner.id, name: owner.name, track: kind };
+    for (const id of items) parents.set(id, parent);
+  }
+  return parents;
+}
+
 function box(rect) {
   if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite))
     return;
@@ -131,7 +145,14 @@ export function frameAt(board, playhead) {
 
 // Both the live conversation and the editing turn see the same cut, voices
 // and relationships. Keep the sampled programs out of the model's input.
-export function readBoard(board, layout = {}, world = layout, focus = []) {
+/** @param {string} [expanded] */
+export function readBoard(
+  board,
+  layout = {},
+  world = layout,
+  focus = [],
+  expanded,
+) {
   const { duration, cues } = program(board);
   const windows = voiceWindows(board, cues);
   const at = new Map(
@@ -140,11 +161,13 @@ export function readBoard(board, layout = {}, world = layout, focus = []) {
   const section = new Map(
     board.sections?.flatMap((s) => s.items.map((id) => [id, s.kind])),
   );
+  const parents = trackParents(board, expanded);
   const card = ({ id, name, dials }, type) => ({
     id,
     name,
     type,
     section: board.sections && (section.get(id) ?? "loose"),
+    ...(parents.has(id) && { parent: parents.get(id) }),
     ...(board.instances?.[id] && { canvasSource: board.instances[id] }),
     ...at.get(id),
     bounds: layout[id]?.map(Math.round),

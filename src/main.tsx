@@ -1418,9 +1418,9 @@ function Studio({
   const proposal = useRef<ReturnType<typeof readBoard> | undefined>(undefined);
   useLayoutEffect(() => {
     proposal.current = planning
-      ? readBoard(board, {}, worldBounds(rects))
+      ? readBoard(board, {}, worldBounds(rects), [], source?.id)
       : undefined;
-  }, [planning, board, layout]);
+  }, [planning, board, layout, source?.id]);
   const discuss = useMemo(
     () =>
       rememberScene(
@@ -2925,6 +2925,7 @@ function Studio({
         ref={editor}
         inline={!!inline}
         muted={tune.stringDemo}
+        expanded={source?.id}
         resolve={resolve}
         id={inspecting}
         record={log.record}
