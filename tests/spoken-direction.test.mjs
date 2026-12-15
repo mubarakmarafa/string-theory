@@ -81,3 +81,21 @@ test("typing into a fresh take keeps the first pointer unless a reference or a m
     selection,
   ]);
 });
+
+test("the first typed letter can point at a voice card beside an automatic frame", () => {
+  const first = { time: 100, at, pointed: "line3" };
+  const plan = { ...closed, first, text: "Change this word." };
+  const frame = { ...selection, playback: true };
+  const result = resolveDirection({ ...plan, marks: [frame] });
+  assert.deepEqual(
+    result.marks.map((m) => m.through),
+    [["shot1"], ["line3"]],
+  );
+  assert.equal(result.speech[0].focus[0].id, "line3");
+  for (const extra of [
+    { marks: [selection] },
+    { marks: [frame], library: "sample" },
+    { marks: [frame], first: { ...first, pointed: "shot1" } },
+  ])
+    assert.equal(resolveDirection({ ...plan, ...extra }).marks.length, 1);
+});

@@ -1,7 +1,13 @@
 import { clipFields } from "./media.mjs";
 import { nextCutId } from "./join.mjs";
 import { editorKind } from "../src/direction.mjs";
-import { activeFrame, addressedIds, editable, selectedIds } from "./scope.mjs";
+import {
+  activeFrame,
+  addressedIds,
+  editable,
+  scriptScope,
+  selectedIds,
+} from "./scope.mjs";
 import { canEditHandoff } from "./handoff.mjs";
 import { wordingTarget } from "./wording.mjs";
 import { spotIds } from "./pointing.mjs";
@@ -34,6 +40,7 @@ const editors = {
     "alternate_take",
     "mix_voice",
     "place_read",
+    "replace_words",
     "rewrite",
     "cast",
   ],
@@ -59,6 +66,8 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
   const clip = has(board.cuts);
   const canJoin = !!pair || (!picks.length && shots.length >= 2);
   const writableVoice = has(board.lines);
+  const script = scriptScope(input);
+  const readings = lines.filter((id) => editable(script, id));
   const writableShot = any(shots);
   const anchor = selected?.length === 1 && selected[0];
   const relative = anchor && lines.includes(anchor);
@@ -66,8 +75,9 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
   const allowed = {
     undo: input.canUndo !== false,
     grade: writableShot || relative || !!activeFrame(input),
-    cast: writableVoice,
-    rewrite: writableVoice,
+    cast: readings.length,
+    rewrite: readings.length,
+    replace_words: readings.length,
     swap: writableShot,
     assign: writableShot || any(lines) || clip,
     tidy: any(lines),
@@ -118,6 +128,11 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
       description,
       parameters: { properties },
     } = t.function;
+    if (["replace_words", "rewrite", "cast"].includes(name))
+      return tool(name, description, {
+        ...properties,
+        line: pick(...readings),
+      });
     if (input.spots?.length && !inspector && !input.brief) {
       if (name === "move")
         return tool(

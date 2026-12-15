@@ -234,6 +234,10 @@ export function validScene(input) {
         (m.shape === undefined ||
           ["pen", "circle", "rectangle", "arrow"].includes(m.shape)) &&
         Array.isArray(m.through) &&
+        (m.playback === undefined ||
+          (m.kind === "group" &&
+            (m.playback === false ||
+              (m.playback === true && m.through.length === 1)))) &&
         m.through.every((id) => visible.has(id)) &&
         (!m.from || visible.has(m.from)) &&
         (!m.to || visible.has(m.to)),

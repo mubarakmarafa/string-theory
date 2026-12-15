@@ -112,9 +112,13 @@ export function guide(input, tools) {
         "To append footage use assemble, including 'finish the edit' or 'add these in order'. A final point or arrowhead on a composition means 'in here', even if closed. Otherwise use expanded for the current cut. Exclude the destination from the sources. Use compose for a new composition, join for a separate clip and move for spatial arrangement. If the destination is unclear, ask.",
       );
   }
+  if (has("replace_words"))
+    notes.push(
+      "Correct a word or phrase in place with replace_words. Copy find from the current text. Ask which occurrence if unclear. A pointed voice card identifies the script even beside a paused picture. Keep its speaker unless asked. Only create another take on request.",
+    );
   if (has("rewrite"))
     notes.push(
-      "Dub each requested line naturally and cast it when asked. Preserve meaning and brands. For shared words keep both ends natural.",
+      "Use rewrite for a complete revision or dub. Preserve meaning and brands when translating. For shared words keep both ends natural.",
     );
   if (has("grade"))
     notes.push(
@@ -155,7 +159,7 @@ export function reference(input, scene) {
     return {
       board: { level: scene.level, title: scene.title, shots: scene.shots },
     };
-  const focus = selectedIds(input.marks);
+  const focus = selectedIds(input.marks.filter((m) => !m.playback));
   return {
     previous,
     history: input.history,

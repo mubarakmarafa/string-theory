@@ -396,7 +396,7 @@ export function authoringTools(input, catalog, tool) {
   actions.push(
     tool(
       "write_card",
-      "Create one note, text card, document or new voice line. To edit an existing written card supply its ID and complete replacement. For an existing voice line use rewrite. Use alone.",
+      "Create one note, text card, document or new voice line. To edit an existing written card supply its ID and complete replacement. For an existing voice line use replace_words or rewrite. Use alone.",
       {
         kind: { ...text, enum: kinds },
         id: {

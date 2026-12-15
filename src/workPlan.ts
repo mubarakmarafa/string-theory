@@ -1,6 +1,6 @@
 import { referencedFilms } from "./direction.mjs";
 import type { HistoryPayload } from "./historyLog.ts";
-import type { Board, Speech } from "./model.ts";
+import type { Board, Mark as Gesture, Speech } from "./model.ts";
 import type { Spot } from "./pointing.ts";
 import { place, sizeOf } from "./sections.ts";
 import { objects } from "./model.ts";
@@ -49,7 +49,7 @@ type Staged = Proposed & {
   assembly?: Change["assembly"];
   work?: Work;
 };
-type Mark = { kind: string; through: string[]; from?: string; to?: string };
+type Mark = Pick<Gesture, "kind" | "through" | "from" | "to" | "playback">;
 type Brief = {
   marks: Mark[];
   speech: Speech[];
@@ -276,6 +276,7 @@ export async function runTurn({
       ["group", "point", "circle"].includes(m.kind),
     );
     if (selected && created.size) {
+      delete selected.playback;
       selected.through = [...new Set([...selected.through, ...created])].filter(
         (id) => visible.has(id),
       );

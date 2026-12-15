@@ -1440,13 +1440,15 @@ function Studio({
               history,
               library,
               frame: frameAt(board, at),
-              gestures: marks.map(({ kind, from, to, through, shape }) => ({
-                kind,
-                shape,
-                from,
-                to,
-                through,
-              })),
+              gestures: marks.map(
+                ({ kind, from, to, through, shape, playback }) => ({
+                  kind: playback ? "frame" : kind,
+                  shape,
+                  from,
+                  to,
+                  through,
+                }),
+              ),
               priorSpeech: prior.slice(-3).map((s) => s.text),
             },
             undefined,
@@ -1793,6 +1795,7 @@ function Studio({
     setCall(talking);
     wantsMic.current = !tune.stringDemo;
     let ids = carry ? canvas.picked : [];
+    let fromPlayback = false;
     // Freeze what was actually visible when voice started. An unrelated
     // preview must never take precedence over an explicit selection.
     const clip = player.preview;
@@ -1807,7 +1810,10 @@ function Studio({
       player.stopReply();
       player.transport.current?.pause();
       playhead.current = { id: clip, seconds: Number(seconds) };
-      if (!ids.length) ids = [clip];
+      if (!ids.length) {
+        ids = [clip];
+        fromPlayback = true;
+      }
     } else {
       const monitor = player.monitor.current;
       if (usePlayback && !player.preview && monitor) {
@@ -1836,7 +1842,10 @@ function Studio({
               ids[0] === source.id))
         ) {
           playhead.current = position;
-          if (!ids.includes(id)) ids = [id];
+          if (!ids.includes(id)) {
+            ids = [id];
+            fromPlayback = true;
+          }
           monitor.pause();
         }
       }
@@ -1845,6 +1854,7 @@ function Studio({
     setPhase("plan");
     measureTargets(p);
     const selection = ids.length ? group(ids, areas.current) : undefined;
+    if (selection && playhead.current) selection.playback = fromPlayback;
     voiceSelection.current = selection?.at;
     markList.current = selection ? [selection] : [];
     setMarks(markList.current);
@@ -2092,7 +2102,9 @@ function Studio({
       const pointed =
         cursor.current &&
         !anchor &&
-        markList.current.every((mark) => mark.kind === "hover") &&
+        markList.current.every(
+          (mark) => mark.kind === "hover" || mark.playback,
+        ) &&
         !log.reference &&
         !ingredient
           ? hit(at, areas.current, 0, true)
