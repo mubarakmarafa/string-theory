@@ -12,6 +12,8 @@ export type Mark = {
   at: number;
   end: number;
   voice?: number;
+  // A paused frame can accompany a direction without being a selection.
+  playback?: boolean;
   uncertain?: boolean;
   landing?: Point;
 };

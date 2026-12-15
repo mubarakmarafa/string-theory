@@ -51,6 +51,7 @@ export function addressedIds(marks) {
 export function gestureOrder(marks) {
   const ids = new Set();
   for (const m of marks) {
+    if (m.playback) continue;
     if (m.kind === "group" || m.kind === "point")
       for (const id of m.through) ids.add(id);
     else if (m.kind === "link" || m.shape === "arrow") {
@@ -84,6 +85,45 @@ export function activeFrame(input) {
     : undefined;
 }
 
+// Starting the string over a paused edit brings its frame along as a
+// group of one. A voice card under the pointer is a more specific subject
+// for a script correction. Keep the frame intact for picture tools.
+export function scriptScope(input) {
+  if (input.inspector) return input;
+  const selected = selectedIds(input.marks);
+  const frame = activeFrame(input);
+  // Older plans did not distinguish a picked shot from an automatic frame.
+  // Only infer the latter for a single matching group with no other gesture.
+  if (
+    selected &&
+    (selected.length !== 1 ||
+      !frame ||
+      input.marks.some(
+        (m) =>
+          m.kind !== "hover" && (m.kind !== "group" || m.playback === false),
+      ))
+  )
+    return input;
+  const pointed = input.marks
+    .filter((m) => m.kind === "hover")
+    .flatMap((m) => m.through)
+    .filter((id) => input.board.lines.some((line) => line.id === id));
+  if (pointed.length)
+    return { ...input, marks: [{ kind: "group", through: pointed }] };
+  // A silent frame cannot identify a read. Leave the script available by
+  // name just as it would be if the player had never been opened.
+  if (
+    frame &&
+    !frame.voice &&
+    input.marks.some((m) => m.playback) &&
+    !voiceTargets(input.board).some(
+      (shot) => shot.line && selected.includes(shot.id),
+    )
+  )
+    return { ...input, marks: [] };
+  return input;
+}
+
 // A line belongs to all its uses. Selecting the line itself addresses all
 // of them. Pointing at one shot should never change another by surprise.
 export function voiceScope(input, id) {
@@ -105,7 +145,8 @@ export function voiceScope(input, id) {
 
 // The recording belongs to a line. An explicit line wins over a picture
 // beside it. A picture alone can only stand in for one unshared read.
-export function performanceTargets(input) {
+export function performanceTargets(plan) {
+  const input = scriptScope(plan);
   const { board, marks } = input;
   const lines = board.lines.filter((l) => l.text.trim()).map((l) => l.id);
   const picked = addressedIds(marks);

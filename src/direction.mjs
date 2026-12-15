@@ -19,6 +19,7 @@ export const help = [
   "To share a cut, the user chooses Download review video in the expanded composition header and keeps the tab visible. Preview new reads first. It saves a file locally. No hosted link or agent download tool.",
   "For a longer read, free the next shot via Voiceover → No voiceover. On the line, Timing has Start on, Delay and Finish by. Start trim cuts the recording.",
   "Add music from Assets. Duck under voice reveals Reduction and the line menu. Choose one line or All voiceover, then Play mix. Effects play once at their start time.",
+  "Correct words or rewrite a voice line in place. Play reads the new text with the same speaker. Retake is for performing the line yourself.",
   "Add (+) offers Composition, Image and Graphic. Select a loose photo or clip and choose Overlay for the open film. Command+I or Control+I on a layer in Graphics opens timing, opacity and stacking. For a social size ask for a linked version, then adjust its framing in composition settings.",
 ].join(" ");
 

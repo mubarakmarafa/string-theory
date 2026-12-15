@@ -1,4 +1,5 @@
 import { assignLine } from "../src/narration.mjs";
+import { reviseWords } from "./wording.mjs";
 import { spotIds } from "./pointing.mjs";
 import { cast } from "../src/sources.mjs";
 import { swapPictures } from "../src/clipReferences.mjs";
@@ -23,6 +24,7 @@ import {
   gestureOrder,
   activeFrame,
   performanceTargets,
+  scriptScope,
   voiceScope,
 } from "./scope.mjs";
 import { nextCutId } from "./join.mjs";
@@ -124,8 +126,14 @@ function toolsFor({ board, marks, speech }) {
     tools.push(
       tool(
         "rewrite",
-        "Rewrite or dub a voice line, up to 120 characters. For voice edits on a picture use its assigned line.",
-        { line, words: text },
+        "Revise an existing voice line in place, including rewrites and dubbing. For a specific word or phrase prefer replace_words.",
+        {
+          line,
+          words: {
+            ...text,
+            description: "The complete revised script, up to 120 characters.",
+          },
+        },
       ),
       tool(
         "cast",
@@ -136,6 +144,26 @@ function toolsFor({ board, marks, speech }) {
         },
       ),
     );
+    if (spoken)
+      tools.push(
+        tool(
+          "replace_words",
+          "Correct a word or phrase in one existing voice line. Keep all surrounding text, voice, timing and placement. Use rewrite for a full revision.",
+          {
+            line,
+            find: {
+              ...text,
+              description:
+                "One unique, verbatim span of the current line text. Include surrounding words if needed.",
+            },
+            replacement: {
+              ...text,
+              description:
+                "Only the replacement for that span. Keep any surrounding words included in find.",
+            },
+          },
+        ),
+      );
     if (pictures.length)
       tools.push(
         assign(pick(...pictures), spoken ? pick(...lines, ...sides) : line),
@@ -211,7 +239,7 @@ export function readString({ board, marks, speech, spots }) {
       })),
     }),
     marks: marks.map((m) => ({
-      kind: m.kind,
+      kind: m.playback ? "frame" : m.kind,
       ...(m.shape && { shape: m.shape }),
       start: m.kind === "circle" ? undefined : target(m.from),
       end: m.kind === "circle" ? undefined : target(m.to),
@@ -339,10 +367,11 @@ export function perform(input, calls) {
         ? { board, changed: [], report: message, answer: true, review: false }
         : review(message);
     }
-    if (name === "rewrite" || name === "cast") {
-      if (!editable({ ...input, board: next }, args.line))
+    if (name === "rewrite" || name === "replace_words" || name === "cast") {
+      const scope = scriptScope({ ...input, board: next });
+      if (!editable(scope, args.line))
         return review("Which selected voice line should I change?");
-      const conflict = voiceScope({ ...input, board: next }, args.line);
+      const conflict = voiceScope(scope, args.line);
       if (conflict) return review(conflict);
     }
     if (name === "undo")
@@ -451,17 +480,17 @@ export function perform(input, calls) {
       changes.add(s.hidden ? (playing.cue ?? playing.card) : s.id);
       reports.push(title + " on " + s.name);
     }
-    if (name === "rewrite") {
+    if (name === "rewrite" || name === "replace_words") {
       const l = get(args.line);
-      if (!args.words.trim() || args.words.length > 120)
-        return review("Can we shorten the wording for " + l.name + "?");
-      if (l.text === args.words.trim()) {
+      const { words, summary, question } = reviseWords(l, args);
+      if (question) return review(question);
+      if (l.text === words) {
         unchanged.push(l.name);
         continue;
       }
       changes.add(l.id);
-      l.text = args.words.trim();
-      reports.push("Rewrote " + l.name);
+      l.text = words;
+      reports.push(summary);
     }
     if (name === "cast") {
       const l = get(args.line);

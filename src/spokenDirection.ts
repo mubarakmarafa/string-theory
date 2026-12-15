@@ -50,12 +50,18 @@ export function resolveDirection(input: DirectionInput, take?: SealedSpeech) {
       marks = withSpeech(marks, part, selection);
   }
   const start = first?.time ?? end;
+  const pointed = first?.pointed;
   const target =
-    text && !marks.length && !input.history && !input.library
-      ? first?.pointed
+    text &&
+    pointed &&
+    !input.history &&
+    !input.library &&
+    marks.every((m) => m.playback && !m.through.includes(pointed))
+      ? pointed
       : undefined;
   if (target && first)
     marks = [
+      ...marks,
       {
         kind: "hover",
         at: start,

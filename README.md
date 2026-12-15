@@ -59,6 +59,14 @@ For a written correction, press **/**, circle the first shot and type “Set the
 
 The log keeps what I said, what I pointed at, the answer and [what actually changed](src/historyActions.ts). The pad fades when I leave the tool. **Undo edit** restores 15. I can also undo an older change from the log if it’s still independent of later work. [See the whole exchange](docs/journal/README.md#same-shot-try-minus-five) or [watch the string visit both drawers](docs/journal/media/on-the-board.mp4).
 
+### Change a word
+
+Point at a voice card, press **/** and say “Change three hours to two hours.” Press **/** again to send. I can also type the correction and press **Enter**. The toolbar shows the old and new words. Select the card and press **Space** to hear the revised line in the same voice.
+
+The card keeps its place, mix and timing. A line on a timeline and its loose source can have the same name. Point at the one you want to edit. A personal retake stays with its original words, so undoing the edit brings that performance back.
+
+[Hear a one-word change · 17 seconds](docs/journal/media/peck-to-pack.mp4) · [What happened when the mic heard the same word twice](docs/journal/README.md#one-word-in-a-voice-line)
+
 ### Perform a line
 
 Try the second voice clip in **Ten more minutes**. Mina says “Jo, you said that three hours ago.” Try putting the emphasis on *three*. You can ask the agent as above, select the clip and choose **Retake**, or use the mic on a loose voice card.

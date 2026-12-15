@@ -408,3 +408,33 @@ test("correcting the receipt then undoing a kept draft affects only its own exch
   observe(ledger.redo());
   check("undone");
 });
+
+test("a paused frame, a pointed line and a correction have separate roles in the log", () => {
+  const board = scene();
+  board.lines[0].text = "Wait until Sunday.";
+  const after = structuredClone(board);
+  after.lines[0].text = "Wait until Monday.";
+  const log = createHistoryLog();
+  const entry = log.record("wide", board, {
+    board,
+    after,
+    playhead: { id: "board", seconds: 1 },
+    marks: [
+      { kind: "group", through: ["shot1"], at: 1, playback: true },
+      { kind: "hover", through: ["line1"], at: 2 },
+    ],
+    changed: ["line1"],
+    text: "Change Sunday to Monday.",
+    reply: "Updated the line.",
+    transaction: "revision",
+  });
+  const action = historyPayload(
+    log.entries,
+    { entry, part: "reply", action: 0 },
+    "wide",
+  );
+  assert.equal(action.quote, "“Sunday” → “Monday” · Opening");
+  const roles = (id) => action.targets.find((target) => target.id === id).roles;
+  assert.deepEqual(roles("shot1"), ["frame"]);
+  assert.deepEqual(roles("line1"), ["pointed", "changed"]);
+});

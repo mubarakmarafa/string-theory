@@ -1,4 +1,39 @@
-import { addressedIds, voiceScope } from "./scope.mjs";
+import { addressedIds, scriptScope, voiceScope } from "./scope.mjs";
+
+// Work on the visible wording. The other side of a switch and any
+// recorded performance must survive an edit and its undo.
+export function reviseWords(line, args) {
+  let words = args.words;
+  let summary = "Rewrote " + line.name;
+  if (args.find !== undefined) {
+    const { find, replacement } = args;
+    const at = line.text.indexOf(find);
+    if (!find.trim() || at < 0)
+      return { question: "Which words in " + line.name + " should I replace?" };
+    if (at !== line.text.lastIndexOf(find))
+      return {
+        question:
+          "“" +
+          find +
+          "” appears more than once in " +
+          line.name +
+          ". Which one?",
+      };
+    const before = line.text.slice(0, at);
+    const after = line.text.slice(at + find.length);
+    words =
+      !replacement && /\s$/.test(before) && /^\s/.test(after)
+        ? before + after.trimStart()
+        : before + replacement + after;
+    if (replacement.trim() && find.length + replacement.length <= 55)
+      summary =
+        "Changed “" + find + "” to “" + replacement + "” in " + line.name;
+  }
+  if (!words.trim()) return { question: "What should " + line.name + " say?" };
+  if (words.length > 120)
+    return { question: "Can we shorten the wording for " + line.name + "?" };
+  return { words: words.trim(), summary };
+}
 
 const properties = {
   target: { type: "string", description: "The selected shot or line ID." },
@@ -37,7 +72,8 @@ export const wordingTool = {
 
 // A switch belongs to one voice line. Looking at a shot is enough to
 // address its own voice, but not a voice shared by several shots.
-export function wordingTarget(input) {
+export function wordingTarget(plan) {
+  const input = scriptScope(plan);
   const ids = input.inspector ? [input.inspector] : addressedIds(input.marks);
   if (ids?.length !== 1) return;
   const [id] = ids;
