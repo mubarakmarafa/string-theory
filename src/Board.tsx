@@ -36,7 +36,7 @@ function useEdgeLight(focus: string) {
     const strips = focus
       ? Array.from(
           board.current!.querySelectorAll(
-            `.ct-clip[data-id="${CSS.escape(focus)}"]`,
+            `.ct-clip:is([data-id="${CSS.escape(focus)}"],[data-strip="${CSS.escape(focus)}"])`,
           ),
         )
       : [];

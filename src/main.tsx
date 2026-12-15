@@ -173,6 +173,13 @@ import {
 import { program } from "./timing.mjs";
 import { canvasSource, removalLabel } from "./sectionLayout.mjs";
 import { focusFilm as editingFilm } from "./surface";
+import {
+  stripIndex,
+  otherStrips,
+  pointedFilm,
+  projectDirection,
+} from "./trackFocus";
+import { historyPayload } from "./historyLog";
 import "./workspace.css";
 import "./surface.css";
 import "./aperture.css";
@@ -183,7 +190,12 @@ const point = (e: { clientX: number; clientY: number }) => ({
 });
 
 type Playhead = { id: string; seconds: number; speaking?: boolean };
-type DirectionDraft = DirectionInput & { view: Camera; caption?: string };
+type DirectionDraft = DirectionInput & {
+  view: Camera;
+  caption?: string;
+  strips: ReturnType<typeof stripIndex>;
+  projected?: ReturnType<typeof resolveDirection>;
+};
 // A grade changes what a paused frame looks like. Replacing a recording or
 // trimming a cut changes which source frame that position would refer to.
 function sameFootage(before: Scene, after: Scene, id: string) {
@@ -202,14 +214,23 @@ function sameFootage(before: Scene, after: Scene, id: string) {
       after.shots.find((s) => s.id === shot)?.image,
   );
 }
-function boxes(at?: Point | null) {
+function boxes(at?: Point | null, qualify = false) {
   const stack = (el: HTMLElement) =>
     Number(el.closest<HTMLElement>(".tile")?.style.zIndex || 0);
   const bounds = cardBounds(
-    Array.from(document.querySelectorAll<HTMLElement>(".surface [data-id]"))
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".surface :is([data-id], [data-strip])",
+      ),
+    )
       .reverse()
       .sort((a, b) => stack(b) - stack(a))
-      .map((el) => [el.dataset.id!, el.getBoundingClientRect()]),
+      .map((el) => [
+        qualify && el.dataset.strip
+          ? el.dataset.strip
+          : (el.dataset.id ?? el.dataset.strip!),
+        el.getBoundingClientRect(),
+      ]),
   );
   if (bounds.instances && at) hit(at, bounds, 0, true);
   return bounds;
@@ -338,6 +359,7 @@ function Studio({
     workspace;
   const { board } = page;
   const source = workspace.active;
+  const strips = useMemo(() => stripIndex(pages), [pages]);
   const [reveal, revealLayers] = useState<{
     destination: string;
     layers: string[];
@@ -554,6 +576,9 @@ function Studio({
   // Run the same renderer without giving it the board's input layer.
   const demo = idle && tune.stringDemo;
   const tracking = planning || demo || !!retake;
+  // A previous take can change the editable timeline mid-sentence.
+  // Keep both film IDs on the pointer until the next take is submitted.
+  const qualify = planning && continuing && workspace.opened.length > 1;
   useLayoutEffect(() => {
     // A keyboard-only pickup may precede the first pointer sample.
     if (demo && !hand.current)
@@ -885,6 +910,9 @@ function Studio({
     if (source?.id === id || !interactive || !workspace.opened.includes(id))
       return;
     if (!finishEditing()) return;
+    activateFilm(id);
+  }
+  function activateFilm(id: string) {
     if (player.playing === "board") player.stop();
     if (workspace.focus(id)) {
       // Row IDs are local to a film. Keep loose selections across the
@@ -896,7 +924,9 @@ function Studio({
       setChanged([]);
       lastTurn.current = undefined;
       saved.current = null;
+      return true;
     }
+    return false;
   }
   function expand(id: string) {
     if (player.playing === "board") player.stop();
@@ -1311,7 +1341,7 @@ function Studio({
   }
   function measureTargets(p?: Point | null) {
     measured.current = canvas.projection();
-    areas.current = boxes(p);
+    areas.current = boxes(p, qualify);
     return measured.current;
   }
   function remeasure() {
@@ -1375,6 +1405,7 @@ function Studio({
     if (saved.current) saved.current.marks = adjust(saved.current.marks);
   }
   useLayoutEffect(remeasure, [
+    qualify,
     library,
     historyOpen,
     canvas.camera.x,
@@ -1384,6 +1415,11 @@ function Studio({
     working,
     displayed,
   ]);
+  useLayoutEffect(() => {
+    // Enter starts the next take even if the pointer hasn't moved.
+    if (qualify && pointer.current && !boundary.current)
+      setFocus(hit(pointer.current, areas.current) ?? "");
+  }, [qualify]);
   // The landing face expands inside its final tile. Follow that short
   // motion so the string and the next hit test use the visible edge.
   useLayoutEffect(() => {
@@ -1436,6 +1472,7 @@ function Studio({
             {
               ...view,
               expanded: source?.id,
+              otherStrips: otherStrips(strips, marks),
               previous: history ? undefined : lastTurn.current,
               history,
               library,
@@ -1454,7 +1491,7 @@ function Studio({
             undefined,
           ),
       ),
-    [board, source?.id],
+    [board, source?.id, strips],
   );
   const mic = useSpeech(
     (s) => {
@@ -2119,6 +2156,7 @@ function Studio({
 
   function snapshot(): DirectionDraft {
     return {
+      strips,
       view: canvas.projection(),
       marks: markList.current,
       said: speech.current,
@@ -2196,7 +2234,8 @@ function Studio({
     if (!currentDirection) return;
     const controller = new AbortController();
     void deliver(currentDirection, controller.signal).finally(() => {
-      if (!controller.signal.aborted) queue((old) => old.slice(1));
+      if (!controller.signal.aborted)
+        queue((old) => (old[0] === currentDirection ? old.slice(1) : old));
     });
     return () => controller.abort();
   }, [currentDirection]);
@@ -2218,7 +2257,6 @@ function Studio({
     const {
       text,
       first,
-      history,
       reference,
       library: libraryId,
       playhead: position,
@@ -2231,13 +2269,45 @@ function Studio({
       saved.current = null;
       return notice("Couldn’t hear that direction. Try saying it again.");
     }
+    const resolved = draft.projected ?? resolveDirection(draft, take);
+    if (resolved.empty) return;
+    const owner = pointedFilm(draft.strips, resolved.marks);
+    if (!draft.projected && owner && owner !== source?.id) {
+      // Keep hovering side-effect free. Only a submitted direction lends
+      // the board a different film's rows. Let React bind its inspector,
+      // history, player and hit areas before the same turn continues.
+      const before = workspace.latest();
+      if (!activateFilm(owner)) {
+        if (!more) setPhase("plan");
+        return notice("That timeline changed. Point to the clip again.");
+      }
+      const projected = projectDirection(
+        resolved,
+        draft.strips,
+        before,
+        workspace.latest(),
+      );
+      if (!more) {
+        setMarks(projected.marks);
+        setSaid(projected.spoken);
+        playhead.current = undefined;
+      }
+      queue((old) =>
+        old[0] === draft
+          ? [{ ...draft, projected, playhead: undefined }, ...old.slice(1)]
+          : old,
+      );
+      return;
+    }
+    const history =
+      draft.projected && reference
+        ? historyPayload(log.entries, reference, log.page)
+        : draft.history;
     const {
       marks: original,
       speech: segments,
       spoken,
-      empty,
-    } = resolveDirection(draft, take);
-    if (empty) return;
+    } = draft.projected ?? projectDirection(resolved, draft.strips, pages);
     // The user may already be framing the next instruction. Send points
     // and card bounds in the same reference frame, even for a queued take.
     const sentView = canvas.projection();
@@ -2278,7 +2348,7 @@ function Studio({
         .map(
           (m) =>
             (m.kind === "link" && m.from && m.to ? [m.from, m.to] : m.through)
-              .map((id) => describe(board, id))
+              .map((id) => strips.get(id)?.name ?? describe(board, id))
               .join(m.kind === "link" ? " → " : ", ") ||
             m.shape ||
             "Mark",
@@ -2306,15 +2376,18 @@ function Studio({
           written: written || undefined,
           playhead: position,
           marks: plan,
+          otherStrips: otherStrips(strips, submitted, segments),
           speech: segments.map(({ stops: _, ...segment }) => segment),
           spots,
           canUndo,
         },
         screen: Object.fromEntries(
-          [...areas.current].map(([id, r]) => [
-            id,
-            [r.x, r.y, r.width, r.height].map(Math.round),
-          ]),
+          [...boxes(pointer.current)]
+            .filter(([id]) => !id.includes("/"))
+            .map(([id, r]) => [
+              id,
+              [r.x, r.y, r.width, r.height].map(Math.round),
+            ]),
         ),
         ask: async (context) =>
           (await request("direct", context, signal)).json(),
@@ -2419,7 +2492,9 @@ function Studio({
           submitted.length === 1 &&
           ["point", "group"].includes(submitted[0].kind)
         )
-          canvas.restoreSelection(submitted[0].through);
+          canvas.restoreSelection(
+            submitted[0].through.filter((id) => !id.includes("/")),
+          );
         result.changed = [];
         result.board = board;
       } else if (ready) {
@@ -3660,7 +3735,10 @@ function Studio({
                                 focus &&
                                 !activeIds.includes(focus) &&
                                 !held?.through.includes(focus)
-                              ? "Click to add “" + describe(board, focus) + "”"
+                              ? "Click to add “" +
+                                (strips.get(focus)?.name ??
+                                  describe(board, focus)) +
+                                "”"
                               : typed
                                 ? "Enter to send · Shift Enter for a new line"
                                 : log.reference || ingredient

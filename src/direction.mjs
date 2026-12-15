@@ -120,9 +120,16 @@ function focusOf(scene, inspector) {
       : (marks.findLast((m) => m.kind === "hover")?.through ?? []);
   if (!ids.length) return;
   const cards = new Map(
-    ["shots", "cuts", "lines", "music", "graphics", "notes", "assets"].flatMap(
-      (key) => (scene[key] ?? []).map((c) => [c.id, c]),
-    ),
+    [
+      "shots",
+      "cuts",
+      "lines",
+      "music",
+      "graphics",
+      "notes",
+      "assets",
+      "otherStrips",
+    ].flatMap((key) => (scene[key] ?? []).map((c) => [c.id, c])),
   );
   return [...new Set(ids)]
     .filter((id) => cards.has(id))

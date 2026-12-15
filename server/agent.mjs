@@ -225,9 +225,20 @@ function toolsFor({ board, marks, speech }) {
   return result(tools, true);
 }
 
-export function readString({ board, marks, speech, spots, expanded }) {
+export function readString({
+  board,
+  marks,
+  speech,
+  spots,
+  expanded,
+  otherStrips,
+}) {
   const cards = new Map(visibleCards(board).map((c) => [c.id, c.name]));
   const parents = trackParents(board, expanded);
+  for (const { id, name, parent } of otherStrips ?? []) {
+    cards.set(id, name);
+    parents.set(id, { id: parent.id, name: parent.name, track: parent.track });
+  }
   const target = (id) =>
     id && {
       id,

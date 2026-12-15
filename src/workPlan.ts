@@ -1,5 +1,6 @@
 import { referencedFilms } from "./direction.mjs";
 import type { HistoryPayload } from "./historyLog.ts";
+import type { StripReference } from "./trackFocus.ts";
 import type { Board, Mark as Gesture, Speech } from "./model.ts";
 import type { Spot } from "./pointing.ts";
 import { place, sizeOf } from "./sections.ts";
@@ -52,6 +53,7 @@ type Staged = Proposed & {
 type Mark = Pick<Gesture, "kind" | "through" | "from" | "to" | "playback">;
 type Brief = {
   marks: Mark[];
+  otherStrips?: StripReference[];
   speech: Speech[];
   spots?: Spot[];
   library?: string;

@@ -52,6 +52,7 @@ const editors = {
 // they meant. Validation in each tool still protects against a bad plan.
 export function choicesFor(input, all, { shots, lines, spoken }) {
   const { inspector, board, marks } = input;
+  const isComposition = (id) => board.assets?.some((a) => a.id === id);
   const kind = editorKind(inspector);
   const selected = selectedIds(marks);
   const shelfOnly = input.library && !addressedIds(marks)?.length;
@@ -105,11 +106,9 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
       name === "graphic" &&
       !inspector &&
       all.some((t) => t.function.name === "overlay") &&
-      (addressedIds(marks)?.some((id) => id.startsWith("asset")) ||
+      (addressedIds(marks)?.some(isComposition) ||
         marks.some(
-          (m) =>
-            m.kind === "link" &&
-            [m.from, m.to].some((id) => id?.startsWith("asset")),
+          (m) => m.kind === "link" && [m.from, m.to].some(isComposition),
         ))
     )
       return false;
