@@ -21,6 +21,7 @@ import { type Board, type SectionKind, preciseTime } from "./model";
 import { type Resolve } from "./composition";
 import { type ReadInterval } from "./music";
 import { type Drop } from "./sections";
+import type { Landing, Offer } from "./timelineDrop";
 import { canvasSource, removalLabel } from "./sectionLayout.mjs";
 import { linePeaks } from "./performanceAudio";
 import { trackLength } from "./tracks.mjs";
@@ -63,7 +64,7 @@ type Props = {
   reorder: (ids: string[], drop: Drop) => void;
   change: (next: Board) => void;
   notice: (text: string) => void;
-  drop?: Drop;
+  drop?: Offer;
   add?: (kind: SectionKind) => void;
   remove?: (id: string) => void;
   addressable: boolean;
@@ -72,9 +73,9 @@ type Props = {
       kind: SectionKind,
       x: number,
       y: number,
-    ) => Drop | "shared" | undefined;
-    highlight: (destination?: Drop) => void;
-    copy: (clip: string, destination: Drop, x: number, y: number) => void;
+    ) => Landing | "shared" | undefined;
+    highlight: (clip: string, destination?: Landing) => void;
+    copy: (clip: string, destination: Landing) => void;
   };
 };
 
@@ -109,19 +110,22 @@ function point(element: Element | null, x: number) {
 
 // The same mapping handles a drag from the canvas and one inside the edit.
 // Measure the transformed ruler each time, even when the camera is zoomed.
-export function trackSeconds(element: Element | null, clientX: number) {
-  const hit = point(element, clientX);
-  if (hit) return secondsAt(hit.axis, hit.position);
-}
 export function trackDrop(
   element: Element | null,
   clientX: number,
   kind: SectionKind,
-): Drop | undefined {
+): Landing | undefined {
   const hit = point(element, clientX);
   if (!hit) return;
   const lane = hit.rows.find((row) => row.kind === kind);
-  return { kind, index: lane ? insertAt(hit.axis, lane, hit.position) : 0 };
+  return {
+    kind,
+    index: lane ? insertAt(hit.axis, lane, hit.position) : 0,
+    seconds:
+      kind === "music"
+        ? hundredths(secondsAt(hit.axis, hit.position))
+        : undefined,
+  };
 }
 
 function markers(axis: Axis) {
@@ -302,7 +306,7 @@ type Drag = {
 type Intent =
   | { kind: "remove" }
   | { kind: "shared" }
-  | { kind: "copy"; drop: Drop; x: number; y: number }
+  | { kind: "copy"; drop: Landing }
   | { kind: "time"; seconds: number }
   | { kind: "order"; index: number };
 type Preview = { target: Target; intent: Intent };
@@ -335,17 +339,24 @@ export function CompositionTracks({
     () => tracksFor(board, timeline, resolve, reads),
     [board, timeline, resolve, reads],
   );
-  const { axis, rows } = view;
+  // Keep hit-testing against the unedited ruler. Opening space under a
+  // still pointer must never move the nearest cut to the other side.
+  const insertion = drop?.insertion;
+  const painted = insertion?.board ?? board;
+  const { axis, rows } = useMemo(
+    () => (insertion ? tracksFor(insertion.board, timeline, resolve) : view),
+    [insertion, timeline, resolve, view],
+  );
   const ruler = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const offered = useRef<Drop | undefined>(undefined);
+  const offered = useRef<Landing | undefined>(undefined);
   const [preview, show] = useState<Preview>();
   const [active, setActive] = useState(false);
 
   function cancel() {
-    if (offered.current) {
+    if (offered.current && drag.current?.target) {
       offered.current = undefined;
-      across?.highlight(undefined);
+      across?.highlight(drag.current.target.clip.id);
     }
     drag.current = null;
     show(undefined);
@@ -401,7 +412,7 @@ export function CompositionTracks({
     const { row, clip } = target;
     const drop = across?.hit(row.kind, e.clientX, e.clientY);
     if (drop === "shared") return { kind: "shared" };
-    if (drop) return { kind: "copy", drop, x: e.clientX, y: e.clientY };
+    if (drop) return { kind: "copy", drop };
     if (remove) {
       const bounds = e.currentTarget.getBoundingClientRect();
       if (
@@ -433,18 +444,18 @@ export function CompositionTracks({
     const last = offered.current;
     if (
       last?.destination !== drop?.destination ||
-      last?.index !== drop?.index
+      last?.index !== drop?.index ||
+      last?.seconds !== drop?.seconds
     ) {
       offered.current = drop;
-      across?.highlight(drop);
+      across?.highlight(g.target.clip.id, drop);
     }
     show({ target: g.target, intent: action });
   }
   function apply(target: Target, action: Intent) {
     const { row, clip } = target;
     if (action.kind === "shared") return;
-    if (action.kind === "copy")
-      return across?.copy(clip.id, action.drop, action.x, action.y);
+    if (action.kind === "copy") return across?.copy(clip.id, action.drop);
     if (action.kind === "remove") return remove?.(clip.id);
     if (action.kind === "time") {
       const result = retime(board, clip, action.seconds);
@@ -492,7 +503,8 @@ export function CompositionTracks({
   }
 
   function tile(row: Row, clip: Strip, key: string) {
-    const selected = picked.includes(clip.id);
+    const incoming = insertion?.ids.includes(clip.id);
+    const selected = !incoming && picked.includes(clip.id);
     const current =
       (playing || seconds > 0) && seconds >= clip.start && seconds < clip.end;
     const { left, width } = stripRange(axis, row, clip);
@@ -514,8 +526,11 @@ export function CompositionTracks({
       <button
         key={key}
         type="button"
-        data-id={!closing && addressable ? clip.id : undefined}
-        data-clip={closing ? undefined : clip.id}
+        data-id={!closing && addressable && !incoming ? clip.id : undefined}
+        data-clip={closing || incoming ? undefined : clip.id}
+        data-incoming={incoming ? clip.id : undefined}
+        aria-hidden={incoming || undefined}
+        disabled={incoming}
         data-track-index={clip.index}
         data-muted={clip.silent || undefined}
         data-warning={!!clip.issue || undefined}
@@ -545,9 +560,10 @@ export function CompositionTracks({
         }}
       >
         <span className="ct-face" aria-hidden>
-          <StripFace board={board} row={row} axis={axis} clip={clip} />
+          <StripFace board={painted} row={row} axis={axis} clip={clip} />
           {clip.issue && <TriangleAlert className="ct-warning" />}
         </span>
+        {incoming && <i className="ct-insert" />}
       </button>
     );
   }
@@ -568,7 +584,7 @@ export function CompositionTracks({
         } as CSSProperties
       }
       data-mode={timeline ? "timeline" : "storyboard"}
-      data-edit={preview?.intent.kind}
+      data-edit={insertion ? "insert" : preview?.intent.kind}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={cancel}
@@ -588,7 +604,10 @@ export function CompositionTracks({
           const index =
             action?.kind === "order"
               ? action.index
-              : drop && rows.find((r) => r.kind === drop.kind) === row
+              : drop &&
+                  !insertion &&
+                  !drop.problem &&
+                  rows.find((r) => r.kind === drop.kind) === row
                 ? drop.index
                 : undefined;
           const before = row.strips.find((clip) => clip.index === index);
@@ -664,7 +683,10 @@ export function CompositionTracks({
       {preview?.intent.kind === "shared" && (
         <span className="ct-away">Same timeline</span>
       )}
+      {drop?.problem && <span className="ct-away">{drop.problem}</span>}
       {drop &&
+        !insertion &&
+        !drop.problem &&
         !rows.some((r) => r.kind === drop.kind) &&
         !!rows[0].strips.length && (
           <span className="ct-away">Add to {headings[drop.kind]}</span>

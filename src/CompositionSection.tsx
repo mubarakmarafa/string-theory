@@ -230,6 +230,10 @@ export function CompositionSection({
     };
   }, [open, rows]);
   const { name, id, duration } = asset;
+  const proposed = tracks.drop?.insertion?.board.assets?.find(
+    (a) => a.id === id,
+  );
+  const count = proposed?.count ?? asset.count;
   const film = useMemo(
     () => composition(content, resolve, asset.frame),
     [content, resolve, asset.frame],
@@ -375,10 +379,10 @@ export function CompositionSection({
           </strong>
           {open && (
             <span className="reel-count">
-              {asset.count === 1
+              {count === 1
                 ? "1 shot"
-                : asset.count
-                  ? asset.count + " shots"
+                : count
+                  ? count + " shots"
                   : "Composition"}
             </span>
           )}
@@ -460,7 +464,7 @@ export function CompositionSection({
                     </span>
                   </>
                 ) : (
-                  preciseTime(duration)
+                  preciseTime(proposed?.duration ?? duration)
                 )}
               </span>
             </button>

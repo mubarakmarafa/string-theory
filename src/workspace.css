@@ -75,12 +75,15 @@ main:has(> .workspace) {
   visibility: hidden;
   opacity: 0;
 }
-.workspace-board:has(.receiving) .tile:not(.dragged) {
-  transition: transform 140ms cubic-bezier(0.2, 0.72, 0.2, 1);
+.workspace-board[data-inserting] .tile.dragged {
+  opacity: 0.38;
+  z-index: auto !important;
+  animation: source-at-rest 160ms ease-out;
 }
-.workspace-board:has(.receiving) .dragged > [data-id] {
-  scale: var(--pickup-scale, 1);
-  translate: var(--pickup, none);
+@keyframes source-at-rest {
+  from {
+    opacity: 0;
+  }
 }
 .workspace-board .tile:has(> .shot) {
   grid-template-rows: 180px 34px;

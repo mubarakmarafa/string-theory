@@ -831,7 +831,7 @@ export function useCanvas({
       guides: snap.guides,
       at: toWorld(here(e)),
       grip: { x: g.origin.x + dx + snap.dx, y: g.origin.y + dy + snap.dy },
-      ids: g.moving.map((c) => c.id),
+      ids: g.last?.ids ?? g.moving.map((c) => c.id),
     };
     setPreview(g.last);
     return g.last;

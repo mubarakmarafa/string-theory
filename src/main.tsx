@@ -41,7 +41,14 @@ import type { Rect } from "./align";
 import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
 import { surfaceLayout, worldBounds } from "./surfaceLayout";
-import { trackDrop, trackSeconds } from "./CompositionTracks";
+import { trackDrop } from "./CompositionTracks";
+import {
+  offerDrop,
+  prepareDrop,
+  type Landing,
+  type Pickup,
+  type Offer,
+} from "./timelineDrop";
 import {
   endStringDemo,
   TuningRoot,
@@ -350,7 +357,7 @@ function Studio({
   const log = useHistory(source?.ref ?? current, board);
   workspace.reversed.current = ({ key, undone }) => log.setUndone(key, undone);
   const [creator, setCreator] = useState<Creator>();
-  const [external, setExternal] = useState<Drop>();
+  const [external, setExternal] = useState<Landing & { pickup?: Pickup }>();
   const [tool, setTool] = useState<Tool>("pen");
   const [libraryKey, setLibraryKey] = useState<string>();
   const ingredient = entries.find((item) => item.key === libraryKey);
@@ -651,7 +658,7 @@ function Studio({
         destination &&
         dropTarget(ids, release)?.destination === destination.destination
       )
-        return moveCards(ids, destination, at);
+        return commitDrop(destination, { cards: ids });
       const positions = onDropLayout(page, layout, next, ids, insets);
       if (!workspace.moveLoose(ids, positions)) return;
       saved.current = null;
@@ -735,7 +742,7 @@ function Studio({
       `[data-card="${id}"] .reel[data-expanded]`,
     );
   }
-  function dropAt(kind?: SectionKind, at?: Point): Drop | undefined {
+  function dropAt(kind?: SectionKind, at?: Point): Landing | undefined {
     if (!source || !kind || !at) return;
     const p = canvas.toClient(at);
     const inside = (part: Element | null) => {
@@ -754,10 +761,21 @@ function Studio({
       // Only the picture and tracks receive media. Skimming the title
       // or padding while arranging a nearby card must leave it loose.
       const line = el.querySelector(".composition-tracks");
-      if (line && inside(line)) {
+      const screen = el.querySelector(".reel-screen");
+      // Keep the card on the track while crossing the narrow gap below
+      // the picture. The title and outer margins still belong to the board.
+      const trackBox = line?.getBoundingClientRect();
+      const inTracks =
+        trackBox &&
+        screen &&
+        p.x >= trackBox.left &&
+        p.x < trackBox.right &&
+        p.y >= screen.getBoundingClientRect().bottom &&
+        p.y < trackBox.bottom;
+      if (line && inTracks) {
         const slot = trackDrop(line, p.x, kind);
         if (slot) return { ...slot, destination: id };
-      } else if (!inside(el.querySelector(".reel-screen"))) continue;
+      } else if (!inside(screen)) continue;
       const asset = board.assets!.find((a) => a.id === id)!;
       const content = id === source.id ? board : resolve(asset.ref);
       if (content)
@@ -782,43 +800,16 @@ function Studio({
     if (other?.ref === source?.ref) return "shared" as const;
     return drop;
   }
-  function copyStrip(id: string, drop: Drop, x: number, y: number) {
-    if (!source || !drop.destination || !sectionOf(board, id)) return;
-    const origin = canvasSource(board, id);
-    if (id.startsWith("asset") && origin) return moveCards([origin], drop);
-    const entry = entries.find(
-      (e) => e.groupId === source.ref && e.source === id,
-    );
-    if (!entry) return notice("Choose the original composition on the canvas.");
+  function commitDrop(drop: Landing, pickup: Pickup) {
     try {
-      const base = dropBase(drop);
-      // Reuse the actual trim, mix or layer being dragged. If it already
-      // has a loose original, both strips should still point back to it.
-      const copy = author(
-        base,
-        current,
-        { type: "reuse", ids: [entry.key], include: true },
-        [{ ...entry, local: origin }],
-        undefined,
-        drop,
-      );
-      if (copy.hint) return notice(copy.hint);
-      if (copy.created && drop.kind === "music")
-        timeDrop(copy.page, copy.created, drop, { x, y });
-      stage(copy, base);
+      const { base, change } = prepareDrop(pages, entries, drop, pickup);
+      if (change.hint) return notice(change.hint);
+      if (change.created) return stage(change, base);
+      if (save(change.page, undefined, base))
+        requestAnimationFrame(canvas.frameSelection);
     } catch (e) {
       notice((e as Error).message);
     }
-  }
-  function timeDrop(result: Page, id: string, drop: Drop, p: Point) {
-    const target = drop.destination ?? source?.id;
-    const node = target && reel(target)?.querySelector(".composition-tracks");
-    if (!node || p.y < node.getBoundingClientRect().top) return;
-    const start = trackSeconds(node, p.x);
-    if (start == null) return;
-    result.board.music = result.board.music?.map((m) =>
-      m.id === id && m.at !== undefined ? { ...m, at: +start.toFixed(2) } : m,
-    );
   }
   function dropTarget(ids: string[], at?: Point) {
     // Moving a set of open controls by its title is a positioning gesture.
@@ -829,14 +820,12 @@ function Studio({
       return;
     return dropAt(commonKind(ids), at);
   }
-  function moveCards(ids: string[], destination?: Drop, at?: Point) {
+  function moveCards(ids: string[], destination?: Drop) {
     try {
       const base = dropBase(destination);
       const result = place(base.home, ids, destination);
       const hint = destination && voiceHint(result.board, ids);
       if (hint) return notice(hint);
-      if (destination?.kind === "music" && at && ids.length === 1)
-        timeDrop(result, ids[0], destination, canvas.toClient(at));
       if (!save(result, undefined, base)) return;
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
@@ -851,14 +840,37 @@ function Studio({
     }
   }
   const moving = canvas.moving;
-  const target = moving ? dropTarget(moving.ids, moving.at) : external;
-  const displayed = useMemo(
-    () =>
-      moving && !target && !inline
-        ? dragging(moving.layout, moving.ids, !!commonKind(moving.ids))
-        : canvas.boardProps.canvas.layout,
-    [moving, target, inline, dragging, canvas.boardProps.canvas.layout],
-  );
+  const landing = moving ? dropTarget(moving.ids, moving.at) : external;
+  // Rebuild the proposed cut only when the pointer changes slots. A
+  // timed sound also follows the position on the original ruler.
+  const target = useMemo<Offer | undefined>(() => {
+    const pickup = moving ? { cards: moving.ids } : external?.pickup;
+    return landing && pickup
+      ? offerDrop(pages, entries, landing, pickup)
+      : landing;
+  }, [
+    pages,
+    entries,
+    moving?.ids,
+    external,
+    landing?.destination,
+    landing?.kind,
+    landing?.index,
+    landing?.seconds,
+  ]);
+  const displayed = useMemo(() => {
+    if (moving && target?.insertion) return shown;
+    return moving && !target && !inline
+      ? dragging(moving.layout, moving.ids, !!commonKind(moving.ids))
+      : canvas.boardProps.canvas.layout;
+  }, [
+    moving,
+    target,
+    inline,
+    dragging,
+    shown,
+    canvas.boardProps.canvas.layout,
+  ]);
   const inModal = !!(
     (inspecting && !opening) ||
     creator ||
@@ -1141,11 +1153,11 @@ function Studio({
     if (!item) return;
     const kind = accepts(item.kind);
     const drop = dropAt(kind, at);
+    if (drop) return commitDrop(drop, { entry: key });
     try {
-      const base = dropBase(drop);
       stage(
         author(
-          base,
+          pages,
           current,
           {
             type: "reuse",
@@ -1154,20 +1166,17 @@ function Studio({
           },
           entries,
           at,
-          drop,
         ),
-        base,
       );
     } catch (e) {
       notice((e as Error).message);
     }
   }
-  const draggedKind = (types: readonly string[]) => {
+  const draggedItem = (types: readonly string[]) => {
     const key = types
       .find((t) => t.startsWith("application/x-studio-key-"))
       ?.slice("application/x-studio-key-".length);
-    const kind = entries.find((e) => e.key === key)?.kind;
-    return kind && accepts(kind);
+    return entries.find((e) => e.key === key);
   };
   const formInitial = creator?.id
     ? creator.kind === "asset"
@@ -2972,18 +2981,27 @@ function Studio({
               return;
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
+            const item = draggedItem(e.dataTransfer.types);
             const dest = dropAt(
-              e.dataTransfer.types.includes("Files")
-                ? "shots"
-                : draggedKind(e.dataTransfer.types),
+              item
+                ? accepts(item.kind)
+                : e.dataTransfer.types.includes("Files")
+                  ? "shots"
+                  : undefined,
               canvas.toWorld(point(e)),
             );
             setExternal((last) =>
               last?.index === dest?.index &&
               last?.kind === dest?.kind &&
-              last?.destination === dest?.destination
+              last?.seconds === dest?.seconds &&
+              last?.destination === dest?.destination &&
+              (last?.pickup && "entry" in last.pickup
+                ? last.pickup.entry
+                : undefined) === item?.key
                 ? last
-                : dest,
+                : dest && item
+                  ? { ...dest, pickup: { entry: item.key } }
+                  : dest,
             );
           }}
           onDragLeave={(e) => {
@@ -3051,8 +3069,12 @@ function Studio({
                   workspace.opened.length > 1
                     ? {
                         hit: otherTimeline,
-                        highlight: setExternal,
-                        copy: copyStrip,
+                        highlight: (strip, landing) =>
+                          setExternal(
+                            landing && { ...landing, pickup: { strip } },
+                          ),
+                        copy: (strip, landing) =>
+                          commitDrop(landing, { strip }),
                       }
                     : undefined,
                 remove: (id) => moveCards([id]),
@@ -3090,7 +3112,7 @@ function Studio({
               )}
             </Board>
           </div>
-          {canvas.overlay}
+          {!target?.insertion && canvas.overlay}
           {boardPlaying && (
             <div
               className="progress"

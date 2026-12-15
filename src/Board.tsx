@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
+import { useTimelinePickup } from "./useTimelinePickup";
 import type { Board as Scene, SectionKind } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
@@ -218,6 +219,7 @@ export function Board({
       : undefined;
   const { view, layout, picked, dragging } = canvas;
   useSideChanges(light, canvas);
+  useTimelinePickup(light, canvas, tracks.drop?.insertion);
   const sequence = track(shown, "shots")?.items ?? [];
   const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
@@ -334,6 +336,7 @@ export function Board({
     <div
       className="board workspace-board"
       ref={light}
+      data-inserting={!!tracks.drop?.insertion?.cards || undefined}
       data-compact={view.zoom < 0.9 || undefined}
       data-overview={compositionDetail < 0.2 || undefined}
       style={
