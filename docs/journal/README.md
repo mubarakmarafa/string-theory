@@ -1,18 +1,29 @@
-# The string, in progress
+# Designing the string
 
 “Use this line over that shot.”
 
-I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
+I tried that direction on a thirty-second ad for a made-up orange soda. I wanted to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#two-first-shots)
+I drew a line from a picture to a sentence and called it *the string*. As long as I could see both ends, I could tell what I’d shown the agent. Then I tried moving the picture. Did that count as an instruction too?
 
-What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
+[Try the board](https://string-theory-psi.vercel.app) · [Where I landed](#where-i-landed) · [About the prototype](../../README.md) · [Current controls](../guide.md)
 
-*I put these entries together from the builds, recordings and my conversation with a coding assistant. The quotes are things I wrote while trying the board. I’ve marked the one reply I keep coming back to. Recordings are silent unless I’ve noted a spoken direction. Some clips are cropped or slowed down to make the gestures easier to see.*
+## Four days on one canvas
+
+| Day | A question I tried to answer | See it move |
+| --- | --- | --- |
+| [12 Dec](#12-december-2026) | [If I’ve selected a shot, haven’t I already pointed at it?](#why-am-i-selecting-it-twice) | [Picking up the line](#picking-up-the-same-piece-of-string) |
+| [13 Dec](#13-december-2026) | [What if I just want to move the shot?](#when-i-just-want-to-move-a-card) | [Typing and pointing in one sentence](media/write-and-point.mp4) |
+| [14 Dec](#14-december-2026) | [How do I correct an edit the agent thinks went well?](#which-corner) | [A logo in the wrong corner](media/which-corner.mp4) |
+| [15 Dec](#15-december-2026) | [Can the order of my clicks stand in for a list?](#five-without-saying-their-names) | [Five shots in sixteen seconds](media/five-in-order.mp4) |
+
+I’ve kept the controls as they were in each recording. On the board today, **/** picks up the string, **Space** plays the selection and **⌘I** or **Ctrl+I** opens its controls.
+
+*I assembled these entries from the builds, screen recordings and my conversations with a coding assistant. The quoted prompts are mine. I’ve marked the reply I kept coming back to. Some recordings are cropped or slowed down. I’ve noted where I used scripted gestures, synthetic speech or a controlled response to repeat a test.*
 
 ## 12 December 2026
 
-[First mark](#drawing-a-play) · [Pickup](#picking-up-the-same-piece-of-string) · [Selection](#why-am-i-selecting-it-twice) · [Hover](#what-happens-when-my-hand-moves-on) · [Voice](#a-pause-before-actually) · [Inspector](#what-should-one-click-do) · [Thirteen edits](#the-picture-at-nine-seconds)
+[First mark](#drawing-a-play) · [Pickup](#picking-up-the-same-piece-of-string) · [Selection](#why-am-i-selecting-it-twice) · [Hover](#what-happens-when-my-hand-moves-on) · [Voice](#a-pause-before-actually) · [Inspector](#what-should-one-click-do) · [Thirteen tasks](#the-picture-at-nine-seconds)
 
 ### Drawing a play
 
@@ -162,7 +173,7 @@ I wondered if I needed to send a screenshot. The player already knew exactly whe
 
 The next edit warmed the right shot. Then the player jumped back to the opening poster, hiding the change I’d asked for. I made the frame hold through the edit, undo and redo. I’d have called that a pass if I’d stopped at the agent’s answer.
 
-I tried ten multi-step edits, then three I’d saved until the first ten worked. Six of the ten and one of the three worked first time. All thirteen reached the intended board state after fixes. Those were scripted sessions with real editing calls, fixed transcripts for repeatable gestures and separate checks with recorded speech. I’m still looking for directions I wouldn’t think to put in a test.
+I tried ten multi-step edits, then three I’d saved until the first ten worked. Six of the ten and one of the three worked first time. All thirteen reached the intended board state after fixes. Those were scripted sessions with real editing calls, fixed transcripts for repeatable gestures and separate checks with recorded speech.
 
 My favourite was the sign-off. I wanted to keep the original and flip back and forth to a drier take. The first reply offered to replace it. Once I had a switch, I could keep the original and keep pushing the other one. “Yep. It’s orange.” became “Orange.”
 
@@ -170,11 +181,19 @@ My favourite was the sign-off. I wanted to keep the original and flip back and f
 
 ## 13 December 2026
 
-[Workspace](#going-inside-the-ad) · [Timing](#the-sentence-went-with-it) · [Recovery](#keep-the-mistake-still) · [Shell sketch](#the-opening-at-the-bottom) · [Working shell](#watch-the-coast) · [Speech](#one-number) · [Ink](#whose-colour-is-it) · [Pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Pickup again](#when-i-just-want-to-move-a-card) · [Space](#where-does-space-take-me) · [First rough cut](#the-chair-is-the-point) · [History](#can-i-point-at-something-we-said) · [Two sisters](#which-sound-would-i-keep) · [Finish the film](#three-directions) · [One surface](#one-surface-two-ways-to-listen) · [Slow movement](#following-a-slow-hand) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five) · [The first pixel](#the-first-pixel)
+[Boards inside boards](#going-inside-the-ad) · [Changing my mind about selection](#when-i-just-want-to-move-a-card) · [The two sisters](#which-sound-would-i-keep) · [Back to one surface](#one-surface-two-ways-to-listen) · [Typing and pointing](#the-next-word-can-be-a-gesture)
 
-[Room to open](#room-to-open) · [Drawing the microphone](#drawing-the-microphone) · [Pointing into the drawers](#can-i-point-at-an-edit) · [Watch all three gestures](media/on-the-board.mp4)
+<details>
+<summary>More experiments from 13 December</summary>
 
-[Put them in here](#put-them-in-here) · [Remove or move](#what-am-i-removing) · [Typing and pointing](#the-next-word-can-be-a-gesture) · [Room for the answer](#room-for-the-answer)
+- [Sound across a cut](#the-sentence-went-with-it) · [The first attempt at recovery](#keep-the-mistake-still) · [Three directions to finish a film](#three-directions)
+- [A sketch of the shell](#the-opening-at-the-bottom) · [The working shell](#watch-the-coast) · [Speech](#one-number) · [Ink colour](#whose-colour-is-it)
+- [The pointer](#a-point-you-can-see) · [Orbit](#a-wider-orbit) · [Inertia](#catching-up) · [Slow movement](#following-a-slow-hand) · [The first pixel](#the-first-pixel)
+- [The Space key](#where-does-space-take-me) · [The first rough cut](#the-chair-is-the-point) · [A record of the conversation](#can-i-point-at-something-we-said) · [Calls](#speak-to-it-or-speak-with-it) · [Correction](#same-shot-try-minus-five)
+- [Room to open](#room-to-open) · [Drawing the microphone](#drawing-the-microphone) · [Pointing into the drawers](#can-i-point-at-an-edit) · [Three gestures on film](media/on-the-board.mp4)
+- [Adding shots](#put-them-in-here) · [Removing a shot](#what-am-i-removing) · [Room for the answer](#room-for-the-answer)
+
+</details>
 
 ### Going inside the ad
 
@@ -396,9 +415,9 @@ Earlier I took out a button called *Use selection*. I still like being able to c
 
 *One tap of S. I can now point from the pair to another picture.*
 
-I kept the shortcut from the earlier version. **V** goes straight from a selection to speaking. Holding **S** lets me do it in one gesture. I can let go mid-thought and still have a draft. I send it with **Enter**.
+At this point I still had two shortcuts. **V** took me straight from a selection to speaking. Holding **S** picked up the string and started listening. I could let go mid-thought and still have a draft. **Enter** sent it.
 
-A click in space takes the string off the cards and puts the loose end back in my hand. One more tap of **S** takes it home. I’m trying a 230 ms hold. I want to find out how often I start talking when I meant to put it away.
+Clicking empty space put the loose end back in my hand. One more tap of **S** took it home. I tried a 230 ms hold and kept wondering how often I’d start talking when I meant to put it away. [I eventually gave both jobs to the slash key.](#following-a-slow-hand)
 
 ### Where does Space take me?
 
@@ -408,17 +427,17 @@ On one board Space took me inside a card. On the next it started playing everyth
 
 ![The back of the whole spot, with a picture, playhead, contents, name and brief.](media/asset-inspector.png)
 
-I borrowed the split between [a quick look and opening a file](https://support.apple.com/guide/mac-help/preview-a-file-mchlgtd_prev01/mac). **Space** turns over one card. I can read the brief on an empty board, scrub a whole edit or check a line. A second Space from the preview plays what I’m looking at. Typing a space in a sentence is still typing.
+I borrowed the split between [a quick look and opening a file](https://support.apple.com/guide/mac-help/preview-a-file-mchlgtd_prev01/mac). In this version **Space** turned a card over. I could read the brief on an empty board, scrub a whole edit or check a line. A second Space from the preview played what I was looking at.
 
-**Enter** or a double-click takes me inside an asset. Drag with Space down and I pan, even on a very short drag. With two cards selected, Space leaves both in place. I kept a small play control beside the duration inside a playable edit so I can still hear the whole thing while I work.
+**Enter** or a double-click took me inside an asset. Dragging with Space down panned the board, even on a very short drag. With two cards selected, Space left both in place. I kept a small play control beside the duration so I could still hear the whole thing while I worked.
 
 ![The keyboard reference opened over the canvas in a short laptop window.](media/shortcuts.png)
 
 I went through the same 24 steps twice after the first recording. The first revision fixed what the keys did, but **Tab** had nowhere useful to go after I put the string away. I also clipped the end of *Set aside* trying to fit *Space* on a keycap. The second revision gives focus back to the board and makes a little more room in the opening.
 
-I’m still watching how easy it is to recognise two selected cards without the loop, especially in a crowded group.
+Once I’d used it to cut a few more shots, [I changed what a single press of Space did](#before-i-let-go).
 
-[What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [Back to the first mark](#drawing-a-play)
+[What’s adjustable](../surface-studies/README.md#what-made-it-onto-the-board) · [Try the current board](https://string-theory-psi.vercel.app) · [The first rough cut](#the-chair-is-the-point)
 
 ### The chair is the point
 
@@ -426,11 +445,11 @@ I’m still watching how easy it is to recognise two selected cards without the 
 
 Almost every decision on the soda board had already been made. That made it easy to show a change. It made it surprisingly hard to show how I’d decide what to do next.
 
-I tried starting on day two. The latest script is called *Bowl · script 03*. The film stops at twelve seconds, well before the punchline. The tall crop and the feed crop are little edits with their own sources. I wanted room to disagree about the story before tying all three versions to one cut.
+I tried starting on day two. The script on that first board was called *Bowl · script 03*. The film stops at twelve seconds, well before the punchline. The tall crop and the feed crop are little edits with their own sources. I wanted room to disagree about the story before tying all three versions to one cut.
 
 ![A note about the scrape, a script, three playable edits, two loose shots, music, copy and a still of the ring.](media/alder-board.png)
 
-The product is a ring. Press and hold to save a sound. I tried writing about how that works, but the story I liked was a friend dropping off an empty bowl, insisting she couldn't stay. Someone pulls out her usual chair. That’s the sound worth keeping. On the way out, the bowl is full.
+I made up a ring that saves a sound when you press and hold it. I tried writing about how that works, but the story I liked was a friend dropping off an empty bowl, insisting she couldn't stay. Someone pulls out her usual chair. I thought the scrape of that chair was the sound worth keeping. On the way out, the bowl is full.
 
 I started with stills so I could check the sleeves, the hand, the bowl and the evening light before making moving shots. I kept the grain fine. The scene needs to feel like a memory and the ring still has to read in a close-up. I tried the dialogue both ways round. One reading of “bowl” disappeared into the guitar. Swapping the voices made the word clearer in the mix.
 
@@ -448,13 +467,13 @@ I left the wordmark loose. Turning it over lets me scrub with it in place before
 
 ![The back of the wordmark shows it over the chair and offers Add to Graphics.](media/alder-wordmark.png)
 
-This version opened on that twelve-second decision. [The story changed after I watched it back.](#which-sound-would-i-keep) I put **Reset to blank** and **Resume last edit** in Tune so I can also try starting with my own photos. Refresh brings the materials back. This is a working default. The question I still have is how much of the scratch work it takes to make the next move obvious without choosing it for someone.
+I left the board at that twelve-second decision. I could start again with my own photos or return to this table. What I hadn’t tried yet was [listening the way the person wearing the ring would](#which-sound-would-i-keep).
 
 ### Can I point at something we said?
 
 > “this isn’t a chat thread, it’s a sort of rich media transcription.”
 
-I was thinking about games that let me open a menu and read the last few lines of dialogue. On a canvas, “use this one” only makes sense if I can see what I was pointing at when I said it.
+I called the drawer **History** at first. It became the **Convo log**. I was thinking about games that let me open a menu and read the last few lines of dialogue. On a canvas, “use this one” only makes sense if I can see what I was pointing at when I said it.
 
 I tried an ordinary spoken change first. I asked for a deeper voice. The reply while I was talking was a plan. The one after I pressed Enter was the change. I wanted to be able to tell those apart later.
 
@@ -494,7 +513,7 @@ I tried that hesitation again on a second browser. I typed “a little warmer”
 
 ![The whole phrase a little warmer on the board with Citrus burst still selected after holding the first key.](media/a-little-warmer.png)
 
-I’d measured how long the key was down. Now I wait for the gap *after* it comes up. I left **S** with its own hold gesture. For a deliberate pause, tapping **Space** over the canvas with the string out puts the pen down before I type anything. The 260 ms gap is a working default.
+I’d measured how long the key was down. I switched to measuring the gap *after* it came up. I tried 260 ms, with **Space** as a deliberate way to start a written note and **S** still free for its hold gesture.
 
 ### Which sound would I keep?
 
@@ -542,11 +561,11 @@ The pause moves with the shot. If I put a different voice line on that picture, 
 
 #### Three directions
 
-Here’s a cut I made with the live agent. **Double-click Ten more minutes** and tap **S** with the pointer in open space. Type each direction and press **Enter**. Wait for the answer before choosing the next thing.
+I made this cut with the live agent while the film still had its own board. I double-clicked **Ten more minutes**, tapped **S** in open space and typed the first direction. I sent each one with **Enter** and waited to see the edit before choosing the next thing.
 
 1. “Add the loose shots in order. Sunday 1s into the hug. Every day on Play it back. This bit 3.4s into Kitchen light, across the cut.”
-2. Select **The replay**, tap **S** and write “Bring this back at 21.2s, 48%”.
-3. Select **Alder wordmark**, Shift-click **Silver on linen**, tap **S** and write “Fade this in over the last 2.5s”.
+2. I selected **The replay**. “Bring this back at 21.2s, 48%.”
+3. I selected **Alder wordmark** and Shift-clicked **Silver on linen**. “Fade this in over the last 2.5s.”
 
 That first direction gave me a good reason to record the whole thing. I’d made room for an answer exactly where three new voice cards were about to land.
 
@@ -565,9 +584,9 @@ Back on the parent board I can watch those choices play out on the card. The wor
 
 ![The last two seconds on the parent board. A small white wordmark sits above the handle of the spoon.](media/last-shot.png)
 
-The thirteen-second stopping point, the levels and the way the writing finds space are working defaults. I still want to see whether someone hearing the opening for the first time picks up *The replay* without looking at my note.
+I left a note about bringing the laugh back. I wondered whether someone hearing the opening for the first time would pick up *The replay* without it.
 
-[Try the rough cut](https://string-theory-psi.vercel.app) · [How the timing works](../mix.md) · [Back to the first mark](#drawing-a-play)
+[How I gave the first direction with five clicks](#five-without-saying-their-names) · [How the timing works](../mix.md)
 
 ### One surface, two ways to listen
 
@@ -575,7 +594,7 @@ The thirteen-second stopping point, the levels and the way the writing finds spa
 
 I watched somebody play the film and then go looking for its clips. They were already looking at the right thing. I’d put the clips one board away.
 
-[Watch the 59-second walkthrough](media/one-surface.mp4) · [Try the same cut](https://string-theory-psi.vercel.app)
+[Watch the 59-second walkthrough](media/one-surface.mp4) · [Try the current board](https://string-theory-psi.vercel.app)
 
 | Where I started | Where I can work on the cut |
 | --- | --- |
@@ -587,7 +606,7 @@ The note at the left finally sounds like a note I’d leave for myself. “Love 
 
 #### Where do the controls go?
 
-Press **Space** on the composition and the rows fold up. I can still move the film, play it or use it in another cut. On a loose clip the same key opens the picture and its controls. I tried moving the neighbours just far enough to make room. If I haven’t moved a card myself, it can go back where I left it.
+I tried **Space** as a way to fold up the rows of a composition. I could still move the film, play it or use it in another cut. On a loose clip the same key opened the picture and its controls. I moved the neighbours just far enough to make room. If I hadn’t moved a card myself, it could go back where I left it.
 
 ![The hug opens on the sheet. The source, four alternatives and image controls sit together while the film moves down.](media/controls.webp)
 
@@ -687,7 +706,7 @@ I repeated the direction with the live editor. The third shot ran from 7.25 to 1
 
 [Check the positions in both views](../../tests/surface.test.mjs) · [Try the edit in a browser](../../tests/written-reflow.mjs)
 
-**Still trying** — one expanded composition at a time, storyboard first, the hold threshold of 320 ms and the size of the paper. On a small screen it can temporarily hide the play button on a neighbouring cut. I’d like to see whether keeping the writing close is worth that trade. The [review download](../../src/reviewVideo.ts) is a file I can pass to somebody. I haven’t made a hosted sharing page.
+I let one composition open at a time, with the storyboard showing first. [That got in the way as soon as I tried to compare two edits.](#leave-both-open) I was also trying a 320 ms hold and sizing the paper. On a small screen it could hide the play button on a neighbouring cut. I kept the [review download](../../src/reviewVideo.ts) simple. It saves a file I can pass to somebody.
 
 ### The first pixel
 
@@ -732,7 +751,7 @@ I opened **The hug** to compare its colour with the film. The preview slid out o
 | --- | --- |
 | ![The old inspector covers the top of the film while the other material has moved underneath it.](media/fixed-controls.webp) | ![First pass opens as a yellow sheet. The hug moves a little to its right and the portrait cut stays below.](media/note-on-paper.webp) |
 
-I want **Space** to give me a larger version of the thing I’m looking at. I tried finding the nearest empty spot for each neighbour. Sometimes a shot crossed to the other side of the one I was opening. It felt as if I’d changed the order of the cut.
+I wanted **Space** to give me a larger version of the thing I’m looking at. I tried finding the nearest empty spot for each neighbour. Sometimes a shot crossed to the other side of the one I was opening. It felt as if I’d changed the order of the cut.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/room-to-open.webp">
@@ -920,7 +939,16 @@ I filled out the wide cut and asked for the wordmark to fade in at the end. At 1
 
 ## 14 December 2026
 
-[Over the cut](#on-top-of-this) · [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep listening](#three-directions-one-breath) · [Keep the arrow](#keep-the-arrow) · [Did that one land?](#did-that-one-land) · [Leave both open](#leave-both-open) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer) · [Four seconds later](#four-seconds-later) · [All of them](#all-of-them) · [Which corner?](#which-corner) · [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card) · [Retakes](#let-me-do-this-one) · [Loose takes](#how-far-do-i-have-to-pull)
+[Picture layers](#on-top-of-this) · [Keep listening](#three-directions-one-breath) · [Two films open](#leave-both-open) · [A longer job](#all-of-them) · [The wrong corner](#which-corner) · [A voice retake](#let-me-do-this-one)
+
+<details>
+<summary>More experiments from 14 December</summary>
+
+- [Waiting for the hand](#when-the-cursor-goes-somewhere-the-string-cant) · [Keep the arrow](#keep-the-arrow) · [String demo](#one-turn-of-the-wrist) · [Get closer](#can-i-get-closer)
+- [Did that one land?](#did-that-one-land) · [Four seconds later](#four-seconds-later) · [A job with a middle](#a-job-with-a-middle)
+- [Where the controls belong](#where-the-controls-belong) · [Zoom out](#what-can-i-still-do-from-here) · [Preview motion](#back-to-the-card) · [Loose takes](#how-far-do-i-have-to-pull)
+
+</details>
 
 ### On top of this
 
@@ -946,7 +974,7 @@ Full frame at half opacity gave me a reflection across Mina’s face. I went bac
 
 Two details I missed the first time. If I put a logo at the end, the cover still looks exactly the same. Now the board shows me a frame where the change is visible. **Play** still starts at the beginning. And if I put it in the lower left, the play button can cover the entire thing. I let the button take another corner and stay there through playback.
 
-*Defaults I’m trying.* A new clip comes in as a small, silent picture in the upper right. It plays once, for as much of the clip as fits. A photo can hold. **Space** on the layer opens its own controls for size, timing, opacity and order. I can place it over selected shots or the whole cut. The [review file](../../tests/review-layers.mjs) carries the same stack.
+*Defaults I’m trying.* A new clip comes in as a small, silent picture in the upper right. It plays once, for as much of the clip as fits. A photo can hold. I gave the layer its own controls for size, timing, opacity and order. I can place it over selected shots or the whole cut. The [review file](../../tests/review-layers.mjs) carries the same stack.
 
 ### When the cursor goes somewhere the string can’t
 
@@ -964,7 +992,7 @@ I tried a little orbit by the controls. It looked like the string was circling a
 
 I split **Tune → Follow** into the things I can feel separately. **Distance** gives the tip room to fall behind. **Lag** changes how quickly it catches up. **Damping** changes how it settles. A quick flick can stretch a short strand and thin it out. I can change the speed where that thinning tops out.
 
-I’m starting with a 65 px strand, 56 ms of lag and 210 ms before the orbit returns. Those values are still open. **Reset Follow** puts this experiment back without changing the microphone or the way the line wraps a selection. With reduced motion, it waits still.
+I started with a 65 px strand, 56 ms of lag and 210 ms before the orbit returns. I left all three adjustable. **Reset Follow** puts this experiment back without changing the microphone or the way the line wraps a selection. With reduced motion, it waits still.
 
 ### Three directions, one breath
 
@@ -1070,7 +1098,7 @@ I tried again with the pointer on open canvas. One six-second film, one logo, th
 
 *How I tried it.* For the two takes with the logo I fed synthetic speech through a browser mic and scripted the pointer. The captions, agent and edit were live. The colour test above used controlled replies so I could repeat the delay. [Repeat the checks](../testing.md#three-directions-on-one-mic)
 
-I’m trying 3.4 seconds for a check while I keep talking, down to 1.3 seconds when another direction is waiting. The mic and the edit can both get on with it while the check is still there. With reduced motion the words and symbols do the work. I’m curious whether 1.3 seconds is enough when my eyes are on the opposite side of the board.
+I first tried 3.4 seconds for a check while I kept talking, down to 1.3 seconds with another direction waiting. The mic and the edit can both get on with it while the check is still there. With reduced motion the words and symbols do the work. Then I tried the same timing with [my eyes on the other side of the board](#four-seconds-later).
 
 ### Leave both open
 
@@ -1119,7 +1147,7 @@ I tried the reverse problem with the string and the live agent. I left the wide 
 
 The string gave the agent both names. The portrait cut grew from 6 to 9.25 seconds. The wide cut kept all four of its shots. Undo took the night shot out of the portrait cut and left both timelines open.
 
-*Still trying.* The gap is 16 board units and the change of sides takes 155 ms. Fit gives the displaced cards room after I let go. Once I pan or zoom by hand, I want the view to stay where I left it. I’m still deciding how much of a neighbouring cut I want to keep in view when I zoom right in.
+*What I tried.* I left a gap of 16 board units and allowed 155 ms to change sides. Fit gives the displaced cards room after I let go. Once I pan or zoom by hand, I want the view to stay where I left it. The trade-off shows up when I zoom right in and lose sight of the neighbouring cut.
 
 ### One turn of the wrist
 
@@ -1227,7 +1255,9 @@ I folded the film, pointed to the loose artwork and asked for the logo for the l
 
 | “Put this logo in the corner for the last two seconds.” | “I meant bottom right. Make it a little bigger too.” |
 | --- | --- |
-| ![The folded film at twelve seconds with the small wordmark above the guests. The action says Top right.](media/the-first-corner.webp) | ![The same moment with one larger wordmark near the table. The action says Bottom right and 115% size.](media/the-other-corner.webp) |
+| [![At twelve seconds the small logo sits above the guests.](media/corner-detail-before.png)](media/the-first-corner.webp) | [![At the same moment the logo is larger and sits down by the table.](media/corner-detail-after.png)](media/the-other-corner.webp) |
+
+*Both frames are paused at twelve seconds. Open either one to see the whole board.*
 
 The useful part turned out to be the words **Top right**. They told me exactly which decision to question. I wanted to point at those words as easily as I could point at the picture.
 
@@ -1251,7 +1281,7 @@ I wanted to see Jo’s expression. I opened the clip and found five other shots 
 
 ![A paused full-window view of The hug with a single transport below the image. The board is blurred behind it.](media/look-closer.webp)
 
-I tried separating three reasons to open a clip. To watch it, use the little expand button that appears on hover or keyboard focus. To see what I can adjust, press **Space** on the card. To replace a shot, press **Space** on its place in the cut.
+I tried separating three reasons to open a clip. The expand button on hover or keyboard focus let me watch it. Pressing **Space** on the card showed me what I could adjust. Pressing it on a shot in the cut let me replace that shot. [The distinction survived the next shortcut change.](#before-i-let-go)
 
 | A place in the cut | The original on the board |
 | --- | --- |
@@ -1357,6 +1387,8 @@ I’m trying the picture and the timeline as the two places that accept a drop. 
 
 ## 15 December 2026
 
+[Dropping a shot](#before-i-let-go) · [Five clicks](#five-without-saying-their-names) · [Pointing at empty space](#where-is-here) · [Changing one word](#one-word-in-a-voice-line) · [Two first shots](#two-first-shots) · [Where I landed](#where-i-landed)
+
 ### Before I let go
 
 > when im manually dragging and dropping clips into the composition, it would be better if the clip transformed into the timeline version so it's easier for me to see where it goes
@@ -1377,7 +1409,7 @@ I let the timeline try the edit while I’m still holding the picture. It makes 
 
 I borrowed the duration label. It gives up its place for a moment so I can read one name. I’m trying a 130 ms wait so I can pass over the row in peace. A very short sound can borrow a little room either side. A read used twice gets a name only where I’m pointing.
 
-I changed my mind about [Space](#room-to-open) too. In the middle of an edit I kept wanting to hear the line or see the clip. **Space** plays or pauses what I picked. Choose the header to play the film. **⌘I** opens the controls or folds them away. Space still gives me a hand to pan if I drag.
+I changed my mind about [Space](#room-to-open) too. In the middle of an edit I kept wanting to hear the line or see the clip. **Space** plays or pauses what I picked. Choose the header to play the film. **⌘I** or **Ctrl+I** opens the controls or folds them away. Space still gives me a hand to pan if I drag.
 
 ### Five without saying their names
 
@@ -1403,7 +1435,7 @@ I tried saying “Move this clip” over **After dark** and “right here” ove
 
 [Watch both pauses with sound · 9 seconds](media/right-here.mp4)
 
-I’m trying a fifth of a second at rest. I keep the spot on the board and the words spoken there. I can zoom or reach for Send without carrying the destination with me. A click, the point of an arrow or the place I start typing can give me a spot too.
+I used a fifth of a second at rest as the starting point. I keep the spot on the board and the words spoken there. I can zoom or reach for Send without carrying the destination with me. A click, the point of an arrow or the place I start typing can give me a spot too.
 
 The first recording fooled me. The saved position was right, but the camera immediately took me somewhere else. When I stopped the camera I saw a second problem.
 
@@ -1411,7 +1443,7 @@ The first recording fooled me. The saved position was right, but the camera imme
 | --- | --- |
 | ![The green thread surrounds empty paper on the left. After dark has already landed at the lower right.](media/mark-at-start.webp) | ![After dark has the same neighbours and the green thread now wraps the picture at the lower right.](media/mark-at-finish.webp) |
 
-The camera now stays put if I can already see the result clear of the tools. The string follows the picture until it settles. I’m still trying the centre of the card as the place that lands under my finger. I’m less sure that’s where I’d want to start a long note.
+The camera now stays put if I can already see the result clear of the tools. The string follows the picture until it settles. I chose to land the centre of the card under my finger. For a long note I’d probably want the first line there instead.
 
 *Recording notes.* I scripted the pointer and keys in the running board. A small dot stands in for the native cursor during the drag. All three spoken recordings use a synthesized voice through live transcription and the editing agent. I synced that audio to the moment the mic started. [How to repeat the tests](../testing.md#hands-words-and-timing)
 
@@ -1439,7 +1471,7 @@ On another pass the microphone heard **“change pack to pack.”** This time I 
 
 [Watch the question and the correction with sound · 21 seconds](media/just-say-yes.mp4)
 
-The new reading is made when I press play. I’m keeping that as a default while I try a few revisions in a row. The speaker and the cue stay put. The new sentence can still take longer to say. I want to hear it against the cut before I decide whether to move anything.
+I left the new reading until I press play. That lets me try a few revisions in a row without making a recording for each one. The speaker and the cue stay put. The new sentence can still take longer to say. I want to hear it against the cut before I decide whether to move anything.
 
 *Recording notes.* I scripted the pointer and keys in the running board and fed synthesized speech through the mic. Both exchanges used live transcription and the editing agent. I synced the directions and the two generated reads to the recording and playback events. The second run reuses the same reads. [How I checked the sound and undo](../testing.md#change-one-word)
 
@@ -1461,8 +1493,30 @@ I wanted to be able to reach across the board without first clicking to tell it 
 
 The trickier case was saying “and this one” while the first direction was still being transcribed. I held the first transcript back in a test and moved to the other film. Both requests named *Mina listens*. Now each visit keeps the film it happened in, even when the answer to the previous question arrives halfway through a sentence.
 
-I’m trying one default here. A deliberate pick takes priority. Without a pick, the last strip I rested on tells the agent which film I’m working in. I can compare shots from both cuts in one question. For now I edit one timeline at a time.
+I gave an explicit selection priority. Otherwise, the last strip I rested on tells the agent which film I’m working in. I can compare shots from both cuts in one question. I kept edits to one timeline at a time.
 
 *Recording notes.* I scripted the pointer and keys and played a synthesized question into the microphone. The captions and answer came from a live run. I synced the question to the start of the recording.
 
-[Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
+### Where I landed
+
+On the first board, “this” could mean a picture of a can of orange soda or a line of script. By the end I could point at [two words in the toolbar](#which-corner), *Top right*, and mean a decision the agent had just made.
+
+I kept an ordinary click for myself. I can spend ten minutes moving shots around and playing them without giving a single instruction. When I press **/**, the very same click can finish a sentence. I can say “this one”, type a few words, draw an arrow and change my mind about the destination before I send.
+
+I built the prototype over four days with the help of coding agents. I’d try an edit and record the bit that felt odd. Stepping through a recording sometimes showed me that [the edit had worked and I’d missed it](#four-seconds-later).
+
+By [the last interaction change](https://github.com/mubarakmarafa/string-theory/pull/52) I’d merged 50 pull requests. The suite had grown to 523 offline tests. I could [check that a correction moved the same logo](../../tests/layer-placement.test.mjs) and left the loose artwork alone. I still had to watch the film to know which corner I liked.
+
+| Where the board opens | One way I finished the pictures |
+| --- | --- |
+| [![Four shots fill thirteen seconds. The hug, the night exterior and three more pictures sit loose around the film.](media/quiet-edit.webp)](media/quiet-edit.webp) | [![The same board after five clicks. Nine shots fill thirty seconds, the film is marked in green and the originals are still in place.](media/nine-shots.webp)](media/nine-shots.webp) |
+
+[Watch the five clicks with sound · 16 seconds](media/five-in-order.mp4) · [See a different order · 11 seconds](media/this-one.mp4) · [Correcting the corner · 26 seconds](media/which-corner.mp4)
+
+I left the board on the shorter cut. If I’d finished the film, someone else’s first move would probably be to undo one of mine.
+
+At thirteen seconds Jo has just laughed. Off to the right there’s a little sound card called **The replay**. I can bring [her laugh](../../public/music-9.mp3) back while the sisters are still hugging, or wait until Mina’s alone in the kitchen. I can try both with exactly the same words.
+
+“Put this here.”
+
+[Try the board](https://string-theory-psi.vercel.app) · [How to make a cut](../guide.md#make-one-cut) · [About the prototype](../../README.md) · [Back to the first mark](#drawing-a-play)
