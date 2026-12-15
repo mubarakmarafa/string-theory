@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-word-in-a-voice-line)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#two-first-shots)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -1442,5 +1442,27 @@ On another pass the microphone heard **“change pack to pack.”** This time I 
 The new reading is made when I press play. I’m keeping that as a default while I try a few revisions in a row. The speaker and the cue stay put. The new sentence can still take longer to say. I want to hear it against the cut before I decide whether to move anything.
 
 *Recording notes.* I scripted the pointer and keys in the running board and fed synthesized speech through the mic. Both exchanges used live transcription and the editing agent. I synced the directions and the two generated reads to the recording and playback events. The second run reuses the same reads. [How I checked the sound and undo](../testing.md#change-one-word)
+
+### Two first shots
+
+> if im pointing at something in a composition, make sure the agent knows that im pointing at a child of a parent.
+
+I opened the portrait cut on the left, then reached back into the wide one on the right. “Which shot am I pointing at, and which composition is it in?”
+
+![The string rests on Mina listens in the wide cut. The question in the toolbar names neither the shot nor the film.](media/which-shot-question.webp)
+
+I could see two first shots. The board called both of them `shot1`. Only the film I’d touched last gave its clips to the string. On the first try the words arrived with an empty list of things I’d pointed at. Typing gave me the same result.
+
+I wanted to be able to reach across the board without first clicking to tell it where I was going. Now the strip carries its own address. Here that’s **Mina listens** on the **Shots** track of **Ten more minutes**. The film tells the agent which copy I mean. It doesn’t become a second selection.
+
+![The reply identifies Mina listens as the first shot in Ten more minutes. Both timelines stay open.](media/which-shot-answer.webp)
+
+[Watch with sound · 13 seconds](media/which-shot.mp4) · [Try the two-cut check](../testing.md#point-across-two-cuts)
+
+The trickier case was saying “and this one” while the first direction was still being transcribed. I held the first transcript back in a test and moved to the other film. Both requests named *Mina listens*. Now each visit keeps the film it happened in, even when the answer to the previous question arrives halfway through a sentence.
+
+I’m trying one default here. A deliberate pick takes priority. Without a pick, the last strip I rested on tells the agent which film I’m working in. I can compare shots from both cuts in one question. For now I edit one timeline at a time.
+
+*Recording notes.* I scripted the pointer and keys and played a synthesized question into the microphone. The captions and answer came from a live run. I synced the question to the start of the recording.
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
