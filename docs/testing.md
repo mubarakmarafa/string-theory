@@ -65,6 +65,14 @@ I could reproduce a drop on the title adding a voice to the film. I also reprodu
 
 For a deliberate edit, drag onto the picture and press **Esc**. Then drop on the voice row. Only the second gesture should add a strip. Undo should leave the loose take where it was. [See the two drops](journal/README.md#how-far-do-i-have-to-pull)
 
+## Change one word
+
+Run `node tests/voice-revision.mjs` and `BROWSER=webkit node tests/voice-revision.mjs`. The [browser exercise](../tests/voice-revision.mjs) opens a loose voice line beside a nine-shot film. Pause on **Play it back** and point at **Peter Piper**. Chromium uses a mic with a prepared transcript. WebKit types. Both use the real edit tool with a fixed decision and two local recordings of different lengths. Play, edit, play, undo, play, redo and play again. The durations must alternate with only two requests for audio.
+
+The [tool tests](../tests/voice-revision.test.mjs) use 20.58 seconds in the edit, 1.83 seconds into the picture. They check a deliberate selection, a paused frame, a shared read, a source and instance with the same name, an alternate wording and a recorded performance. A missing or repeated phrase leaves the board untouched. The [log test](../tests/convo-log.test.mjs) checks which words can be pointed at in a follow-up.
+
+For the [live pass](journal/media/peck-to-pack.mp4) I used the ruler’s nearest tenth, 20.6 seconds. I extracted the two reads from the finished clip and transcribed them separately without supplying the script. The first came back with “a peck of pickled peppers” and the second with “a pack of pickled peppers.” On a [separate pass](journal/media/just-say-yes.mp4) the mic heard “pack” twice. The agent waited for confirmation. I typed “Yes, please.” Only the original voice card changed.
+
 ## Perform the same words twice
 
 Run `node tests/retake.mjs` and `BROWSER=webkit node tests/retake.mjs`. The [browser exercise](../tests/retake.mjs) uses a tone for the mic, intercepts every studio request and feeds prepared audio back to the real player. Deny permission, send silence, cancel during conversion and end dictation before a delayed agent decision. A late result must leave the mic off. Retry a failed conversion with the same bytes. Keep one take, undo it from the log, redo it and resume the edit after a reload. Switch back to the original in the inspector, then play the saved performance in the film.

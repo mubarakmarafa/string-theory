@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-is-here)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#one-word-in-a-voice-line)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -1414,5 +1414,33 @@ The first recording fooled me. The saved position was right, but the camera imme
 The camera now stays put if I can already see the result clear of the tools. The string follows the picture until it settles. I’m still trying the centre of the card as the place that lands under my finger. I’m less sure that’s where I’d want to start a long note.
 
 *Recording notes.* I scripted the pointer and keys in the running board. A small dot stands in for the native cursor during the drag. All three spoken recordings use a synthesized voice through live transcription and the editing agent. I synced that audio to the moment the mic started. [How to repeat the tests](../testing.md#hands-words-and-timing)
+
+### One word in a voice line
+
+> like it's just text hahah
+
+I had the film paused on **Play it back**. I pointed at a voice card above it and asked to change “peck” to “pack” in Peter Piper. The agent offered to make another take. Now I’d have two almost identical cards and I’d need to play both to find out which one to keep.
+
+The log had the right picture, the right words and the right card. The problem was what counted as a selection. The editor had quietly selected the shot under the playhead. Since that shot had no voice assigned, the agent couldn’t see a tool for editing the script.
+
+I still want the frame there. A second later I might ask “What’s playing here?” So I kept the clock and gave the pointer the last word on which line I meant.
+
+[Listen to both reads and the direction between them · 17 seconds](media/peck-to-pack.mp4)
+
+![The same Peter Piper card over the paused film. The toolbar shows the change from peck to pack beside Keep.](media/peck-to-pack.webp)
+
+“Rewrote Peter Piper” was technically true. It also made me reread a tongue twister to check a single vowel. Now the little card shows **“peck” → “pack”**. I get those words by comparing the script before and after the edit.
+
+On another pass the microphone heard **“change pack to pack.”** This time I wanted a question. The card still said *peck*, and the agent had a good guess. I typed two words to confirm it.
+
+| What the agent heard | What I kept |
+| --- | --- |
+| ![The transcript says change pack to pack. The agent suggests peck to pack and waits.](media/ask-about-word.webp) | ![I type Yes, please. The toolbar shows the two different words and names the card.](media/confirm-word.webp) |
+
+[Watch the question and the correction with sound · 21 seconds](media/just-say-yes.mp4)
+
+The new reading is made when I press play. I’m keeping that as a default while I try a few revisions in a row. The speaker and the cue stay put. The new sentence can still take longer to say. I want to hear it against the cut before I decide whether to move anything.
+
+*Recording notes.* I scripted the pointer and keys in the running board and fed synthesized speech through the mic. Both exchanges used live transcription and the editing agent. I synced the directions and the two generated reads to the recording and playback events. The second run reuses the same reads. [How I checked the sound and undo](../testing.md#change-one-word)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)
