@@ -40,6 +40,7 @@ import "@fontsource-variable/inter";
 import type { Rect } from "./align";
 import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
+import { onBoard, places } from "./pointing";
 import { inspectKey, inspectKeys, togglesInspector } from "./shortcuts";
 import { surfaceLayout, worldBounds } from "./surfaceLayout";
 import { trackDrop } from "./CompositionTracks";
@@ -533,12 +534,13 @@ function Studio({
     playhead?: Playhead;
     before: Scene;
     changed: string[];
+    positioned?: boolean;
     review: boolean;
     reference?: HistoryPick;
     library?: string;
     entry?: string;
     transaction?: string;
-    written?: { at: Point; text: string; note?: number };
+    written?: { at: Point; text: string; note?: number; spot?: Point };
   } | null>(null);
   const planning = phase === "plan",
     working = phase === "working",
@@ -636,6 +638,7 @@ function Studio({
     subject && subject.key !== parked
       ? {
           key: subject.key,
+          positioned: edit?.transaction === subject.key && edit.positioned,
           targets: subject.ids.flatMap((id) => {
             const member =
               sectionOf(board, id) ||
@@ -1509,6 +1512,26 @@ function Studio({
     }
   }, [planning, access, tune.stringDemo, retake]);
   const recordFocus = mic.focus;
+  function emptyPaper(p: Point) {
+    if (
+      hit(p, areas.current) ||
+      !document.elementFromPoint(p.x, p.y)?.closest(".paper.plan")
+    )
+      return;
+    return onBoard(p, canvas.projection());
+  }
+  const samplePaper = useEffectEvent(() => {
+    const p = cursor.current;
+    const free =
+      p && !boundary.current && !live.current && !canvas.following.current;
+    mic.paper.current?.(free ? emptyPaper(p) : undefined, zoom, Date.now());
+  });
+  useEffect(() => {
+    if (!planning || !mic.started || finishing) return;
+    samplePaper();
+    const interval = window.setInterval(samplePaper, 65);
+    return () => clearInterval(interval);
+  }, [planning, mic.started, finishing]);
   const drafting = planning && !!typed.trim();
   const firstTarget =
     drafting && !marks.length && !log.reference && !ingredient
@@ -1885,10 +1908,10 @@ function Studio({
       setSaid(last.said);
       speech.current = last.said;
       if (last.written) {
-        const { at, text } = last.written;
+        const { at, text, spot } = last.written;
         const version = active.current;
         requestAnimationFrame(() => {
-          if (active.current === version) writeAt(text, at);
+          if (active.current === version) writeAt(text, at, spot);
         });
       }
     }
@@ -1943,6 +1966,8 @@ function Studio({
     move(p);
     live.current = null;
     const m = annotation(gesture, areas.current);
+    if (m.shape === "arrow" && m.kind !== "point" && !m.to)
+      m.landing = emptyPaper(p);
     const previous = markList.current;
     const last = drafting
       ? writtenSelection(previous)
@@ -1958,6 +1983,8 @@ function Studio({
       // A click can easily beat the first caption. Keep the sequence
       // as one growing selection throughout the take, even in a pause.
       const speaking = mic.recording && !drafting;
+      if (speaking && !id)
+        mic.paper.current?.(emptyPaper(p), zoom, gesture.at, true);
       const extend =
         extending.current || shift || drafting || (speaking && !!id);
       const first = firstTarget;
@@ -2047,7 +2074,7 @@ function Studio({
     }
     if (access === "locked") select("access");
   }
-  function writeAt(first?: string, anchor?: Point) {
+  function writeAt(first?: string, anchor?: Point, prior?: Point) {
     setError((message) => (message === microphoneUnavailable ? "" : message));
     wantsMic.current = false;
     stringKey.cancel();
@@ -2070,7 +2097,8 @@ function Studio({
         !ingredient
           ? hit(at, areas.current, 0, true)
           : undefined;
-      writingStart.current = { at, time: Date.now(), pointed };
+      const spot = anchor ? prior : cursor.current ? emptyPaper(at) : undefined;
+      writingStart.current = { at, time: Date.now(), pointed, spot };
       if (pointed) setFocus(pointed);
     }
     player.stopReply();
@@ -2216,7 +2244,12 @@ function Studio({
       playhead: position,
       source: written ? "typed" : "board",
     };
-    const plan = submitted.map((m) => ({
+    const spots = places(
+      submitted,
+      segments,
+      written ? first?.spot : undefined,
+    );
+    const plan = submitted.map(({ landing: _, ...m }) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
         Math.round(p.x),
@@ -2261,7 +2294,8 @@ function Studio({
           written: written || undefined,
           playhead: position,
           marks: plan,
-          speech: segments,
+          speech: segments.map(({ stops: _, ...segment }) => segment),
+          spots,
           canUndo,
         },
         screen: Object.fromEntries(
@@ -2452,8 +2486,12 @@ function Studio({
         marks: accepted,
         said: spoken,
         changed: result.changed,
+        positioned: result.landing !== undefined,
         review: !!result.review,
-        written: written && first ? { text, at: first.at, note } : undefined,
+        written:
+          written && first
+            ? { text, at: first.at, spot: first.spot, note }
+            : undefined,
         label: reply,
         created: result.created,
         playhead: position,

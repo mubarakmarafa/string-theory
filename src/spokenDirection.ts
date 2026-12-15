@@ -6,6 +6,7 @@ export type FirstLetter = {
   at: { x: number; y: number };
   time: number;
   pointed?: string;
+  spot?: { x: number; y: number };
 };
 export type DirectionInput = {
   marks: Mark[];

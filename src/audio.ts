@@ -12,6 +12,7 @@ import { measuredRead, preparedSeconds, takeLength } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { microphone, type SpeechResult } from "./microphone";
+import { watchPaper } from "./pointing";
 import { quiet, speechPace, type VoicePolicy } from "./conversation";
 import { VoiceMeter } from "./voiceWave";
 import { activePerformance, takeFile as prepared } from "./sources.mjs";
@@ -511,6 +512,7 @@ export function useSpeech(
   const live = useRef<ReturnType<typeof liveTake> | null>(null);
   const input = useRef<ReturnType<typeof microphone> | null>(null);
   const segment = useRef<Speech | null>(null);
+  const paper = useRef<ReturnType<typeof watchPaper> | null>(null);
   const pending = useRef<Promise<SpeechResult> | null>(null);
   const [partial, setPartial] = useState(""),
     [answer, setAnswer] = useState(""),
@@ -562,6 +564,7 @@ export function useSpeech(
         if (!live.current) level.start(stream);
         clear();
         segment.current = part;
+        paper.current = watchPaper(part);
         live.current = liveTake(
           stream,
           async (action, signal, voice) => {
@@ -589,6 +592,7 @@ export function useSpeech(
         level.stop();
         live.current = null;
         segment.current = null;
+        paper.current = null;
         setStarted(undefined);
         setAnswer("");
       },
@@ -676,6 +680,7 @@ export function useSpeech(
     toggle,
     hold,
     focus,
+    paper,
     forget,
     cancel,
     pending,

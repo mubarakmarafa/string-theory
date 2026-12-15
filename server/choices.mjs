@@ -4,6 +4,7 @@ import { editorKind } from "../src/direction.mjs";
 import { activeFrame, addressedIds, editable, selectedIds } from "./scope.mjs";
 import { canEditHandoff } from "./handoff.mjs";
 import { wordingTarget } from "./wording.mjs";
+import { spotIds } from "./pointing.mjs";
 
 export function tool(name, description, properties) {
   return {
@@ -117,6 +118,28 @@ export function choicesFor(input, all, { shots, lines, spoken }) {
       description,
       parameters: { properties },
     } = t.function;
+    if (input.spots?.length && !inspector && !input.brief) {
+      if (name === "move")
+        return tool(
+          name,
+          description +
+            " To move to a spot on empty canvas, use relation=point, anchor=the spot ID and gap=dx=dy=0.",
+          {
+            ...properties,
+            relation: pick(...properties.relation.enum, "point"),
+          },
+        );
+      if (["compose", "write_card", "reuse", "versions"].includes(name))
+        return tool(name, description, {
+          ...properties,
+          spot: {
+            type: ["string", "null"],
+            enum: [...spotIds(input.spots), null],
+            description:
+              "Where to center a new loose card when the user points to a spot. Otherwise null.",
+          },
+        });
+    }
     if (inspector && name === "shot_sound")
       return tool(
         name,

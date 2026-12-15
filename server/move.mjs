@@ -1,4 +1,5 @@
 import { visibleCards } from "../src/grounding.mjs";
+import { spotIndex } from "./pointing.mjs";
 
 const sides = ["left", "right", "above", "below"];
 const nudge = { type: "integer", minimum: -2000, maximum: 2000 };
@@ -69,7 +70,7 @@ function beside(boxes, [x, y, w, h], relation, gap) {
 }
 
 export function moveCards(
-  { board, marks = [], layout = {}, offsets = {} },
+  { board, marks = [], layout = {}, world = layout, offsets = {}, spots },
   args,
 ) {
   const cards = visibleCards(board);
@@ -107,7 +108,16 @@ export function moveCards(
       : ids.map((id) => names.get(id)).join(" and ");
   let delta = { dx, dy };
   let destination;
-  if (relation === "nudge") {
+  if (relation === "point") {
+    const spot = spots?.[spotIndex(spots, anchor)];
+    const boxes = ids.map((id) => world[id]);
+    if (!spot || dx || dy || space || !boxes.every(measured))
+      return ask("Point to a spot on the canvas for those cards.");
+    if (ids.some((id) => board.sections?.some((row) => row.items.includes(id))))
+      return ask("Choose the original on the canvas to move it.");
+    delta = beside(boxes, [spot.x, spot.y, 0, 0], relation, 0);
+    destination = "where you pointed";
+  } else if (relation === "nudge") {
     if (anchor !== null || space !== 0 || (!dx && !dy))
       return ask("Which direction should I move them?");
     if (
@@ -178,7 +188,8 @@ export function moveCards(
   if (
     !Number.isFinite(delta.dx) ||
     !Number.isFinite(delta.dy) ||
-    Math.max(Math.abs(delta.dx), Math.abs(delta.dy)) > 4096
+    (relation !== "point" &&
+      Math.max(Math.abs(delta.dx), Math.abs(delta.dy)) > 4096)
   )
     return ask("Can you pick a closer spot?");
   if (!delta.dx && !delta.dy)
@@ -214,6 +225,7 @@ export function moveCards(
   return {
     offsets: next,
     changed: ids,
+    ...(relation === "point" && { landing: spotIndex(spots, anchor) }),
     report: "Moved " + subject + " " + destination + ".",
   };
 }

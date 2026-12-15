@@ -14,6 +14,7 @@ import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
 import { referencedFilms } from "../src/direction.mjs";
 import { addressedIds, gestureOrder } from "./scope.mjs";
+import { spotIndex } from "./pointing.mjs";
 import { canvasSource } from "../src/sectionLayout.mjs";
 
 const scores = [...trackNames.keys()].filter((i) => !isEffect(i));
@@ -526,14 +527,30 @@ export const isWorkspaceCall = (call) => workspaceCalls.has(call.name);
 export function author(input, calls, catalog) {
   if (!calls.some(isWorkspaceCall)) return;
   const { board } = input;
+  const [{ name: type, args }] = calls;
+  const landing =
+    args.spot == null ? undefined : spotIndex(input.spots, args.spot);
+  if (
+    landing !== undefined &&
+    (landing < 0 ||
+      !["write_card", "reuse", "compose", "versions"].includes(type) ||
+      args.id ||
+      args.include)
+  )
+    return {
+      board,
+      changed: [],
+      review: true,
+      report: "Point to a spot for the new card on the canvas.",
+    };
   const reply = (report, authoring) => ({
     board,
     changed: [],
     review: !authoring,
     report,
     ...(authoring && { authoring }),
+    ...(authoring && landing !== undefined && { landing }),
   });
-  const [{ name: type, args }] = calls;
   if (
     calls.some((c) => c.name === "overlay") &&
     !input.inspector &&

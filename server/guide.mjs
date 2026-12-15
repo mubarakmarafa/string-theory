@@ -70,6 +70,10 @@ export function guide(input, tools) {
       notes.push(
         "string.order is the order of deliberate picks. Count 'this one, then this one' in that order, never by screen position or ID. Match words to timed focus when pointing. An arrow carries its start to its end. Ignore objects crossed on the way. A shape is an annotation unless asked to add a graphic. Named sources and explicit corrections beat incidental hover. Respect the selection except for an explicit neighbor, assigned read or paused frame.",
       );
+    if (input.spots?.length)
+      notes.push(
+        "string.spots are locations on empty canvas in board coordinates. For ‘put it here’, use the arrow tip or the spot at those words. A named card, a track or another composition takes precedence over a passing hover. Ignore unrequested locations. Move existing loose cards with move, relation point, anchor the spot ID. For a new card set spot on its creation tool and keep it off tracks. Never infer a nudge from screen coordinates.",
+      );
     if (marks.some((m) => m.kind === "link" || m.kind === "point"))
       notes.push(
         "A link pairs a picture and a line or swaps two pictures unless speech says otherwise. Use its ends. Two taps can also form a pair. A mark without a clear action needs a question.",

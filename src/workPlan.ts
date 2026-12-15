@@ -1,10 +1,12 @@
 import { referencedFilms } from "./direction.mjs";
 import type { HistoryPayload } from "./historyLog.ts";
 import type { Board, Speech } from "./model.ts";
+import type { Spot } from "./pointing.ts";
+import { place, sizeOf } from "./sections.ts";
 import { objects } from "./model.ts";
 import { outputContext } from "./outputContext.ts";
 import { expanded, placedTargets, saveSurface } from "./surface.ts";
-import { surfaceLayout, worldBounds } from "./surfaceLayout.ts";
+import { foldedSize, surfaceLayout, worldBounds } from "./surfaceLayout.ts";
 import {
   author,
   applyEdit,
@@ -38,6 +40,7 @@ type Proposed = {
   performance?: { target: string };
   unchanged?: boolean;
   authoring?: Direction | Rename;
+  landing?: number;
   interpretation?: string;
   steps?: Task[];
 };
@@ -50,6 +53,7 @@ type Mark = { kind: string; through: string[]; from?: string; to?: string };
 type Brief = {
   marks: Mark[];
   speech: Speech[];
+  spots?: Spot[];
   library?: string;
   previous?: { placement?: { destination?: string } };
   history?: HistoryPayload;
@@ -125,11 +129,38 @@ export function snapshot(
   };
 }
 
+// A new card can use the same grip as a drag. Pin the indicated centre
+// so a neighbouring open film makes room for it, even after a fold.
+function land(change: Change, spot: Spot | undefined) {
+  const { page, created, changed } = change;
+  if (!spot || !created || !changed.length)
+    throw Error("Point to that spot again.");
+  const layout = { ...page.layout };
+  const boxes = changed.map((id) => {
+    const asset = page.board.assets?.find((a) => a.id === id);
+    return asset ? foldedSize(asset) : sizeOf(id, false, page.board);
+  });
+  const gap = 24;
+  let x =
+    spot.x -
+    (boxes.reduce((w, b) => w + b.width, 0) + gap * (boxes.length - 1)) / 2;
+  for (const [i, id] of changed.entries()) {
+    const box = boxes[i];
+    const y = spot.y - box.height / 2;
+    if (!layout[id] || Math.max(Math.abs(x), Math.abs(y)) > 16384)
+      throw Error("Choose a closer spot on the canvas.");
+    layout[id] = { ...layout[id], x, y };
+    x += box.width + gap;
+  }
+  return place(page, changed, undefined, layout);
+}
+
 function stage(
   pages: Workspace,
   result: Proposed,
   timeline: boolean,
   shown: Layout,
+  spots?: Spot[],
 ): Staged {
   const page = pages.home;
   const { authoring: action, steps, interpretation } = result;
@@ -153,7 +184,11 @@ function stage(
     } else {
       change = author(pages, home, action, libraryEntries(pages));
     }
-    next = saveSurface(pages, change.page, change.child);
+    const placed =
+      result.landing === undefined
+        ? change.page
+        : land(change, spots?.[result.landing]);
+    next = saveSurface(pages, placed, change.child);
     changed = change.changed;
   } else if (changed?.length && (!result.review || result.created)) {
     const { insets } = surfaceLayout(
@@ -216,7 +251,8 @@ export async function runTurn({
   const initial = snapshot(start, timeline, brief, view, screen);
   const first = await ask(initial);
   signal.throwIfAborted();
-  if (!("plan" in first)) return stage(start, first, timeline, initial.offsets);
+  if (!("plan" in first))
+    return stage(start, first, timeline, initial.offsets, brief.spots);
   if (!validOutline(first.plan))
     throw Error("I couldn’t verify the plan. Nothing changed.");
   const { interpretation, steps } = first.plan;
@@ -227,6 +263,7 @@ export async function runTurn({
   let draft = start;
   let assembly: Change["assembly"];
   let lastCreated: string | undefined;
+  let landing: number | undefined;
   const work = () => ({ interpretation, tasks: [...tasks] });
   for (const [index, step] of steps.entries()) {
     signal.throwIfAborted();
@@ -255,7 +292,13 @@ export async function runTurn({
     signal.throwIfAborted();
     if ("plan" in proposed || proposed.undo || proposed.performance)
       throw Error("I couldn’t verify that step. Nothing changed.");
-    const result = stage(draft, proposed, timeline, context.offsets);
+    const result = stage(
+      draft,
+      proposed,
+      timeline,
+      context.offsets,
+      brief.spots,
+    );
     if (
       (result.review || !result.pages || result.answer) &&
       !result.unchanged
@@ -271,6 +314,7 @@ export async function runTurn({
     draft = result.pages ?? draft;
     if (result.assembly) assembly = result.assembly;
     if (result.created) lastCreated = result.created;
+    if (result.landing !== undefined) landing = result.landing;
     for (const id of result.changed) {
       if (!visible.has(id)) created.add(id);
       changed.add(id);
@@ -289,6 +333,7 @@ export async function runTurn({
     report: finished.map((s) => s.summary).join(" "),
     changed: [...changed].filter((id) => visible.has(id)),
     created: lastCreated,
+    landing,
     assembly,
     work: work(),
     review: false,

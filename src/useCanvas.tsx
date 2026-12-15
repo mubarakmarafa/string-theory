@@ -18,7 +18,7 @@ export type Camera = Point & { zoom: number };
 type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
-  result?: { key: string; targets: Rect[] };
+  result?: { key: string; targets: Rect[]; positioned?: boolean };
   commit: (drag: Drag, release: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
@@ -448,6 +448,7 @@ export function useCanvas({
       main
         .querySelector(".handwriting-pad:not([data-closing])")
         ?.getBoundingClientRect(),
+      result.positioned,
     );
     if (goal === view) return;
     steer(false);
