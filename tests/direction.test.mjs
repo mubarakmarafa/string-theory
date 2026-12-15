@@ -127,7 +127,8 @@ test("live guidance matches the canvas, the toolbar and an explicit Assets refer
   const prompt = dialogue({ ...readBoard(turn().board), library });
   for (const phrase of [
     "One canvas",
-    "Space toggles",
+    "Space plays or pauses the selected",
+    "Command+I or Control+I expands or collapses",
     "/ starts listening and drawing",
     "Enter sends and keeps listening immediately",
     "/ sends and stops",

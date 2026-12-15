@@ -111,7 +111,7 @@ try {
 
   await create("First cut", "asset2");
   assert.equal(await transport("asset2").count(), 0);
-  await press("Space");
+  await press("Meta+i");
   await duration(0);
   await tracks.locator(".ct-empty").waitFor();
   assert.equal(await card("asset1").getAttribute("aria-expanded"), "false");
@@ -136,7 +136,7 @@ try {
   assert.ok(first && first !== "shot1");
   assert.equal(await tile("shot1").count(), 1);
   assert.match(
-    await card(first).getAttribute("title"),
+    await card(first).getAttribute("aria-description"),
     /remove from composition/,
   );
   await card(first).click();

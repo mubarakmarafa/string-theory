@@ -14,7 +14,7 @@ It helps to be able to nudge the can out of the row while trying a different rea
 
 Drag through empty space to select several cards, or Shift-click to add or remove one. Shift during a move locks the direction. Hold Command or Control to pass through a snap. A group move is one undo step.
 
-Undo leaves the camera where I put it. Scroll to pan, pinch to zoom around the pointer, or use Space and drag. Tapping Space inspects a single card. The play control beside the duration runs the full edit. F or the percentage button fits the board. When I pull the string out, the same open space is available for drawing. The agent gets the bounds I can see when I press Enter, alongside the stable names of the objects.
+Undo leaves the camera where I put it. Scroll to pan, pinch to zoom around the pointer, or use Space and drag. Tap Space to play or pause the selection. Choose the composition header to hear the whole cut. Use **⌘I** or **Ctrl+I** for the controls. F or the percentage button fits the board. When I pull the string out, the same open space is available for drawing. The agent gets the bounds I can see when I press Enter, alongside the stable names of the objects.
 
 ## Let the surface answer
 

@@ -12,6 +12,7 @@ import { measuredRead, preparedSeconds, takeLength } from "./timing.mjs";
 import { prepareScore } from "./scoreAudio";
 import { liveTake } from "./live";
 import { microphone, type SpeechResult } from "./microphone";
+import { watchPaper } from "./pointing";
 import { quiet, speechPace, type VoicePolicy } from "./conversation";
 import { VoiceMeter } from "./voiceWave";
 import { activePerformance, takeFile as prepared } from "./sources.mjs";
@@ -190,6 +191,8 @@ export function usePlayer(
   const clips = useRef(new Map<string, string>());
   const mix = useRef<Sound | undefined>(undefined);
   const transport = useRef<{ pause(): void } | null>(null);
+  const playStrip = useRef<((id: string) => void) | null>(null);
+  const pausedAudio = useRef<{ source: object; position: number } | null>(null);
   const monitor = useRef<{ id: string; seconds: number; pause(): void } | null>(
     null,
   );
@@ -225,6 +228,7 @@ export function usePlayer(
       media.defaultPlaybackRate = media.playbackRate = speechPace(policy.pace);
   }, [policy.conversation, policy.voice, policy.pace, media, release]);
   function stop() {
+    pausedAudio.current = null;
     release();
     setPlaying("");
     setReads([]);
@@ -297,11 +301,28 @@ export function usePlayer(
       throw error;
     }
   }
+  function readPosition() {
+    return media.paused
+      ? 0
+      : Math.max(0, takeLength(media.currentTime, mix.current));
+  }
+  function toggleAudio(id: string) {
+    const line = board.lines.find((l) => l.id === id);
+    const source = line ?? board.music?.find((m) => m.id === id);
+    if (!source) return;
+    if (playing !== id) {
+      const resume = pausedAudio.current;
+      return play(id, resume?.source === source ? resume.position : 0);
+    }
+    const position = line ? readPosition() : elapsed;
+    stop();
+    pausedAudio.current = { source, position };
+  }
   function play(
     id: string,
     from = 0,
     onTakeLength?: (seconds: number) => void,
-    audition?: { board: Board; until?: number },
+    audition?: { board: Board; until?: number; resumeRead?: boolean },
   ) {
     stop();
     // A comparison switches between two recordings of the same card.
@@ -361,8 +382,10 @@ export function usePlayer(
       const audible = (cue: { start: number; end: number }) =>
         !audition || (cue.start < until && cue.end > from);
       const beds = plan.beds.filter(audible);
-      const voices = plan.voices.filter(
-        (cue) => !audition || (cue.start >= from && cue.start < until),
+      const voices = plan.voices.filter((cue) =>
+        audition?.resumeRead
+          ? audible(cue)
+          : !audition || (cue.start >= from && cue.start < until),
       );
       setPreparing(true);
       const controller = new AbortController();
@@ -439,10 +462,9 @@ export function usePlayer(
     clips: clips.current,
     reads,
     elapsed,
-    readPosition: () =>
-      media.paused
-        ? 0
-        : Math.max(0, takeLength(media.currentTime, mix.current)),
+    readPosition,
+    toggleAudio,
+    playStrip,
     play,
     stop,
     playText,
@@ -490,6 +512,7 @@ export function useSpeech(
   const live = useRef<ReturnType<typeof liveTake> | null>(null);
   const input = useRef<ReturnType<typeof microphone> | null>(null);
   const segment = useRef<Speech | null>(null);
+  const paper = useRef<ReturnType<typeof watchPaper> | null>(null);
   const pending = useRef<Promise<SpeechResult> | null>(null);
   const [partial, setPartial] = useState(""),
     [answer, setAnswer] = useState(""),
@@ -541,6 +564,7 @@ export function useSpeech(
         if (!live.current) level.start(stream);
         clear();
         segment.current = part;
+        paper.current = watchPaper(part);
         live.current = liveTake(
           stream,
           async (action, signal, voice) => {
@@ -568,6 +592,7 @@ export function useSpeech(
         level.stop();
         live.current = null;
         segment.current = null;
+        paper.current = null;
         setStarted(undefined);
         setAnswer("");
       },
@@ -655,6 +680,7 @@ export function useSpeech(
     toggle,
     hold,
     focus,
+    paper,
     forget,
     cancel,
     pending,

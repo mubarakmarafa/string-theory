@@ -231,7 +231,7 @@ try {
   await link.waitFor({ state: "detached" });
   await clear();
   await card("line2").click();
-  await key("Space");
+  await key("Meta+i");
   const inspector = page.locator("dialog[open]");
   await inspector.getByLabel("Script wording").fill("Try the other take.");
   const voice = inspector.getByLabel("Voice", { exact: true });
@@ -243,7 +243,7 @@ try {
   await button("Undo").click();
   assert.doesNotMatch(await card("line2").innerText(), /other take/);
   await card("line2").click();
-  await key("Space");
+  await key("Meta+i");
   assert.equal(await voice.inputValue(), "0");
   await key("Escape");
   await inspector.waitFor({ state: "detached" });

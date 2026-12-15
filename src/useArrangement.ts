@@ -10,12 +10,14 @@ export function useArrangement(
 ) {
   const [arrival, set] = useState<{ id: number; at: number }>();
   const read = useEffectEvent(measure);
-  const job = item?.outcome?.transaction && item.work ? item : undefined;
+  const job = item?.outcome?.transaction ? item : undefined;
   useLayoutEffect(() => {
-    if (!job?.work || matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    const jobId = job.id;
-    const { tasks } = job.work;
+    if (!job || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const jobId = job.id,
+      work = job.work;
+    // A single move has no checklist, but its tile still travels after
+    // commit. Keep measuring until the string reaches the same destination.
+    const tasks = work?.tasks ?? [{ targets: job.targets }];
     const gap = Math.min(142, 640 / Math.max(1, tasks.length - 1));
     const seen = new Set<string>();
     const groups = tasks.map((task, index) =>
@@ -36,6 +38,7 @@ export function useArrangement(
               a instanceof CSSTransition &&
               ["left", "top", "transform"].includes(a.transitionProperty),
           );
+        if (!work) return motions;
         for (const motion of motions) {
           motion.id = "arrange-group";
           motion.effect?.updateTiming({
@@ -58,7 +61,7 @@ export function useArrangement(
           (motion) => motion.playState === "running" || motion.pending,
         ),
       );
-      if (at !== showing) {
+      if (work && at !== showing) {
         showing = at;
         set(at < 0 ? undefined : { id: jobId, at });
       }
@@ -67,7 +70,7 @@ export function useArrangement(
     follow();
     return () => {
       cancelAnimationFrame(frame);
-      for (const motion of groups.flat()) motion.cancel();
+      if (work) for (const motion of groups.flat()) motion.cancel();
     };
   }, [job]);
   if (!arrival || !job?.work || job.id !== arrival.id) return;

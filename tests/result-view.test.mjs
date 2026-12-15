@@ -70,3 +70,32 @@ test("keep every track in sight, even with a long reply and a zoomed-in start", 
       }
     }
 });
+
+test("an explicit landing holds its spot until a menu or an edge would obscure it", () => {
+  const surface = rect(16, 70, 1408, 814);
+  const card = rect(352, 190, 270, 184);
+  const view = { x: 0, y: 0, zoom: 1 };
+  const center = { x: 704, y: 407 };
+  const bar = rect(465, 742, 510, 85);
+  const fit = (pad) => resultView(view, center, card, surface, bar, pad, true);
+  assert.equal(fit(), view);
+  assert.equal(fit(rect(115, 72, 150, 100)), view);
+  assert.notEqual(fit(rect(1260, 750, 100, 60)), view);
+  assert.notEqual(
+    resultView(
+      view,
+      center,
+      card,
+      surface,
+      rect(885, 665, 440, 167),
+      undefined,
+      true,
+    ),
+    view,
+  );
+  assert.notEqual(
+    resultView(view, center, shot, surface, bar, undefined, true),
+    view,
+  );
+  assert.notEqual(resultView(view, center, card, surface, bar), view);
+});

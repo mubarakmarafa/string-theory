@@ -68,7 +68,11 @@ export function guide(input, tools) {
       );
     if (marks.length)
       notes.push(
-        "Use selection order, enclosures and timed focus. Arrows point from start to end. A shape is an annotation unless asked to add a graphic. An explicitly named source takes priority over incidental hover. Respect the selection except for an explicit neighbor, assigned read or paused frame. Later corrections win.",
+        "string.order is the order of deliberate picks. Count 'this one, then this one' in that order, never by screen position or ID. Match words to timed focus when pointing. An arrow carries its start to its end. Ignore objects crossed on the way. A shape is an annotation unless asked to add a graphic. Named sources and explicit corrections beat incidental hover. Respect the selection except for an explicit neighbor, assigned read or paused frame.",
+      );
+    if (input.spots?.length)
+      notes.push(
+        "string.spots are locations on empty canvas in board coordinates. For ‘put it here’, use the arrow tip or the spot at those words. A named card, a track or another composition takes precedence over a passing hover. Ignore unrequested locations. Move existing loose cards with move, relation point, anchor the spot ID. For a new card set spot on its creation tool and keep it off tracks. Never infer a nudge from screen coordinates.",
       );
     if (marks.some((m) => m.kind === "link" || m.kind === "point"))
       notes.push(
@@ -105,7 +109,7 @@ export function guide(input, tools) {
       );
     if (has("assemble"))
       notes.push(
-        "To append in sequence, use assemble with the destination card ID. 'In here' can be the final point after several sources. Follow the requested or gestured order. The composition can be closed or empty. Only use compose for a new composition, join for a separate clip, and move for spatial arrangement. If the destination is unclear, ask.",
+        "To append footage use assemble, including 'finish the edit' or 'add these in order'. A final point or arrowhead on a composition means 'in here', even if closed. Otherwise use expanded for the current cut. Exclude the destination from the sources. Use compose for a new composition, join for a separate clip and move for spatial arrangement. If the destination is unclear, ask.",
       );
   }
   if (has("rewrite"))

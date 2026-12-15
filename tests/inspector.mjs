@@ -31,14 +31,14 @@ async function snap(name) {
   });
 }
 const show = async () => {
-  await press("Space");
+  await press("Meta+i");
   await dialog.waitFor();
   assert.equal(await dialog.evaluate((el) => el.matches(":modal")), false);
   assert.equal(await dialog.locator(".veil").count(), 0);
   await page.waitForTimeout(260);
 };
 const leave = async (save = false) => {
-  await press(save ? "Space" : "Escape");
+  await press(save ? "Meta+i" : "Escape");
   await dialog.waitFor({ state: "detached" });
 };
 async function ask(text, label) {

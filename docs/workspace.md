@@ -1,6 +1,6 @@
 # A card I can step into
 
-*This entry records the two-level experiment. I’ve since put the preview and its tracks on [one surface](journal/README.md#one-surface-two-ways-to-listen). Press **Space** on a composition to fold or unfold it.*
+*This entry records the two-level experiment. I’ve since put the preview and its tracks on [one surface](journal/README.md#one-surface-two-ways-to-listen). Press **⌘I** or **Ctrl+I** on a composition to fold or unfold it.*
 
 I was looking at four shots and four lines of copy. The button in the corner said **Play ad**. It took a moment to realise I was already inside a single ad. Where would I put a second version?
 

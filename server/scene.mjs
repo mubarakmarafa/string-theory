@@ -8,6 +8,7 @@ import { validCheckpoint } from "../src/planValidation.mjs";
 import { validHistory } from "./history.mjs";
 import { libraryItem } from "./authoring.mjs";
 import { visibleCards } from "../src/grounding.mjs";
+import { validSpots } from "./pointing.mjs";
 
 // IDs are local to the board in this particular request. The library has
 // separate keys. Neither can grant access to another board on the server.
@@ -225,6 +226,8 @@ export function validScene(input) {
         !input.brief &&
         validHistory(input.history, visible))) &&
     (!input.inspector || visible.has(input.inspector)) &&
+    (input.spots === undefined ||
+      (!input.inspector && !input.brief && validSpots(input.spots, marks))) &&
     marks.every(
       (m) =>
         typeof m?.kind === "string" &&

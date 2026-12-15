@@ -209,7 +209,7 @@ try {
   await shoot("speech-log");
   await page.getByRole("button", { name: "Close Convo log" }).click();
   await selectLine();
-  await line.press("Space");
+  await line.press("Meta+i");
   const inspector = page.locator("dialog[open]");
   assert.equal(
     await inspector.getByLabel("Voice", { exact: true }).inputValue(),

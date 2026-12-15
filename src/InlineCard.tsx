@@ -11,9 +11,13 @@ import { openedBox, type Opening } from "./cardRoom";
 import type { Rect } from "./align";
 import type { NoteCard, Point } from "./model";
 import { X, Type, FileText, StickyNote } from "./icons";
+import { inspectKeys, togglesInspector } from "./shortcuts";
 import "./inline-card.css";
 
-export type CardEditor = { finish: (save: boolean) => boolean };
+export type CardEditor = {
+  finish: (save: boolean) => boolean;
+  play?: () => void;
+};
 
 // The outer box travels with the board. Animate inside it so a pan or a
 // pinch can interrupt the opening without changing either end of the move.
@@ -153,6 +157,7 @@ export function InlineCard({
       data-card={open.side ? undefined : open.id}
       data-track-detail={open.side ? open.id : undefined}
       data-folding={closing || undefined}
+      inert={closing}
       style={{
         left: box.x,
         top: box.y,
@@ -223,9 +228,12 @@ export function NoteDetails({
           e.preventDefault();
           cancel();
         }
-        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        if (
+          togglesInspector(e) ||
+          ((e.ctrlKey || e.metaKey) && e.key === "Enter")
+        ) {
           e.preventDefault();
-          apply();
+          if (!e.repeat) apply();
         }
       }}
     >
@@ -250,7 +258,7 @@ export function NoteDetails({
       />
       <button
         className="dark"
-        aria-keyshortcuts="Meta+Enter Control+Enter"
+        aria-keyshortcuts={inspectKeys + " Meta+Enter Control+Enter"}
         disabled={!draft.text.trim()}
         onClick={apply}
       >

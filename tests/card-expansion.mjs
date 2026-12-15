@@ -53,7 +53,7 @@ async function drag(x, y, dx, dy) {
 }
 async function begin(id) {
   await card(id).click();
-  await key("Space");
+  await key("Meta+i");
   await open.waitFor();
   await idle();
   assert.equal(
@@ -144,7 +144,7 @@ try {
   const larger = await boxes();
   for (const id of ["shot5", "shot6", "asset1"])
     near(larger[id].width / carried[id].width, 1.15, 0.003);
-  await key("Space");
+  await key("Meta+i");
   await gone();
   assert.notEqual(await camera(), initialView);
   assert.equal(await snapshot(), storage);
@@ -168,7 +168,7 @@ try {
   assert.equal(await text.inputValue(), "Try the long take.");
   await page.mouse.click(802, 763);
   await open.waitFor();
-  await key("Space");
+  await key("Meta+i");
   await gone();
   assert.equal(
     (await saved()).board.notes.find((n) => n.id === "note1").text,
@@ -221,7 +221,7 @@ try {
   const to = await open.boundingBox();
   near(to.x - from.x, 50);
   near(to.y - from.y, 60);
-  await key("Space");
+  await key("Meta+i");
   await gone();
   const moved = await item("shot5").boundingBox();
   near(moved.x - before.shot5.x, 50);
@@ -244,39 +244,39 @@ try {
     1,
   );
   await card("shot3").click();
-  await key("Space");
+  await key("Meta+i");
   await open.getByText("Jo laughs", { exact: true }).waitFor();
   await key("Escape");
   await gone();
   await card("shot5").click();
-  await key("Space");
+  await key("Meta+i");
   await open.waitFor();
-  await key("Space");
+  await key("Meta+i");
   await gone();
   await begin("shot5");
   const beforeTurn = await panel.boundingBox();
-  await key("Space");
+  await key("Meta+i");
   await page.waitForFunction(
     (width) =>
       document.querySelector(".inline-content")?.getBoundingClientRect().width <
       width - 8,
     beforeTurn.width,
   );
-  await key("Space");
+  await key("Meta+i");
   await idle();
   same(beforeTurn, await panel.boundingBox());
   assert.equal(await open.count(), 1);
-  await key("Space");
+  await key("Meta+i");
   await gone();
   same(before.shot5, await item("shot5").boundingBox());
   console.log(
-    "Rapid Space taps reverse an opening or a return without trapping the card.",
+    "Rapid inspection shortcuts reverse an opening or a return without trapping the card.",
   );
 
   await begin("note1");
   await text.fill("Stay with her until she smiles.");
   await card("asset1").click();
-  await key("Space");
+  await key("Meta+i");
   await gone();
   await page.locator(".reel[data-expanded]").waitFor({ state: "detached" });
   assert.match(await card("note1").innerText(), /until she smiles/);
@@ -290,7 +290,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await begin("line3");
   assert.equal(await panel.evaluate((el) => el.getAnimations().length), 0);
-  await key("Space");
+  await key("Meta+i");
   await gone();
   assert.deepEqual(errors, []);
   console.log(

@@ -22,7 +22,7 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Keep two cuts open | [parallel films](../tests/parallel-films.mjs) · [board pressure](../tests/board-pressure.mjs) · [layout](../tests/card-layout.test.mjs) | Compare playheads, copy across cuts and check the gaps while the hand is moving. |
 | Move between the sheet and a drawer | [canvas](../tests/canvas.mjs) · [canvas-frame](../tests/canvas-frame.mjs) · [surface-library](../tests/surface-library.mjs) | Pan, resize, reveal Assets, switch to list view and place an auditioned item. |
 | Borrow a reference | [drawer-strand](../tests/drawer-strand.mjs) | Keep a clip selected, scroll an asset, then point to the words, thumbnail, reply and edit in a log entry. Check all four edges of the rendered strand and the IDs in the outgoing request. |
-| Make room for controls | [card-expansion](../tests/card-expansion.mjs) · [card geometry](../tests/card-room.test.mjs) | Tap Space, pan, zoom, move a neighbour, then keep or discard the draft. Reverse the motion halfway through a fold. Repeat with a clip on a track. |
+| Make room for controls | [card-expansion](../tests/card-expansion.mjs) · [card geometry](../tests/card-room.test.mjs) | Press **⌘I** or **Ctrl+I**, pan, zoom, move a neighbour, then keep or discard the draft. Reverse the motion halfway through a fold. Repeat with a clip on a track. |
 | Select or draw | [marquee](../tests/marquee.mjs) · [selection](../tests/selection.mjs) · [wrap](../tests/wrap.mjs) · [attention](../tests/attention.mjs) | Compare a reverse selection box with a drawn rectangle. Check which names survive Shift-click, hover, enclosure and a close miss. |
 | Read the strand | [ink](../tests/ink.mjs) · [pointer](../tests/pointer.mjs) · [shimmer](../tests/shimmer.mjs) · [aperture](../tests/aperture.mjs) · [voice-wave](../tests/voice-wave.mjs) | Measure the rendered ink, the pointer silhouettes and the pulse with a test tone. Check the shelf during a transition. |
 | Send or cancel | [string-key](../tests/string-key.mjs) · [select-voice](../tests/select-voice.mjs) · [pointing](../tests/pointing.mjs) · [microphone](../tests/microphone.mjs) | Release a held slash, interrupt a take, switch tabs and simulate permission arriving after cancellation. |
@@ -32,6 +32,28 @@ The table links to individual exercises. Run one with `node tests/track-input.mj
 | Follow the playhead | [playback](../tests/playback.mjs) · [track-input](../tests/track-input.mjs) · [continuous-voice](../tests/continuous-voice.mjs) · [switch](../tests/switch.mjs) | Scrub to a frame, adjust a read by 100 ms and let one voice continue across two cuts. Exercise playback without WebGPU. |
 | Listen for a change | [music-mix](../tests/music-mix.mjs) · [voice-playback](../tests/voice-playback.mjs) | Measure the level under speech and between lines. Recover from a late or long recording. |
 | Check the result | [graphics](../tests/graphics.mjs) · [versions](../tests/versions.mjs) · [review-download](../tests/review-download.mjs) | Place an overlay, reframe a linked size and decode the files saved from the wide and portrait edits. |
+
+## Hands, words and timing
+
+Run the following against a fresh dinner board. The first two also run with `BROWSER=webkit`. In WebKit the last exercise covers arrows and typing. The microphone exercises use Chromium.
+
+```sh
+node tests/timeline-drop.mjs
+node tests/space-play.mjs
+node tests/gesture-order.mjs
+node tests/paper-spots.mjs
+```
+
+| Gesture | What I look for |
+| --- | --- |
+| Drag **The hug** between the second and third shots | The film changes from 13 to 15.5 seconds before release. Move one pixel and the gap stays put. Esc restores four shots. Drop it on a second pass and compare the position and width with the preview. Undo leaves the original on the board. |
+| Hover, then Tab to another shot | Only one name shows. **Space** plays the selected shot up to the cut and pauses or resumes a loose recording. **⌘I** or **Ctrl+I** shows the controls. Try typing a space in a note. |
+| Pick five clips, then ask for them in order | The film has nine shots and ends at 30 seconds. Repeat with clicks during speech, starting at **Play it back**, then **The hug**, then **After dark**. Sorting by position or by ID would produce the wrong ending. |
+| Say “Move this clip right here” | Point at **After dark**, pause on the right, then move to the left in silence. Change zoom before sending. Check the clip’s centre in board coordinates and the actual green outline on screen. |
+
+The two direction tests supply timed transcripts and run locally by default. On an unlocked development server, set `LIVE=1` on either command to send the same gestures and words to the editing agent. This uses paid calls. For the [five picks](journal/media/five-in-order.mp4), [three clicks during speech](journal/media/this-one.mp4) and [two pauses](journal/media/right-here.mp4) I also ran synthesized microphone audio through live transcription.
+
+[Track input](../tests/track-input.mjs) checks both occurrences of the same read. [Writing and pointing](../tests/written-pointing.mjs) checks two selected sources and an arrow into a folded portrait cut. In a separate live pass “Use this and this one. Add them here.” put **After dark** and **Play it back** in **The second laugh**, taking it from 6 to 11.5 seconds.
 
 ## Move a take beside an open film
 
@@ -109,7 +131,7 @@ I stopped after the main problems were resolved. At high zoom-out the preview co
 
 Start on the launch board in a fresh browser context. The [recording](journal/media/side-by-side.mp4) uses the prepared pictures. These checks exercise the editor without a paid call.
 
-1. Select **The second laugh** and tap **Space**. Both timelines should be visible. Scrub each to a different time. Start the wide cut, then fold and reopen the portrait one. The wide cut keeps playing.
+1. Select **The second laugh** and press **⌘I** or **Ctrl+I**. Both timelines should be visible. Scrub each to a different time. Start the wide cut, then fold and reopen the portrait one. The wide cut keeps playing.
 2. Pull the portrait header towards **Ten more minutes**. The shots between them should give way. Lifted cards can pass over another card. Neighbours underneath should stay clear of one another. Undo, then redo. Compare positions in board units so the camera can’t disguise a shift.
 3. Drag **The long table**, the last wide shot, to the start of the portrait timeline. Four shots should remain in the source. The portrait cut should gain one shot and 2.5 seconds. Switch focus and undo. Start a second copy and press **Esc** before dropping. Both timelines should match their starting order.
 4. Drop a loose shot on the other preview while its neighbour has focus. Check that the original stays on the board. Try a linked size of the same cut. The two views share one timeline, so dragging a strip between them should say **Same timeline** and leave the count alone.
@@ -199,7 +221,7 @@ Open **Tune → Follow**, flick the pointer, then move across the toolbar and ba
 
 For the [recorded drawer gesture](journal/README.md#can-i-point-at-an-edit), run `node tests/drawer-strand.mjs`. Repeat with `BROWSER=webkit MOTION=reduce`. A scripted reply gives both browsers the same quote and thumbnail. The check reads the rendered pixels and captures the next request before it leaves the browser. In a separate pass, pull the string directly onto a library item and press **Esc**. No request should go out.
 
-Run `node tests/card-expansion.mjs` for the [Space gesture](journal/README.md#room-to-open). The browser measures the whole card, then compares the saved layout before and after a pan. A manual move and a slider edit should undo separately. The [geometry checks](../tests/card-room.test.mjs) run with `npm test`.
+Run `node tests/card-expansion.mjs` for the [inline inspector](journal/README.md#room-to-open). The browser measures the whole card, then compares the saved layout before and after a pan. A manual move and a slider edit should undo separately. The [geometry checks](../tests/card-room.test.mjs) run with `npm test`.
 
 Run `node tests/free-strand.mjs` and `node tests/pointer.mjs`. Repeat both with `BROWSER=webkit`. The [first check](../tests/free-strand.mjs) moves the pointer one pixel, waits 96 ms and reads the ink on the Rive canvas around the body of the arrow. Then it presses during a fast pass. The mark should start at the tip. The [ink check](../tests/ink.mjs) measures both ends of a long stroke and checks the colour where the pointer overlaps it. The [motion tests](../tests/strand-motion.test.mjs) follow both ends around a bend and measure how much string stays visible when the hand doubles back.
 

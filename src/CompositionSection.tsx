@@ -12,7 +12,16 @@ import {
   X,
   Plus,
 } from "./icons";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { inspectKey, inspectKeys } from "./shortcuts";
+import { program } from "./timing.mjs";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
 import { PreviewButton } from "./MediaPreview";
@@ -48,7 +57,6 @@ export type TrackControls = Omit<
   | "resolve"
   | "picked"
   | "inspect"
-  | "focus"
   | "change"
   | "addressable"
 > & { reveal?: { destination: string; layers: string[] } };
@@ -62,7 +70,6 @@ type Props = TrackControls & {
   current: boolean;
   activate: () => void;
   picked: string[];
-  focus: string;
   inspect: (id: string) => void;
   change: (b: Board) => void;
   details: (id: string) => void;
@@ -195,7 +202,6 @@ export function CompositionSection({
   current,
   activate,
   picked,
-  focus,
   inspect,
   details,
   change,
@@ -230,6 +236,10 @@ export function CompositionSection({
     };
   }, [open, rows]);
   const { name, id, duration } = asset;
+  const proposed = tracks.drop?.insertion?.board.assets?.find(
+    (a) => a.id === id,
+  );
+  const count = proposed?.count ?? asset.count;
   const film = useMemo(
     () => composition(content, resolve, asset.frame),
     [content, resolve, asset.frame],
@@ -292,6 +302,26 @@ export function CompositionSection({
     id,
     t,
   ]);
+  // Play just the selected strip in the cut, including a voice that
+  // crosses into it. Pause on the current frame and rewind at the out point.
+  useImperativeHandle(
+    current ? player.playStrip : null,
+    () => (clip: string) => {
+      const span =
+        program(board, resolve).cues.find((c) => c.id === clip) ??
+        film.layers.find((l) => l.graphic.id === clip);
+      if (!span) return;
+      if (playing) return seek(t, true);
+      const from =
+        cue && t >= span.start && t < span.end - 0.03 ? t : span.start;
+      park({ seconds: span.start, selecting: true });
+      player.play("board", from, undefined, {
+        board,
+        until: span.end,
+        resumeRead: true,
+      });
+    },
+  );
   function toggle() {
     if (playing) {
       seek(t);
@@ -356,7 +386,7 @@ export function CompositionSection({
         data-format={asset.frame?.format}
         aria-pressed={picked.includes(id)}
         aria-expanded={open}
-        aria-keyshortcuts="Space"
+        aria-keyshortcuts={duration ? "Space " + inspectKeys : inspectKeys}
         aria-label={name}
         aria-description={link}
         onClick={(e) => {
@@ -375,10 +405,10 @@ export function CompositionSection({
           </strong>
           {open && (
             <span className="reel-count">
-              {asset.count === 1
+              {count === 1
                 ? "1 shot"
-                : asset.count
-                  ? asset.count + " shots"
+                : count
+                  ? count + " shots"
                   : "Composition"}
             </span>
           )}
@@ -405,7 +435,7 @@ export function CompositionSection({
           <button
             className="reel-fold"
             aria-label={mode + " " + name}
-            title={mode + " (Space)"}
+            title={mode + " (" + inspectKey + ")"}
             onClick={() => inspect(id)}
           >
             {open ? <ChevronUp /> : <ChevronDown />}
@@ -438,6 +468,8 @@ export function CompositionSection({
           {duration > 0 ? (
             <button
               className="reel-transport"
+              data-preview-toggle
+              aria-keyshortcuts="Space"
               data-place={transportPosition(film.layers)}
               aria-label={(playing ? "Pause " : "Play ") + name}
               title={playing ? "Pause" : "Play composition"}
@@ -460,7 +492,7 @@ export function CompositionSection({
                     </span>
                   </>
                 ) : (
-                  preciseTime(duration)
+                  preciseTime(proposed?.duration ?? duration)
                 )}
               </span>
             </button>
@@ -487,7 +519,6 @@ export function CompositionSection({
           addressable={current}
           resolve={resolve}
           picked={current ? picked : []}
-          focus={current ? focus : ""}
           inspect={inspect}
           change={change}
           seconds={t}

@@ -12,8 +12,31 @@ export function resultView(
   surface: Rect,
   summary: Rect,
   pad?: Rect,
+  positioned = false,
 ): View {
   const edge = 20;
+  // When the user picked the landing spot, let them see the card arrive
+  // under their hand. Reframe only if the result would be obscured.
+  if (positioned) {
+    const left = surface.x + center.x + view.x + subject.x * view.zoom;
+    const top = surface.y + center.y + view.y + subject.y * view.zoom;
+    const right = left + subject.width * view.zoom;
+    const bottom = top + subject.height * view.zoom;
+    const clear = (r: Rect) =>
+      left >= r.x + r.width + edge ||
+      top >= r.y + r.height + edge ||
+      right <= r.x - edge ||
+      bottom <= r.y - edge;
+    if (
+      left >= surface.x + edge &&
+      right <= surface.x + surface.width - edge &&
+      top >= surface.y + edge &&
+      bottom <= surface.y + surface.height - edge &&
+      clear(summary) &&
+      (!pad || clear(pad))
+    )
+      return view;
+  }
   const width = surface.width;
   const height = Math.min(surface.height, summary.y - surface.y);
   const x = subject.x + subject.width / 2;

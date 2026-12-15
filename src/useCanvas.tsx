@@ -18,7 +18,7 @@ export type Camera = Point & { zoom: number };
 type Card = Rect & { id: string };
 type Options = {
   layout: Layout;
-  result?: { key: string; targets: Rect[] };
+  result?: { key: string; targets: Rect[]; positioned?: boolean };
   commit: (drag: Drag, release: Point) => void;
   moveSection?: (kind: SectionKind, delta: Point) => void;
   page?: string;
@@ -182,7 +182,7 @@ export function useCanvas({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [hand, setHand] = useState(false);
   const gesture = useRef<Gesture | null>(null);
-  const space = useRef<number | null>(null);
+  const space = useRef<"held" | "pan" | null>(null);
   const blockClick = useRef(false);
   const views = useRef(
     new Map<string, { view: Camera; center: Point; manual: boolean }>(),
@@ -448,6 +448,7 @@ export function useCanvas({
       main
         .querySelector(".handwriting-pad:not([data-closing])")
         ?.getBoundingClientRect(),
+      result.positioned,
     );
     if (goal === view) return;
     steer(false);
@@ -576,6 +577,7 @@ export function useCanvas({
     // Remember how focus arrived until it actually moves to another control.
     let keyboardButton: Element | null = null;
     let tabbing = false;
+    const pointerMoved = () => pane.removeAttribute("data-strip-keys");
     function focus(e: FocusEvent) {
       if (e.target instanceof HTMLElement && e.target.matches("[data-id]"))
         e.target.toggleAttribute(
@@ -586,6 +588,14 @@ export function useCanvas({
         e.target instanceof Element
           ? e.target.closest("button:not(.shot):focus-visible")
           : null;
+      // A parked pointer and keyboard focus can be on different shots.
+      // Give the name to the last input without moving focus or selection.
+      const strip = !!keyboardButton?.matches(
+        ".ct-clip:not([data-pointer-focus])",
+      );
+      pane.toggleAttribute("data-strip-keys", strip);
+      if (strip)
+        pane.addEventListener("pointermove", pointerMoved, { once: true });
       // The clipped sheet doesn't scroll. Follow the keyboard through the
       // board without letting pointer clicks or dialog restoration pan it.
       if (
@@ -652,7 +662,7 @@ export function useCanvas({
           return;
         if (space.current !== null || gesture.current) return;
         e.preventDefault();
-        space.current = performance.now();
+        space.current = "held";
         setHand(true);
       } else if (e.key.toLowerCase() === "f" && !gesture.current)
         fitFromKeyboard();
@@ -661,7 +671,7 @@ export function useCanvas({
       if (e.key === "Tab") tabbing = false;
       if (e.key !== " " || space.current === null) return;
       if (
-        performance.now() - space.current < 300 &&
+        space.current === "held" &&
         !gesture.current &&
         !document.querySelector("dialog:modal")
       )
@@ -674,6 +684,8 @@ export function useCanvas({
     window.addEventListener("keyup", up);
     window.addEventListener("blur", cancel);
     return () => {
+      pointerMoved();
+      pane.removeEventListener("pointermove", pointerMoved);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
@@ -714,7 +726,7 @@ export function useCanvas({
       return;
     if (pan) {
       e.preventDefault();
-      if (space.current !== null) space.current = -Infinity;
+      if (space.current !== null) space.current = "pan";
     }
     const start = {
       pointer: e.pointerId,
@@ -831,7 +843,7 @@ export function useCanvas({
       guides: snap.guides,
       at: toWorld(here(e)),
       grip: { x: g.origin.x + dx + snap.dx, y: g.origin.y + dy + snap.dy },
-      ids: g.moving.map((c) => c.id),
+      ids: g.last?.ids ?? g.moving.map((c) => c.id),
     };
     setPreview(g.last);
     return g.last;

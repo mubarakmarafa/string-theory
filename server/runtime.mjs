@@ -286,7 +286,7 @@ export async function runPlan(input, calls, perform) {
     reports = base.report && !base.unchanged && !tentative ? [base.report] : [];
   const settings = new Map(),
     sliders = new Set();
-  let created;
+  let created, landing;
   for (const { name, args } of extras) {
     if (name === "mix_voice" || name === "control") {
       const conflict = voiceScope(current, args.target);
@@ -349,6 +349,7 @@ export async function runPlan(input, calls, perform) {
       current.offsets = result.offsets;
     }
     if (result.created) created = result.created;
+    if (result.landing !== undefined) landing = result.landing;
     if (result.board) current.board = result.board;
     result.changed.forEach((id) => changed.add(id));
     reports.push(result.report);
@@ -362,6 +363,7 @@ export async function runPlan(input, calls, perform) {
     board: current.board,
     offsets: current.offsets,
     changed: [...changed],
+    ...(landing !== undefined && { landing }),
     ...(steps.length && {
       steps,
       interpretation:

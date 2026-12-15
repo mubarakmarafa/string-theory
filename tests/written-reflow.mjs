@@ -207,7 +207,10 @@ try {
   await card("note1").click();
   await track("shot3").click({ modifiers: ["Shift"] });
   await direct("Give Jo half a second more.", 715, 465);
-  assert.match(await track("shot3").getAttribute("title"), /0:07\.25 – 0:11 /);
+  assert.match(
+    await track("shot3").getAttribute("aria-description"),
+    /0:07\.25 – 0:11 /,
+  );
   assert.deepEqual(await positions(), before);
   for (const [width, height] of [
     [1440, 900],

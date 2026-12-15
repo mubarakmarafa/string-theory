@@ -128,8 +128,8 @@ try {
   await button("Close Convo log").click();
   await wait(620);
   await target.locator(".reel-header strong").click();
-  await key("Space");
-  await target.locator('[title="Collapse (Space)"]').waitFor();
+  await key("Meta+i");
+  await target.locator('[aria-label^="Collapse "]').waitFor();
   await wait(630);
   const shots = page
     .locator('[data-card="asset3"]')

@@ -68,7 +68,7 @@ try {
   await toggle("Off");
   assert.ok(Math.abs((await width("shot1")) - (await width("shot2"))) < 1);
   await card("shot1").click();
-  await key("Space");
+  await key("Meta+i");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Voiceover").selectOption("line4");
   await button("Done").click();
@@ -81,6 +81,14 @@ try {
     await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
     await key("/");
     await page.locator('.strand[data-hover="line4"]').waitFor();
+    await page.waitForFunction((index) => {
+      const copies = document.querySelectorAll('.ct-clip[data-id="line4"]');
+      return Array.from(copies).every(
+        (el, i) =>
+          Number(getComputedStyle(el, "::after").opacity) ===
+          (i === index ? 1 : 0),
+      );
+    }, i);
     await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
     await key("Enter");
     await page.locator(".paper.review").waitFor();

@@ -106,13 +106,13 @@ try {
   await card("shot6").waitFor();
   await picked("graphic3");
   assert.deepEqual((await read()).film.board.shots, initial.film.board.shots);
-  await key("Space");
+  await key("Meta+i");
   await button("Fill frame").click();
   await page.locator(".art-stage " + material + '[data-fit="fill"]').waitFor();
   await button("Inset").click();
   await wait(500);
   await snap("overlay-inspector");
-  await key("Space");
+  await key("Meta+i");
   await wait(530);
   await button("Play Ten more minutes").click();
   await page.waitForFunction(

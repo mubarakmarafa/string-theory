@@ -8,7 +8,7 @@ export const studio = [
 ].join(" ");
 
 export const navigation = [
-  "Click, Shift-click or drag on empty canvas to select. Space toggles a card’s controls or a composition’s tracks in place. Space-drag pans. ? shows shortcuts.",
+  "Click, Shift-click or drag on empty canvas to select. Space plays or pauses the selected clip, recording or composition. Command+I or Control+I expands or collapses a card or its tracks. Space-drag pans. ? shows shortcuts.",
   "/ starts listening and drawing. Point, draw freehand or use a circle, rectangle or arrow. While speaking, Enter sends and keeps listening immediately. Edits run in order. Pauses never send. / sends and stops. Hold / to send on release. Escape drops only the open draft. Typing pauses the mic. Click or draw to add targets while writing, then Enter sends the note. Replies are silent unless the user chooses Start call. End call stops the mic and keeps the draft unsent.",
   "The bottom toolbar has Add, Undo and Redo. Point into Assets or the Convo log to refer to past words, actions or cards. The log can undo available edits.",
   "Point and ask to perform a line or choose Retake on the line. Its cast voice follows the user's delivery. If the mic was off, choose Record. When Recording appears, read the line. Enter or / sends the performance. Escape cancels. Compare Current and Retake, then Keep or Try again.",
@@ -19,7 +19,7 @@ export const help = [
   "To share a cut, the user chooses Download review video in the expanded composition header and keeps the tab visible. Preview new reads first. It saves a file locally. No hosted link or agent download tool.",
   "For a longer read, free the next shot via Voiceover → No voiceover. On the line, Timing has Start on, Delay and Finish by. Start trim cuts the recording.",
   "Add music from Assets. Duck under voice reveals Reduction and the line menu. Choose one line or All voiceover, then Play mix. Effects play once at their start time.",
-  "Add (+) offers Composition, Image and Graphic. Select a loose photo or clip and choose Overlay for the open film. Space on a layer in Graphics opens timing, opacity and stacking. For a social size ask for a linked version, then adjust its framing in composition settings.",
+  "Add (+) offers Composition, Image and Graphic. Select a loose photo or clip and choose Overlay for the open film. Command+I or Control+I on a layer in Graphics opens timing, opacity and stacking. For a social size ask for a linked version, then adjust its framing in composition settings.",
 ].join(" ");
 
 const inspectors = {

@@ -1,3 +1,4 @@
+import { inspectKeys } from "./shortcuts";
 import { AudioLines, Film, Image as PhotoIcon, Mic, Play, Stop } from "./icons";
 import {
   type ReactNode,
@@ -7,6 +8,7 @@ import {
   useRef,
 } from "react";
 import type { BoardCanvas, Layout } from "./useCanvas";
+import { useTimelinePickup } from "./useTimelinePickup";
 import type { Board as Scene, SectionKind } from "./model";
 import { CompositionPicture } from "./CompositionPicture";
 import { program } from "./timing.mjs";
@@ -29,6 +31,32 @@ function useEdgeLight(focus: string) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const focused =
       focus && board.current?.querySelector<HTMLElement>(".focus > [data-id]");
+    // The same read can appear under two different shots. Only name the
+    // occurrence at the pointer while the string covers the timeline.
+    const strips = focus
+      ? Array.from(
+          board.current!.querySelectorAll(
+            `.ct-clip[data-id="${CSS.escape(focus)}"]`,
+          ),
+        )
+      : [];
+    function nameStrip() {
+      const p = pointer.current;
+      const target =
+        strips.length < 2 || !p
+          ? strips[0]
+          : strips.find((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                p.x >= r.left &&
+                p.x <= r.right &&
+                p.y >= r.top &&
+                p.y <= r.bottom
+              );
+            });
+      for (const strip of strips)
+        strip.toggleAttribute("data-hover", strip === target);
+    }
     let frame = 0;
     function light(card: HTMLElement) {
       const p = pointer.current;
@@ -41,17 +69,20 @@ function useEdgeLight(focus: string) {
     }
     function move(e: PointerEvent) {
       cancelAnimationFrame(frame);
+      pointer.current = { x: e.clientX, y: e.clientY };
+      if (strips.length > 1) nameStrip();
       if (e.buttons || reduced.matches || e.pointerType === "touch") return;
       const target = e.target as Element;
       const card = target.matches(".paper.plan")
         ? focused
         : target.closest<HTMLElement>("[data-id]");
-      pointer.current = { x: e.clientX, y: e.clientY };
       if (card) frame = requestAnimationFrame(() => light(card));
     }
+    nameStrip();
     if (focused) light(focused);
     window.addEventListener("pointermove", move, { passive: true });
     return () => {
+      for (const strip of strips) strip.removeAttribute("data-hover");
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", move);
     };
@@ -89,7 +120,11 @@ function ClipFace({
       <button
         className="shot"
         data-id={id}
-        aria-keyshortcuts="Space Enter Shift+Enter"
+        aria-keyshortcuts={
+          inspectKeys +
+          " Enter Shift+Enter" +
+          ("image" in asset && isStill(asset.image) ? "" : " Space")
+        }
         aria-pressed={picked}
         aria-label={
           "image" in asset
@@ -218,6 +253,7 @@ export function Board({
       : undefined;
   const { view, layout, picked, dragging } = canvas;
   useSideChanges(light, canvas);
+  useTimelinePickup(light, canvas, tracks.drop?.insertion);
   const sequence = track(shown, "shots")?.items ?? [];
   const voice = track(shown, "voice")?.items ?? [];
   function click(id: string, detail: number) {
@@ -280,7 +316,8 @@ export function Board({
       aria-label={(player.playing === id ? "Stop " : "Play ") + id}
       onClick={(e) => {
         e.stopPropagation();
-        player.play(id);
+        if (player.playing === id) player.stop();
+        else player.toggleAudio(id);
       }}
     >
       {player.playing === id ? <Stop size={12} /> : <Play size={12} />}
@@ -334,6 +371,7 @@ export function Board({
     <div
       className="board workspace-board"
       ref={light}
+      data-inserting={!!tracks.drop?.insertion?.cards || undefined}
       data-compact={view.zoom < 0.9 || undefined}
       data-overview={compositionDetail < 0.2 || undefined}
       style={
@@ -367,7 +405,6 @@ export function Board({
               current={expanded === asset.id}
               activate={() => focusFilm(asset.id)}
               picked={picked}
-              focus={focus}
               inspect={inspect}
               change={change}
               details={details}
@@ -413,7 +450,7 @@ export function Board({
               aria-pressed={picked.includes(line.id)}
               tabIndex={0}
               role="button"
-              aria-keyshortcuts="Space Enter Shift+Enter"
+              aria-keyshortcuts={inspectKeys + " Enter Shift+Enter Space"}
               onClick={(e) => click(line.id, e.detail)}
               onDoubleClick={(e) => {
                 if (!e.shiftKey && !(e.target as Element).closest("button"))

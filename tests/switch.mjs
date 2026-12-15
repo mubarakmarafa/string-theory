@@ -30,7 +30,7 @@ async function open(id) {
   const item = card(id).first();
   await item.click();
   assert.equal(await item.getAttribute("aria-pressed"), "true", id);
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Meta+i");
   await dialog.waitFor();
   assert.ok(
     (await dialog.getAttribute("aria-label")).includes(

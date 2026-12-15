@@ -4,7 +4,7 @@
 
 I started by trying that direction on a thirty-second ad for a made-up orange soda. I want to be able to change the edit by pointing somewhere else, without changing a word.
 
-[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#how-far-do-i-have-to-pull)
+[Try the board](https://string-theory-psi.vercel.app) · [How it works today](../../README.md) · [Latest experiment](#where-is-here)
 
 What should one click mean? First I wanted [every selection to pick up the string](#why-am-i-selecting-it-twice). Then I [just wanted to move a card](#when-i-just-want-to-move-a-card). Halfway through writing an instruction, [that same click can finish a sentence](#the-next-word-can-be-a-gesture).
 
@@ -1354,5 +1354,65 @@ On the second drag the card **should** go back. I’ve put a copy on the voice t
 I’m trying the picture and the timeline as the two places that accept a drop. The title and the little bit of paper around the edges give me room to move things. The film can reclaim space as I move away.
 
 *Recording notes.* I asked the live agent for **One more cup** and generated the read. I replayed those responses for this recording, scripted the pointer and synced the audio to the player. A small dot marks the native cursor. The stills are cropped around the film. [What I could reproduce](../testing.md#move-a-take-beside-an-open-film)
+
+## 15 December 2026
+
+### Before I let go
+
+> when im manually dragging and dropping clips into the composition, it would be better if the clip transformed into the timeline version so it's easier for me to see where it goes
+
+I was trying to decide if the hug came before or after the laugh. The picture in my hand covered the laugh.
+
+| Carrying the card | Trying the cut |
+| --- | --- |
+| ![The loose card covers the shots either side of the cut and the sound below.](media/drop-before.webp) | ![The hug sits at 7.25 seconds. The laugh moves to 9.75 and the film grows to 15.5 seconds.](media/drop-after.webp) |
+
+I let the timeline try the edit while I’m still holding the picture. It makes room, the sound moves with its shot and the clock changes. Pull back out and I have the card again. The tricky part was keeping the **old** ruler under my hand while drawing the **new** one. Otherwise the gap I’d just opened could change which side of the cut I was on.
+
+[Watch me try the middle and settle on the end · 11 seconds](media/into-the-cut.mp4)
+
+> not above it, could it be in the center? but still readable, like a tiny pill maybe with the title inside it?
+
+![Press and hold appears in the centre of its shot. The four neighbouring shots still show their durations.](media/drop-named.webp)
+
+I borrowed the duration label. It gives up its place for a moment so I can read one name. I’m trying a 130 ms wait so I can pass over the row in peace. A very short sound can borrow a little room either side. A read used twice gets a name only where I’m pointing.
+
+I changed my mind about [Space](#room-to-open) too. In the middle of an edit I kept wanting to hear the line or see the clip. **Space** plays or pauses what I picked. Choose the header to play the film. **⌘I** opens the controls or folds them away. Space still gives me a hand to pan if I drag.
+
+### Five without saying their names
+
+> i wonder if i can just shift click each one in the order i want and the agent understands by counting what i clicked
+
+My first script for the demo included a list of five shot names. I’d already found every one of them on the board to write the list.
+
+[Hear the shorter direction and watch the edit · 16 seconds](media/five-in-order.mp4)
+
+I picked **The hug**, **After dark**, **Play it back**, **Kitchen light** and **Silver on linen**, then said “Let’s finish the commercial. Add these in this order.” The four shots became nine. That gets the pictures to thirty seconds. There’s still a lot of sound to place.
+
+![The wide cut has nine pictures and a thirty-second clock. All five source cards are still on the sheet.](media/nine-shots.webp)
+
+That order happens to be easy to guess from the board. A better test was to start at the bottom of the left column. I clicked **Play it back**, jumped up to **The hug** and came down to **After dark**, saying “this one” as I went. They went in that order too. The first click counts even when the first caption hasn’t arrived yet. I can cross a picture on the way to the next one without adding it.
+
+[Watch the three clicks while I speak · 11 seconds](media/this-one.mp4)
+
+### Where is here?
+
+> sometimes im not even clicking, im hovering in empty space
+
+I tried saying “Move this clip” over **After dark** and “right here” over a patch of empty paper. Then I moved my hand all the way back to the left before sending. Which place did I mean?
+
+[Watch both pauses with sound · 9 seconds](media/right-here.mp4)
+
+I’m trying a fifth of a second at rest. I keep the spot on the board and the words spoken there. I can zoom or reach for Send without carrying the destination with me. A click, the point of an arrow or the place I start typing can give me a spot too.
+
+The first recording fooled me. The saved position was right, but the camera immediately took me somewhere else. When I stopped the camera I saw a second problem.
+
+| The string stayed behind | The string arrives with the clip |
+| --- | --- |
+| ![The green thread surrounds empty paper on the left. After dark has already landed at the lower right.](media/mark-at-start.webp) | ![After dark has the same neighbours and the green thread now wraps the picture at the lower right.](media/mark-at-finish.webp) |
+
+The camera now stays put if I can already see the result clear of the tools. The string follows the picture until it settles. I’m still trying the centre of the card as the place that lands under my finger. I’m less sure that’s where I’d want to start a long note.
+
+*Recording notes.* I scripted the pointer and keys in the running board. A small dot stands in for the native cursor during the drag. All three spoken recordings use a synthesized voice through live transcription and the editing agent. I synced that audio to the moment the mic started. [How to repeat the tests](../testing.md#hands-words-and-timing)
 
 [Try it](https://string-theory-psi.vercel.app) · [Current controls and setup](../../README.md) · [Back to the first mark](#drawing-a-play)

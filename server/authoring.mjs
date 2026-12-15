@@ -13,7 +13,8 @@ import { draftGraphics, draftLayers } from "./graphics.mjs";
 import { versionTool, proposeVersions } from "./framing.mjs";
 import { footage, visibleCards } from "../src/grounding.mjs";
 import { referencedFilms } from "../src/direction.mjs";
-import { addressedIds } from "./scope.mjs";
+import { addressedIds, gestureOrder } from "./scope.mjs";
+import { spotIndex } from "./pointing.mjs";
 import { canvasSource } from "../src/sectionLayout.mjs";
 
 const scores = [...trackNames.keys()].filter((i) => !isEffect(i));
@@ -245,6 +246,31 @@ function assemblyScope(input, catalog) {
   };
 }
 
+// An unqualified “add these” can use the current cut. A pointed, named
+// or quoted destination still wins, including a different folded film.
+function sequenceScope(input, assembly) {
+  const { board, expanded, marks } = input;
+  const destinations = assembly.destinations.length
+    ? assembly.destinations
+    : (board.assets ?? []).filter((a) => a.id === expanded);
+  const target = destinations.length === 1 ? destinations[0] : undefined;
+  const sources = assembly.sources.filter(
+    (s) => !target || s.ref !== target.ref,
+  );
+  const chosen = gestureOrder(marks).filter((id) => id !== target?.id);
+  const order =
+    target &&
+    !input.library &&
+    !input.step &&
+    chosen.length &&
+    chosen.every(
+      (id) => /^(shot|cut)\d+$/.test(id) && sources.some((s) => s.id === id),
+    )
+      ? chosen
+      : undefined;
+  return { ...assembly, sources, destinations, order };
+}
+
 // Two assets can both have a shot1. When an asset is selected, bind the
 // decision to its library group. An unselected lookup stays read-only.
 function footageFor(input, catalog) {
@@ -330,7 +356,8 @@ export function authoringTools(input, catalog, tool) {
   const assembly = assemblyScope(input, catalog);
   const overlay = overlayTool(layerScope(input, assembly), tool);
   if (overlay) actions.push(overlay);
-  if (assembly.destinations.length && assembly.sources.length)
+  const sequence = sequenceScope(input, assembly);
+  if (sequence.destinations.length && sequence.sources.length)
     actions.push(
       tool(
         "assemble",
@@ -338,12 +365,16 @@ export function authoringTools(input, catalog, tool) {
         {
           destination: {
             ...text,
-            enum: assembly.destinations.map((a) => a.id),
+            enum: sequence.destinations.map((a) => a.id),
           },
           ids: {
-            ...list(assembly.sources.map((s) => s.id)),
-            description:
-              "Source IDs in playback order. Exclude the destination.",
+            ...list(sequence.sources.map((s) => s.id)),
+            minItems: sequence.order ? 0 : 1,
+            description: sequence.order
+              ? "Use [] for the exact gesture order (" +
+                sequence.order.join(", ") +
+                "). Supply IDs only for a subset or an explicit different order."
+              : "Source IDs in playback order. Exclude the destination.",
           },
         },
       ),
@@ -496,14 +527,30 @@ export const isWorkspaceCall = (call) => workspaceCalls.has(call.name);
 export function author(input, calls, catalog) {
   if (!calls.some(isWorkspaceCall)) return;
   const { board } = input;
+  const [{ name: type, args }] = calls;
+  const landing =
+    args.spot == null ? undefined : spotIndex(input.spots, args.spot);
+  if (
+    landing !== undefined &&
+    (landing < 0 ||
+      !["write_card", "reuse", "compose", "versions"].includes(type) ||
+      args.id ||
+      args.include)
+  )
+    return {
+      board,
+      changed: [],
+      review: true,
+      report: "Point to a spot for the new card on the canvas.",
+    };
   const reply = (report, authoring) => ({
     board,
     changed: [],
     review: !authoring,
     report,
     ...(authoring && { authoring }),
+    ...(authoring && landing !== undefined && { landing }),
   });
-  const [{ name: type, args }] = calls;
   if (
     calls.some((c) => c.name === "overlay") &&
     !input.inspector &&
@@ -552,17 +599,19 @@ export function author(input, calls, catalog) {
     return reply(proposal.report, proposal.authoring);
   }
   if (type === "assemble") {
-    const scope = assemblyScope(input, catalog);
+    const scope = sequenceScope(input, assemblyScope(input, catalog));
     const target = scope.destinations.find((a) => a.id === args.destination);
     if (!target) return reply("Which composition should I add these to?");
+    const ids =
+      Array.isArray(args.ids) && !args.ids.length ? scope.order : args.ids;
     if (
-      !validIds(args.ids) ||
+      !validIds(ids) ||
       (scope.picked &&
         scope.picked !== target.id &&
-        !args.ids.includes(scope.picked))
+        !ids.includes(scope.picked))
     )
       return reply("Which cards should go in " + target.name + "?");
-    const cards = args.ids.map((id) => scope.sources.find((s) => s.id === id));
+    const cards = ids.map((id) => scope.sources.find((s) => s.id === id));
     if (
       cards.some(
         (s) =>
@@ -583,7 +632,7 @@ export function author(input, calls, catalog) {
     return reply("Added " + subject + " to " + target.name + ".", {
       type,
       destination: target.id,
-      ids: args.ids,
+      ids,
     });
   }
   const { duckDb: reduction } = args;

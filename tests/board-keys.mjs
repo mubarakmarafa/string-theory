@@ -59,7 +59,7 @@ try {
   const original = await asset.getAttribute("aria-label");
   assert.equal(await project.innerText(), "Workspace");
   await asset.locator(".reel-header strong").click();
-  await key("Space");
+  await key("Meta+i");
   await tracks.waitFor({ state: "hidden" });
   assert.equal(await asset.getAttribute("aria-expanded"), "false");
   await quiet();
@@ -73,7 +73,7 @@ try {
   await transport.click();
   await advanced(at);
   await transport.click();
-  await asset.press("Space");
+  await asset.press("Meta+i");
   await tracks.waitFor();
   await quiet();
   // Fit must use the open section's final footprint on the first frame.
@@ -114,13 +114,13 @@ try {
   // the rest of the sheet. A second press saves and returns to the track.
   await card("shot2").click();
   assert.equal(await card("shot2").getAttribute("aria-pressed"), "true");
-  await key("Space");
+  await key("Meta+i");
   await dialog.waitFor();
   assert.match(await dialog.getAttribute("aria-label"), /First look/);
   await button("Play First look").waitFor();
   assert.equal(await dialog.evaluate((el) => el.matches(":modal")), false);
   assert.equal(await tracks.isVisible(), true);
-  await key("Space");
+  await key("Meta+i");
   await quiet();
   assert.equal(await selected(), 1);
   await key("Control+i");

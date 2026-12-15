@@ -89,7 +89,7 @@ try {
   const start = await clear({ fit: true });
   const original = await names(main);
   await header(portrait).click();
-  await key("Space");
+  await key("Meta+i");
   await wait();
   const other = await names(portrait);
   assert.equal(original.length, 4);
@@ -114,11 +114,11 @@ try {
     await shots(portrait).first().getAttribute("aria-pressed"),
     "false",
   );
-  await key("Space");
+  await key("Meta+i");
   await page.locator(".inline-card").waitFor();
   await wait();
   await clear();
-  await key("Space");
+  await key("Meta+i");
   await page.locator(".inline-card").waitFor({ state: "detached" });
   await wait();
   same(together, await clear());
@@ -216,7 +216,7 @@ try {
   assert.equal(await folded(portrait), false);
   await clear({ fit: true });
   console.log(
-    "Space, double click and the fold control agree. Folding a neighbour keeps playback running.",
+    "Command I, double click and the fold control agree. Folding a neighbour keeps playback running.",
   );
   await tile(main).locator(".reel-fold").click();
   await wait();

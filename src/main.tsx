@@ -40,8 +40,17 @@ import "@fontsource-variable/inter";
 import type { Rect } from "./align";
 import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
+import { onBoard, places } from "./pointing";
+import { inspectKey, inspectKeys, togglesInspector } from "./shortcuts";
 import { surfaceLayout, worldBounds } from "./surfaceLayout";
-import { trackDrop, trackSeconds } from "./CompositionTracks";
+import { trackDrop } from "./CompositionTracks";
+import {
+  offerDrop,
+  prepareDrop,
+  type Landing,
+  type Pickup,
+  type Offer,
+} from "./timelineDrop";
 import {
   endStringDemo,
   TuningRoot,
@@ -350,7 +359,7 @@ function Studio({
   const log = useHistory(source?.ref ?? current, board);
   workspace.reversed.current = ({ key, undone }) => log.setUndone(key, undone);
   const [creator, setCreator] = useState<Creator>();
-  const [external, setExternal] = useState<Drop>();
+  const [external, setExternal] = useState<Landing & { pickup?: Pickup }>();
   const [tool, setTool] = useState<Tool>("pen");
   const [libraryKey, setLibraryKey] = useState<string>();
   const ingredient = entries.find((item) => item.key === libraryKey);
@@ -525,12 +534,13 @@ function Studio({
     playhead?: Playhead;
     before: Scene;
     changed: string[];
+    positioned?: boolean;
     review: boolean;
     reference?: HistoryPick;
     library?: string;
     entry?: string;
     transaction?: string;
-    written?: { at: Point; text: string; note?: number };
+    written?: { at: Point; text: string; note?: number; spot?: Point };
   } | null>(null);
   const planning = phase === "plan",
     working = phase === "working",
@@ -628,6 +638,7 @@ function Studio({
     subject && subject.key !== parked
       ? {
           key: subject.key,
+          positioned: edit?.transaction === subject.key && edit.positioned,
           targets: subject.ids.flatMap((id) => {
             const member =
               sectionOf(board, id) ||
@@ -651,7 +662,7 @@ function Studio({
         destination &&
         dropTarget(ids, release)?.destination === destination.destination
       )
-        return moveCards(ids, destination, at);
+        return commitDrop(destination, { cards: ids });
       const positions = onDropLayout(page, layout, next, ids, insets);
       if (!workspace.moveLoose(ids, positions)) return;
       saved.current = null;
@@ -668,13 +679,7 @@ function Studio({
     },
     enabled: interactive,
     select,
-    onSpaceTap: () => {
-      if (selected) return;
-      const id = cardTarget();
-      // The hand cursor stays up until this event has finished.
-      if (id) openCard(id);
-      else if (inline && !inline.closing) editor.current?.finish(true);
-    },
+    onSpaceTap: playSelection,
   });
   handBusy.current = canvas.busy;
   const { zoom } = canvas.camera;
@@ -735,7 +740,7 @@ function Studio({
       `[data-card="${id}"] .reel[data-expanded]`,
     );
   }
-  function dropAt(kind?: SectionKind, at?: Point): Drop | undefined {
+  function dropAt(kind?: SectionKind, at?: Point): Landing | undefined {
     if (!source || !kind || !at) return;
     const p = canvas.toClient(at);
     const inside = (part: Element | null) => {
@@ -754,10 +759,21 @@ function Studio({
       // Only the picture and tracks receive media. Skimming the title
       // or padding while arranging a nearby card must leave it loose.
       const line = el.querySelector(".composition-tracks");
-      if (line && inside(line)) {
+      const screen = el.querySelector(".reel-screen");
+      // Keep the card on the track while crossing the narrow gap below
+      // the picture. The title and outer margins still belong to the board.
+      const trackBox = line?.getBoundingClientRect();
+      const inTracks =
+        trackBox &&
+        screen &&
+        p.x >= trackBox.left &&
+        p.x < trackBox.right &&
+        p.y >= screen.getBoundingClientRect().bottom &&
+        p.y < trackBox.bottom;
+      if (line && inTracks) {
         const slot = trackDrop(line, p.x, kind);
         if (slot) return { ...slot, destination: id };
-      } else if (!inside(el.querySelector(".reel-screen"))) continue;
+      } else if (!inside(screen)) continue;
       const asset = board.assets!.find((a) => a.id === id)!;
       const content = id === source.id ? board : resolve(asset.ref);
       if (content)
@@ -782,43 +798,16 @@ function Studio({
     if (other?.ref === source?.ref) return "shared" as const;
     return drop;
   }
-  function copyStrip(id: string, drop: Drop, x: number, y: number) {
-    if (!source || !drop.destination || !sectionOf(board, id)) return;
-    const origin = canvasSource(board, id);
-    if (id.startsWith("asset") && origin) return moveCards([origin], drop);
-    const entry = entries.find(
-      (e) => e.groupId === source.ref && e.source === id,
-    );
-    if (!entry) return notice("Choose the original composition on the canvas.");
+  function commitDrop(drop: Landing, pickup: Pickup) {
     try {
-      const base = dropBase(drop);
-      // Reuse the actual trim, mix or layer being dragged. If it already
-      // has a loose original, both strips should still point back to it.
-      const copy = author(
-        base,
-        current,
-        { type: "reuse", ids: [entry.key], include: true },
-        [{ ...entry, local: origin }],
-        undefined,
-        drop,
-      );
-      if (copy.hint) return notice(copy.hint);
-      if (copy.created && drop.kind === "music")
-        timeDrop(copy.page, copy.created, drop, { x, y });
-      stage(copy, base);
+      const { base, change } = prepareDrop(pages, entries, drop, pickup);
+      if (change.hint) return notice(change.hint);
+      if (change.created) return stage(change, base);
+      if (save(change.page, undefined, base))
+        requestAnimationFrame(canvas.frameSelection);
     } catch (e) {
       notice((e as Error).message);
     }
-  }
-  function timeDrop(result: Page, id: string, drop: Drop, p: Point) {
-    const target = drop.destination ?? source?.id;
-    const node = target && reel(target)?.querySelector(".composition-tracks");
-    if (!node || p.y < node.getBoundingClientRect().top) return;
-    const start = trackSeconds(node, p.x);
-    if (start == null) return;
-    result.board.music = result.board.music?.map((m) =>
-      m.id === id && m.at !== undefined ? { ...m, at: +start.toFixed(2) } : m,
-    );
   }
   function dropTarget(ids: string[], at?: Point) {
     // Moving a set of open controls by its title is a positioning gesture.
@@ -829,14 +818,12 @@ function Studio({
       return;
     return dropAt(commonKind(ids), at);
   }
-  function moveCards(ids: string[], destination?: Drop, at?: Point) {
+  function moveCards(ids: string[], destination?: Drop) {
     try {
       const base = dropBase(destination);
       const result = place(base.home, ids, destination);
       const hint = destination && voiceHint(result.board, ids);
       if (hint) return notice(hint);
-      if (destination?.kind === "music" && at && ids.length === 1)
-        timeDrop(result, ids[0], destination, canvas.toClient(at));
       if (!save(result, undefined, base)) return;
       if (!destination && ids.some((id) => canvasSource(board, id))) {
         canvas.restoreSelection([]);
@@ -851,14 +838,37 @@ function Studio({
     }
   }
   const moving = canvas.moving;
-  const target = moving ? dropTarget(moving.ids, moving.at) : external;
-  const displayed = useMemo(
-    () =>
-      moving && !target && !inline
-        ? dragging(moving.layout, moving.ids, !!commonKind(moving.ids))
-        : canvas.boardProps.canvas.layout,
-    [moving, target, inline, dragging, canvas.boardProps.canvas.layout],
-  );
+  const landing = moving ? dropTarget(moving.ids, moving.at) : external;
+  // Rebuild the proposed cut only when the pointer changes slots. A
+  // timed sound also follows the position on the original ruler.
+  const target = useMemo<Offer | undefined>(() => {
+    const pickup = moving ? { cards: moving.ids } : external?.pickup;
+    return landing && pickup
+      ? offerDrop(pages, entries, landing, pickup)
+      : landing;
+  }, [
+    pages,
+    entries,
+    moving?.ids,
+    external,
+    landing?.destination,
+    landing?.kind,
+    landing?.index,
+    landing?.seconds,
+  ]);
+  const displayed = useMemo(() => {
+    if (moving && target?.insertion) return shown;
+    return moving && !target && !inline
+      ? dragging(moving.layout, moving.ids, !!commonKind(moving.ids))
+      : canvas.boardProps.canvas.layout;
+  }, [
+    moving,
+    target,
+    inline,
+    dragging,
+    shown,
+    canvas.boardProps.canvas.layout,
+  ]);
   const inModal = !!(
     (inspecting && !opening) ||
     creator ||
@@ -1141,11 +1151,11 @@ function Studio({
     if (!item) return;
     const kind = accepts(item.kind);
     const drop = dropAt(kind, at);
+    if (drop) return commitDrop(drop, { entry: key });
     try {
-      const base = dropBase(drop);
       stage(
         author(
-          base,
+          pages,
           current,
           {
             type: "reuse",
@@ -1154,20 +1164,17 @@ function Studio({
           },
           entries,
           at,
-          drop,
         ),
-        base,
       );
     } catch (e) {
       notice((e as Error).message);
     }
   }
-  const draggedKind = (types: readonly string[]) => {
+  const draggedItem = (types: readonly string[]) => {
     const key = types
       .find((t) => t.startsWith("application/x-studio-key-"))
       ?.slice("application/x-studio-key-".length);
-    const kind = entries.find((e) => e.key === key)?.kind;
-    return kind && accepts(kind);
+    return entries.find((e) => e.key === key);
   };
   const formInitial = creator?.id
     ? creator.kind === "asset"
@@ -1187,6 +1194,33 @@ function Studio({
         ".surface [data-id]:focus-visible:not([data-pointer-focus])",
       )?.dataset.id ?? one
     );
+  }
+  function playSelection() {
+    if (
+      !interactive ||
+      selected ||
+      retake ||
+      inModal ||
+      canvas.picked.length > 1
+    )
+      return;
+    const pane = canvas.surfaceProps.ref.current;
+    if (pane?.querySelector(".composition-tracks[data-edit]")) return;
+    const id = cardTarget();
+    if (inline && !inline.closing && (!id || inline.id === id)) {
+      return editor.current?.play?.();
+    }
+    if (!id) return;
+    const kind = accepts(id);
+    if (kind === "voice" || kind === "music") return player.toggleAudio(id);
+    if (sectionOf(board, id)) return player.playStrip.current?.(id);
+    // A folded film, an open film and a loose video already own their
+    // local playhead. Use the same transport as the button on that card.
+    pane
+      ?.querySelector<HTMLButtonElement>(
+        `[data-card="${CSS.escape(id)}"] [data-preview-toggle]`,
+      )
+      ?.click();
   }
   function activate(id: string) {
     if (interactive && !canvas.busy && id) openCard(id);
@@ -1478,6 +1512,26 @@ function Studio({
     }
   }, [planning, access, tune.stringDemo, retake]);
   const recordFocus = mic.focus;
+  function emptyPaper(p: Point) {
+    if (
+      hit(p, areas.current) ||
+      !document.elementFromPoint(p.x, p.y)?.closest(".paper.plan")
+    )
+      return;
+    return onBoard(p, canvas.projection());
+  }
+  const samplePaper = useEffectEvent(() => {
+    const p = cursor.current;
+    const free =
+      p && !boundary.current && !live.current && !canvas.following.current;
+    mic.paper.current?.(free ? emptyPaper(p) : undefined, zoom, Date.now());
+  });
+  useEffect(() => {
+    if (!planning || !mic.started || finishing) return;
+    samplePaper();
+    const interval = window.setInterval(samplePaper, 65);
+    return () => clearInterval(interval);
+  }, [planning, mic.started, finishing]);
   const drafting = planning && !!typed.trim();
   const firstTarget =
     drafting && !marks.length && !log.reference && !ingredient
@@ -1854,10 +1908,10 @@ function Studio({
       setSaid(last.said);
       speech.current = last.said;
       if (last.written) {
-        const { at, text } = last.written;
+        const { at, text, spot } = last.written;
         const version = active.current;
         requestAnimationFrame(() => {
-          if (active.current === version) writeAt(text, at);
+          if (active.current === version) writeAt(text, at, spot);
         });
       }
     }
@@ -1912,6 +1966,8 @@ function Studio({
     move(p);
     live.current = null;
     const m = annotation(gesture, areas.current);
+    if (m.shape === "arrow" && m.kind !== "point" && !m.to)
+      m.landing = emptyPaper(p);
     const previous = markList.current;
     const last = drafting
       ? writtenSelection(previous)
@@ -1924,7 +1980,13 @@ function Studio({
     if (m.kind === "point") {
       const id = hit(p, areas.current);
       if (!id && (extending.current || shift)) return;
-      const extend = extending.current || shift || drafting;
+      // A click can easily beat the first caption. Keep the sequence
+      // as one growing selection throughout the take, even in a pause.
+      const speaking = mic.recording && !drafting;
+      if (speaking && !id)
+        mic.paper.current?.(emptyPaper(p), zoom, gesture.at, true);
+      const extend =
+        extending.current || shift || drafting || (speaking && !!id);
       const first = firstTarget;
       const members =
         extend && selectedMark
@@ -1937,14 +1999,13 @@ function Studio({
           ? members.filter((key) => key !== id)
           : [...members, id]
         : [];
-      // The pad keeps one growing selection. Without a written draft a
-      // plain click still replaces it, and Shift extends it.
+      if (speaking && id && chosen.includes(id)) recordFocus(id, gesture.at);
       if (drafting && writingStart.current)
         writingStart.current.pointed = undefined;
       const keepSpoken =
         !extend &&
         selectedMark &&
-        (selectedMark.voice !== undefined || !!mic.partial.trim());
+        (speaking || selectedMark.voice !== undefined || !!mic.partial.trim());
       next = previous.filter(
         (x) =>
           (x !== selectedMark || keepSpoken) &&
@@ -2013,7 +2074,7 @@ function Studio({
     }
     if (access === "locked") select("access");
   }
-  function writeAt(first?: string, anchor?: Point) {
+  function writeAt(first?: string, anchor?: Point, prior?: Point) {
     setError((message) => (message === microphoneUnavailable ? "" : message));
     wantsMic.current = false;
     stringKey.cancel();
@@ -2036,7 +2097,8 @@ function Studio({
         !ingredient
           ? hit(at, areas.current, 0, true)
           : undefined;
-      writingStart.current = { at, time: Date.now(), pointed };
+      const spot = anchor ? prior : cursor.current ? emptyPaper(at) : undefined;
+      writingStart.current = { at, time: Date.now(), pointed, spot };
       if (pointed) setFocus(pointed);
     }
     player.stopReply();
@@ -2182,7 +2244,12 @@ function Studio({
       playhead: position,
       source: written ? "typed" : "board",
     };
-    const plan = submitted.map((m) => ({
+    const spots = places(
+      submitted,
+      segments,
+      written ? first?.spot : undefined,
+    );
+    const plan = submitted.map(({ landing: _, ...m }) => ({
       ...m,
       points: sample(m.points, 32).map((p) => [
         Math.round(p.x),
@@ -2227,7 +2294,8 @@ function Studio({
           written: written || undefined,
           playhead: position,
           marks: plan,
-          speech: segments,
+          speech: segments.map(({ stops: _, ...segment }) => segment),
+          spots,
           canUndo,
         },
         screen: Object.fromEntries(
@@ -2418,8 +2486,12 @@ function Studio({
         marks: accepted,
         said: spoken,
         changed: result.changed,
+        positioned: result.landing !== undefined,
         review: !!result.review,
-        written: written && first ? { text, at: first.at, note } : undefined,
+        written:
+          written && first
+            ? { text, at: first.at, spot: first.spot, note }
+            : undefined,
         label: reply,
         created: result.created,
         playhead: position,
@@ -2531,16 +2603,11 @@ function Studio({
       }
       if (target.closest(editable) || canvas.busy) return;
       const k = e.key.toLowerCase();
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.altKey &&
-        !e.shiftKey &&
-        k === "i" &&
-        interactive
-      ) {
+      if (interactive && togglesInspector(e)) {
         e.preventDefault();
         const id = cardTarget();
         if (id) openCard(id);
+        else if (!hasSelection && inline && !inline.closing) finishEditing();
         return;
       }
       if (
@@ -2972,18 +3039,27 @@ function Studio({
               return;
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
+            const item = draggedItem(e.dataTransfer.types);
             const dest = dropAt(
-              e.dataTransfer.types.includes("Files")
-                ? "shots"
-                : draggedKind(e.dataTransfer.types),
+              item
+                ? accepts(item.kind)
+                : e.dataTransfer.types.includes("Files")
+                  ? "shots"
+                  : undefined,
               canvas.toWorld(point(e)),
             );
             setExternal((last) =>
               last?.index === dest?.index &&
               last?.kind === dest?.kind &&
-              last?.destination === dest?.destination
+              last?.seconds === dest?.seconds &&
+              last?.destination === dest?.destination &&
+              (last?.pickup && "entry" in last.pickup
+                ? last.pickup.entry
+                : undefined) === item?.key
                 ? last
-                : dest,
+                : dest && item
+                  ? { ...dest, pickup: { entry: item.key } }
+                  : dest,
             );
           }}
           onDragLeave={(e) => {
@@ -3051,8 +3127,12 @@ function Studio({
                   workspace.opened.length > 1
                     ? {
                         hit: otherTimeline,
-                        highlight: setExternal,
-                        copy: copyStrip,
+                        highlight: (strip, landing) =>
+                          setExternal(
+                            landing && { ...landing, pickup: { strip } },
+                          ),
+                        copy: (strip, landing) =>
+                          commitDrop(landing, { strip }),
                       }
                     : undefined,
                 remove: (id) => moveCards([id]),
@@ -3090,7 +3170,7 @@ function Studio({
               )}
             </Board>
           </div>
-          {canvas.overlay}
+          {!target?.insertion && canvas.overlay}
           {boardPlaying && (
             <div
               className="progress"
@@ -3410,13 +3490,13 @@ function Studio({
                   }
                   title={
                     chosen
-                      ? "Toggle composition (Space)"
+                      ? "Toggle composition (" + inspectKey + ")"
                       : inline?.id === one
-                        ? "Apply and collapse (Space)"
-                        : "Inspect (Space)"
+                        ? "Apply and collapse (" + inspectKey + ")"
+                        : "Inspect (" + inspectKey + ")"
                   }
                   onClick={() => openCard(canvas.picked[0])}
-                  aria-keyshortcuts="Space Meta+I Control+I"
+                  aria-keyshortcuts={inspectKeys}
                 >
                   <Sliders />
                   <span>
@@ -3428,7 +3508,7 @@ function Studio({
                         ? "Collapse"
                         : "Inspect"}
                   </span>
-                  <kbd>Space</kbd>
+                  <kbd>{inspectKey}</kbd>
                 </button>
               </>
             )}

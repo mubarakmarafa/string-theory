@@ -44,7 +44,7 @@ const checkAssignment = async (shot, line, capture = false) => {
   await page.locator('[data-id="' + shot + '"]').click();
   const inspector = page.locator("dialog");
   assert.equal(await inspector.count(), 0);
-  await key("Space");
+  await key("Meta+i");
   const assignment = inspector.getByLabel("Voiceover", { exact: true });
   assert.equal(await assignment.inputValue(), line);
   if (capture) {

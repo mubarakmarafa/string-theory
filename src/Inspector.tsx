@@ -66,6 +66,7 @@ import { ReadTiming } from "./ReadTiming";
 import { minimumDuration } from "./narration.mjs";
 import { Photo, Motion } from "./Photo";
 import type { CardEditor } from "./InlineCard";
+import { inspectKey, inspectKeys, togglesInspector } from "./shortcuts";
 import { applyDraft } from "./editLedger";
 import { turn } from "./turn";
 import { CutPlayer, useCardPreview } from "./CutPlayer";
@@ -330,6 +331,13 @@ export function Inspector({
   }, []);
   useImperativeHandle(ref, () => ({
     finish: (keep) => exit(keep) === true,
+    play: () => {
+      if (asking || listening || closing.current) return;
+      if (line || song) return player.toggleAudio(id);
+      panel.current
+        ?.querySelector<HTMLButtonElement>("[data-preview-toggle]")
+        ?.click();
+    },
   }));
   function exit(save = false, open = false) {
     if (closing.current || (save && (asking || listening))) return;
@@ -633,12 +641,9 @@ export function Inspector({
           if (!e.repeat) mic.cancel();
           return;
         }
-        if (
-          e.key === "Escape" ||
-          ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i")
-        ) {
+        if (e.key === "Escape" || togglesInspector(e)) {
           e.preventDefault();
-          if (!e.repeat) exit();
+          if (!e.repeat) exit(e.key !== "Escape");
           return;
         }
         if (asking || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1384,14 +1389,16 @@ export function Inspector({
           {!inline && <button onClick={() => exit()}>Cancel</button>}
           <button
             className="dark"
-            aria-keyshortcuts={inline ? "Space" : undefined}
-            title={inline ? "Apply and minimize (Space)" : undefined}
+            aria-keyshortcuts={inline ? inspectKeys : undefined}
+            title={
+              inline ? "Apply and minimize (" + inspectKey + ")" : undefined
+            }
             disabled={asking || listening || (!!line && !line.text.trim())}
             onClick={() => exit(true)}
           >
             <Check />
             {creating ? (version ? "Create version" : "Add graphic") : "Done"}
-            {inline && <kbd aria-hidden>Space</kbd>}
+            {inline && <kbd aria-hidden>{inspectKey}</kbd>}
           </button>
         </div>
       </div>

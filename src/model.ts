@@ -1,4 +1,5 @@
 import { visibleCards as objects } from "./grounding.mjs";
+import { wordsForCards, type Rest } from "./pointing.ts";
 
 export type Point = { x: number; y: number };
 export type Mark = {
@@ -12,6 +13,7 @@ export type Mark = {
   end: number;
   voice?: number;
   uncertain?: boolean;
+  landing?: Point;
 };
 export type Speech = {
   start: number;
@@ -19,6 +21,7 @@ export type Speech = {
   text: string;
   replies?: { after: string; text: string }[];
   focus: { id: string; at: number; words?: string }[];
+  stops?: Rest[];
 };
 export type Phase = "idle" | "plan" | "working" | "done" | "review" | "retake";
 export const keys = { pull: "/", voice: "/" };
@@ -366,10 +369,11 @@ export function alignSpeech(
   segment: Speech,
   words: { start: number; text: string }[],
 ) {
+  const remaining = wordsForCards(segment, words);
   const visits = segment.focus;
-  if (!visits.length || !words.length) return;
+  if (!visits.length || !remaining.length) return;
   let index = 0;
-  for (const word of words) {
+  for (const word of remaining) {
     const at = segment.start + word.start * 1000;
     while (index + 1 < visits.length && visits[index + 1].at <= at) index++;
     const visit = visits[index];
@@ -422,5 +426,12 @@ export function reviseSpeech(segment: Speech, input: string): Speech {
     if (end <= first || start >= last) return visit;
     return { ...visit, words: undefined };
   });
-  return { ...segment, text, focus };
+  return {
+    ...segment,
+    text,
+    focus,
+    ...(segment.stops && {
+      stops: segment.stops.map(({ words: _, ...stop }) => stop),
+    }),
+  };
 }

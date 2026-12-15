@@ -2,13 +2,13 @@ import { useLayoutEffect, useRef } from "react";
 import { X } from "./icons";
 import { keys } from "./model";
 
-const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+import { modifier as mod, inspectKey } from "./shortcuts";
 const sections = [
   {
     title: "On the board",
     rows: [
-      ["Expand or collapse", "Space"],
-      ["Open selected card", "Enter", mod + " I"],
+      ["Play or pause selection", "Space"],
+      ["Expand or collapse", inspectKey, "Enter"],
       ["Pan", "Scroll", "Space + drag"],
       ["Zoom", "Pinch", mod + " + scroll"],
       ["Fit to view", "F"],
@@ -19,7 +19,7 @@ const sections = [
       ["Reorder or retime", "Alt + ← / →"],
       ["Remove from composition", "Alt + Backspace"],
     ],
-    note: "Drag on empty canvas to select several cards. Space opens a card’s controls or a composition’s tracks. Drag a clip between open cuts to copy it. To perform a voice line, choose Retake. Enter sends the take. Esc discards it.",
+    note: "Select a shot to play just that part of the cut. Select the composition to play the whole film. Drag a clip between open cuts to copy it. To perform a voice line, choose Retake. Enter sends the take. Esc discards it.",
   },
   {
     title: "With the string",
