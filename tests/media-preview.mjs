@@ -170,7 +170,7 @@ try {
 
   // The full view and the inline inspector have different keyboard scopes.
   await card("shot5").click();
-  await key("Space");
+  await key("Meta+i");
   await tile("shot5").locator(".inspector-head").waitFor();
   await key("Escape");
   await page.locator(".inline-card").waitFor({ state: "detached" });

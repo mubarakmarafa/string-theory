@@ -31,6 +31,32 @@ function useEdgeLight(focus: string) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const focused =
       focus && board.current?.querySelector<HTMLElement>(".focus > [data-id]");
+    // The same read can appear under two different shots. Only name the
+    // occurrence at the pointer while the string covers the timeline.
+    const strips = focus
+      ? Array.from(
+          board.current!.querySelectorAll(
+            `.ct-clip[data-id="${CSS.escape(focus)}"]`,
+          ),
+        )
+      : [];
+    function nameStrip() {
+      const p = pointer.current;
+      const target =
+        strips.length < 2 || !p
+          ? strips[0]
+          : strips.find((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                p.x >= r.left &&
+                p.x <= r.right &&
+                p.y >= r.top &&
+                p.y <= r.bottom
+              );
+            });
+      for (const strip of strips)
+        strip.toggleAttribute("data-hover", strip === target);
+    }
     let frame = 0;
     function light(card: HTMLElement) {
       const p = pointer.current;
@@ -43,17 +69,20 @@ function useEdgeLight(focus: string) {
     }
     function move(e: PointerEvent) {
       cancelAnimationFrame(frame);
+      pointer.current = { x: e.clientX, y: e.clientY };
+      if (strips.length > 1) nameStrip();
       if (e.buttons || reduced.matches || e.pointerType === "touch") return;
       const target = e.target as Element;
       const card = target.matches(".paper.plan")
         ? focused
         : target.closest<HTMLElement>("[data-id]");
-      pointer.current = { x: e.clientX, y: e.clientY };
       if (card) frame = requestAnimationFrame(() => light(card));
     }
+    nameStrip();
     if (focused) light(focused);
     window.addEventListener("pointermove", move, { passive: true });
     return () => {
+      for (const strip of strips) strip.removeAttribute("data-hover");
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", move);
     };
@@ -376,7 +405,6 @@ export function Board({
               current={expanded === asset.id}
               activate={() => focusFilm(asset.id)}
               picked={picked}
-              focus={focus}
               inspect={inspect}
               change={change}
               details={details}

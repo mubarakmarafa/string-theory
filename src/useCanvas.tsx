@@ -577,6 +577,7 @@ export function useCanvas({
     // Remember how focus arrived until it actually moves to another control.
     let keyboardButton: Element | null = null;
     let tabbing = false;
+    const pointerMoved = () => pane.removeAttribute("data-strip-keys");
     function focus(e: FocusEvent) {
       if (e.target instanceof HTMLElement && e.target.matches("[data-id]"))
         e.target.toggleAttribute(
@@ -587,6 +588,14 @@ export function useCanvas({
         e.target instanceof Element
           ? e.target.closest("button:not(.shot):focus-visible")
           : null;
+      // A parked pointer and keyboard focus can be on different shots.
+      // Give the name to the last input without moving focus or selection.
+      const strip = !!keyboardButton?.matches(
+        ".ct-clip:not([data-pointer-focus])",
+      );
+      pane.toggleAttribute("data-strip-keys", strip);
+      if (strip)
+        pane.addEventListener("pointermove", pointerMoved, { once: true });
       // The clipped sheet doesn't scroll. Follow the keyboard through the
       // board without letting pointer clicks or dialog restoration pan it.
       if (
@@ -675,6 +684,8 @@ export function useCanvas({
     window.addEventListener("keyup", up);
     window.addEventListener("blur", cancel);
     return () => {
+      pointerMoved();
+      pane.removeEventListener("pointermove", pointerMoved);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);

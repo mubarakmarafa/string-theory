@@ -52,6 +52,24 @@ try {
     "A loose video and its expanded controls pause and resume without a fold.",
   );
 
+  if (process.env.BROWSER !== "webkit") {
+    // A parked pointer needn't be on the clip the keyboard reached.
+    const onlyName = (id) =>
+      page.waitForFunction((expected) => {
+        const visible = Array.from(
+          document.querySelectorAll(".ct-clip"),
+        ).filter((el) => Number(getComputedStyle(el, "::after").opacity) > 0);
+        return visible.length === 1 && visible[0].dataset.id === expected;
+      }, id);
+    await card("shot3").hover();
+    await onlyName("shot3");
+    await card("shot1").focus();
+    await key("Tab");
+    await onlyName("shot2");
+    await card("shot4").hover();
+    await onlyName("shot4");
+    assert.ok(await strip.evaluate((el) => el === document.activeElement));
+  }
   await strip.hover();
   await page.waitForFunction(
     () =>
@@ -77,10 +95,16 @@ try {
         center: [style.left, style.top].map(parseFloat),
         size: [node.offsetWidth / 2, node.offsetHeight / 2],
         quiet: !duration || getComputedStyle(duration).opacity === "0",
+        matched:
+          !duration ||
+          ["color", "backgroundColor", "fontWeight"].every(
+            (key) => style[key] === getComputedStyle(duration)[key],
+          ),
       };
     });
     assert.equal(pill.name, pill.expected);
     assert.ok(pill.quiet);
+    assert.ok(pill.matched);
     assert.ok(pill.center.every((n, i) => Math.abs(n - pill.size[i]) < 1));
   }
   await strip.click();

@@ -57,7 +57,6 @@ export type TrackControls = Omit<
   | "resolve"
   | "picked"
   | "inspect"
-  | "focus"
   | "change"
   | "addressable"
 > & { reveal?: { destination: string; layers: string[] } };
@@ -71,7 +70,6 @@ type Props = TrackControls & {
   current: boolean;
   activate: () => void;
   picked: string[];
-  focus: string;
   inspect: (id: string) => void;
   change: (b: Board) => void;
   details: (id: string) => void;
@@ -204,7 +202,6 @@ export function CompositionSection({
   current,
   activate,
   picked,
-  focus,
   inspect,
   details,
   change,
@@ -522,7 +519,6 @@ export function CompositionSection({
           addressable={current}
           resolve={resolve}
           picked={current ? picked : []}
-          focus={current ? focus : ""}
           inspect={inspect}
           change={change}
           seconds={t}

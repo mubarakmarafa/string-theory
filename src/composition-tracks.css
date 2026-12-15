@@ -196,7 +196,6 @@
   line-height: 1.25;
   background: #111113b8;
   font-weight: 550;
-  transition: opacity 75ms ease;
 }
 .ct-length {
   position: absolute;
@@ -275,10 +274,15 @@
   padding: 0.2em 0.58em;
   border-radius: 999px;
   opacity: 0;
+  transition: opacity 75ms ease;
 }
 .surface:not([data-gesture])
   .composition-tracks:not([data-active], [data-edit])
-  .ct-clip:is(:hover, [data-hover], :focus-visible:not([data-pointer-focus])) {
+  .ct-clip:is(
+    [data-hover],
+    .surface:not([data-strip-keys]) :hover,
+    .surface[data-strip-keys] :focus-visible
+  ) {
   z-index: 4;
   &::after {
     opacity: 1;
@@ -286,7 +290,7 @@
   }
   & .ct-length {
     opacity: 0;
-    transition-delay: 90ms;
+    transition: opacity 75ms 90ms ease;
   }
 }
 .ct-clip[aria-current] .ct-face {

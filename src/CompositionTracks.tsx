@@ -59,7 +59,6 @@ type Props = {
   reads?: ReadInterval[];
   seek: (seconds: number, selecting?: boolean) => void;
   picked: string[];
-  focus?: string;
   select: (id: string, shift: boolean) => void;
   inspect: (id: string) => void;
   reorder: (ids: string[], drop: Drop) => void;
@@ -324,7 +323,6 @@ export function CompositionTracks({
   playing,
   reads,
   picked,
-  focus,
   inspect,
   select,
   reorder,
@@ -535,7 +533,6 @@ export function CompositionTracks({
         data-track-index={clip.index}
         data-muted={clip.silent || undefined}
         data-warning={!!clip.issue || undefined}
-        data-hover={clip.id === focus || undefined}
         data-moving={preview?.target.clip === clip || undefined}
         className="ct-clip"
         aria-label={clip.name}
