@@ -46,6 +46,21 @@ export function addressedIds(marks) {
   return visited.size ? [...visited] : undefined;
 }
 
+// Preserve the order of deliberate choices. A lasso's contents and
+// cards crossed on the way to a target have no implied playback order.
+export function gestureOrder(marks) {
+  const ids = new Set();
+  for (const m of marks) {
+    if (m.kind === "group" || m.kind === "point")
+      for (const id of m.through) ids.add(id);
+    else if (m.kind === "link" || m.shape === "arrow") {
+      if (m.from) ids.add(m.from);
+      if (m.to) ids.add(m.to);
+    }
+  }
+  return [...ids];
+}
+
 // A card created earlier in this turn can receive controls immediately.
 export function editable(input, id, created) {
   if (input.board.shots.some((s) => s.hidden && s.id === id)) return false;

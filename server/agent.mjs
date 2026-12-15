@@ -19,6 +19,7 @@ import {
   editable,
   selectedIds,
   addressedIds,
+  gestureOrder,
   activeFrame,
   performanceTargets,
   voiceScope,
@@ -198,7 +199,9 @@ export function readString({ board, marks, speech }) {
   const cards = new Map(visibleCards(board).map((c) => [c.id, c.name]));
   const named = (id) => cards.get(id);
   const target = (id) => id && { id, name: named(id) };
+  const order = gestureOrder(marks);
   return {
+    ...(order.length > 1 && { order }),
     marks: marks.map((m) => ({
       kind: m.kind,
       ...(m.shape && { shape: m.shape }),

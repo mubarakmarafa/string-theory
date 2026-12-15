@@ -712,3 +712,54 @@ test("an Assets source and a voice point can both go into a different compositio
     rejected((await run(input, ["assemble", { ...args, ids }])).result, board);
   assert.equal(validScene({ ...input, expanded: "asset14" }), false);
 });
+
+test("the agent can append a gesture sequence without reconstructing its IDs", async (t) => {
+  const run = director(t);
+  const board = scene();
+  board.sections = [];
+  board.assets = ["Evening", "Morning"].map((name, i) => ({
+    id: "asset" + (i + 1),
+    name,
+    ref: "a" + i,
+    count: 0,
+    duration: 0,
+  }));
+  const shots = ["shot15", "shot9"];
+  const input = {
+    ...turn(board, "Add these in this order.", ...shots),
+    expanded: "asset1",
+  };
+  const call = (destination, ids = []) => ["assemble", { destination, ids }];
+  const { result, request } = await run(input, call("asset1"));
+  assert.deepEqual(proposed(result), {
+    type: "assemble",
+    destination: "asset1",
+    ids: shots,
+  });
+  assert.deepEqual(request.input.string.order, shots);
+  const { parameters } = request.tools.find((t) => t.name === "assemble");
+  assert.equal(parameters.properties.ids.minItems, 0);
+  assert.deepEqual(parameters.properties.destination.enum, ["asset1"]);
+
+  // A direct arrow changes the destination without adding its tail twice.
+  input.marks.push({
+    kind: "link",
+    shape: "arrow",
+    from: "shot9",
+    to: "asset2",
+    through: ["shot9", "asset2"],
+  });
+  const directed = await run(input, call("asset2"));
+  assert.deepEqual(proposed(directed.result).ids, shots);
+  assert.deepEqual(directed.request.input.string.order, [...shots, "asset2"]);
+  rejected((await run(input, call("asset1"))).result, board);
+  input.speech[0].text = "Actually reverse that order.";
+  assert.deepEqual(
+    proposed((await run(input, call("asset2", shots.toReversed()))).result).ids,
+    shots.toReversed(),
+  );
+
+  // Group enclosure by itself does not establish a sequence.
+  input.marks = [{ kind: "circle", through: shots }];
+  rejected((await run(input, call("asset1"))).result, board);
+});

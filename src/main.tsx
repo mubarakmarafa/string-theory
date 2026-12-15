@@ -1955,7 +1955,11 @@ function Studio({
     if (m.kind === "point") {
       const id = hit(p, areas.current);
       if (!id && (extending.current || shift)) return;
-      const extend = extending.current || shift || drafting;
+      // A click can easily beat the first caption. Keep the sequence
+      // as one growing selection throughout the take, even in a pause.
+      const speaking = mic.recording && !drafting;
+      const extend =
+        extending.current || shift || drafting || (speaking && !!id);
       const first = firstTarget;
       const members =
         extend && selectedMark
@@ -1968,14 +1972,13 @@ function Studio({
           ? members.filter((key) => key !== id)
           : [...members, id]
         : [];
-      // The pad keeps one growing selection. Without a written draft a
-      // plain click still replaces it, and Shift extends it.
+      if (speaking && id && chosen.includes(id)) recordFocus(id, gesture.at);
       if (drafting && writingStart.current)
         writingStart.current.pointed = undefined;
       const keepSpoken =
         !extend &&
         selectedMark &&
-        (selectedMark.voice !== undefined || !!mic.partial.trim());
+        (speaking || selectedMark.voice !== undefined || !!mic.partial.trim());
       next = previous.filter(
         (x) =>
           (x !== selectedMark || keepSpoken) &&
