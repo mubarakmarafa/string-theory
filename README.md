@@ -12,10 +12,11 @@ The string is an experiment in how much of a direction I can leave on the work i
 
 The board opens a few days into **Ten more minutes**, a launch film for a fictional ring that keeps a spoken journal. It’s the sisters’ last dinner before Jo moves away. Mina presses a thumb against her ring just as Jo starts laughing. I’ve cut the first thirteen seconds.
 
-1. **Play** the wide composition. Listen for the second part of Jo’s laugh. The piano is my arrangement of *Daisy Bell*.
-2. Drag **The hug** from the left of the preview to the end of the picture row. Listen again. The clock gains two and a half seconds. The original stays beside the preview. **Undo** takes just that addition out of the film.
-3. Select **The hug** and tap **Space**. The cards around it slide aside. Try the warmth slider or ask the agent for another control. Hold **Space** and drag to pan with the controls open. Tap **Space** again or choose **Done** to keep the edit. **Esc** discards the draft.
-4. Select the **Ten more minutes** header and tap **Space**. The rows fold up. The film can still play, move, receive new shots or go into another composition. Expand it to see the tracks.
+1. Select the **Ten more minutes** header. Tap **Space** to play or pause. Listen for the second part of Jo’s laugh. The piano is my arrangement of *Daisy Bell*.
+2. Drag **The hug** from the left onto the picture row. Hold it between two shots, then slide it to the end. [Watch the card become a strip](docs/journal/media/into-the-cut.mp4). The clock gains two and a half seconds before you let go. Drop it to keep the edit. The original stays beside the preview.
+3. Hover over a strip to see its name. Click it and tap **Space** to play just that shot. **Undo** takes the new shot out of the film.
+4. Select **The hug** on the canvas. **Space** plays it. **⌘I** on Mac or **Ctrl+I** elsewhere opens its controls. Try the warmth slider. Use the same shortcut or **Done** to keep the edit. **Esc** discards the draft.
+5. Select the composition header and press **⌘I** to fold the tracks. The film can still play, move, receive new shots or go into another composition.
 
 Hover over a picture, voice or film and choose **Full-screen preview** in its top corner. You can also Tab to it. **Space** plays or pauses in the viewer. **Esc** brings the picture or waveform back to its card. [Watch three previews](docs/journal/media/from-the-card.mp4) · [Compare preview and inspection](docs/journal/media/find-the-controls.mp4)
 
@@ -27,9 +28,12 @@ The public board supports arranging, manual controls, playback and review downlo
 
 Click a card, Shift-click another or drag on blank canvas to select a group. **/** picks up the string with that selection. The little microphone at the bottom does the same thing. With access and permission it starts listening immediately. The mic turns red while it’s recording. Spoken replies are off.
 
+To [finish the thirty-second picture cut](docs/journal/media/five-in-order.mp4), start with the four original shots. Click **The hug**, then Shift-click **After dark**, **Play it back**, **Kitchen light** and **Silver on linen**. Press **/**, say “Let’s finish the commercial. Add these in this order.” Press **/** again. You can also [click each one as you speak](docs/journal/media/this-one.mp4).
+
 | While holding the string | What happens |
 | --- | --- |
 | Point and speak | The words travel with the things I visited. A pause leaves the plan open. |
+| Point at empty canvas | Say “Move this clip” over a shot, then [pause where you want it](docs/journal/media/right-here.mp4) as you say “right here.” An arrow can end on empty canvas too. |
 | Point into **Assets**, **Convo log** or the last result | Click or pause over a card, a line of dialogue or an edit. The string wraps the reference and returns to my selection when I move back onto the board. |
 | Drag | Draw freehand. Choose a circle, rectangle or arrow for a precise mark. An arrow remembers which way I drew it. |
 | Zoom or pan between marks | Pinch to zoom around the pointer. With a mouse, use **⌘ + scroll** or **Ctrl + scroll**. Scroll to pan. Click the percentage to fit the board. [Watch the arrow stay put](docs/journal/media/string-zoom.mp4). |
@@ -69,11 +73,11 @@ Compare **Current** and **Retake**. **In context** brings in the pictures and mi
 
 Use **+** for a composition, image, graphic, note, text, document or voice line. A new composition can start empty or with a brief. **Assets** holds the other cuts and individual ingredients. I can drag in a copy of a shot, reuse a whole film as a link or point into the drawer with the string.
 
-Adding a loose shot to a composition gives that use its own timing and controls. Press **Space** on a timeline shot for **Swap with**. The [original on the board](docs/journal/media/where-its-used.webp) lists its uses under **Referenced in**. A linked version carries the **Version** icon and its ratio in the header. Its timing follows the original. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
+Adding a loose shot to a composition gives that use its own timing and controls. Press **⌘I** on a timeline shot for **Swap with**. The [original on the board](docs/journal/media/where-its-used.webp) lists its uses under **Referenced in**. A linked version carries the **Version** icon and its ratio in the header. Its timing follows the original. **Remove** takes it out of the cut. If the only copy lives on the timeline, **Move to canvas** brings it out as a loose card.
 
-Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the last shot of the wide cut to the start of the portrait cut. Look for **Copy** and the insertion line. Scrub the first second to see the dinner table. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
+Open **The second laugh** with **Ten more minutes** still open. Each keeps its own playhead. Drag the last shot of the wide cut to the start of the portrait cut. Look for **Copy** and the new first thumbnail. Scrub the first second to see the dinner table. The wide cut keeps all four shots. **Undo** removes just the new copy. Linked versions share a timeline, so dragging between two views of the same edit won’t duplicate a clip.
 
-Drag either title to bring the cuts closer. Loose cards make room, then come back when there’s space. **Space** folds just the selected composition. [Watch the move and copy](docs/journal/media/side-by-side.mp4) · [Why the cards move together](docs/journal/README.md#leave-both-open)
+Drag either title to bring the cuts closer. Loose cards make room, then come back when there’s space. **⌘I** folds just the selected composition. [Watch the move and copy](docs/journal/media/side-by-side.mp4) · [Why the cards move together](docs/journal/README.md#leave-both-open)
 
 Try selecting **After dark**, pressing **/** and typing “Use this”. Click **Play it back**, type “and this one” and draw an arrow to **The second laugh**. Finish with “Add them here.” Press **Enter**. The portrait cut should grow from 6 to 11.5 seconds. The camera brings the result into view above the summary. Press **F** back on the board to see everything again. [Watch the written direction](docs/journal/media/write-and-point.mp4).
 
@@ -84,7 +88,7 @@ Try selecting **After dark**, pressing **/** and typing “Use this”. Click **
 Zoom out to compare cuts. **Tune → Surface → Level Of Detail** fades settings, export, shot counts and timing labels. **Fade Below (%)** starts at 50 and **Fade Range (%)** spans 12 percentage points, so the quiet view arrives at 38% zoom. Turn **Level Of Detail** off to keep the controls visible at a smaller size. [Compare the two views](docs/journal/README.md#what-can-i-still-do-from-here)
 
 - **Sound.** A read travels with its first picture and can run across cuts. Expand the line to change its start, delay or end. Expand a music bed to try **Duck under voice**. [How timing works](docs/mix.md)
-- **Picture.** Click the film you’re editing and select a loose image or clip. **Add to Shots** extends the cut. With several films open, the button names the destination. **Overlay** puts the picture on top, keeping the cut and sound intact. Press **Space** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
+- **Picture.** Click the film you’re editing and select a loose image or clip. **Add to Shots** extends the cut. With several films open, the button names the destination. **Overlay** puts the picture on top, keeping the cut and sound intact. Press **⌘I** on its layer to position it, fill the frame, set timing or change the stacking order. A photo can hold. A moving layer plays once without its own audio. [Watch the two pictures play together](docs/journal/media/a-window.mp4)
 - **Graphics.** Point to a graphic and a composition, even a folded one. Expand a loose wordmark or vignette to audition it. A linked size shares the cut and sound with its source but keeps its own crops and graphic positions. [The first framing tests](docs/formats.md)
 - **Review.** Choose **Download review video** on an expanded composition with pictures. Preview new voice takes first. Keep the tab visible while it records. The browser saves an MP4 or WebM file you can send on. There’s no hosted share link.
 

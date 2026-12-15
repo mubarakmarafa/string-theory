@@ -10,7 +10,7 @@ I made selection quiet. Click once to give the string a target. Keep arranging t
 
 In this version I could turn a card over, even a whole asset. I wanted the picture to travel with the turn so I could keep looking at it as I adjusted it. A script card put the words and a voice preview in the same place. [See the earlier backs](journal/README.md#where-does-space-take-me).
 
-Today **Space** [opens the controls in place](journal/README.md#where-do-the-controls-go). **Done** or a second tap of **Space** keeps the visit as one edit. **Esc** discards the draft. On a composition, **Space** opens the tracks instead.
+Today **⌘I** on Mac or **Ctrl+I** elsewhere [opens the controls in place](journal/README.md#where-do-the-controls-go). **Done** or a second press keeps the visit as one edit. **Esc** discards the draft. On a composition the same shortcut shows or hides the tracks. [Space now plays the selection](journal/README.md#before-i-let-go).
 
 ![The picture, grade and assigned line on the back of a shot](inspector/shot.png)
 

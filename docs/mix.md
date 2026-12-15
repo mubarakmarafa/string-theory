@@ -20,7 +20,7 @@ I tried a tighter cut next. Three shots of a second and a half each still worked
 
 ### Waiting for the first word
 
-On the dinner board, listen to the first half second before Jo speaks. Select **Jo · Ten minutes**, tap **Space** and try **0.9** in **Delay**. The recording needs another quarter second. I can fix it there, before closing the inspector. [See the two timings side by side](journal/README.md#ninety-milliseconds).
+On the dinner board, listen to the first half second before Jo speaks. Select **Jo · Ten minutes**, press **⌘I** or **Ctrl+I** and try **0.9** in **Delay**. The recording needs another quarter second. I can fix it there, before closing the inspector. [See the two timings side by side](journal/README.md#ninety-milliseconds).
 
 The delay belongs to the recording’s use on that shot. Moving the picture keeps it. Replacing the read clears it. A start trim belongs to the recording itself, so it would remove that much audio on every use. I want to be able to ask for a pause without losing the breath before a line.
 
