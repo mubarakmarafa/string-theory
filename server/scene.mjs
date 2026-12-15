@@ -204,6 +204,7 @@ export function validScene(input) {
     if (
       !["shots", "voice", "music", "graphics"].includes(kind) ||
       !Array.isArray(items) ||
+      items.includes(input.expanded) ||
       new Set(items).size !== items.length ||
       !items.every(
         (id) =>
@@ -219,6 +220,38 @@ export function validScene(input) {
     )
       return false;
   }
+  // Secondary timeline references can be pointed at but never become
+  // editable local IDs, history targets, sources or inspector targets.
+  const other = new Set();
+  if (input.otherStrips !== undefined) {
+    if (
+      input.brief ||
+      input.inspector ||
+      !Array.isArray(input.otherStrips) ||
+      input.otherStrips.length > 96
+    )
+      return false;
+    for (const strip of input.otherStrips) {
+      const { id, name, parent } = strip ?? {};
+      if (
+        typeof id !== "string" ||
+        typeof name !== "string" ||
+        name.length > 240 ||
+        other.has(id) ||
+        !parent ||
+        parent.id === input.expanded ||
+        !assets.some((a) => a.id === parent.id && a.name === parent.name) ||
+        sections.some((s) => s.items.includes(parent.id)) ||
+        !id.startsWith(parent.id + "/") ||
+        !/^(shots:(shot|cut|asset)|music:music|voice:line|graphics:graphic)[1-9]\d*$/.test(
+          parent.track + ":" + id.slice(parent.id.length + 1),
+        )
+      )
+        return false;
+      other.add(id);
+    }
+  }
+  const addressable = (id) => visible.has(id) || other.has(id);
   return (
     (input.library === undefined || !!libraryItem(input)) &&
     (input.history === undefined ||
@@ -238,9 +271,9 @@ export function validScene(input) {
           (m.kind === "group" &&
             (m.playback === false ||
               (m.playback === true && m.through.length === 1)))) &&
-        m.through.every((id) => visible.has(id)) &&
-        (!m.from || visible.has(m.from)) &&
-        (!m.to || visible.has(m.to)),
+        m.through.every(addressable) &&
+        (!m.from || addressable(m.from)) &&
+        (!m.to || addressable(m.to)),
     )
   );
 }

@@ -157,6 +157,22 @@ The [layout test](../tests/card-layout.test.mjs) checks all eight combinations o
 
 I also tried correcting a voice pairing, undoing it and immediately pressing **/**. The row was still moving when I started to draw. [Retarget](../tests/retarget.mjs) checks that the next line lands on the voice I aimed at. [Written pointing](../tests/written-pointing.mjs) checks that the resulting edit stays clear of the pad and the summary when a drawer opens.
 
+## Point across two cuts
+
+1. Open **The second laugh** alongside **Ten more minutes**. Leave the portrait cut active. Press **/** and rest the string on the first shot of the wide cut. Ask “Which shot am I pointing at, and which composition is it in?” Send with **/**. The [recorded answer](journal/media/which-shot.mp4) identifies **Mina listens** in **Ten more minutes**.
+2. Ask for a little warmth there. Do the same on the first shot in the portrait cut, **Press and hold**. Undo once. Only the second change should disappear. Both cuts should stay open and the loose cards should keep their positions.
+3. Try **Enter** between directions. Start pointing at the second cut before the first transcript returns. Each take should still reach its own shot. I also checked the opposite case by keeping my hand still across Enter.
+
+The [browser check](../tests/track-parent.mjs) uses controlled transcripts in Chromium and typing in WebKit. It checks the saved films and the exact targets sent with the words. The [unit checks](../tests/track-parent.test.mjs) cover arrows, linked sources, a nested cut, a graphic and two films with the same local shot number.
+
+```sh
+node --test tests/track-parent.test.mjs
+node tests/track-parent.mjs
+BROWSER=webkit node tests/track-parent.mjs
+```
+
+In a separate live run I placed a copy of **Mina · Sunday** in the voice track and asked to change Sunday to Monday. The timeline read changed. The original on the canvas still started with Sunday.
+
 ## Two shots and a destination
 
 The [journal](journal/README.md#put-them-in-here) follows the same two clips through three edits. For a repeatable pass I use prepared input and the real editing tools. These checks don’t need live keys.

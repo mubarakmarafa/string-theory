@@ -58,6 +58,7 @@ export type TrackControls = Omit<
   | "picked"
   | "inspect"
   | "change"
+  | "filmId"
   | "addressable"
 > & { reveal?: { destination: string; layers: string[] } };
 type Props = TrackControls & {
@@ -516,6 +517,7 @@ export function CompositionSection({
           {...tracks}
           closing={!open}
           board={current ? board : content}
+          filmId={asset.id}
           addressable={current}
           resolve={resolve}
           picked={current ? picked : []}

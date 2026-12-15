@@ -122,6 +122,8 @@ Drag from **Line 2** onto **Line 3** and press **/** to finish. The first guess 
 
 Cards have stable IDs, names, bounds and a place in the edit. The [scene](src/grounding.mjs) distinguishes the shot above a line from the shot that plays with it. A direction carries ordered marks, link ends, speech timing and any paused frame. The picture and sound at a cut can have different sources. A chosen reference in Assets or the Convo log travels with the request. The browser sends this structure without a screenshot.
 
+Two cuts can each have a first shot. [Point at either one](docs/journal/README.md#two-first-shots) and the agent gets the strip, its track and the name of the composition around it. The composition supplies context. Only the strip is picked. The loose original can keep a different grade or read.
+
 The [listener and editor](src/direction.mjs) share the same vocabulary. A call can answer a question while I point. Only a send gives the [editor](server/agent.mjs) a turn. A decisive silent link can pair a read or swap two shots directly. For a freeform direction a language model chooses [tools](server/choices.mjs) based on the selection and the controls in reach.
 
 When I send several directions, each keeps its own [words, visits and marks](src/spokenDirection.ts). The editor reads the latest board when that direction reaches the front of the queue. A follow-up can use the previous placement’s composition and local layer ID. “Move it” can change the logo on the film while the original stays put.

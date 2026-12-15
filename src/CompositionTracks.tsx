@@ -67,6 +67,7 @@ type Props = {
   drop?: Offer;
   add?: (kind: SectionKind) => void;
   remove?: (id: string) => void;
+  filmId: string;
   addressable: boolean;
   across?: {
     hit: (
@@ -331,6 +332,7 @@ export function CompositionTracks({
   drop,
   add,
   remove,
+  filmId,
   addressable,
   across,
 }: Props) {
@@ -526,6 +528,7 @@ export function CompositionTracks({
         key={key}
         type="button"
         data-id={!closing && addressable && !incoming ? clip.id : undefined}
+        data-strip={closing || incoming ? undefined : filmId + "/" + clip.id}
         data-clip={closing || incoming ? undefined : clip.id}
         data-incoming={incoming ? clip.id : undefined}
         aria-hidden={incoming || undefined}

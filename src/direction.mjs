@@ -1,6 +1,7 @@
 // Keep live guidance and the editing turn in sync.
 export const studio = [
   "One canvas holds loose cards and compositions (assets). Several compositions can be open. The active one's track members are in the current board. Only track members play. Add media directly to a named or pointed composition, even when empty or collapsed. It can also play inside another.",
+  "A strip’s parent names the composition and track that contain it. Edit the indicated child unless the user means the containing composition. The parent is context, never an extra selection.",
   "Adding a canvas card creates an instance with local controls. Its canvasSource is the original, which stays in place. Remove takes an instance out of the composition. Move to canvas keeps an item with no other copy.",
   "Shots set the clock. A reordered shot carries its read. A voice can begin partway into a shot and continue across pictures until the next voice, linked composition or end.",
   "Graphics layers play over the picture without changing its duration or sound. Stack titles, graphics, photos or silent clips, even on a folded composition. Stills can hold. Video overlays play once up to the clip length.",
@@ -54,13 +55,14 @@ export function inspectorView(scene, id) {
   const showTimeline =
     kind === "line" || kind === "graphic" || kind === "music";
   const view = { title, level, duration };
-  const cue = ({ id, name, position, cue, line, section }) => ({
+  const cue = ({ id, name, position, cue, line, section, parent }) => ({
     id,
     name,
     position,
     cue,
     line,
     section,
+    parent,
   });
   if (showTimeline) {
     view.shots = scene.shots.map(cue);
@@ -84,6 +86,7 @@ export function inspectorView(scene, id) {
             text: l.text,
             voice: l.voice,
             section: l.section,
+            parent: l.parent,
             usedBy: l.usedBy,
             readSeconds: l.readSeconds,
             readWindows: l.readWindows,
@@ -117,13 +120,23 @@ function focusOf(scene, inspector) {
       : (marks.findLast((m) => m.kind === "hover")?.through ?? []);
   if (!ids.length) return;
   const cards = new Map(
-    ["shots", "cuts", "lines", "music", "graphics", "notes", "assets"].flatMap(
-      (key) => (scene[key] ?? []).map((c) => [c.id, c.name]),
-    ),
+    [
+      "shots",
+      "cuts",
+      "lines",
+      "music",
+      "graphics",
+      "notes",
+      "assets",
+      "otherStrips",
+    ].flatMap((key) => (scene[key] ?? []).map((c) => [c.id, c])),
   );
   return [...new Set(ids)]
     .filter((id) => cards.has(id))
-    .map((id) => ({ id, name: cards.get(id) }));
+    .map((id) => {
+      const { name, parent } = cards.get(id);
+      return { id, name, parent };
+    });
 }
 
 // Quoting a result can identify the edited film without reselecting its
