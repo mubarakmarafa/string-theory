@@ -147,7 +147,7 @@ Run `npm test` for the offline suite. For browser checks, install Chromium with 
 
 ## What I prepared
 
-I made the footage from reference stills, cast both sides of a five-line script in two voices and gave the quieter replay of Jo’s laugh its own sound card. The piano has two lengths. [Why I changed what the ring remembers](docs/journal/README.md#which-sound-would-i-keep)
+I generated the footage with AI from reference stills, cast both sides of a five-line script in two voices and gave the quieter replay of Jo’s laugh its own sound card. The piano has two lengths. [Why I changed what the ring remembers](docs/journal/README.md#which-sound-would-i-keep)
 
 The board assembles pictures, sound and graphics at playback. Live tools can revise words, synthesize reads and convert a performance. Pictures, video and music come from the library or prepared material. I can also bring in my own photos. The workspace lives in local storage. IndexedDB holds imported images and converted takes I keep. The app holds a raw performance in memory for sending or retrying. The log and undo steps last for this session. There’s no account sync or shared editing.
 
@@ -157,4 +157,4 @@ A small vgpu shader adds light where WebGPU is available. The call has its own [
 
 The [control icons](src/icons.tsx) are embedded for use in this app under the [Central Icons license](https://iconists.co/license). They use the round outlined style with radius 2 and a 1.5 stroke.
 
-I used AI tools to help write and test the software, explore the interaction and prepare the imagery and synthetic voices.
+I used AI tools to help write and test the software, explore the interaction and generate the footage and synthetic voices.
