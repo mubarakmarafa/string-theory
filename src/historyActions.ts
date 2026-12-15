@@ -28,6 +28,27 @@ const seconds = (n: number) => +n.toFixed(2) + "s";
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+// Show the words that actually changed, even if the agent supplied the
+// entire sentence. Keep long rewrites and the contents of notes off the shelf.
+function scriptChange(before: string, after: string, name: string) {
+  const parts = (s: string) => s.split(/([\s.,!?…]+)/u).filter(Boolean);
+  const left = parts(before);
+  const right = parts(after);
+  while (left.length && left[0] === right[0]) {
+    left.shift();
+    right.shift();
+  }
+  while (left.length && left.at(-1) === right.at(-1)) {
+    left.pop();
+    right.pop();
+  }
+  const a = left.join("").trim();
+  const b = right.join("").trim();
+  if (a && b && a.length + b.length <= 40 && !/[:/@]/.test(before + after))
+    return "“" + a + "” → “" + b + "” · " + name;
+  return "Rewrote " + name;
+}
+
 function layerDetails(edit: LayerEdit) {
   const { x, y, size, opacity, fit, duration, offset, fade, edge } =
     edit.settings ?? {};
@@ -213,7 +234,11 @@ export function changes({
       }
     }
     if ("text" in to && "text" in from && from.text !== to.text)
-      actions.push("Rewrote " + name);
+      actions.push(
+        "voice" in to && "voice" in from
+          ? scriptChange(from.text, to.text, name)
+          : "Rewrote " + name,
+      );
 
     if (
       ("image" in to || "first" in to) &&

@@ -17,7 +17,7 @@ export type HistoryStatus =
 export type HistoryCapture = EditEvidence & {
   work?: Work;
   selected?: string[];
-  marks?: Pick<Mark, "kind" | "from" | "to" | "through" | "at">[];
+  marks?: Pick<Mark, "kind" | "from" | "to" | "through" | "at" | "playback">[];
   speech?: Speech[];
   playhead?: { id: string; seconds: number; speaking?: boolean };
   text?: string;
@@ -319,6 +319,7 @@ function context(
 
   for (const id of input.selected ?? []) add(id, "selected");
   for (const mark of input.marks ?? []) {
+    if (mark.playback && mark.through[0] === cue) continue;
     if (mark.kind === "link") {
       // A long link can cross other cards. Only its two ends were chosen.
       add(mark.from, "from");
