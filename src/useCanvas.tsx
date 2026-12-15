@@ -182,7 +182,7 @@ export function useCanvas({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [hand, setHand] = useState(false);
   const gesture = useRef<Gesture | null>(null);
-  const space = useRef<number | null>(null);
+  const space = useRef<"held" | "pan" | null>(null);
   const blockClick = useRef(false);
   const views = useRef(
     new Map<string, { view: Camera; center: Point; manual: boolean }>(),
@@ -652,7 +652,7 @@ export function useCanvas({
           return;
         if (space.current !== null || gesture.current) return;
         e.preventDefault();
-        space.current = performance.now();
+        space.current = "held";
         setHand(true);
       } else if (e.key.toLowerCase() === "f" && !gesture.current)
         fitFromKeyboard();
@@ -661,7 +661,7 @@ export function useCanvas({
       if (e.key === "Tab") tabbing = false;
       if (e.key !== " " || space.current === null) return;
       if (
-        performance.now() - space.current < 300 &&
+        space.current === "held" &&
         !gesture.current &&
         !document.querySelector("dialog:modal")
       )
@@ -714,7 +714,7 @@ export function useCanvas({
       return;
     if (pan) {
       e.preventDefault();
-      if (space.current !== null) space.current = -Infinity;
+      if (space.current !== null) space.current = "pan";
     }
     const start = {
       pointer: e.pointerId,

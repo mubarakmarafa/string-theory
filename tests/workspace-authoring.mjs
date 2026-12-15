@@ -152,8 +152,8 @@ try {
   await button("Close Convo log").click();
   await page.waitForFunction(() => !document.documentElement.dataset.drawer);
   await card("asset2").locator(".reel-header strong").click();
-  await page.keyboard.press("Space");
-  await card("asset2").locator('[title="Collapse (Space)"]').waitFor();
+  await page.keyboard.press("Meta+i");
+  await card("asset2").locator('[aria-label^="Collapse "]').waitFor();
   await tracks.locator('.ct-ruler[aria-valuemax="15"]').waitFor();
   assert.equal(
     await tracks.locator('[data-track-kind="shots"] .ct-clip').count(),
@@ -214,7 +214,7 @@ try {
   await create("Voice study");
   await button("Create empty").click();
   await page.locator('[data-id="asset3"][aria-pressed="true"]').waitFor();
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Meta+i");
   await tracks.locator(".ct-empty").waitFor();
   assert.equal(await page.locator(".reel[data-expanded]").count(), 3);
   await button("Assets").click();

@@ -12,7 +12,16 @@ import {
   X,
   Plus,
 } from "./icons";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { inspectKey, inspectKeys } from "./shortcuts";
+import { program } from "./timing.mjs";
 import { CompositionTracks } from "./CompositionTracks";
 import { CompositionPicture } from "./CompositionPicture";
 import { PreviewButton } from "./MediaPreview";
@@ -296,6 +305,26 @@ export function CompositionSection({
     id,
     t,
   ]);
+  // Play just the selected strip in the cut, including a voice that
+  // crosses into it. Pause on the current frame and rewind at the out point.
+  useImperativeHandle(
+    current ? player.playStrip : null,
+    () => (clip: string) => {
+      const span =
+        program(board, resolve).cues.find((c) => c.id === clip) ??
+        film.layers.find((l) => l.graphic.id === clip);
+      if (!span) return;
+      if (playing) return seek(t, true);
+      const from =
+        cue && t >= span.start && t < span.end - 0.03 ? t : span.start;
+      park({ seconds: span.start, selecting: true });
+      player.play("board", from, undefined, {
+        board,
+        until: span.end,
+        resumeRead: true,
+      });
+    },
+  );
   function toggle() {
     if (playing) {
       seek(t);
@@ -360,7 +389,7 @@ export function CompositionSection({
         data-format={asset.frame?.format}
         aria-pressed={picked.includes(id)}
         aria-expanded={open}
-        aria-keyshortcuts="Space"
+        aria-keyshortcuts={duration ? "Space " + inspectKeys : inspectKeys}
         aria-label={name}
         aria-description={link}
         onClick={(e) => {
@@ -409,7 +438,7 @@ export function CompositionSection({
           <button
             className="reel-fold"
             aria-label={mode + " " + name}
-            title={mode + " (Space)"}
+            title={mode + " (" + inspectKey + ")"}
             onClick={() => inspect(id)}
           >
             {open ? <ChevronUp /> : <ChevronDown />}
@@ -442,6 +471,8 @@ export function CompositionSection({
           {duration > 0 ? (
             <button
               className="reel-transport"
+              data-preview-toggle
+              aria-keyshortcuts="Space"
               data-place={transportPosition(film.layers)}
               aria-label={(playing ? "Pause " : "Play ") + name}
               title={playing ? "Pause" : "Play composition"}

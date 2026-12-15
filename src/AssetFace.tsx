@@ -1,3 +1,4 @@
+import { inspectKeys } from "./shortcuts";
 import {
   ArrowUpRight,
   Crop,
@@ -48,7 +49,10 @@ function face(id: string, { picked, inspect, click }: Props) {
     "aria-pressed": picked,
     "data-id": id,
     onClick: (e: React.MouseEvent) => click(id, e.detail),
-    "aria-keyshortcuts": "Space Enter Shift+Enter",
+    "aria-keyshortcuts":
+      inspectKeys +
+      " Enter Shift+Enter" +
+      (id.startsWith("music") || id.startsWith("asset") ? " Space" : ""),
     onDoubleClick: (e: React.MouseEvent) => {
       if (!e.shiftKey && !(e.target as Element).closest("button,input"))
         inspect(id);

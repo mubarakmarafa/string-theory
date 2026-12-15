@@ -21,7 +21,7 @@ const key = (k) => page.keyboard.press(k);
 const dialog = page.getByRole("dialog");
 const edit = async (id) => {
   await card(id).click();
-  await key("Space");
+  await key("Meta+i");
   await dialog.waitFor();
 };
 const saved = () =>

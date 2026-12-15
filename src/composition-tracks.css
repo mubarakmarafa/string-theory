@@ -190,17 +190,21 @@
   inset: 0 0 0 50%;
   border-left: 1px solid #ffffff80;
 }
+.ct-length,
+.ct-clip::after {
+  color: var(--inverse-ink);
+  line-height: 1.25;
+  background: #111113b8;
+  font-weight: 550;
+  transition: opacity 75ms ease;
+}
 .ct-length {
   position: absolute;
   bottom: 6px;
   left: 6px;
-  color: var(--inverse-ink);
   font-size: min(1em, 18cqi);
-  line-height: 1.25;
   padding: 2px max(5px, 0.32em);
-  background: #111113b8;
   border-radius: 5px;
-  font-weight: 550;
 }
 .ct-text {
   overflow: hidden;
@@ -244,6 +248,46 @@
 }
 .ct-clip:is(:hover, [data-hover]) .ct-face {
   filter: brightness(0.91);
+}
+/* A strip can be shorter than a single letter. Keep its name inside
+   the two edges of the lane, even at the first or last frame. */
+.ct-lane {
+  container-type: inline-size;
+}
+.ct-clip::after {
+  content: attr(aria-label);
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: min(100cqi, 22em);
+  translate: clamp(
+      calc(-1 * var(--midpoint)),
+      -50%,
+      calc(100cqi - var(--midpoint) - 100%)
+    ) -50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(12px, 11px / var(--board-zoom), 30px);
+  letter-spacing: -0.01em;
+  padding: 0.2em 0.58em;
+  border-radius: 999px;
+  opacity: 0;
+}
+.surface:not([data-gesture])
+  .composition-tracks:not([data-active], [data-edit])
+  .ct-clip:is(:hover, [data-hover], :focus-visible:not([data-pointer-focus])) {
+  z-index: 4;
+  &::after {
+    opacity: 1;
+    transition: opacity 100ms 130ms ease-out;
+  }
+  & .ct-length {
+    opacity: 0;
+    transition-delay: 90ms;
+  }
 }
 .ct-clip[aria-current] .ct-face {
   box-shadow:
@@ -359,7 +403,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-face {
-    transition: none;
+  .ct-face,
+  .ct-length,
+  .ct-clip::after {
+    transition-duration: 0s !important;
   }
 }

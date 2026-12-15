@@ -1,3 +1,4 @@
+import { inspectKeys } from "./shortcuts";
 import {
   memo,
   useEffect,
@@ -537,17 +538,22 @@ export function CompositionTracks({
         data-hover={clip.id === focus || undefined}
         data-moving={preview?.target.clip === clip || undefined}
         className="ct-clip"
-        title={title}
         aria-label={clip.name}
         aria-description={title}
         aria-keyshortcuts={
-          remove
-            ? "Space Alt+ArrowLeft Alt+ArrowRight Alt+Backspace"
-            : "Space Alt+ArrowLeft Alt+ArrowRight"
+          inspectKeys +
+          " Space Alt+ArrowLeft Alt+ArrowRight" +
+          (remove ? " Alt+Backspace" : "")
         }
         aria-pressed={selected}
         aria-current={current ? "time" : undefined}
-        style={{ left: pct(left), width: pct(width) }}
+        style={
+          {
+            left: pct(left),
+            width: pct(width),
+            "--midpoint": (left + width / 2) * 100 + "cqi",
+          } as CSSProperties
+        }
         onPointerDown={(e) => begin(e, { row, clip })}
         onKeyDown={(e) => shortcut(e, { row, clip })}
         onDoubleClick={(e) => {
@@ -585,6 +591,7 @@ export function CompositionTracks({
       }
       data-mode={timeline ? "timeline" : "storyboard"}
       data-edit={insertion ? "insert" : preview?.intent.kind}
+      data-active={active || undefined}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={cancel}

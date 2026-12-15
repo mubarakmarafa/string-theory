@@ -106,7 +106,7 @@ try {
     console.log(file.suggestedFilename(), video, bytes.length);
   }
   await download(1280, 720, 13);
-  await page.locator('[data-id="asset2"] [title="Expand (Space)"]').click();
+  await page.locator('[data-id="asset2"] [aria-label^="Expand "]').click();
   await page.locator('.reel[data-expanded][data-format="9:16"]').waitFor();
   await download(720, 1280, 6);
   assert.equal(files.length, 2);

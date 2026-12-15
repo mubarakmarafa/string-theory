@@ -15,7 +15,7 @@ const card = (id) => p.locator('[data-id="' + id + '"]');
 const play = (id) => card(id).locator(".reel-transport");
 const tracks = p.locator(".reel[data-current] .composition-tracks");
 const expand = async (id) => {
-  await card(id).locator('[title="Expand (Space)"]').click();
+  await card(id).locator('[aria-label^="Expand "]').click();
   await p
     .locator(`.reel-face[data-id="${id}"][aria-expanded="true"]`)
     .waitFor();
@@ -37,7 +37,7 @@ const submit = async (name = "Done") => {
   await dialog.waitFor({ state: "detached" });
 };
 const collapse = async (id) => {
-  await card(id).locator('[title="Collapse (Space)"]').click();
+  await card(id).locator('[aria-label^="Collapse "]').click();
   await p
     .locator(`[data-card="${id}"] .composition-tracks`)
     .waitFor({ state: "hidden" });

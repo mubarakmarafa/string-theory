@@ -1,3 +1,4 @@
+import { inspectKeys } from "./shortcuts";
 import { AudioLines, Film, Image as PhotoIcon, Mic, Play, Stop } from "./icons";
 import {
   type ReactNode,
@@ -90,7 +91,11 @@ function ClipFace({
       <button
         className="shot"
         data-id={id}
-        aria-keyshortcuts="Space Enter Shift+Enter"
+        aria-keyshortcuts={
+          inspectKeys +
+          " Enter Shift+Enter" +
+          ("image" in asset && isStill(asset.image) ? "" : " Space")
+        }
         aria-pressed={picked}
         aria-label={
           "image" in asset
@@ -282,7 +287,8 @@ export function Board({
       aria-label={(player.playing === id ? "Stop " : "Play ") + id}
       onClick={(e) => {
         e.stopPropagation();
-        player.play(id);
+        if (player.playing === id) player.stop();
+        else player.toggleAudio(id);
       }}
     >
       {player.playing === id ? <Stop size={12} /> : <Play size={12} />}
@@ -416,7 +422,7 @@ export function Board({
               aria-pressed={picked.includes(line.id)}
               tabIndex={0}
               role="button"
-              aria-keyshortcuts="Space Enter Shift+Enter"
+              aria-keyshortcuts={inspectKeys + " Enter Shift+Enter Space"}
               onClick={(e) => click(line.id, e.detail)}
               onDoubleClick={(e) => {
                 if (!e.shiftKey && !(e.target as Element).closest("button"))

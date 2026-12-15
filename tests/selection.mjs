@@ -135,11 +135,11 @@ try {
   assert.ok(samePlace(await pair(), before));
   await key("Escape");
 
-  // Space expands an ordinary card in place. In a field, spaces, slash
+  // Command I expands an ordinary card in place. In a field, spaces, slash
   // and uppercase letters all belong to the text, even in a folded project.
   await card("line3").click();
   const original = await card("line3").locator("p").innerText();
-  await key("Space");
+  await key("Meta+i");
   await inspector.waitFor();
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
@@ -159,11 +159,11 @@ try {
   const reel = card("asset1");
   await reel.locator(".reel-header strong").click();
   await picked("asset1");
-  await key("Space");
+  await key("Meta+i");
   await page.locator(".composition-tracks").waitFor({ state: "detached" });
   assert.equal(await reel.getAttribute("aria-expanded"), "false");
   assert.ok(await card("shot6").isVisible());
-  await key("Space");
+  await key("Meta+i");
   await page.locator(".composition-tracks").waitFor();
   assert.equal(await reel.getAttribute("aria-expanded"), "true");
   await quiet();

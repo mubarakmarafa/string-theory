@@ -225,7 +225,7 @@ try {
   });
   const large = await expanded.locator("video").elementHandles();
   assert.equal(large.length, 2);
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Meta+i");
   await toggle("cut1").waitFor();
   for (const element of large)
     await page.waitForFunction(

@@ -40,6 +40,7 @@ import "@fontsource-variable/inter";
 import type { Rect } from "./align";
 import { useCanvas, type Camera, type Layout } from "./useCanvas";
 import { workingDay } from "./campaign";
+import { inspectKey, inspectKeys, togglesInspector } from "./shortcuts";
 import { surfaceLayout, worldBounds } from "./surfaceLayout";
 import { trackDrop } from "./CompositionTracks";
 import {
@@ -675,13 +676,7 @@ function Studio({
     },
     enabled: interactive,
     select,
-    onSpaceTap: () => {
-      if (selected) return;
-      const id = cardTarget();
-      // The hand cursor stays up until this event has finished.
-      if (id) openCard(id);
-      else if (inline && !inline.closing) editor.current?.finish(true);
-    },
+    onSpaceTap: playSelection,
   });
   handBusy.current = canvas.busy;
   const { zoom } = canvas.camera;
@@ -1196,6 +1191,33 @@ function Studio({
         ".surface [data-id]:focus-visible:not([data-pointer-focus])",
       )?.dataset.id ?? one
     );
+  }
+  function playSelection() {
+    if (
+      !interactive ||
+      selected ||
+      retake ||
+      inModal ||
+      canvas.picked.length > 1
+    )
+      return;
+    const pane = canvas.surfaceProps.ref.current;
+    if (pane?.querySelector(".composition-tracks[data-edit]")) return;
+    const id = cardTarget();
+    if (inline && !inline.closing && (!id || inline.id === id)) {
+      return editor.current?.play?.();
+    }
+    if (!id) return;
+    const kind = accepts(id);
+    if (kind === "voice" || kind === "music") return player.toggleAudio(id);
+    if (sectionOf(board, id)) return player.playStrip.current?.(id);
+    // A folded film, an open film and a loose video already own their
+    // local playhead. Use the same transport as the button on that card.
+    pane
+      ?.querySelector<HTMLButtonElement>(
+        `[data-card="${CSS.escape(id)}"] [data-preview-toggle]`,
+      )
+      ?.click();
   }
   function activate(id: string) {
     if (interactive && !canvas.busy && id) openCard(id);
@@ -2540,16 +2562,11 @@ function Studio({
       }
       if (target.closest(editable) || canvas.busy) return;
       const k = e.key.toLowerCase();
-      if (
-        (e.metaKey || e.ctrlKey) &&
-        !e.altKey &&
-        !e.shiftKey &&
-        k === "i" &&
-        interactive
-      ) {
+      if (interactive && togglesInspector(e)) {
         e.preventDefault();
         const id = cardTarget();
         if (id) openCard(id);
+        else if (!hasSelection && inline && !inline.closing) finishEditing();
         return;
       }
       if (
@@ -3432,13 +3449,13 @@ function Studio({
                   }
                   title={
                     chosen
-                      ? "Toggle composition (Space)"
+                      ? "Toggle composition (" + inspectKey + ")"
                       : inline?.id === one
-                        ? "Apply and collapse (Space)"
-                        : "Inspect (Space)"
+                        ? "Apply and collapse (" + inspectKey + ")"
+                        : "Inspect (" + inspectKey + ")"
                   }
                   onClick={() => openCard(canvas.picked[0])}
-                  aria-keyshortcuts="Space Meta+I Control+I"
+                  aria-keyshortcuts={inspectKeys}
                 >
                   <Sliders />
                   <span>
@@ -3450,7 +3467,7 @@ function Studio({
                         ? "Collapse"
                         : "Inspect"}
                   </span>
-                  <kbd>Space</kbd>
+                  <kbd>{inspectKey}</kbd>
                 </button>
               </>
             )}

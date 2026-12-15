@@ -68,7 +68,7 @@ try {
   await toggle("Off");
   assert.ok(Math.abs((await width("shot1")) - (await width("shot2"))) < 1);
   await card("shot1").click();
-  await key("Space");
+  await key("Meta+i");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Voiceover").selectOption("line4");
   await button("Done").click();

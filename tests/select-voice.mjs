@@ -151,7 +151,7 @@ try {
   await page.goto(host);
   await boardReady(page);
   await card("line1").click();
-  await card("line1").press("Space");
+  await card("line1").press("Meta+i");
   const editor = page.getByLabel("Script wording");
   await editor.fill("");
   await editor.press("v");
